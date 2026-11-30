@@ -1,0 +1,117 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import QtMultimedia
+import org.kde.kirigami as Kirigami
+import WhatevrKde
+
+// The video half of the viewer. It lives in its own file and is loaded by
+// url, so QtMultimedia (and the FFmpeg plugin, which probes GPU decoders as
+// it starts) is only brought in once somebody actually plays a video.
+Item {
+    id: pane
+
+    property url source: ""
+    property bool loop: false
+    property real fallbackDuration: 0
+    property real topInset: 0
+
+    function switchTo(url) {
+        const pos = player.position;
+        source = url;
+        player.position = pos;
+        player.play();
+    }
+    function toggle() {
+        player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play();
+    }
+
+    Component.onDestruction: player.stop()
+
+    MediaPlayer {
+        id: player
+        source: pane.source
+        videoOutput: videoOut
+        audioOutput: AudioOutput { id: audioOut }
+        loops: pane.loop ? MediaPlayer.Infinite : 1
+        onSourceChanged: if (source.toString() !== "") play()
+        onErrorOccurred: (error, errorString) => root.showError(qsTr("Odtwarzacz: %1").arg(errorString))
+    }
+
+    VideoOutput {
+        id: videoOut
+        anchors.fill: parent
+        anchors.topMargin: pane.topInset
+        anchors.bottomMargin: controls.height + Kirigami.Units.largeSpacing
+        TapHandler {
+            onTapped: pane.toggle()
+            onDoubleTapped: root.visibility === Window.FullScreen ? root.showNormal() : root.showFullScreen()
+        }
+    }
+
+    QQC2.BusyIndicator {
+        anchors.centerIn: parent
+        running: pane.source.toString() === "" || player.mediaStatus === MediaPlayer.LoadingMedia
+                 || player.mediaStatus === MediaPlayer.BufferingMedia || player.mediaStatus === MediaPlayer.StalledMedia
+        visible: running
+    }
+
+    RowLayout {
+        id: controls
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: Kirigami.Units.largeSpacing
+        QQC2.ToolButton {
+            icon.name: player.playbackState === MediaPlayer.PlayingState ? "media-playback-pause" : "media-playback-start"
+            icon.color: "white"
+            onClicked: pane.toggle()
+        }
+        QQC2.Label {
+            color: "white"
+            text: Desktop.formatDuration(player.position) + " / " + Desktop.formatDuration(player.duration || pane.fallbackDuration)
+        }
+        QQC2.Slider {
+            Layout.fillWidth: true
+            from: 0
+            to: Math.max(1, player.duration)
+            value: player.position
+            enabled: player.seekable
+            onMoved: player.position = value
+        }
+        QQC2.ToolButton {
+            icon.name: audioOut.muted ? "audio-volume-muted" : "audio-volume-high"
+            icon.color: "white"
+            onClicked: audioOut.muted = !audioOut.muted
+        }
+        QQC2.Slider {
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 5
+            from: 0
+            to: 1
+            value: audioOut.volume
+            onMoved: audioOut.volume = value
+        }
+        QQC2.ToolButton {
+            icon.name: root.visibility === Window.FullScreen ? "view-restore" : "view-fullscreen"
+            icon.color: "white"
+            onClicked: root.visibility === Window.FullScreen ? root.showNormal() : root.showFullScreen()
+        }
+    }
+
+    Shortcut {
+        sequence: "Space"
+        onActivated: pane.toggle()
+    }
+    Shortcut {
+        sequence: "Left"
+        onActivated: player.position = Math.max(0, player.position - 5000)
+    }
+    Shortcut {
+        sequence: "Right"
+        onActivated: player.position = Math.min(player.duration, player.position + 5000)
+    }
+    Shortcut {
+        sequence: "F"
+        onActivated: root.visibility === Window.FullScreen ? root.showNormal() : root.showFullScreen()
+    }
+}

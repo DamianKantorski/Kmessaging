@@ -1,0 +1,73 @@
+// Plasma integration: notifications with inline reply, the tray icon, and a
+// few helpers QML lacks (file urls, clipboard, sizes, mime types).
+#pragma once
+
+#include <QHash>
+#include <QObject>
+#include <QPointer>
+#include <QQmlEngine>
+#include <QUrl>
+#include <QWindow>
+
+class KNotification;
+class KStatusNotifierItem;
+
+class Desktop : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+    Q_PROPERTY(QWindow *window READ window WRITE setWindow NOTIFY windowChanged)
+    Q_PROPERTY(int unread READ unread WRITE setUnread NOTIFY unreadChanged)
+    Q_PROPERTY(bool trayAvailable READ trayAvailable CONSTANT)
+
+public:
+    explicit Desktop(QObject *parent = nullptr);
+    ~Desktop() override;
+
+    QWindow *window() const { return m_window; }
+    void setWindow(QWindow *w);
+    int unread() const { return m_unread; }
+    void setUnread(int n);
+    bool trayAvailable() const { return m_tray != nullptr; }
+
+    // a NotificationRow from the daemon; same id replaces the popup
+    Q_INVOKABLE void notify(const QVariantMap &row);
+    Q_INVOKABLE void closeNotification(const QString &id);
+    Q_INVOKABLE void raise();
+
+    Q_INVOKABLE QUrl fileUrl(const QString &path) const;
+    Q_INVOKABLE QString localPath(const QUrl &url) const;
+    Q_INVOKABLE bool fileExists(const QString &path) const;
+    Q_INVOKABLE void openFile(const QString &path) const;
+    Q_INVOKABLE void showInFolder(const QString &path) const;
+    Q_INVOKABLE bool saveCopy(const QString &path, const QUrl &target) const;
+    Q_INVOKABLE void copyText(const QString &text) const;
+    Q_INVOKABLE QString mimeOf(const QString &path) const;
+    Q_INVOKABLE QString formatSize(double bytes) const;
+    Q_INVOKABLE QString formatDuration(double ms) const;
+    Q_INVOKABLE QString formatTime(double ms) const;
+    Q_INVOKABLE QString formatDay(double ms) const;
+    Q_INVOKABLE QString formatListTime(double ms) const;
+    Q_INVOKABLE double now() const;
+    // pasted image -> a temp file to send; "" if the clipboard has none
+    Q_INVOKABLE QString clipboardImageToFile() const;
+
+Q_SIGNALS:
+    void windowChanged();
+    void unreadChanged();
+    void notificationActivated(const QString &chatId);
+    void notificationReplied(const QString &chatId, const QString &messageId, const QString &text);
+    void notificationClosedByUser(const QString &id);
+    void quitRequested();
+
+private:
+    void updateTray();
+
+    QPointer<QWindow> m_window;
+    KStatusNotifierItem *m_tray = nullptr;
+    int m_unread = 0;
+    QHash<QString, QPointer<KNotification>> m_notes;
+    QStringList m_noteOrder; // oldest first, to cap how many we keep alive
+};

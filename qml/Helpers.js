@@ -1,0 +1,121 @@
+.pragma library
+
+// WhatsApp-style markup to Qt StyledText: escape, linkify, *bold* _italic_
+// ~strike~ ```mono``` / `mono`.
+function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function richText(s, linkColor) {
+    if (!s)
+        return "";
+    var t = escapeHtml(s);
+    // links first, so markup inside a url stays a url
+    var links = [];
+    t = t.replace(/\b((?:https?:\/\/|www\.)[^\s<]+[^\s<.,:;"')\]!?])/g, function (m) {
+        var href = m.indexOf("www.") === 0 ? "http://" + m : m;
+        links.push('<a href="' + href + '" style="color:' + linkColor + '">' + m + '</a>');
+        return "\u0001" + (links.length - 1) + "\u0002";
+    });
+    t = t.replace(/```([\s\S]+?)```/g, "<tt>$1</tt>");
+    t = t.replace(/`([^`\n]+)`/g, "<tt>$1</tt>");
+    t = t.replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s.,!?:;)])/g, "$1<b>$2</b>");
+    t = t.replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s.,!?:;)])/g, "$1<i>$2</i>");
+    t = t.replace(/(^|[\s(])~([^~\n]+)~(?=$|[\s.,!?:;)])/g, "$1<s>$2</s>");
+    t = t.replace(/\u0001(\d+)\u0002/g, function (m, i) { return links[parseInt(i)]; });
+    return t.replace(/\n/g, "<br>");
+}
+
+// only emoji, at most three: drawn big without a bubble background
+function isJumbo(s) {
+    try {
+        return isJumboImpl(s);
+    } catch (e) {
+        return false; // an engine without unicode property escapes
+    }
+}
+
+function isJumboImpl(s) {
+    if (!s || s.length > 24)
+        return false;
+    var stripped = s.replace(/[\s‍️⃣]/g, "");
+    if (!stripped.length)
+        return false;
+    var re = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator})+$/u;
+    if (!re.test(stripped))
+        return false;
+    var count = Array.from(stripped).filter(function (c) {
+        return /\p{Extended_Pictographic}/u.test(c);
+    }).length;
+    return count > 0 && count <= 3;
+}
+
+function statusText(status) {
+    switch (status) {
+    case "MESSAGE_STATUS_PENDING": return "🕓";
+    case "MESSAGE_STATUS_SENT": return "✓";
+    case "MESSAGE_STATUS_DELIVERED": return "✓✓";
+    case "MESSAGE_STATUS_READ":
+    case "MESSAGE_STATUS_PLAYED": return "✓✓";
+    case "MESSAGE_STATUS_FAILED": return "⚠";
+    }
+    return "";
+}
+
+function isRead(status) {
+    return status === "MESSAGE_STATUS_READ" || status === "MESSAGE_STATUS_PLAYED";
+}
+
+function mediaOf(item) {
+    switch (item.body_case) {
+    case "image": return item.image.media;
+    case "video": return item.video.media;
+    case "gif": return item.gif.media;
+    case "voice": return item.voice.media;
+    case "audio": return item.audio.media;
+    case "document": return item.document.media;
+    case "video_note": return item.video_note.media;
+    case "sticker": return item.sticker.media;
+    case "location": return item.location.map;
+    }
+    return null;
+}
+
+function isVisual(kind) {
+    return kind === "image" || kind === "video" || kind === "gif" || kind === "video_note" || kind === "sticker";
+}
+
+function isVideo(kind) {
+    return kind === "video" || kind === "gif" || kind === "video_note";
+}
+
+function canEdit(item, now) {
+    if (!item || !item.id)
+        return false;
+    return !!item.from_me && !item.revoked && item.edit_until_ms > now
+        && (item.body_case === "text_body" || item.body_case === "" || isVisual(item.body_case));
+}
+
+// a stable color per person for sender names in groups
+var senderColors = ["#e74c3c", "#e67e22", "#16a085", "#2980b9", "#8e44ad", "#c0392b", "#27ae60", "#d35400", "#1abc9c", "#9b59b6"];
+function colorFor(id) {
+    var h = 0;
+    for (var i = 0; i < id.length; ++i)
+        h = (h * 31 + id.charCodeAt(i)) | 0;
+    return senderColors[Math.abs(h) % senderColors.length];
+}
+
+function typingLine(row, isGroup) {
+    if (!row || !row.typists || !row.typists.length)
+        return "";
+    var recording = row.typists.some(function (t) { return t.recording; });
+    var verb = recording ? "nagrywa głosówkę…" : "pisze…";
+    if (!isGroup)
+        return verb;
+    var names = row.typists.map(function (t) { return t.person.name || t.person.phone; });
+    if (names.length === 1)
+        return names[0] + " " + verb;
+    return names.slice(0, 2).join(", ") + (names.length > 2 ? " i inni" : "") + (recording ? " nagrywają…" : " piszą…");
+}
+
+var quickReactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"];

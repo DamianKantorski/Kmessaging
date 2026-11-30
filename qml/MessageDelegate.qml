@@ -1,0 +1,559 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import WhatevrKde
+import "Helpers.js" as H
+
+Item {
+    id: del
+
+    required property var item
+    required property int index
+    required property bool isGroup
+    // the message just older than this one, for the day header and grouping
+    property var older: ({})
+
+    signal contextMenuRequested(var message, Item at)
+    signal openMedia(var message)
+    signal replyRequested(var message)
+
+    readonly property var m: item
+    readonly property bool mine: m.from_me
+    readonly property bool system: m.body_case === "system"
+    readonly property string kind: m.body_case
+    readonly property bool visual: H.isVisual(kind)
+    readonly property bool sticker: kind === "sticker"
+    readonly property bool jumbo: kind === "text_body" && !m.reply_to && H.isJumbo(m.text)
+    readonly property bool showDay: !older.t_ms || new Date(older.t_ms).toDateString() !== new Date(m.t_ms).toDateString()
+    // consecutive messages of one sender hug each other
+    readonly property bool continued: !showDay && older.sender && m.sender && older.sender.id === m.sender.id
+                                      && older.body_case !== "system" && (m.t_ms - older.t_ms) < 5 * 60 * 1000
+    readonly property bool showSender: isGroup && !mine && !system && !continued
+    readonly property real maxBubble: Math.min(width * 0.75, Kirigami.Units.gridUnit * 32)
+
+    implicitHeight: column.implicitHeight
+    height: implicitHeight
+
+    ColumnLayout {
+        id: column
+        width: parent.width
+        spacing: Kirigami.Units.smallSpacing
+
+        // day header
+        Rectangle {
+            visible: del.showDay
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            radius: Kirigami.Units.cornerRadius
+            color: Kirigami.Theme.alternateBackgroundColor
+            implicitWidth: dayLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
+            implicitHeight: dayLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
+            QQC2.Label {
+                id: dayLabel
+                anchors.centerIn: parent
+                text: Desktop.formatDay(del.m.t_ms)
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+            }
+        }
+
+        // a system line: joined, left, changed the subject, the timer...
+        QQC2.Label {
+            visible: del.system
+            Layout.alignment: Qt.AlignHCenter
+            Layout.maximumWidth: del.width * 0.8
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            text: del.system ? (del.m.system.text || del.m.fallback) : ""
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            textFormat: Text.PlainText
+        }
+
+        Item {
+            visible: !del.system
+            Layout.fillWidth: true
+            Layout.topMargin: del.continued ? -Kirigami.Units.smallSpacing / 2 : Kirigami.Units.smallSpacing
+            implicitHeight: bubbleColumn.implicitHeight
+
+            HoverHandler { id: rowHover }
+
+            // the hover actions beside the bubble: reply, more. Made only while
+            // hovered: every styled control is its own rendered image
+            Loader {
+                z: 10
+                active: rowHover.hovered && !del.m.revoked
+                y: Math.max(0, (bubble.height - height) / 2)
+                x: del.mine ? bubbleColumn.x - width : bubbleColumn.x + bubbleColumn.width
+                sourceComponent: Row {
+                QQC2.ToolButton {
+                    icon.name: "mail-reply-sender"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Odpowiedz")
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: del.replyRequested(del.m)
+                }
+                QQC2.ToolButton {
+                    icon.name: "overflow-menu"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Więcej")
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: del.contextMenuRequested(del.m, bubble)
+                }
+            }
+            }
+
+            ColumnLayout {
+                id: bubbleColumn
+                spacing: 2
+                x: del.mine ? parent.width - width - Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
+                width: bubble.width
+
+                Rectangle {
+                    id: bubble
+                    readonly property bool bare: del.sticker || del.jumbo
+                    readonly property real pad: Kirigami.Units.smallSpacing * 1.5
+
+                    Layout.preferredWidth: width
+                    Layout.preferredHeight: height
+                    width: Math.min(del.maxBubble, content.implicitWidth + pad * 2)
+                    height: content.implicitHeight + pad * 2
+                    radius: Kirigami.Units.cornerRadius * 2
+                    color: bare ? "transparent"
+                         : del.mine ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.28))
+                                    : Kirigami.Theme.alternateBackgroundColor
+                    border.width: bare ? 0 : 1
+                    border.color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
+
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: del.contextMenuRequested(del.m, bubble)
+                    }
+                    TapHandler {
+                        acceptedDevices: PointerDevice.TouchScreen
+                        onLongPressed: del.contextMenuRequested(del.m, bubble)
+                    }
+
+                    ColumnLayout {
+                        id: content
+                        x: bubble.pad
+                        y: bubble.pad
+                        width: bubble.width - bubble.pad * 2
+                        spacing: Kirigami.Units.smallSpacing
+
+                        QQC2.Label {
+                            visible: del.showSender
+                            text: del.m.sender ? (del.m.sender.name || ("+" + del.m.sender.phone)) : ""
+                            color: H.colorFor(del.m.sender ? del.m.sender.id : "")
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: del.maxBubble - bubble.pad * 2
+                            textFormat: Text.PlainText
+                        }
+
+                        QQC2.Label {
+                            visible: del.m.forwarded
+                            text: "<i>" + (del.m.forwarded_many ? qsTr("↪ Przekazana wiele razy") : qsTr("↪ Przekazana")) + "</i>"
+                            textFormat: Text.StyledText
+                            font: Kirigami.Theme.smallFont
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+
+                        // the quoted message
+                        Rectangle {
+                            visible: !!del.m.reply_to
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: Math.min(quoteCol.implicitWidth + Kirigami.Units.largeSpacing * 2, del.maxBubble - bubble.pad * 2)
+                            implicitHeight: quoteRow.implicitHeight + Kirigami.Units.smallSpacing * 2
+                            radius: Kirigami.Units.cornerRadius
+                            color: Qt.alpha(Kirigami.Theme.textColor, 0.07)
+                            clip: true
+                            Rectangle {
+                                width: 3
+                                height: parent.height
+                                color: del.m.reply_to ? H.colorFor(del.m.reply_to.sender ? del.m.reply_to.sender.id : "") : "transparent"
+                            }
+                            RowLayout {
+                                id: quoteRow
+                                anchors.fill: parent
+                                anchors.margins: Kirigami.Units.smallSpacing
+                                anchors.leftMargin: Kirigami.Units.largeSpacing
+                                ColumnLayout {
+                                    id: quoteCol
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    QQC2.Label {
+                                        text: del.m.reply_to && del.m.reply_to.sender
+                                              ? (del.m.reply_to.sender.self ? qsTr("Ty") : (del.m.reply_to.sender.name || del.m.reply_to.sender.phone)) : ""
+                                        font.weight: Font.DemiBold
+                                        color: del.m.reply_to ? H.colorFor(del.m.reply_to.sender ? del.m.reply_to.sender.id : "") : "transparent"
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    QQC2.Label {
+                                        text: del.m.reply_to ? del.m.reply_to.text : ""
+                                        elide: Text.ElideRight
+                                        maximumLineCount: 2
+                                        wrapMode: Text.Wrap
+                                        font: Kirigami.Theme.smallFont
+                                        Layout.fillWidth: true
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                                Image {
+                                    visible: !!del.m.reply_to && !!del.m.reply_to.thumbnail_path
+                                    source: visible ? Desktop.fileUrl(del.m.reply_to.thumbnail_path) : ""
+                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 2
+                                    Layout.preferredHeight: Kirigami.Units.gridUnit * 2
+                                    fillMode: Image.PreserveAspectCrop
+                                }
+                            }
+                        }
+
+                        // body
+                        Loader {
+                            active: !del.m.revoked && del.visual
+                            visible: active
+                            sourceComponent: MediaBox {
+                                message: del.m
+                                maxWidth: Math.min(del.maxBubble - bubble.pad * 2, Kirigami.Units.gridUnit * 18)
+                                onOpenRequested: msg => del.openMedia(msg)
+                            }
+                        }
+
+                        Loader {
+                            active: !del.m.revoked && del.kind === "album"
+                            visible: active
+                            sourceComponent: Grid {
+                                columns: 2
+                                spacing: 2
+                                Repeater {
+                                    model: del.m.album ? del.m.album.items : []
+                                    delegate: MediaBox {
+                                        required property var modelData
+                                        message: modelData
+                                        maxWidth: Kirigami.Units.gridUnit * 9
+                                        maxHeight: Kirigami.Units.gridUnit * 9
+                                        implicitWidth: Kirigami.Units.gridUnit * 9
+                                        implicitHeight: Kirigami.Units.gridUnit * 9
+                                        onOpenRequested: msg => del.openMedia(msg)
+                                    }
+                                }
+                            }
+                        }
+
+                        Loader {
+                            active: !del.m.revoked && del.kind === "document"
+                            visible: active
+                            Layout.fillWidth: true
+                            sourceComponent: DocumentBox { message: del.m }
+                        }
+
+                        Loader {
+                            active: !del.m.revoked && (del.kind === "voice" || del.kind === "audio")
+                            visible: active
+                            Layout.fillWidth: true
+                            sourceComponent: AudioBox { message: del.m }
+                        }
+
+                        // the words
+                        QQC2.Label {
+                            id: textLabel
+                            readonly property string plain: {
+                                if (del.m.revoked)
+                                    return "";
+                                if (del.m.text)
+                                    return del.m.text;
+                                // a kind we don't draw: its one line
+                                const drawn = ["text_body", "image", "video", "gif", "sticker", "video_note", "document", "voice", "audio", "album"];
+                                return drawn.indexOf(del.kind) < 0 ? del.m.fallback : "";
+                            }
+                            visible: plain.length > 0 || del.m.revoked
+                            Layout.maximumWidth: del.maxBubble - bubble.pad * 2
+                            Layout.fillWidth: del.visual || del.kind === "document" || del.kind === "voice" || del.kind === "audio"
+                            text: del.m.revoked ? "<i>" + qsTr("🚫 Ta wiadomość została usunięta") + "</i>" : H.richText(plain, Kirigami.Theme.linkColor)
+                            textFormat: Text.StyledText
+                            wrapMode: Text.Wrap
+                            font: del.jumbo ? Qt.font({family: Kirigami.Theme.defaultFont.family, pixelSize: Kirigami.Units.gridUnit * 2.2})
+                                            : Kirigami.Theme.defaultFont
+                            color: del.m.revoked ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.textColor
+                            onLinkActivated: link => Qt.openUrlExternally(link)
+                            HoverHandler {
+                                cursorShape: textLabel.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor
+                            }
+                        }
+
+                        // link preview card
+                        Loader {
+                            active: !del.m.revoked && del.kind === "text_body" && !!del.m.text_body && !!del.m.text_body.link_preview
+                                    && !!del.m.text_body.link_preview.title
+                            visible: active
+                            Layout.fillWidth: true
+                            sourceComponent: Rectangle {
+                                id: card
+                                readonly property var lp: del.m.text_body.link_preview
+                                implicitHeight: lpRow.implicitHeight + Kirigami.Units.smallSpacing * 2
+                                implicitWidth: Math.min(Kirigami.Units.gridUnit * 20, del.maxBubble - bubble.pad * 2)
+                                radius: Kirigami.Units.cornerRadius
+                                color: Qt.alpha(Kirigami.Theme.textColor, 0.06)
+                                RowLayout {
+                                    id: lpRow
+                                    anchors.fill: parent
+                                    anchors.margins: Kirigami.Units.smallSpacing
+                                    Image {
+                                        visible: !!card.lp.thumbnail_path
+                                        source: visible ? Desktop.fileUrl(card.lp.thumbnail_path) : ""
+                                        Layout.preferredWidth: Kirigami.Units.gridUnit * 3
+                                        Layout.preferredHeight: Kirigami.Units.gridUnit * 3
+                                        fillMode: Image.PreserveAspectCrop
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 0
+                                        QQC2.Label {
+                                            text: card.lp.title
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+                                        QQC2.Label {
+                                            text: card.lp.description || card.lp.host
+                                            elide: Text.ElideRight
+                                            maximumLineCount: 2
+                                            wrapMode: Text.Wrap
+                                            font: Kirigami.Theme.smallFont
+                                            color: Kirigami.Theme.disabledTextColor
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+                                TapHandler { onTapped: Qt.openUrlExternally(card.lp.url) }
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            }
+                        }
+
+                        // time, edited, ticks
+                        RowLayout {
+                            Layout.alignment: Qt.AlignRight
+                            spacing: Kirigami.Units.smallSpacing
+                            QQC2.Label {
+                                visible: del.m.starred
+                                text: "★"
+                                font: Kirigami.Theme.smallFont
+                                color: Kirigami.Theme.neutralTextColor
+                            }
+                            QQC2.Label {
+                                visible: del.m.edited && !del.m.revoked
+                                text: "<i>" + qsTr("edytowano") + "</i>"
+                                textFormat: Text.StyledText
+                                font: Kirigami.Theme.smallFont
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                            QQC2.Label {
+                                text: Desktop.formatTime(del.m.t_ms)
+                                font: Kirigami.Theme.smallFont
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                            QQC2.Label {
+                                visible: del.mine
+                                text: H.statusText(del.m.status)
+                                font: Kirigami.Theme.smallFont
+                                color: del.m.status === "MESSAGE_STATUS_FAILED" ? Kirigami.Theme.negativeTextColor
+                                     : H.isRead(del.m.status) ? Kirigami.Theme.linkColor : Kirigami.Theme.disabledTextColor
+                                QQC2.ToolTip.visible: failHover.hovered && !!del.m.error
+                                QQC2.ToolTip.text: del.m.error || ""
+                                HoverHandler { id: failHover }
+                            }
+                        }
+                    }
+                }
+
+                ReactionBar {
+                    message: del.m
+                    Layout.alignment: del.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.leftMargin: Kirigami.Units.largeSpacing
+                    Layout.rightMargin: Kirigami.Units.largeSpacing
+                    Layout.maximumWidth: del.maxBubble
+                    z: 5
+                }
+            }
+        }
+    }
+
+    // a file: icon, name, size; click opens, or downloads first
+    component DocumentBox: QQC2.ItemDelegate {
+        id: doc
+        required property var message
+        readonly property var media: message.document.media
+        implicitWidth: Kirigami.Units.gridUnit * 16
+        padding: Kirigami.Units.smallSpacing
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: Qt.alpha(Kirigami.Theme.textColor, doc.hovered ? 0.1 : 0.06)
+        }
+        contentItem: RowLayout {
+            Kirigami.Icon {
+                source: doc.media.mime ? doc.media.mime.replace("/", "-") : "application-octet-stream"
+                fallback: "application-octet-stream"
+                Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                QQC2.Label {
+                    text: doc.message.document.filename || qsTr("Dokument")
+                    elide: Text.ElideMiddle
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                }
+                QQC2.Label {
+                    text: {
+                        const p = [];
+                        if (doc.media.size_bytes > 0) p.push(Desktop.formatSize(doc.media.size_bytes));
+                        if (doc.message.document.page_count > 0) p.push(qsTr("%1 str.").arg(doc.message.document.page_count));
+                        if (doc.media.download_error) p.push(doc.media.download_error);
+                        return p.join(" · ");
+                    }
+                    font: Kirigami.Theme.smallFont
+                    color: doc.media.download_error ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+            }
+            Loader {
+                active: !!doc.media.downloading
+                visible: active
+                Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                sourceComponent: QQC2.BusyIndicator { running: true }
+            }
+            Kirigami.Icon {
+                visible: !doc.media.path && !doc.media.downloading
+                source: "download"
+                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+            }
+        }
+        onClicked: {
+            if (doc.media.path)
+                Desktop.openFile(doc.media.path);
+            else if (!doc.media.downloading)
+                Client.call("media_download", {message_id: doc.message.id});
+        }
+    }
+
+    // a voice note or an audio file, played in place. The player is made on
+    // the first play: one per bubble on screen would cost a decoder and an
+    // audio stream each.
+    component AudioBox: RowLayout {
+        id: audio
+        required property var message
+        readonly property bool isVoice: message.body_case === "voice"
+        readonly property var media: isVoice ? message.voice.media : message.audio.media
+        property bool wantPlay: false
+        property var player: null
+        readonly property bool playing: player !== null && player.playing
+        readonly property real position: player ? player.position : 0
+        readonly property real duration: player && player.duration > 0 ? player.duration : (media.duration_ms || 0)
+        implicitWidth: Kirigami.Units.gridUnit * 16
+
+        function play() {
+            if (!player) {
+                const c = Qt.createComponent("AudioPlayer.qml");
+                if (c.status !== Component.Ready) {
+                    console.warn(c.errorString());
+                    return;
+                }
+                const p = c.createObject(audio, {source: Desktop.fileUrl(media.path)});
+                p.started.connect(() => {
+                    if (audio.isVoice && !audio.message.from_me && !audio.message.voice.played)
+                        Client.call("message_mark_played", {message_id: audio.message.id});
+                });
+                // done: give the decoder and the audio stream back
+                p.finished.connect(() => Qt.callLater(() => {
+                    if (audio.player === p && p.stopped) {
+                        audio.player = null;
+                        p.destroy();
+                    }
+                }));
+                player = p;
+            }
+            player.play();
+        }
+
+        onMediaChanged: {
+            if (wantPlay && media.path) {
+                wantPlay = false;
+                play();
+            }
+        }
+
+        QQC2.ToolButton {
+            icon.name: audio.playing ? "media-playback-pause" : "media-playback-start"
+            enabled: !audio.media.downloading
+            onClicked: {
+                if (audio.playing) {
+                    audio.player.pause();
+                } else if (audio.media.path) {
+                    audio.play();
+                } else {
+                    audio.wantPlay = true;
+                    Client.call("media_download", {message_id: audio.message.id});
+                }
+            }
+        }
+
+        // the waveform the daemon sends before any download, or a plain bar
+        Item {
+            id: track
+            Layout.fillWidth: true
+            Layout.minimumWidth: Kirigami.Units.gridUnit * 6
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 1.5
+            readonly property var wave: audio.isVoice ? (audio.message.voice.waveform || []) : []
+            readonly property real progress: audio.duration > 0 ? audio.position / audio.duration : 0
+            Row {
+                anchors.fill: parent
+                visible: track.wave.length > 0
+                spacing: 1
+                Repeater {
+                    model: track.wave
+                    delegate: Rectangle {
+                        required property int modelData
+                        required property int index
+                        width: Math.max(1, (track.width - 63) / 64)
+                        height: Math.max(2, track.height * modelData / 100)
+                        anchors.verticalCenter: parent.verticalCenter
+                        radius: 1
+                        color: index / 64 <= track.progress && audio.player ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.35)
+                    }
+                }
+            }
+            Loader {
+                anchors.fill: parent
+                active: track.wave.length === 0
+                sourceComponent: QQC2.Slider {
+                    from: 0
+                    to: Math.max(1, audio.duration)
+                    value: audio.position
+                    enabled: audio.player !== null && audio.player.seekable
+                    onMoved: audio.player.position = value
+                }
+            }
+            TapHandler {
+                enabled: track.wave.length > 0 && audio.player !== null && audio.player.seekable
+                onTapped: ev => audio.player.position = audio.duration * ev.position.x / track.width
+            }
+        }
+
+        QQC2.Label {
+            text: Desktop.formatDuration(audio.player ? audio.position : audio.duration)
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+        }
+    }
+}

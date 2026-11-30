@@ -1,0 +1,97 @@
+// The connection to whatevrd: framing, hello, requests and view routing.
+#pragma once
+
+#include <QHash>
+#include <QJSValue>
+#include <QLocalSocket>
+#include <QObject>
+#include <QPointer>
+#include <QQmlEngine>
+#include <QTimer>
+
+class View;
+
+namespace whatevr::v2 {
+class Frame;
+class Response;
+class ViewUpdate;
+class Request;
+}
+
+class Client : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+    Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
+    Q_PROPERTY(QString daemonVersion READ daemonVersion NOTIFY connectedChanged)
+    Q_PROPERTY(QStringList features READ features NOTIFY connectedChanged)
+    Q_PROPERTY(QString socketPath READ socketPath CONSTANT)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+
+public:
+    explicit Client(QObject *parent = nullptr);
+    ~Client() override;
+
+    static Client *create(QQmlEngine *engine, QJSEngine *);
+    static Client *instance();
+
+    bool connected() const { return m_ready; }
+    QString daemonVersion() const { return m_version; }
+    QStringList features() const { return m_features; }
+    QString socketPath() const { return m_path; }
+    QString lastError() const { return m_lastError; }
+
+    // Runs one method by its oneof arm name ("send_text", "chat_mark_read",
+    // ...). callback(result, error): result is the response's result arm as
+    // a map ({} for done), error is {code, message} or null.
+    Q_INVOKABLE double call(const QString &method, const QVariantMap &params = {},
+                            const QJSValue &callback = QJSValue());
+
+    // A random key for sends (dedup across reconnects).
+    Q_INVOKABLE QString newKey() const;
+
+    // used by View
+    quint64 subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit);
+    void unsubscribe(quint64 sub);
+    void extend(quint64 sub, uint count, bool older);
+
+Q_SIGNALS:
+    void connectedChanged();
+    void lastErrorChanged();
+    void openChatRequested(const QString &chatId);
+    void activateRequested();
+    void mediaStreamUpdate(const QVariantMap &update);
+    void requestFailed(const QString &method, const QVariantMap &error);
+
+private:
+    struct Pending {
+        QString method;
+        QJSValue callback;
+        QPointer<View> view; // for subscribe
+    };
+
+    void tryConnect();
+    void onConnected();
+    void onDisconnected();
+    void onReadyRead();
+    void handleFrame(const whatevr::v2::Frame &frame);
+    void handleResponse(const whatevr::v2::Response &resp);
+    quint64 sendRequest(whatevr::v2::Request &req, Pending pending);
+    void setError(const QString &e);
+
+    QLocalSocket m_sock;
+    QTimer m_retry;
+    QByteArray m_buf;
+    QString m_path;
+    QString m_version;
+    QStringList m_features;
+    QString m_lastError;
+    bool m_ready = false;
+    quint64 m_nextId = 1;
+    quint64 m_helloId = 0;
+    QHash<quint64, Pending> m_pending;
+    QHash<quint64, QPointer<View>> m_subs;
+    QJSEngine *m_engine = nullptr;
+};

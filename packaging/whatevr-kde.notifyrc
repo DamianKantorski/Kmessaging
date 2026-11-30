@@ -1,0 +1,12 @@
+[Global]
+IconName=io.github.whatevr_kde
+Name=WhatsApp (whatevr-kde)
+Comment=WhatsApp
+DesktopEntry=io.github.whatevr_kde
+
+[Event/message]
+Name=Nowa wiadomość
+Comment=Przyszła nowa wiadomość
+Action=Popup|Sound
+Sound=message-new-instant
+ShowInHistory=true

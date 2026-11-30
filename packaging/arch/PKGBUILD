@@ -1,0 +1,26 @@
+# Local package: run `makepkg -si` in packaging/arch/.
+pkgname=whatevr-kde
+pkgver=0.1.1
+pkgrel=1
+pkgdesc="Native KDE (Qt6/Kirigami) frontend for the whatevrd WhatsApp daemon"
+arch=(x86_64 aarch64)
+url="https://github.com/DamianKantorski/whatevr-kde"
+license=(BSD-3-Clause)
+depends=(
+  whatevr
+  qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg
+  kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons
+  prison qqc2-desktop-style protobuf
+)
+makedepends=(cmake extra-cmake-modules ninja)
+
+build() {
+  cmake -B build -S "$startdir/../.." -G Ninja \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

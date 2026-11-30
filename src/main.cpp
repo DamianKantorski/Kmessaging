@@ -1,0 +1,112 @@
+#include <QApplication>
+#include <QCommandLineParser>
+#include <QIcon>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QQuickWindow>
+
+#include <memory>
+
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
+#include <QTimer>
+
+#include <KDBusService>
+
+#include "client.h"
+
+int main(int argc, char *argv[])
+{
+    // WhatsApp clips are short and small; decoding them on the CPU is cheap,
+    // while hardware decoding (NVDEC/CUDA on NVIDIA) pulls a whole GPU compute
+    // stack into the process and can run out of decode surfaces. Set the
+    // variable yourself (e.g. "cuda,vaapi") to bring it back.
+    if (!qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES"))
+        qputenv("QT_FFMPEG_DECODING_HW_DEVICE_TYPES", "");
+    // we never encode; don't let the encoder side probe the GPU either
+    if (!qEnvironmentVariableIsSet("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"))
+        qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", "");
+
+    // Kirigami's desktop style needs QApplication (QStyle)
+    QApplication app(argc, argv);
+    QApplication::setApplicationName(QStringLiteral("whatevr-kde"));
+    QApplication::setOrganizationDomain(QStringLiteral("whatevr_kde.github.io"));
+    QApplication::setApplicationDisplayName(QStringLiteral("WhatsApp"));
+    QApplication::setApplicationVersion(QStringLiteral(WHATEVR_KDE_VERSION));
+    QApplication::setDesktopFileName(QStringLiteral("io.github.whatevr_kde"));
+    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.whatevr_kde")));
+    QApplication::setQuitOnLastWindowClosed(false);
+
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
+        QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+
+    QCommandLineParser parser;
+    parser.addHelpOption();
+    parser.addVersionOption();
+    QCommandLineOption hidden(QStringLiteral("hidden"), QStringLiteral("Start in the tray without a window."));
+    parser.addOption(hidden);
+    parser.addPositionalArgument(QStringLiteral("url"), QStringLiteral("A whatevr:// link to open."));
+    parser.process(app);
+
+    // one instance; a second start raises the first
+    KDBusService service(KDBusService::Unique);
+
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("startHidden"), parser.isSet(hidden));
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
+                     Qt::QueuedConnection);
+    engine.loadFromModule("WhatevrKde", "Main");
+    if (engine.rootObjects().isEmpty())
+        return 1;
+
+    auto *client = engine.singletonInstance<Client *>("WhatevrKde", "Client");
+
+    // A burst (history sync, a busy group) leaves freed memory parked in the
+    // JS heap and in glibc's arenas, where it stays counted against us. Every
+    // so often: collect, then hand free pages back to the system.
+    auto *trim = new QTimer(&app);
+    trim->setInterval(45 * 1000);
+    QObject::connect(trim, &QTimer::timeout, &engine, [&engine] {
+        engine.collectGarbage();
+#if defined(__GLIBC__)
+        malloc_trim(0);
+#endif
+    });
+    trim->start();
+    // and once shortly after start, when the first sync burst is over
+    QTimer::singleShot(15 * 1000, &engine, [&engine] {
+        engine.collectGarbage();
+#if defined(__GLIBC__)
+        malloc_trim(0);
+#endif
+    });
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    auto handleArgs = [client](const QStringList &args, const QString &) {
+        for (const QString &a : args) {
+            if (a.startsWith(QLatin1String("whatevr://")) || a.startsWith(QLatin1String("whatevr-dev://")))
+                client->call(QStringLiteral("link_open"), {{QStringLiteral("url"), a}});
+        }
+    };
+    QObject::connect(&service, &KDBusService::activateRequested, &app, [window, handleArgs](const QStringList &args, const QString &cwd) {
+        if (window) {
+            window->show();
+            window->raise();
+            window->requestActivate();
+        }
+        handleArgs(args.mid(1), cwd);
+    });
+    if (!parser.positionalArguments().isEmpty()) {
+        const QStringList pos = parser.positionalArguments();
+        auto done = std::make_shared<bool>(false);
+        QObject::connect(client, &Client::connectedChanged, &app, [client, pos, handleArgs, done] {
+            if (client->connected() && !*done) {
+                *done = true;
+                handleArgs(pos, {});
+            }
+        });
+    }
+
+    return app.exec();
+}
