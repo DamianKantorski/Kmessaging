@@ -13,6 +13,10 @@ uniksowym, `PROTOCOL.md` w repozytorium whatevr).
 ## Co działa
 
 - logowanie kodem QR (KDE Prison), automatyczne przejście do czatów po sparowaniu
+- karty jak w przeglądarce: każdy otwarty czat ma swoją kartę; kolejność zmienia się przeciąganiem, a karta upuszczona na środek innej łączy się z nią w grupę
+- grupy: kilka czatów obok siebie w jednej karcie (do 6), każdy z własną historią i polem wiadomości; siatka sama dobiera liczbę kolumn do szerokości okna; aktywny czat grupy ma ramkę
+- lista czatów zwijana do kolumny awatarów (z licznikami nieprzeczytanych i kropką „pisze…”); w wąskim oknie zwija się sama
+- szkice wiadomości i układ kart przetrwają zamknięcie aplikacji
 - nowy czat po numerze telefonu (przycisk „+” albo Ctrl+N; dziewięć cyfr bez kierunkowego = +48)
 - lista czatów: nieprzeczytane, przypięte, wyciszone, „pisze…”, filtr osoby/grupy, archiwum, wyszukiwanie
 - rozmowa: tekst z formatowaniem WhatsApp (`*pogrubienie*`, `_kursywa_`, `~przekreślenie~`, `` `kod` ``), linki, podgląd linków, odpowiedzi (cytaty), przekazane, wiadomości systemowe, separatory dni
@@ -62,6 +66,21 @@ cmake --build build
 Bez instalacji wszystko działa poza powiadomieniami (KNotification potrzebuje
 zainstalowanego `whatevr-kde.notifyrc`) i ikoną aplikacji.
 
+## Skróty i obsługa kart
+
+| | |
+| --- | --- |
+| kliknięcie czatu na liście | otwiera go w nowej karcie (albo przełącza na kartę, w której już jest) |
+| Ctrl+klik / środkowy przycisk na liście | otwiera czat obok czatów bieżącej karty |
+| przeciągnięcie karty na inną kartę | łączy je w grupę; przy krawędzi karty: zmienia kolejność |
+| środkowy przycisk na karcie | zamyka kartę |
+| prawy przycisk na karcie | zamknij, zamknij inne, rozdziel grupę, połącz z inną kartą |
+| Ctrl+W | zamyka aktywny czat grupy (albo kartę z jednym czatem) |
+| Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDown / Ctrl+PgUp | następna / poprzednia karta |
+| Ctrl+1 … Ctrl+8, Ctrl+9 | karta o numerze, ostatnia karta |
+| Ctrl+B | zwija / rozwija listę czatów |
+| Ctrl+N | nowy czat po numerze |
+
 ## Przydatne
 
 - `whatevr-kde --hidden`: start od razu w zasobniku (np. w autostarcie Plasmy)
@@ -69,6 +88,7 @@ zainstalowanego `whatevr-kde.notifyrc`) i ikoną aplikacji.
   `X-Whatevr-Frontend=whatevr-kde` w pliku `.desktop`, więc demon może go
   uruchomić po kliknięciu powiadomienia, kiedy aplikacja jest zamknięta
 - `WHATEVR_SOCKET=/ścieżka/do/gniazda`: inne gniazdo demona
+- `tools/memprofile.fish`: pomiar pamięci (pusta Kirigami vs whatevr-kde, pmap, heaptrack)
 - `QT_LOGGING_RULES="whatevr.*.debug=true"`: logi protokołu i widoków
 
 ## Budowa
@@ -76,6 +96,7 @@ zainstalowanego `whatevr-kde.notifyrc`) i ikoną aplikacji.
 | plik | rola |
 | --- | --- |
 | `src/client.*` | gniazdo, ramki (varint + protobuf), `hello`, żądania po nazwie, routing zdarzeń |
+| `src/workspace.*` | karty, grupy, fokus, szkice i ich zapis (`~/.config/whatevr-kde/workspace.conf`); QML tylko to rysuje |
 | `src/view.*` | widok demona jako `QAbstractListModel` (subskrypcja, upsert/remove, sortowanie po kluczu demona, `extend`) |
 | `src/pbconvert.*` | refleksja protobuf ↔ `QVariantMap`, dzięki czemu QML czyta każdy wiersz i wywołuje każdą metodę bez ręcznego mapowania |
 | `src/desktop.*` | KNotification, KStatusNotifierItem, plakietka, schowek, pliki |

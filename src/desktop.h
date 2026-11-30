@@ -51,6 +51,8 @@ public:
     Q_INVOKABLE QString formatDay(double ms) const;
     Q_INVOKABLE QString formatListTime(double ms) const;
     Q_INVOKABLE double now() const;
+    // what's held right now (QML clicks don't carry it)
+    Q_INVOKABLE int keyboardModifiers() const;
     // pasted image -> a temp file to send; "" if the clipboard has none
     Q_INVOKABLE QString clipboardImageToFile() const;
 

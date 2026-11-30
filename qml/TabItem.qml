@@ -1,0 +1,227 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import WhatevrKde
+
+// One tab of the strip: the avatars and names of its chats, their unread
+// count, a close button. Click to show, middle click to close, drag to
+// reorder or onto another tab to group, right click for the rest.
+QQC2.AbstractButton {
+    id: tab
+
+    required property int index
+    required property var chats
+    required property bool isCurrent
+    required property int size
+    property string dropMode: ""
+    property bool dragging: false
+
+    signal dragStarted()
+    signal dragMoved(point p)
+    signal dragFinished()
+
+    // what the tab says, refreshed when any of its chats changes
+    property string title: ""
+    property int unread: 0
+    property bool typing: false
+    property var avatars: []
+
+    function refresh() {
+        const names = [], av = [];
+        let n = 0;
+        for (let i = 0; i < infos.count; ++i) {
+            const o = infos.objectAt(i);
+            if (!o)
+                continue;
+            const c = o.object;
+            names.push(c.name || "…");
+            if (av.length < 3)
+                av.push({path: c.avatar_path || "", name: c.name || "",
+                         group: c.type === "CHAT_TYPE_GROUP" || c.type === "CHAT_TYPE_COMMUNITY"});
+            if (!c.muted)
+                n += c.unread > 0 ? c.unread : (c.marked_unread ? 1 : 0);
+        }
+        title = names.join(", ");
+        avatars = av;
+        unread = n;
+    }
+
+    Instantiator {
+        id: infos
+        model: tab.chats
+        delegate: View {
+            required property string modelData
+            view: "chat"
+            params: ({chat_id: modelData})
+            onObjectChanged: tab.refresh()
+        }
+        onObjectAdded: tab.refresh()
+        onObjectRemoved: tab.refresh()
+    }
+
+    readonly property bool anyTyping: {
+        for (const c of tab.chats)
+            if (root.typing[c])
+                return true;
+        return false;
+    }
+
+    hoverEnabled: true
+    checkable: false
+    opacity: dragging ? 0.5 : 1
+    onClicked: Workspace.activateTab(index)
+
+    QQC2.ToolTip.text: title + (size > 1 ? "\n" + qsTr("Grupa %1 czatów").arg(size) : "")
+    QQC2.ToolTip.visible: hovered && !dragging
+    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+
+    TapHandler {
+        acceptedButtons: Qt.MiddleButton
+        onTapped: Workspace.closeTab(tab.index)
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: tabMenu.popup()
+    }
+    DragHandler {
+        id: drag
+        target: null
+        yAxis.enabled: false
+        dragThreshold: Kirigami.Units.gridUnit
+        onActiveChanged: active ? tab.dragStarted() : tab.dragFinished()
+        onCentroidChanged: if (active) tab.dragMoved(centroid.position)
+    }
+
+    background: Rectangle {
+        radius: Kirigami.Units.cornerRadius
+        color: tab.dropMode === "merge" ? Qt.alpha(Kirigami.Theme.highlightColor, 0.35)
+             : tab.isCurrent ? Kirigami.Theme.backgroundColor
+             : tab.hovered ? Qt.alpha(Kirigami.Theme.textColor, 0.08) : "transparent"
+        border.color: tab.dropMode === "merge" || tab.isCurrent ? Kirigami.Theme.highlightColor : "transparent"
+        border.width: tab.dropMode === "merge" ? 2 : 1
+        // the current tab's underline
+        Rectangle {
+            visible: tab.isCurrent
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 1
+            height: 2
+            color: Kirigami.Theme.highlightColor
+        }
+        // where a reordered tab would go
+        Rectangle {
+            visible: tab.dropMode === "before" || tab.dropMode === "after"
+            x: tab.dropMode === "before" ? -2 : parent.width - 1
+            width: 3
+            height: parent.height
+            color: Kirigami.Theme.highlightColor
+        }
+    }
+
+    contentItem: RowLayout {
+        spacing: Kirigami.Units.smallSpacing
+
+        // up to three avatars, overlapping for a group
+        Item {
+            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium + (tab.avatars.length - 1) * Kirigami.Units.iconSizes.smallMedium * 0.55
+            Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            Repeater {
+                model: tab.avatars
+                delegate: Avatar {
+                    required property var modelData
+                    required property int index
+                    x: index * Kirigami.Units.iconSizes.smallMedium * 0.55
+                    z: -index
+                    width: Kirigami.Units.iconSizes.smallMedium
+                    height: width
+                    path: modelData.path
+                    name: modelData.name
+                    group: modelData.group
+                }
+            }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            text: tab.title
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            font.weight: tab.unread > 0 ? Font.Bold : Font.Normal
+            color: tab.anyTyping ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor
+        }
+
+        Rectangle {
+            visible: tab.unread > 0 && !tab.isCurrent
+            radius: height / 2
+            color: Kirigami.Theme.positiveTextColor
+            Layout.preferredHeight: unreadLabel.implicitHeight + 2
+            Layout.preferredWidth: Math.max(Layout.preferredHeight, unreadLabel.implicitWidth + Kirigami.Units.smallSpacing * 2)
+            QQC2.Label {
+                id: unreadLabel
+                anchors.centerIn: parent
+                text: tab.unread
+                color: "white"
+                font: Kirigami.Theme.smallFont
+            }
+        }
+
+        QQC2.ToolButton {
+            icon.name: "tab-close"
+            icon.width: Kirigami.Units.iconSizes.small
+            icon.height: Kirigami.Units.iconSizes.small
+            display: QQC2.AbstractButton.IconOnly
+            text: qsTr("Zamknij kartę")
+            visible: tab.isCurrent || tab.hovered
+            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.smallSpacing
+            Layout.preferredHeight: Layout.preferredWidth
+            onClicked: Workspace.closeTab(tab.index)
+        }
+    }
+
+    QQC2.Menu {
+        id: tabMenu
+        QQC2.MenuItem {
+            text: qsTr("Zamknij kartę")
+            icon.name: "tab-close"
+            onTriggered: Workspace.closeTab(tab.index)
+        }
+        QQC2.MenuItem {
+            text: qsTr("Zamknij inne karty")
+            icon.name: "tab-close-other"
+            enabled: Workspace.count > 1
+            onTriggered: Workspace.closeOtherTabs(tab.index)
+        }
+        QQC2.MenuSeparator {}
+        QQC2.MenuItem {
+            text: qsTr("Rozdziel grupę na osobne karty")
+            icon.name: "view-split-left-right"
+            enabled: tab.size > 1
+            onTriggered: Workspace.splitTab(tab.index)
+        }
+        QQC2.Menu {
+            id: mergeMenu
+            title: qsTr("Połącz z kartą")
+            enabled: Workspace.count > 1
+            Instantiator {
+                model: Workspace
+                delegate: QQC2.MenuItem {
+                    required property int index
+                    required property var chats
+                    // names of the other tab, from the strip's own copy
+                    text: {
+                        const other = tab.ListView.view ? tab.ListView.view.itemAtIndex(index) : null;
+                        return other ? other.title : qsTr("Karta %1").arg(index + 1);
+                    }
+                    visible: index !== tab.index
+                    height: visible ? implicitHeight : 0
+                    onTriggered: Workspace.mergeTabs(tab.index, index)
+                }
+                onObjectAdded: (i, o) => mergeMenu.insertItem(i, o)
+                onObjectRemoved: (i, o) => mergeMenu.removeItem(o)
+            }
+        }
+    }
+}

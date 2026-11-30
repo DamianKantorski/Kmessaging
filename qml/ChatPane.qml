@@ -6,19 +6,34 @@ import org.kde.kirigami as Kirigami
 import WhatevrKde
 import "Helpers.js" as H
 
-Kirigami.Page {
+// One chat: header, transcript, composer. Lives in a tab of the workspace,
+// alone or beside others in a group.
+FocusScope {
     id: page
 
     required property string chatId
+    required property bool focused
+    property bool inGroup: false
     readonly property var chat: chatView.object
     readonly property bool isGroup: chat.type === "CHAT_TYPE_GROUP" || chat.type === "CHAT_TYPE_COMMUNITY"
     readonly property string typingText: H.typingLine(root.typing[chatId], isGroup)
     property string lastMarked: ""
     property var menuMessage: ({})
 
-    padding: 0
-    title: chat.name || ""
-    Kirigami.ColumnView.fillWidth: true
+    Kirigami.Theme.colorSet: Kirigami.Theme.Window
+    Kirigami.Theme.inherit: false
+
+    Rectangle {
+        anchors.fill: parent
+        z: -1
+        color: Kirigami.Theme.backgroundColor
+    }
+
+    // a press anywhere in the pane makes it the focused chat of the group,
+    // without taking the press away from what's under it
+    PointHandler {
+        onActiveChanged: if (active && !page.focused) Workspace.focusChat = page.chatId
+    }
 
     // --- views
     View {
@@ -78,7 +93,7 @@ Kirigami.Page {
 
     // --- read receipts: the newest message we actually see
     function markRead() {
-        if (!messages.ready || messages.count === 0 || !root.active || !root.visible)
+        if (!messages.ready || messages.count === 0 || !root.active || !root.visible || !page.visible)
             return;
         if (!(chat.unread > 0 || chat.marked_unread))
             return;
@@ -164,65 +179,6 @@ Kirigami.Page {
             }
         }
     }
-
-    titleDelegate: RowLayout {
-        Layout.fillWidth: true
-        spacing: Kirigami.Units.largeSpacing
-        Avatar {
-            path: page.chat.avatar_path || ""
-            name: page.chat.name || ""
-            group: page.isGroup
-            Layout.preferredWidth: Kirigami.Units.iconSizes.medium
-            Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            Kirigami.Heading {
-                level: 4
-                text: page.chat.name || ""
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-                textFormat: Text.PlainText
-            }
-            QQC2.Label {
-                visible: text.length > 0
-                text: page.subtitle
-                font: Kirigami.Theme.smallFont
-                color: page.typingText ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-        }
-    }
-
-    actions: [
-        Kirigami.Action {
-            icon.name: "overflow-menu"
-            text: qsTr("Czat")
-            displayHint: Kirigami.DisplayHint.IconOnly
-            Kirigami.Action {
-                text: page.chat.muted ? qsTr("Włącz powiadomienia") : qsTr("Wycisz")
-                icon.name: page.chat.muted ? "notifications" : "notifications-disabled"
-                onTriggered: Client.call("chat_mute", {chat_id: page.chatId, muted: !page.chat.muted, duration_ms: 0})
-            }
-            Kirigami.Action {
-                text: page.chat.pinned ? qsTr("Odepnij") : qsTr("Przypnij")
-                icon.name: "pin"
-                onTriggered: Client.call("chat_pin", {chat_id: page.chatId, pinned: !page.chat.pinned})
-            }
-            Kirigami.Action {
-                text: page.chat.archived ? qsTr("Przywróć z archiwum") : qsTr("Archiwizuj")
-                icon.name: "archive-insert"
-                onTriggered: Client.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
-            }
-            Kirigami.Action {
-                text: qsTr("Zamknij czat")
-                icon.name: "window-close"
-                onTriggered: root.closeChat()
-            }
-        }
-    ]
 
     // the viewer (and its player) exist only while something is shown
     Loader {
@@ -352,12 +308,105 @@ Kirigami.Page {
         anchors.fill: parent
         spacing: 0
 
+        // header: who, what they're doing, and the pane's own actions
+        QQC2.ToolBar {
+            Layout.fillWidth: true
+            position: QQC2.ToolBar.Header
+            contentItem: RowLayout {
+                spacing: Kirigami.Units.largeSpacing
+                Avatar {
+                    path: page.chat.avatar_path || ""
+                    name: page.chat.name || ""
+                    group: page.isGroup
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                    Layout.leftMargin: Kirigami.Units.smallSpacing
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Kirigami.Heading {
+                        level: 4
+                        text: page.chat.name || ""
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                    }
+                    QQC2.Label {
+                        visible: text.length > 0
+                        text: page.subtitle
+                        font: Kirigami.Theme.smallFont
+                        color: page.typingText ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                }
+                QQC2.ToolButton {
+                    visible: page.inGroup
+                    icon.name: "window-new"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Otwórz w osobnej karcie")
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: Workspace.detachChat(page.chatId)
+                }
+                QQC2.ToolButton {
+                    icon.name: "overflow-menu"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Czat")
+                    onClicked: chatMenu.popup()
+                    QQC2.Menu {
+                        id: chatMenu
+                        QQC2.MenuItem {
+                            text: page.chat.muted ? qsTr("Włącz powiadomienia") : qsTr("Wycisz")
+                            icon.name: page.chat.muted ? "notifications" : "notifications-disabled"
+                            onTriggered: Client.call("chat_mute", {chat_id: page.chatId, muted: !page.chat.muted, duration_ms: 0})
+                        }
+                        QQC2.MenuItem {
+                            text: page.chat.pinned ? qsTr("Odepnij") : qsTr("Przypnij")
+                            icon.name: "pin"
+                            onTriggered: Client.call("chat_pin", {chat_id: page.chatId, pinned: !page.chat.pinned})
+                        }
+                        QQC2.MenuItem {
+                            text: page.chat.archived ? qsTr("Przywróć z archiwum") : qsTr("Archiwizuj")
+                            icon.name: "archive-insert"
+                            onTriggered: Client.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
+                        }
+                        QQC2.MenuSeparator {}
+                        QQC2.MenuItem {
+                            visible: page.inGroup
+                            height: visible ? implicitHeight : 0
+                            text: qsTr("Otwórz w osobnej karcie")
+                            icon.name: "window-new"
+                            onTriggered: Workspace.detachChat(page.chatId)
+                        }
+                        QQC2.MenuItem {
+                            text: page.inGroup ? qsTr("Zamknij ten czat") : qsTr("Zamknij kartę")
+                            icon.name: "tab-close"
+                            onTriggered: Workspace.closeChat(page.chatId)
+                        }
+                    }
+                }
+                QQC2.ToolButton {
+                    visible: page.inGroup
+                    icon.name: "tab-close"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Zamknij ten czat")
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: Workspace.closeChat(page.chatId)
+                }
+            }
+        }
+
         QQC2.ScrollView {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
             ListView {
                 id: list
+                // panes sit next to each other: nothing may spill out
+                clip: true
                 property bool wantOlder: false
                 property bool wasAtNewest: true
                 // is the newest message (row 0, at the bottom) on screen?
@@ -463,6 +512,8 @@ Kirigami.Page {
         Composer {
             id: composer
             Layout.fillWidth: true
+            Component.onCompleted: text = Workspace.draft(page.chatId)
+            onTextChanged: Workspace.setDraft(page.chatId, text)
             readOnly: !!page.chat.read_only
             onSubmitted: text => page.send(text)
             onEdited: page.editLast()
@@ -508,5 +559,16 @@ Kirigami.Page {
     }
 
     function focusComposer() { composer.focusInput() }
-    Component.onCompleted: Qt.callLater(composer.focusInput)
+    Component.onCompleted: if (focused) Qt.callLater(composer.focusInput)
+    onFocusedChanged: if (focused) composer.focusInput()
+
+    // the focused pane of a group wears a frame
+    Rectangle {
+        anchors.fill: parent
+        z: 100
+        visible: page.inGroup && page.focused
+        color: "transparent"
+        border.color: Kirigami.Theme.highlightColor
+        border.width: 2
+    }
 }

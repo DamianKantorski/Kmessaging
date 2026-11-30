@@ -274,6 +274,11 @@ QString Desktop::formatListTime(double ms) const
     return QLocale().toString(t.date(), QLocale::ShortFormat);
 }
 
+int Desktop::keyboardModifiers() const
+{
+    return int(QGuiApplication::queryKeyboardModifiers());
+}
+
 double Desktop::now() const
 {
     return double(QDateTime::currentMSecsSinceEpoch());

@@ -7,7 +7,10 @@ import WhatevrKde
 Kirigami.ApplicationWindow {
     id: root
 
-    property string currentChatId: ""
+    // the list folds to avatars on request, or by itself when the window is
+    // too narrow for both it and a chat
+    readonly property bool sidebarFolded: Workspace.sidebarCollapsed
+                                          || (width < Kirigami.Units.gridUnit * 42 && Workspace.count > 0)
     readonly property bool wide: width > Kirigami.Units.gridUnit * 40
     readonly property var connection: connectionView.object
     readonly property bool loggedIn: Client.connected && connection.state !== undefined
@@ -23,34 +26,60 @@ Kirigami.ApplicationWindow {
     minimumHeight: Kirigami.Units.gridUnit * 20
     visible: !startHidden
 
-    pageStack.initialPage: chatListComponent
-    pageStack.defaultColumnWidth: Kirigami.Units.gridUnit * 22
-    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.ToolBar
-    pageStack.globalToolBar.showNavigationButtons: Kirigami.ApplicationHeaderStyle.ShowBackButton
-    pageStack.columnView.columnResizeMode: wide ? Kirigami.ColumnView.FixedColumns : Kirigami.ColumnView.SingleColumn
+    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
+    pageStack.initialPage: Kirigami.Page {
+        padding: 0
+        globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
+
+        RowLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            ChatListPane {
+                chats: chatsView
+                collapsed: root.sidebarFolded
+                Layout.fillHeight: true
+                Layout.preferredWidth: collapsed ? Kirigami.Units.iconSizes.large + Kirigami.Units.largeSpacing * 3
+                                                 : Kirigami.Units.gridUnit * 21
+                Behavior on Layout.preferredWidth {
+                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.InOutQuad }
+                }
+            }
+            Kirigami.Separator {
+                Layout.fillHeight: true
+            }
+            WorkspaceView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+            }
+        }
+    }
 
     function openChat(chatId) {
         if (!chatId)
             return;
         Desktop.raise();
-        if (currentChatId === chatId && pageStack.depth > 1) {
-            pageStack.currentIndex = 1;
-            return;
-        }
-        currentChatId = chatId;
-        while (pageStack.depth > 1)
-            pageStack.pop();
-        pageStack.push(chatPageComponent, {chatId: chatId});
-        Qt.callLater(() => {
-            if (pageStack.currentItem && pageStack.currentItem.focusComposer)
-                pageStack.currentItem.focusComposer();
-        });
+        Workspace.openChat(chatId);
     }
 
-    function closeChat() {
-        currentChatId = "";
-        while (pageStack.depth > 1)
-            pageStack.pop();
+    // keyboard: tabs like a browser
+    Shortcut { sequence: "Ctrl+W"; onActivated: Workspace.closeCurrent() }
+    Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; onActivated: Workspace.nextTab() }
+    Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; onActivated: Workspace.previousTab() }
+    Shortcut { sequence: "Ctrl+B"; onActivated: Workspace.sidebarCollapsed = !Workspace.sidebarCollapsed }
+    Instantiator {
+        model: 9
+        delegate: Shortcut {
+            required property int index
+            sequence: "Ctrl+" + (index + 1)
+            onActivated: Workspace.activateTab(index === 8 ? Workspace.count - 1 : index)
+        }
+    }
+    Connections {
+        target: Workspace
+        function onGroupFull() {
+            root.showError(qsTr("W jednej karcie mieści się najwyżej %1 czatów").arg(Workspace.maxPerTab));
+        }
     }
 
     function showError(text) {
@@ -62,14 +91,17 @@ Kirigami.ApplicationWindow {
             return;
         Client.call("session_update", {
             focused: root.active && root.visible,
-            active_chat_id: (root.visible && pageStack.depth > 1) ? currentChatId : "",
+            active_chat_id: root.visible ? Workspace.focusChat : "",
             shows_notifications: true
         });
     }
 
     onActiveChanged: sendSession()
     onVisibleChanged: sendSession()
-    onCurrentChatIdChanged: sendSession()
+    Connections {
+        target: Workspace
+        function onFocusChatChanged() { root.sendSession() }
+    }
 
     onClosing: close => {
         if (Desktop.trayAvailable) {
@@ -115,8 +147,7 @@ Kirigami.ApplicationWindow {
         enabled: root.loggedIn
         onUpdated: Desktop.unread = unreadTotal()
         onReplaced: (oldId, newId) => {
-            if (root.currentChatId === oldId)
-                root.openChat(newId);
+            Workspace.replaceChat(oldId, newId);
         }
     }
 
@@ -143,6 +174,8 @@ Kirigami.ApplicationWindow {
         function show(id, item) {
             if (!ready || shown[id] === item.message_id)
                 return;
+            if (root.active && root.visible && Workspace.isShown(item.chat_id))
+                return;
             shown[id] = item.message_id;
             Desktop.notify(item);
         }
@@ -161,18 +194,6 @@ Kirigami.ApplicationWindow {
                 shown[r.id] = r.message_id;
             }
         }
-    }
-
-    Component {
-        id: chatListComponent
-        ChatListPage {
-            chats: chatsView
-        }
-    }
-
-    Component {
-        id: chatPageComponent
-        ChatPage {}
     }
 
     // whatever stands between the user and the chats
