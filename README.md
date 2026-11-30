@@ -2,7 +2,7 @@
 
 ![whatevr-kde](docs/screenshot.png)
 
-*Zrzut z testowego, fałszywego konta (mock demona whatevrd).*
+*Dwie karty, w aktywnej grupa trzech czatów obok siebie. Zrzut z testowego, fałszywego konta (mock demona whatevrd).*
 
 Natywny klient WhatsApp dla KDE Plasma: Qt 6 + Kirigami (C++/QML), bez
 przeglądarki. Cała komunikacja z WhatsApp to demon
