@@ -131,17 +131,25 @@ Item {
                 id: bubbleColumn
                 spacing: 2
                 x: del.mine ? parent.width - width - Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
-                width: bubble.width
+                width: bubble.fitWidth
 
                 Rectangle {
                     id: bubble
                     readonly property bool bare: del.sticker || del.jumbo
                     readonly property real pad: Kirigami.Units.smallSpacing * 1.5
+                    // what the content asks for. Only through Layout.*: the
+                    // column lays this out and would overwrite a plain
+                    // width binding the first time, freezing the bubble at
+                    // its first size (it then ignored a new font size)
+                    readonly property real fitWidth: Math.min(del.maxBubble, content.implicitWidth + pad * 2)
+                    readonly property real fitHeight: content.implicitHeight + pad * 2
 
-                    Layout.preferredWidth: width
-                    Layout.preferredHeight: height
-                    width: Math.min(del.maxBubble, content.implicitWidth + pad * 2)
-                    height: content.implicitHeight + pad * 2
+                    Layout.preferredWidth: fitWidth
+                    Layout.minimumWidth: fitWidth
+                    Layout.maximumWidth: fitWidth
+                    Layout.preferredHeight: fitHeight
+                    Layout.minimumHeight: fitHeight
+                    Layout.maximumHeight: fitHeight
                     radius: Kirigami.Units.cornerRadius * 2
                     color: bare ? "transparent" : del.bubbleColor
                     border.width: bare ? 0 : 1
