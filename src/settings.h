@@ -43,6 +43,9 @@ class Settings : public QObject
     Q_PROPERTY(QColor otherBubble READ otherBubble WRITE setOtherBubble NOTIFY bubblesChanged)
 
     Q_PROPERTY(bool spellcheck READ spellcheck WRITE setSpellcheck NOTIFY typingChanged)
+    // the sender's picture beside a bubble, as Adium did:
+    // 0 none, 1 the others', 2 the others' and mine
+    Q_PROPERTY(int bubbleAvatars READ bubbleAvatars WRITE setBubbleAvatars NOTIFY bubblesChanged)
     Q_PROPERTY(bool emojiHints READ emojiHints WRITE setEmojiHints NOTIFY typingChanged)
 
 public:
@@ -78,6 +81,8 @@ public:
     bool spellcheck() const { return m_spellcheck; }
     void setSpellcheck(bool on);
     bool emojiHints() const { return m_emojiHints; }
+    int bubbleAvatars() const { return m_bubbleAvatars; }
+    void setBubbleAvatars(int mode);
     void setEmojiHints(bool on);
 
     // [{id, name, source}] for the picker, "none" first
@@ -124,6 +129,7 @@ private:
     QColor m_otherBubble;
     bool m_spellcheck = true;
     bool m_emojiHints = true;
+    int m_bubbleAvatars = 0;
     int m_basePixelSize = 0;
     int m_wheelAccumulated = 0;
     QTimer m_saveTimer;

@@ -65,6 +65,7 @@ Settings::Settings(QObject *parent)
     m_otherBubble = QColor(s.value(QStringLiteral("otherBubble")).toString());
     m_spellcheck = s.value(QStringLiteral("spellcheck"), true).toBool();
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
+    m_bubbleAvatars = std::clamp(s.value(QStringLiteral("bubbleAvatars"), 0).toInt(), 0, 2);
 
     m_saveTimer.setSingleShot(true);
     m_saveTimer.setInterval(400);
@@ -95,6 +96,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("otherBubble"), m_otherBubble.isValid() ? m_otherBubble.name() : QString());
     s.setValue(QStringLiteral("spellcheck"), m_spellcheck);
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
+    s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
 }
 
 void Settings::setBackground(const QString &id)
@@ -281,6 +283,16 @@ void Settings::setEmojiHints(bool on)
         return;
     m_emojiHints = on;
     Q_EMIT typingChanged();
+    scheduleSave();
+}
+
+void Settings::setBubbleAvatars(int mode)
+{
+    mode = std::clamp(mode, 0, 2);
+    if (m_bubbleAvatars == mode)
+        return;
+    m_bubbleAvatars = mode;
+    Q_EMIT bubblesChanged();
     scheduleSave();
 }
 

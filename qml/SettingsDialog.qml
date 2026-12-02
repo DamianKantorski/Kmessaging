@@ -380,6 +380,16 @@ Kirigami.Dialog {
                 font: Kirigami.Theme.smallFont
             }
 
+            RowLayout {
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                QQC2.Label { text: qsTr("Zdjęcia przy dymkach:") }
+                QQC2.ComboBox {
+                    model: [qsTr("Bez zdjęć"), qsTr("Rozmówców"), qsTr("Rozmówców i moje")]
+                    currentIndex: Settings.bubbleAvatars
+                    onActivated: index => Settings.bubbleAvatars = index
+                }
+            }
+
             // ------------------------------------------------------- typing
             Kirigami.Heading {
                 level: 4

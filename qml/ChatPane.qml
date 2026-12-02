@@ -73,6 +73,14 @@ FocusScope {
         }
     }
 
+    // the account itself, for my own picture beside my bubbles
+    View {
+        id: selfView
+        view: "self"
+        enabled: Settings.bubbleAvatars === 2
+    }
+    readonly property var selfRow: selfView.count > 0 ? selfView.get(0) : ({})
+
     View {
         id: presence
         view: "presence"
@@ -480,6 +488,9 @@ FocusScope {
                         required property var model
                         width: ListView.view.width
                         isGroup: page.isGroup
+                        peerAvatar: page.isGroup ? "" : (page.chat.avatar_path || "")
+                        selfAvatar: page.selfRow.avatar_path || ""
+                        selfName: page.selfRow.push_name || ""
                         // older is the next row down the model (descending)
                         older: index + 1 < messages.count ? messages.get(index + 1) : ({})
                         onContextMenuRequested: (message, at) => {

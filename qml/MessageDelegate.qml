@@ -13,6 +13,11 @@ Item {
     required property bool isGroup
     // the message just older than this one, for the day header and grouping
     property var older: ({})
+    // pictures for the Adium-style avatar beside the bubble: a direct chat's
+    // peer (when the sender row has none) and the account's own
+    property string peerAvatar: ""
+    property string selfAvatar: ""
+    property string selfName: ""
 
     signal contextMenuRequested(var message, Item at)
     signal openMedia(var message)
@@ -30,7 +35,11 @@ Item {
     readonly property bool continued: !showDay && older.sender && m.sender && older.sender.id === m.sender.id
                                       && older.body_case !== "system" && (m.t_ms - older.t_ms) < 5 * 60 * 1000
     readonly property bool showSender: isGroup && !mine && !system && !continued
-    readonly property real maxBubble: Math.min(width * 0.75, Kirigami.Units.gridUnit * 32)
+    // the sender's picture beside the bubble, on the first of a run
+    readonly property bool withAvatar: !system && (mine ? Settings.bubbleAvatars === 2 : Settings.bubbleAvatars >= 1)
+    readonly property real avatarSize: Math.round(Settings.chatPixelSize * 2.4)
+    readonly property real avatarSlot: withAvatar ? avatarSize + Kirigami.Units.smallSpacing : 0
+    readonly property real maxBubble: Math.min(width * 0.75, Kirigami.Units.gridUnit * 32) - avatarSlot
 
     // the bubble's colour (Settings, or the colour scheme's) and the inks
     // that stay readable on it
@@ -96,7 +105,7 @@ Item {
             visible: !del.system
             Layout.fillWidth: true
             Layout.topMargin: del.continued ? -Kirigami.Units.smallSpacing / 2 : Kirigami.Units.smallSpacing
-            implicitHeight: bubbleColumn.implicitHeight
+            implicitHeight: Math.max(bubbleColumn.implicitHeight, del.withAvatar && !del.continued ? del.avatarSize : 0)
 
             HoverHandler { id: rowHover }
 
@@ -127,10 +136,26 @@ Item {
             }
             }
 
+            // made only when on and only on the first bubble of a run
+            Loader {
+                active: del.withAvatar && !del.continued
+                width: del.avatarSize
+                height: del.avatarSize
+                x: del.mine ? parent.width - width - Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
+                sourceComponent: Avatar {
+                    readonly property var who: del.m.sender || ({})
+                    path: del.mine ? (del.selfAvatar || who.avatar_path || "")
+                                   : (who.avatar_path || del.peerAvatar)
+                    name: del.mine ? (del.selfName || who.name || "") : (who.name || who.phone || "")
+                    implicitWidth: del.avatarSize
+                }
+            }
+
             ColumnLayout {
                 id: bubbleColumn
                 spacing: 2
-                x: del.mine ? parent.width - width - Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
+                x: del.mine ? parent.width - width - Kirigami.Units.largeSpacing - del.avatarSlot
+                            : Kirigami.Units.largeSpacing + del.avatarSlot
                 width: bubble.fitWidth
 
                 Rectangle {
