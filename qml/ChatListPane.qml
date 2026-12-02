@@ -239,7 +239,7 @@ Item {
                     text: qsTr("Mark as read")
                     icon.name: "mail-mark-read"
                     enabled: del.hasUnread
-                    onTriggered: Client.call("chat_mark_read", {chat_id: del.chat.id})
+                    onTriggered: root.markChatRead(del.chat.id)
                 }
             }
 

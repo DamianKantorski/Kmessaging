@@ -154,10 +154,48 @@ Kirigami.ApplicationWindow {
         target: Desktop
         function onNotificationActivated(chatId) { root.openChat(chatId) }
         function onNotificationReplied(chatId, messageId, text) {
-            Client.call("send_text", {chat_id: chatId, text: text, key: Client.newKey()});
-            Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: messageId});
+            // read up to our own reply: the notification's message_id is the
+            // bare WhatsApp id (whatevrd 0.9.1), which chat_mark_read refuses
+            Client.call("send_text", {chat_id: chatId, text: text, key: Client.newKey()}, (result, error) => {
+                if (!error && result && result.message_id)
+                    Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: result.message_id});
+                else
+                    root.markChatRead(chatId, messageId);
+            });
         }
         function onQuitRequested() { Qt.quit() }
+    }
+
+    // Marks a chat read up to upTo, or up to its newest message when upTo is
+    // not a full message id ("<chat address>/<id>"): the daemon takes nothing
+    // less, so the newest one is looked up through a one-row messages view.
+    function markChatRead(chatId, upTo) {
+        if (upTo && upTo.indexOf("/") > 0) {
+            Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: upTo});
+            return;
+        }
+        newestLookup.createObject(root, {chatId: chatId});
+    }
+
+    Component {
+        id: newestLookup
+        View {
+            id: lookup
+            property string chatId
+            view: "messages"
+            params: ({chat_id: chatId, latest: {}})
+            limit: 1
+            descending: true
+            onCountChanged: {
+                if (count > 0) {
+                    Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: get(0).id});
+                    lookup.destroy();
+                }
+            }
+            onFailed: lookup.destroy()
+            // an empty chat never fills: don't keep the subscription around
+            property Timer giveUp: Timer { running: true; interval: 15000; onTriggered: lookup.destroy() }
+        }
     }
 
     View {
