@@ -151,6 +151,11 @@ void View::subscribed(quint64 sub, const QString &anchorId)
     }
 }
 
+void View::subscribeFailed(const QString &code, const QString &message)
+{
+    Q_EMIT failed(code, message);
+}
+
 int View::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : int(m_rows.size());

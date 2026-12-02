@@ -77,6 +77,7 @@ public:
 
     // from Client
     void subscribed(quint64 sub, const QString &anchorId);
+    void subscribeFailed(const QString &code, const QString &message);
     void applyUpdate(const whatevr::v2::ViewUpdate &u);
 
 Q_SIGNALS:
@@ -96,6 +97,9 @@ Q_SIGNALS:
     void updated();
     void rowInserted(const QString &id, const QVariantMap &item);
     void rowRemoved(const QString &id);
+    // the daemon refused the subscription; code is the ErrorCode name
+    // ("ERROR_CODE_NOT_FOUND" for a chat it doesn't have)
+    void failed(const QString &code, const QString &message);
     void rowUpdated(const QString &id, const QVariantMap &item);
 
 private:

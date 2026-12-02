@@ -70,6 +70,8 @@ public:
     Q_INVOKABLE bool mergeTabs(int from, int into);
     // reorder; `to` is the final position
     Q_INVOKABLE void moveTab(int from, int to);
+    // logged out: no tab, group or draft may carry over to the next account
+    Q_INVOKABLE void reset();
     // a person seen by phone and lid folded into one id
     Q_INVOKABLE void replaceChat(const QString &oldId, const QString &newId);
 

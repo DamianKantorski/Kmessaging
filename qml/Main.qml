@@ -137,6 +137,9 @@ Kirigami.ApplicationWindow {
     View {
         id: connectionView
         view: "connection"
+        // logged out (or another account about to log in): drop every tab
+        // and draft of the old one
+        onObjectChanged: if (object.state === "CONNECTION_STATE_NEED_LOGIN") Workspace.reset()
     }
 
     View {

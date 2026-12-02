@@ -40,6 +40,12 @@ FocusScope {
         id: chatView
         view: "chat"
         params: ({chat_id: page.chatId})
+        // the daemon has no such chat (another account, a deleted chat):
+        // close the pane rather than wait on it forever
+        onFailed: (code, message) => {
+            if (code === "ERROR_CODE_NOT_FOUND")
+                Qt.callLater(Workspace.closeChat, page.chatId);
+        }
         onObjectChanged: {
             page.markRead();
             // the phone answered: what it sent sits past our window

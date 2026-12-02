@@ -318,6 +318,11 @@ void Client::handleResponse(const v2::Response &resp)
             p.view->subscribed(resp.subscribe().sub(), pb::qstr(resp.subscribe().anchor_id()));
         } else if (resp.has_error()) {
             qCWarning(lcClient) << "subscribe failed:" << pb::qstr(resp.error().message());
+            if (p.view) {
+                const QVariantMap err = pb::toVariant(resp.error());
+                p.view->subscribeFailed(err.value(QStringLiteral("code")).toString(),
+                                        err.value(QStringLiteral("message")).toString());
+            }
         }
         return;
     }

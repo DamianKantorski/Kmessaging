@@ -448,6 +448,19 @@ void Workspace::moveTab(int from, int to)
     scheduleSave();
 }
 
+void Workspace::reset()
+{
+    if (!m_tabs.isEmpty()) {
+        beginResetModel();
+        m_tabs.clear();
+        endResetModel();
+        Q_EMIT countChanged();
+        setCurrent(-1, true);
+    }
+    m_drafts.clear();
+    scheduleSave();
+}
+
 void Workspace::replaceChat(const QString &oldId, const QString &newId)
 {
     const int at = indexOfChat(oldId);
@@ -524,12 +537,10 @@ void Workspace::scheduleSave()
 
 void Workspace::save() const
 {
+    // tabs are not kept: chat ids belong to one login of one account, and a
+    // tab restored after a re-login points at nothing. Drafts are kept (they
+    // only show when that chat is opened again) and cleared on logout.
     QSettings s = settings();
-    QVariantList tabs;
-    for (const Tab &t : m_tabs)
-        tabs.append(QVariantMap{{QStringLiteral("chats"), t.chats}, {QStringLiteral("focus"), t.focus}});
-    s.setValue(QStringLiteral("tabs"), tabs);
-    s.setValue(QStringLiteral("current"), m_current);
     s.setValue(QStringLiteral("sidebarCollapsed"), m_sidebarCollapsed);
     QVariantMap drafts;
     for (auto it = m_drafts.cbegin(); it != m_drafts.cend(); ++it)
@@ -540,22 +551,9 @@ void Workspace::save() const
 void Workspace::load()
 {
     QSettings s = settings();
-    const QVariantList tabs = s.value(QStringLiteral("tabs")).toList();
-    for (const QVariant &v : tabs) {
-        const QVariantMap m = v.toMap();
-        QStringList chats;
-        for (const QString &c : m.value(QStringLiteral("chats")).toStringList())
-            if (!c.isEmpty() && !chats.contains(c) && indexOfChat(c) < 0)
-                chats.append(c);
-        if (chats.isEmpty())
-            continue;
-        Tab t = newTab(chats.mid(0, kMaxPerTab));
-        const QString focus = m.value(QStringLiteral("focus")).toString();
-        if (t.chats.contains(focus))
-            t.focus = focus;
-        m_tabs.append(t);
-    }
-    m_current = m_tabs.isEmpty() ? -1 : std::clamp(s.value(QStringLiteral("current"), 0).toInt(), 0, int(m_tabs.size()) - 1);
+    // left by 0.2.0, which restored tabs
+    s.remove(QStringLiteral("tabs"));
+    s.remove(QStringLiteral("current"));
     m_sidebarCollapsed = s.value(QStringLiteral("sidebarCollapsed"), false).toBool();
     const QVariantMap drafts = s.value(QStringLiteral("drafts")).toMap();
     for (auto it = drafts.cbegin(); it != drafts.cend(); ++it)
