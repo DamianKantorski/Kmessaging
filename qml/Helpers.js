@@ -119,4 +119,16 @@ function typingLine(row, isGroup) {
     return recording ? qsTr("%1 are recording audio…").arg(who) : qsTr("%1 are typing…").arg(who);
 }
 
+// the newest row of a newest-first messages view that the daemon has stored:
+// our own still pending one is not stored until WhatsApp's server acks it,
+// and chat_mark_read refuses it ("no message ...")
+function newestStored(view) {
+    for (var i = 0; i < view.count; ++i) {
+        var m = view.get(i);
+        if (m.id && !(m.from_me && m.status === "MESSAGE_STATUS_PENDING"))
+            return m;
+    }
+    return null;
+}
+
 var quickReactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"];

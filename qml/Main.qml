@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import WhatevrKde
+import "Helpers.js" as H
 
 Kirigami.ApplicationWindow {
     id: root
@@ -144,8 +145,11 @@ Kirigami.ApplicationWindow {
         function onOpenChatRequested(chatId) { root.openChat(chatId) }
         function onActivateRequested() { Desktop.raise() }
         function onRequestFailed(method, error) {
-            if (method === "session_update" || method === "chat_typing")
+            // background chores: nothing for the user to act on
+            if (method === "session_update" || method === "chat_typing" || method === "chat_mark_read") {
+                console.warn(method, error.message);
                 return;
+            }
             root.showError(qsTr("Error (%1): %2").arg(method).arg(error.message));
         }
     }
@@ -154,14 +158,12 @@ Kirigami.ApplicationWindow {
         target: Desktop
         function onNotificationActivated(chatId) { root.openChat(chatId) }
         function onNotificationReplied(chatId, messageId, text) {
-            // read up to our own reply: the notification's message_id is the
-            // bare WhatsApp id (whatevrd 0.9.1), which chat_mark_read refuses
-            Client.call("send_text", {chat_id: chatId, text: text, key: Client.newKey()}, (result, error) => {
-                if (!error && result && result.message_id)
-                    Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: result.message_id});
-                else
-                    root.markChatRead(chatId, messageId);
-            });
+            // then read up to the chat's newest message as the daemon has
+            // stored it. Neither id at hand works: the notification's is the
+            // bare WhatsApp id (whatevrd 0.9.1), and the reply's own is not
+            // stored until WhatsApp's server acks it ("no message ...").
+            Client.call("send_text", {chat_id: chatId, text: text, key: Client.newKey()},
+                        () => root.markChatRead(chatId, messageId));
         }
         function onQuitRequested() { Qt.quit() }
     }
@@ -184,11 +186,13 @@ Kirigami.ApplicationWindow {
             property string chatId
             view: "messages"
             params: ({chat_id: chatId, latest: {}})
-            limit: 1
+            // a few: the newest may be our own reply, not stored yet
+            limit: 5
             descending: true
             onCountChanged: {
-                if (count > 0) {
-                    Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: get(0).id});
+                const newest = H.newestStored(lookup);
+                if (newest) {
+                    Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: newest.id});
                     lookup.destroy();
                 }
             }

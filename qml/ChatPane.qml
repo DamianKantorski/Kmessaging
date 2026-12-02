@@ -111,8 +111,8 @@ FocusScope {
             return;
         if (!(chat.unread > 0 || chat.marked_unread))
             return;
-        const newest = messages.get(0);
-        if (!newest.id || newest.id === lastMarked)
+        const newest = H.newestStored(messages);
+        if (!newest || newest.id === lastMarked)
             return;
         lastMarked = newest.id;
         Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: newest.id});
