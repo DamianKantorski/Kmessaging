@@ -16,7 +16,7 @@ uniksowym, `PROTOCOL.md` w repozytorium whatevr).
 - karty jak w przeglądarce: każdy otwarty czat ma swoją kartę; kolejność zmienia się przeciąganiem, a karta upuszczona na środek innej łączy się z nią w grupę
 - grupy: kilka czatów obok siebie w jednej karcie (do 6), każdy z własną historią i polem wiadomości; siatka sama dobiera liczbę kolumn do szerokości okna; aktywny czat grupy ma ramkę
 - lista czatów zwijana do kolumny awatarów (z licznikami nieprzeczytanych i kropką „pisze…”); w wąskim oknie zwija się sama
-- ustawienia (przycisk z zębatką albo Ctrl+,): tło czatu (cztery wzory albo własny obraz, z regulacją intensywności), rozmiar tekstu w czacie, skala całego interfejsu, kolory moich i cudzych dymków (kolor tekstu, godzin i linków dobiera się sam pod kątem czytelności)
+- ustawienia (przycisk z zębatką albo Ctrl+,): tło czatu (cztery wzory albo własny obraz – jako kafelki lub wypełnienie – z regulacją intensywności), rozmiar tekstu w czacie, skala całego interfejsu, kolory moich i cudzych dymków (kolor tekstu, godzin i linków dobiera się sam pod kątem czytelności)
 - skala interfejsu w locie: Ctrl + kółko myszy, Ctrl + plus / minus, Ctrl + 0
 - sprawdzanie pisowni KDE (Sonnet): podkreślenia, poprawki i wybór języka w menu pod prawym przyciskiem; polski słownik to pakiet `hunspell-pl`
 - emotki: okno wyboru z kategoriami i wyszukiwaniem po polsku i angielsku, ostatnio używane, dowolna emotka jako reakcja („+” w menu wiadomości)

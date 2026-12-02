@@ -1,6 +1,6 @@
 # Local package: run `makepkg -si` in packaging/arch/.
 pkgname=whatevr-kde
-pkgver=0.3.1
+pkgver=0.3.2
 pkgrel=1
 pkgdesc="Native KDE (Qt6/Kirigami) frontend for the whatevrd WhatsApp daemon"
 arch=(x86_64 aarch64)

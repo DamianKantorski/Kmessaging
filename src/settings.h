@@ -23,6 +23,10 @@ class Settings : public QObject
     Q_PROPERTY(QString customBackground READ customBackground WRITE setCustomBackground NOTIFY backgroundChanged)
     Q_PROPERTY(QUrl backgroundSource READ backgroundSource NOTIFY backgroundChanged)
     Q_PROPERTY(bool backgroundTiled READ backgroundTiled NOTIFY backgroundChanged)
+    // an own picture: repeated as tiles (true) or filling the pane, cropped
+    Q_PROPERTY(bool customTiled READ customTiled WRITE setCustomTiled NOTIFY backgroundChanged)
+    // the decode width for a tile: 0 = as is, or a cap for a huge own picture
+    Q_PROPERTY(int tileDecodeWidth READ tileDecodeWidth NOTIFY backgroundChanged)
     Q_PROPERTY(double backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundChanged)
 
     // chat text, as a factor of the system font; and the pixel sizes it gives
@@ -50,7 +54,10 @@ public:
     QString customBackground() const { return m_customBackground; }
     void setCustomBackground(const QString &path);
     QUrl backgroundSource() const;
-    bool backgroundTiled() const { return m_background != QLatin1String("custom"); }
+    bool backgroundTiled() const { return m_background != QLatin1String("custom") || m_customTiled; }
+    bool customTiled() const { return m_customTiled; }
+    int tileDecodeWidth() const;
+    void setCustomTiled(bool t);
     double backgroundOpacity() const { return m_backgroundOpacity; }
     void setBackgroundOpacity(double o);
 
@@ -110,6 +117,7 @@ private:
     QString m_background = QStringLiteral("none");
     QString m_customBackground;
     double m_backgroundOpacity = 1.0;
+    bool m_customTiled = true;
     double m_fontScale = 1.0;
     double m_uiScale = 1.0;
     QColor m_ownBubble;

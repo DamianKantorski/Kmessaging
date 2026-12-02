@@ -100,6 +100,7 @@ Kirigami.Dialog {
             visible: Settings.backgroundSource.toString() !== ""
             source: Settings.backgroundSource
             fillMode: Settings.backgroundTiled ? Image.Tile : Image.PreserveAspectCrop
+            sourceSize.width: Settings.backgroundTiled ? Settings.tileDecodeWidth : 0
             opacity: Settings.backgroundOpacity
         }
         ColumnLayout {
@@ -233,6 +234,29 @@ Kirigami.Dialog {
                             font: Kirigami.Theme.smallFont
                         }
                     }
+                }
+            }
+
+            // an own picture: a pattern to repeat, or a photo to fill with
+            RowLayout {
+                visible: Settings.background === "custom"
+                Layout.fillWidth: true
+                QQC2.Label { text: qsTr("Własny obraz:") }
+                QQC2.RadioButton {
+                    text: qsTr("Kafelki")
+                    checked: Settings.customTiled
+                    onToggled: if (checked) Settings.customTiled = true
+                }
+                QQC2.RadioButton {
+                    text: qsTr("Wypełnij (przytnij)")
+                    checked: !Settings.customTiled
+                    onToggled: if (checked) Settings.customTiled = false
+                }
+                Item { Layout.fillWidth: true }
+                QQC2.Button {
+                    text: qsTr("Zmień…")
+                    icon.name: "document-open"
+                    onClicked: wallpaperDialog.open()
                 }
             }
 

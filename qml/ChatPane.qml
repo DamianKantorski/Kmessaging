@@ -442,8 +442,11 @@ FocusScope {
                 visible: Settings.backgroundSource.toString() !== ""
                 source: Settings.backgroundSource
                 fillMode: Settings.backgroundTiled ? Image.Tile : Image.PreserveAspectCrop
-                // a photo is decoded at the pane's size, not its own
-                sourceSize.width: Settings.backgroundTiled ? 0 : Math.ceil(Math.max(width, height) * Screen.devicePixelRatio)
+                // a tile at its own size (an own huge one capped at 2048 px);
+                // a filling photo decoded at the pane's size, not its own
+                sourceSize.width: Settings.backgroundTiled
+                    ? Settings.tileDecodeWidth
+                    : Math.ceil(Math.max(width, height) * Screen.devicePixelRatio)
                 opacity: Settings.backgroundOpacity
                 asynchronous: true
                 cache: true

@@ -3,6 +3,7 @@
 #include <QFileInfo>
 #include <QFontInfo>
 #include <QGuiApplication>
+#include <QImageReader>
 #include <QSettings>
 #include <QWheelEvent>
 #include <QWindow>
@@ -56,6 +57,7 @@ Settings::Settings(QObject *parent)
     QSettings s = store();
     m_background = s.value(QStringLiteral("background"), m_background).toString();
     m_customBackground = s.value(QStringLiteral("customBackground")).toString();
+    m_customTiled = s.value(QStringLiteral("customTiled"), true).toBool();
     m_backgroundOpacity = std::clamp(s.value(QStringLiteral("backgroundOpacity"), 1.0).toDouble(), 0.1, 1.0);
     m_fontScale = std::clamp(s.value(QStringLiteral("fontScale"), 1.0).toDouble(), 0.7, 2.0);
     m_uiScale = std::clamp(s.value(QStringLiteral("uiScale"), 1.0).toDouble(), kZoomSteps[0], kZoomSteps[std::size(kZoomSteps) - 1]);
@@ -86,6 +88,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("background"), m_background);
     s.setValue(QStringLiteral("customBackground"), m_customBackground);
     s.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
+    s.setValue(QStringLiteral("customTiled"), m_customTiled);
     s.setValue(QStringLiteral("fontScale"), m_fontScale);
     s.setValue(QStringLiteral("uiScale"), m_uiScale);
     s.setValue(QStringLiteral("ownBubble"), m_ownBubble.isValid() ? m_ownBubble.name() : QString());
@@ -121,6 +124,24 @@ QUrl Settings::backgroundSource() const
         if (m_background == QLatin1String(b.id))
             return QUrl(QStringLiteral("qrc:/backgrounds/%1.png").arg(QLatin1String(b.id)));
     return {};
+}
+
+int Settings::tileDecodeWidth() const
+{
+    if (m_background != QLatin1String("custom"))
+        return 0;
+    // the header only, no decode
+    const QSize sz = QImageReader(m_customBackground).size();
+    return sz.width() > 2048 ? 2048 : 0;
+}
+
+void Settings::setCustomTiled(bool t)
+{
+    if (m_customTiled == t)
+        return;
+    m_customTiled = t;
+    Q_EMIT backgroundChanged();
+    scheduleSave();
 }
 
 void Settings::setBackgroundOpacity(double o)
