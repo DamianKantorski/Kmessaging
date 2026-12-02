@@ -23,10 +23,10 @@ struct Builtin {
 };
 // files in assets/backgrounds, served from qrc:/backgrounds/<id>.png
 constexpr Builtin kBackgrounds[] = {
-    {"kremowy", "Kremowe"},
-    {"mietowy", "Miętowe"},
-    {"blekitny", "Błękitne"},
-    {"grafitowy", "Grafitowe"},
+    {"kremowy", QT_TRANSLATE_NOOP("Settings", "Cream")},
+    {"mietowy", QT_TRANSLATE_NOOP("Settings", "Mint")},
+    {"blekitny", QT_TRANSLATE_NOOP("Settings", "Sky")},
+    {"grafitowy", QT_TRANSLATE_NOOP("Settings", "Graphite")},
 };
 
 constexpr double kZoomSteps[] = {0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.4, 1.6, 1.8, 2.0};
@@ -300,11 +300,11 @@ QVariantList Settings::backgrounds() const
 {
     QVariantList out;
     out.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("none")},
-                           {QStringLiteral("name"), QStringLiteral("Brak")},
+                           {QStringLiteral("name"), tr("None")},
                            {QStringLiteral("source"), QString()}});
     for (const auto &b : kBackgrounds)
         out.append(QVariantMap{{QStringLiteral("id"), QString::fromLatin1(b.id)},
-                               {QStringLiteral("name"), QString::fromUtf8(b.name)},
+                               {QStringLiteral("name"), tr(b.name)},
                                {QStringLiteral("source"), QStringLiteral("qrc:/backgrounds/%1.png").arg(QLatin1String(b.id))}});
     return out;
 }
@@ -312,14 +312,22 @@ QVariantList Settings::backgrounds() const
 QVariantList Settings::bubblePresets() const
 {
     static const std::pair<const char *, const char *> presets[] = {
-        {"Zielony", "#d9fdd3"},   {"Ciemnozielony", "#005c4b"}, {"Niebieski", "#cfe6ff"},
-        {"Granatowy", "#1d4f91"}, {"Fioletowy", "#e6d9ff"},     {"Śliwkowy", "#4b2e6f"},
-        {"Różowy", "#ffd9e8"},    {"Pomarańczowy", "#ffe2c2"},  {"Szary", "#e9edef"},
-        {"Grafitowy", "#2a3942"}, {"Biały", "#ffffff"},         {"Czarny", "#111b21"},
+        {QT_TRANSLATE_NOOP("Settings", "Green"), "#d9fdd3"},
+        {QT_TRANSLATE_NOOP("Settings", "Dark green"), "#005c4b"},
+        {QT_TRANSLATE_NOOP("Settings", "Blue"), "#cfe6ff"},
+        {QT_TRANSLATE_NOOP("Settings", "Navy"), "#1d4f91"},
+        {QT_TRANSLATE_NOOP("Settings", "Lavender"), "#e6d9ff"},
+        {QT_TRANSLATE_NOOP("Settings", "Plum"), "#4b2e6f"},
+        {QT_TRANSLATE_NOOP("Settings", "Pink"), "#ffd9e8"},
+        {QT_TRANSLATE_NOOP("Settings", "Peach"), "#ffe2c2"},
+        {QT_TRANSLATE_NOOP("Settings", "Grey"), "#e9edef"},
+        {QT_TRANSLATE_NOOP("Settings", "Charcoal"), "#2a3942"},
+        {QT_TRANSLATE_NOOP("Settings", "White"), "#ffffff"},
+        {QT_TRANSLATE_NOOP("Settings", "Black"), "#111b21"},
     };
     QVariantList out;
     for (const auto &[name, color] : presets)
-        out.append(QVariantMap{{QStringLiteral("name"), QString::fromUtf8(name)},
+        out.append(QVariantMap{{QStringLiteral("name"), tr(name)},
                                {QStringLiteral("color"), QColor(QLatin1String(color))}});
     return out;
 }
@@ -332,7 +340,7 @@ QColor Settings::textOn(const QColor &bg) const
 QColor Settings::dimTextOn(const QColor &bg) const
 {
     QColor t = textOn(bg);
-    t.setAlphaF(0.6);
+    t.setAlphaF(0.72);
     return t;
 }
 

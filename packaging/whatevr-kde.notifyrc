@@ -5,8 +5,10 @@ Comment=WhatsApp
 DesktopEntry=io.github.whatevr_kde
 
 [Event/message]
-Name=Nowa wiadomość
-Comment=Przyszła nowa wiadomość
+Name=New message
+Name[pl]=Nowa wiadomość
+Comment=A new message arrived
+Comment[pl]=Przyszła nowa wiadomość
 Action=Popup|Sound
 Sound=message-new-instant
 ShowInHistory=true

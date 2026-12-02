@@ -80,8 +80,7 @@ void Desktop::updateTray()
         m_tray->setStatus(KStatusNotifierItem::NeedsAttention);
         m_tray->setAttentionIconByName(QStringLiteral("io.github.whatevr_kde-unread"));
         m_tray->setToolTip(kIcon, QStringLiteral("WhatsApp"),
-                           m_unread == 1 ? QStringLiteral("1 nieprzeczytana wiadomość")
-                                         : QStringLiteral("Nieprzeczytane wiadomości: %1").arg(m_unread));
+                           tr("%n unread message(s)", "", m_unread));
     } else {
         m_tray->setStatus(KStatusNotifierItem::Active);
         m_tray->setToolTip(kIcon, QStringLiteral("WhatsApp"), QString());
@@ -102,7 +101,7 @@ void Desktop::notify(const QVariantMap &row)
     QString body = row.value(QStringLiteral("body")).toString();
     const int count = row.value(QStringLiteral("count")).toInt();
     if (body.isEmpty())
-        body = count > 1 ? QStringLiteral("%1 nowe wiadomości").arg(count) : QStringLiteral("Nowa wiadomość");
+        body = tr("%n new message(s)", "", count);
     n->setText(body.toHtmlEscaped());
     // decode the avatar at popup size: the daemon's are 640x640 (1.6 MB each
     // as pixels), and every live notification keeps its own copy
@@ -122,7 +121,7 @@ void Desktop::notify(const QVariantMap &row)
     if (m_window)
         n->setWindow(m_window);
 
-    KNotificationAction *open = n->addDefaultAction(QStringLiteral("Otwórz czat"));
+    KNotificationAction *open = n->addDefaultAction(tr("Open chat"));
     connect(open, &KNotificationAction::activated, this, [this, n, chatId] {
         const QString token = n->xdgActivationToken();
         if (!token.isEmpty())
@@ -131,8 +130,8 @@ void Desktop::notify(const QVariantMap &row)
         Q_EMIT notificationActivated(chatId);
     });
 
-    auto reply = std::make_unique<KNotificationReplyAction>(QStringLiteral("Odpowiedz"));
-    reply->setPlaceholderText(QStringLiteral("Odpowiedz…"));
+    auto reply = std::make_unique<KNotificationReplyAction>(tr("Reply"));
+    reply->setPlaceholderText(tr("Reply…"));
     reply->setFallbackBehavior(KNotificationReplyAction::FallbackBehavior::UseRegularAction);
     connect(reply.get(), &KNotificationReplyAction::replied, this, [this, chatId, messageId](const QString &text) {
         Q_EMIT notificationReplied(chatId, messageId, text);
@@ -251,9 +250,9 @@ QString Desktop::formatDay(double ms) const
     const QDate d = QDateTime::fromMSecsSinceEpoch(qint64(ms)).date();
     const QDate today = QDate::currentDate();
     if (d == today)
-        return QStringLiteral("Dzisiaj");
+        return tr("Today");
     if (d == today.addDays(-1))
-        return QStringLiteral("Wczoraj");
+        return tr("Yesterday");
     if (d.daysTo(today) < 7)
         return QLocale().dayName(d.dayOfWeek(), QLocale::LongFormat);
     return QLocale().toString(d, QLocale::LongFormat);
@@ -268,10 +267,15 @@ QString Desktop::formatListTime(double ms) const
     if (t.date() == today)
         return QLocale().toString(t.time(), QLocale::ShortFormat);
     if (t.date() == today.addDays(-1))
-        return QStringLiteral("Wczoraj");
+        return tr("Yesterday");
     if (t.date().daysTo(today) < 7)
         return QLocale().dayName(t.date().dayOfWeek(), QLocale::ShortFormat);
     return QLocale().toString(t.date(), QLocale::ShortFormat);
+}
+
+QString Desktop::territory() const
+{
+    return QLocale::territoryToCode(QLocale::system().territory());
 }
 
 int Desktop::keyboardModifiers() const

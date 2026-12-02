@@ -94,7 +94,7 @@ QQC2.Control {
 
     FileDialog {
         id: fileDialog
-        title: qsTr("Wybierz pliki do wysłania")
+        title: qsTr("Choose files to send")
         fileMode: FileDialog.OpenFiles
         onAccepted: composer.addFiles(selectedFiles.map(u => Desktop.localPath(u)))
     }
@@ -115,8 +115,8 @@ QQC2.Control {
                 Layout.fillWidth: true
                 spacing: 0
                 QQC2.Label {
-                    text: composer.editing ? qsTr("Edycja wiadomości")
-                        : composer.replyTo ? qsTr("Odpowiedź dla: %1").arg(composer.replyTo.from_me ? qsTr("siebie")
+                    text: composer.editing ? qsTr("Editing message")
+                        : composer.replyTo ? qsTr("Replying to %1").arg(composer.replyTo.from_me ? qsTr("yourself")
                                               : (composer.replyTo.sender.name || composer.replyTo.sender.phone)) : ""
                     font.weight: Font.DemiBold
                     color: Kirigami.Theme.highlightColor
@@ -126,14 +126,14 @@ QQC2.Control {
                     elide: Text.ElideRight
                     maximumLineCount: 1
                     Layout.fillWidth: true
-                    color: Kirigami.Theme.disabledTextColor
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     textFormat: Text.PlainText
                 }
             }
             QQC2.ToolButton {
                 icon.name: "dialog-close"
                 display: QQC2.AbstractButton.IconOnly
-                text: qsTr("Anuluj")
+                text: qsTr("Cancel")
                 onClicked: {
                     if (composer.editing)
                         input.clear();
@@ -165,7 +165,7 @@ QQC2.Control {
                 }
             }
             QQC2.CheckBox {
-                text: qsTr("Wyślij jako plik (bez kompresji)")
+                text: qsTr("Send as a file (uncompressed)")
                 checked: composer.asDocument
                 onToggled: composer.asDocument = checked
             }
@@ -184,7 +184,7 @@ QQC2.Control {
             QQC2.ToolButton {
                 icon.name: "mail-attachment"
                 display: QQC2.AbstractButton.IconOnly
-                text: qsTr("Załącz pliki")
+                text: qsTr("Attach files")
                 enabled: !composer.readOnly && !composer.editing
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
@@ -195,7 +195,7 @@ QQC2.Control {
                 id: emojiButton
                 icon.name: "face-smile"
                 display: QQC2.AbstractButton.IconOnly
-                text: qsTr("Emotki")
+                text: qsTr("Emoji")
                 enabled: !composer.readOnly
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
@@ -214,8 +214,8 @@ QQC2.Control {
                 QQC2.TextArea {
                     id: input
                     enabled: !composer.readOnly
-                    placeholderText: composer.readOnly ? qsTr("Nie możesz pisać w tym czacie")
-                                   : composer.attachments.length ? qsTr("Dodaj podpis…") : qsTr("Napisz wiadomość…")
+                    placeholderText: composer.readOnly ? qsTr("You can't send messages to this chat")
+                                   : composer.attachments.length ? qsTr("Add a caption…") : qsTr("Type a message…")
                     wrapMode: TextEdit.Wrap
                     textFormat: TextEdit.PlainText
                     persistentSelection: true
@@ -268,7 +268,7 @@ QQC2.Control {
             QQC2.ToolButton {
                 icon.name: composer.editing ? "dialog-ok-apply" : "document-send"
                 display: QQC2.AbstractButton.IconOnly
-                text: composer.editing ? qsTr("Zapisz") : qsTr("Wyślij")
+                text: composer.editing ? qsTr("Save") : qsTr("Send")
                 enabled: !composer.readOnly && (input.text.trim().length > 0 || composer.attachments.length > 0)
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered

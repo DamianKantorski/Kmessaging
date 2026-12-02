@@ -3,7 +3,7 @@
 # One package for everything: the whatevrd daemon (and whattui) built from the
 # upstream whatevr release, plus this KDE frontend. Replaces whatevr-bin.
 pkgname=whatevr-kde
-pkgver=0.3.4
+pkgver=0.4.0
 pkgrel=1
 # the upstream daemon release built along with the frontend
 _whatevrver=0.9.1
@@ -22,7 +22,7 @@ optdepends=(
   'hunspell-pl: polski słownik do sprawdzania pisowni'
   'noto-fonts-emoji: kolorowe emotki'
 )
-makedepends=(cmake extra-cmake-modules ninja go just python gcc)
+makedepends=(cmake extra-cmake-modules ninja qt6-tools go just python gcc)
 provides=("whatevr=$_whatevrver" whatevrd whattui)
 conflicts=(whatevr whatevr-bin whatevr-git)
 install=whatevr-kde.install

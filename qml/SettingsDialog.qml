@@ -10,23 +10,23 @@ import WhatevrKde
 Kirigami.Dialog {
     id: dialog
 
-    title: qsTr("Ustawienia")
-    preferredWidth: Kirigami.Units.gridUnit * 34
+    title: qsTr("Settings")
+    preferredWidth: Kirigami.Units.gridUnit * 38
     preferredHeight: Math.min(root.height - Kirigami.Units.gridUnit * 4, Kirigami.Units.gridUnit * 40)
     standardButtons: Kirigami.Dialog.Close
     padding: Kirigami.Units.largeSpacing
 
     FileDialog {
         id: wallpaperDialog
-        title: qsTr("Wybierz obraz tła")
-        nameFilters: [qsTr("Obrazy (*.png *.jpg *.jpeg *.webp *.avif)")]
+        title: qsTr("Choose a background picture")
+        nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.avif)")]
         onAccepted: Settings.customBackground = Desktop.localPath(selectedFile)
     }
 
     ColorDialog {
         id: colorDialog
         property bool own: true
-        title: own ? qsTr("Kolor moich dymków") : qsTr("Kolor dymków innych")
+        title: own ? qsTr("Colour of my bubbles") : qsTr("Colour of others' bubbles")
         onAccepted: {
             if (own)
                 Settings.ownBubble = selectedColor;
@@ -50,11 +50,11 @@ Kirigami.Dialog {
         Layout.fillWidth: true
 
         QQC2.Button {
-            text: qsTr("Motyw")
+            text: qsTr("Theme")
             checkable: true
             checked: !row.current.valid
             onClicked: Settings.useThemeBubble(row.own)
-            QQC2.ToolTip.text: qsTr("Kolory z bieżącego schematu kolorów Plasmy")
+            QQC2.ToolTip.text: qsTr("Colours from the current Plasma colour scheme")
             QQC2.ToolTip.visible: hovered
         }
         Repeater {
@@ -77,7 +77,7 @@ Kirigami.Dialog {
             }
         }
         QQC2.Button {
-            text: qsTr("Inny…")
+            text: qsTr("Other…")
             icon.name: "color-picker"
             onClicked: {
                 colorDialog.own = row.own;
@@ -108,8 +108,8 @@ Kirigami.Dialog {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.largeSpacing
             Repeater {
-                model: [{mine: false, text: qsTr("Cześć! Jak Ci się podoba nowy wygląd? 🙂")},
-                        {mine: true, text: qsTr("Wygląda świetnie, dzięki 👍")}]
+                model: [{mine: false, text: qsTr("Hi! How do you like the new look? 🙂")},
+                        {mine: true, text: qsTr("Looks great, thanks 👍")}]
                 delegate: Rectangle {
                     required property var modelData
                     readonly property bool custom: modelData.mine ? Settings.ownBubble.valid : Settings.otherBubble.valid
@@ -135,17 +135,20 @@ Kirigami.Dialog {
         }
     }
 
-    QQC2.ScrollView {
-        id: scroll
-        contentWidth: availableWidth
-        QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+    // the dialog scrolls its content itself (a ScrollView of our own here
+    // would sit inside the dialog's and the wheel would go to the outer one)
+    // the dialog sizes itself to its content's implicit width, and a wrapped
+    // label's is its whole text on one line: a fixed one here instead
+    Item {
+        implicitWidth: Kirigami.Units.gridUnit * 36
+        implicitHeight: form.implicitHeight
 
         ColumnLayout {
             id: form
-            width: scroll.availableWidth - Kirigami.Units.smallSpacing
+            width: parent.width - Kirigami.Units.largeSpacing
             spacing: Kirigami.Units.smallSpacing
 
-            QQC2.Label { text: qsTr("Podgląd:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+            QQC2.Label { text: qsTr("Preview:"); Layout.topMargin: Kirigami.Units.smallSpacing }
             Preview {
                 Layout.fillWidth: true
             }
@@ -153,12 +156,12 @@ Kirigami.Dialog {
             // ---------------------------------------------------- wallpaper
             Kirigami.Heading {
                 level: 4
-                text: qsTr("Tło czatu")
+                text: qsTr("Chat background")
                 Layout.topMargin: Kirigami.Units.largeSpacing
             }
             Kirigami.Separator { Layout.fillWidth: true }
 
-            QQC2.Label { text: qsTr("Tło:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+            QQC2.Label { text: qsTr("Background:"); Layout.topMargin: Kirigami.Units.smallSpacing }
             Flow {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
@@ -230,7 +233,7 @@ Kirigami.Dialog {
                         QQC2.Label {
                             anchors.bottom: parent.bottom
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: qsTr("Własne…")
+                            text: qsTr("Own…")
                             font: Kirigami.Theme.smallFont
                         }
                     }
@@ -241,26 +244,26 @@ Kirigami.Dialog {
             RowLayout {
                 visible: Settings.background === "custom"
                 Layout.fillWidth: true
-                QQC2.Label { text: qsTr("Własny obraz:") }
+                QQC2.Label { text: qsTr("Own picture:") }
                 QQC2.RadioButton {
-                    text: qsTr("Kafelki")
+                    text: qsTr("Tiles")
                     checked: Settings.customTiled
                     onToggled: if (checked) Settings.customTiled = true
                 }
                 QQC2.RadioButton {
-                    text: qsTr("Wypełnij (przytnij)")
+                    text: qsTr("Fill (crop)")
                     checked: !Settings.customTiled
                     onToggled: if (checked) Settings.customTiled = false
                 }
                 Item { Layout.fillWidth: true }
                 QQC2.Button {
-                    text: qsTr("Zmień…")
+                    text: qsTr("Change…")
                     icon.name: "document-open"
                     onClicked: wallpaperDialog.open()
                 }
             }
 
-            QQC2.Label { text: qsTr("Intensywność tła:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+            QQC2.Label { text: qsTr("Background intensity:"); Layout.topMargin: Kirigami.Units.smallSpacing }
             RowLayout {
                 Layout.fillWidth: true
                 enabled: Settings.background !== "none"
@@ -281,12 +284,12 @@ Kirigami.Dialog {
             // ------------------------------------------------- text and scale
             Kirigami.Heading {
                 level: 4
-                text: qsTr("Tekst i skala")
+                text: qsTr("Text and scale")
                 Layout.topMargin: Kirigami.Units.largeSpacing
             }
             Kirigami.Separator { Layout.fillWidth: true }
 
-            QQC2.Label { text: qsTr("Rozmiar tekstu w czacie:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+            QQC2.Label { text: qsTr("Chat text size:"); Layout.topMargin: Kirigami.Units.smallSpacing }
             RowLayout {
                 Layout.fillWidth: true
                 QQC2.Slider {
@@ -304,7 +307,7 @@ Kirigami.Dialog {
                 QQC2.ToolButton {
                     icon.name: "edit-undo"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Przywróć 100%")
+                    text: qsTr("Reset to 100%")
                     enabled: Settings.fontScale !== 1
                     onClicked: Settings.fontScale = 1
                     QQC2.ToolTip.text: text
@@ -312,13 +315,13 @@ Kirigami.Dialog {
                 }
             }
 
-            QQC2.Label { text: qsTr("Skala interfejsu:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+            QQC2.Label { text: qsTr("Interface scale:"); Layout.topMargin: Kirigami.Units.smallSpacing }
             RowLayout {
                 Layout.fillWidth: true
                 QQC2.ToolButton {
                     icon.name: "zoom-out"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Pomniejsz (Ctrl+−)")
+                    text: qsTr("Zoom out (Ctrl+−)")
                     onClicked: Settings.zoomOut()
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
@@ -331,7 +334,7 @@ Kirigami.Dialog {
                 QQC2.ToolButton {
                     icon.name: "zoom-in"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Powiększ (Ctrl++)")
+                    text: qsTr("Zoom in (Ctrl++)")
                     onClicked: Settings.zoomIn()
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
@@ -349,25 +352,25 @@ Kirigami.Dialog {
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: qsTr("W oknie: Ctrl + kółko myszy, Ctrl + plus / minus, Ctrl + 0.")
-                color: Kirigami.Theme.disabledTextColor
+                text: qsTr("In the window: Ctrl + mouse wheel, Ctrl + plus / minus, Ctrl + 0.")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                 font: Kirigami.Theme.smallFont
             }
 
             // --------------------------------------------------- bubble colours
             Kirigami.Heading {
                 level: 4
-                text: qsTr("Kolory dymków")
+                text: qsTr("Bubble colours")
                 Layout.topMargin: Kirigami.Units.largeSpacing
             }
             Kirigami.Separator { Layout.fillWidth: true }
 
-            QQC2.Label { text: qsTr("Moje wiadomości:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+            QQC2.Label { text: qsTr("My messages:"); Layout.topMargin: Kirigami.Units.smallSpacing }
             SwatchRow {
                 Layout.fillWidth: true
                 own: true
             }
-            QQC2.Label { text: qsTr("Wiadomości innych:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+            QQC2.Label { text: qsTr("Others' messages:"); Layout.topMargin: Kirigami.Units.smallSpacing }
             SwatchRow {
                 Layout.fillWidth: true
                 own: false
@@ -375,16 +378,16 @@ Kirigami.Dialog {
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: qsTr("Kolor tekstu, godzin i linków dobiera się sam, żeby był czytelny na wybranym kolorze.")
-                color: Kirigami.Theme.disabledTextColor
+                text: qsTr("The colour of text, times and links adapts to stay readable on the chosen colour.")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                 font: Kirigami.Theme.smallFont
             }
 
             RowLayout {
                 Layout.topMargin: Kirigami.Units.smallSpacing
-                QQC2.Label { text: qsTr("Zdjęcia przy dymkach:") }
+                QQC2.Label { text: qsTr("Pictures beside bubbles:") }
                 QQC2.ComboBox {
-                    model: [qsTr("Bez zdjęć"), qsTr("Rozmówców"), qsTr("Rozmówców i moje")]
+                    model: [qsTr("None"), qsTr("Others'"), qsTr("Others' and mine")]
                     currentIndex: Settings.bubbleAvatars
                     onActivated: index => Settings.bubbleAvatars = index
                 }
@@ -393,7 +396,7 @@ Kirigami.Dialog {
             // ------------------------------------------------------- typing
             Kirigami.Heading {
                 level: 4
-                text: qsTr("Pisanie")
+                text: qsTr("Typing")
                 Layout.topMargin: Kirigami.Units.largeSpacing
             }
             Kirigami.Separator { Layout.fillWidth: true }
@@ -401,25 +404,25 @@ Kirigami.Dialog {
             QQC2.Switch {
                 checked: Settings.spellcheck
                 onToggled: Settings.spellcheck = checked
-                text: qsTr("Sprawdzanie pisowni")
+                text: qsTr("Spell checking")
             }
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: qsTr("Podpowiedzi poprawek i wybór języka są w menu pod prawym przyciskiem myszy w polu wiadomości. Domyślny język ustawisz w Ustawieniach systemowych → Sprawdzanie pisowni. Polski słownik: pakiet hunspell-pl.")
-                color: Kirigami.Theme.disabledTextColor
+                text: qsTr("Suggestions and the language are in the right-click menu of the message field. Set the default language in System Settings → Spell Check. Dictionaries come from hunspell packages (e.g. hunspell-en_gb).")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                 font: Kirigami.Theme.smallFont
             }
             QQC2.Switch {
                 checked: Settings.emojiHints
                 onToggled: Settings.emojiHints = checked
-                text: qsTr("Podpowiadanie emotek podczas pisania")
+                text: qsTr("Suggest emoji while typing")
             }
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: qsTr("Nad polem wiadomości pojawiają się emotki pasujące do pisanego słowa (np. „kocham”, „kot”). Wpisz dwukropek, żeby wyszukać emotkę: „:serce”, „:joy”. Tab wstawia pierwszą.")
-                color: Kirigami.Theme.disabledTextColor
+                text: qsTr("Emoji matching the word you type (e.g. “love”, “cat”) show above the message field. Type a colon to look one up: “:heart”, “:joy”. Tab inserts the first.")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                 font: Kirigami.Theme.smallFont
             }
         }

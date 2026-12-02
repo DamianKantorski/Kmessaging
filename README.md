@@ -40,7 +40,6 @@ uniksowym, `PROTOCOL.md` w repozytorium whatevr).
 - połączeń audio/wideo (whatevrd ich nie obsługuje)
 - historii dalej niż 256 wiadomości wstecz w jednym oknie czatu (limit widoku demona; starsze można znaleźć przez wyszukiwanie)
 - tworzenia grup, zarządzania członkami, statusów, ankiet (ankiety i inne nieobsługiwane typy pokazują się jako jednolinijkowy opis)
-- tłumaczeń: interfejs jest po polsku, napisy są wpisane bezpośrednio
 
 ## Instalacja jako pakiet (zalecane)
 
@@ -64,7 +63,7 @@ Demon `whatevrd` z osobnego pakietu (AUR `whatevr-bin` albo `whatevr`) i bibliot
 ```fish
 sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
-    qqc2-desktop-style sonnet protobuf cmake extra-cmake-modules ninja
+    qqc2-desktop-style sonnet protobuf qt6-tools cmake extra-cmake-modules ninja
 systemctl --user enable --now whatevrd.socket
 ```
 
@@ -76,6 +75,18 @@ cmake --build build
 
 Bez instalacji wszystko działa poza powiadomieniami (KNotification potrzebuje
 zainstalowanego `whatevr-kde.notifyrc`) i ikoną aplikacji.
+
+## Tłumaczenia
+
+Napisy w kodzie są po angielsku, a tłumaczenia leżą w `translations/` (Qt
+Linguist, `.ts`) i są wkompilowane w program. Język wybiera się sam według
+ustawień systemu. Dostępne: angielski i polski (`whatevr-kde_pl.ts`).
+
+- odświeżenie plików `.ts` po zmianach w kodzie:
+  `cmake --build build --target update_translations`
+- nowy język: dopisz `translations/whatevr-kde_<kod>.ts` do `TS_FILES` w
+  `CMakeLists.txt`, odśwież jak wyżej i przetłumacz w `linguist6`
+- `whatevr-kde_en.ts` zawiera tylko angielskie formy liczby mnogiej
 
 ## Skróty i obsługa kart
 

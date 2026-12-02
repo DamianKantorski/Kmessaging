@@ -72,7 +72,7 @@ QQC2.AbstractButton {
     opacity: dragging ? 0.5 : 1
     onClicked: Workspace.activateTab(index)
 
-    QQC2.ToolTip.text: title + (size > 1 ? "\n" + qsTr("Grupa %1 czatów").arg(size) : "")
+    QQC2.ToolTip.text: title + (size > 1 ? "\n" + qsTr("Group of %n chat(s)", "", size) : "")
     QQC2.ToolTip.visible: hovered && !dragging
     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 
@@ -173,7 +173,7 @@ QQC2.AbstractButton {
             icon.width: Kirigami.Units.iconSizes.small
             icon.height: Kirigami.Units.iconSizes.small
             display: QQC2.AbstractButton.IconOnly
-            text: qsTr("Zamknij kartę")
+            text: qsTr("Close tab")
             visible: tab.isCurrent || tab.hovered
             Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.smallSpacing
             Layout.preferredHeight: Layout.preferredWidth
@@ -184,26 +184,26 @@ QQC2.AbstractButton {
     QQC2.Menu {
         id: tabMenu
         QQC2.MenuItem {
-            text: qsTr("Zamknij kartę")
+            text: qsTr("Close tab")
             icon.name: "tab-close"
             onTriggered: Workspace.closeTab(tab.index)
         }
         QQC2.MenuItem {
-            text: qsTr("Zamknij inne karty")
+            text: qsTr("Close other tabs")
             icon.name: "tab-close-other"
             enabled: Workspace.count > 1
             onTriggered: Workspace.closeOtherTabs(tab.index)
         }
         QQC2.MenuSeparator {}
         QQC2.MenuItem {
-            text: qsTr("Rozdziel grupę na osobne karty")
+            text: qsTr("Split the group into separate tabs")
             icon.name: "view-split-left-right"
             enabled: tab.size > 1
             onTriggered: Workspace.splitTab(tab.index)
         }
         QQC2.Menu {
             id: mergeMenu
-            title: qsTr("Połącz z kartą")
+            title: qsTr("Merge with tab")
             enabled: Workspace.count > 1
             Instantiator {
                 model: Workspace
@@ -213,7 +213,7 @@ QQC2.AbstractButton {
                     // names of the other tab, from the strip's own copy
                     text: {
                         const other = tab.ListView.view ? tab.ListView.view.itemAtIndex(index) : null;
-                        return other ? other.title : qsTr("Karta %1").arg(index + 1);
+                        return other ? other.title : qsTr("Tab %1").arg(index + 1);
                     }
                     visible: index !== tab.index
                     height: visible ? implicitHeight : 0

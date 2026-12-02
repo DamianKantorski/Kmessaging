@@ -109,13 +109,14 @@ function typingLine(row, isGroup) {
     if (!row || !row.typists || !row.typists.length)
         return "";
     var recording = row.typists.some(function (t) { return t.recording; });
-    var verb = recording ? "nagrywa głosówkę…" : "pisze…";
     if (!isGroup)
-        return verb;
+        return recording ? qsTr("recording audio…") : qsTr("typing…");
     var names = row.typists.map(function (t) { return t.person.name || t.person.phone; });
     if (names.length === 1)
-        return names[0] + " " + verb;
-    return names.slice(0, 2).join(", ") + (names.length > 2 ? " i inni" : "") + (recording ? " nagrywają…" : " piszą…");
+        return recording ? qsTr("%1 is recording audio…").arg(names[0]) : qsTr("%1 is typing…").arg(names[0]);
+    var who = names.length > 2 ? qsTr("%1, %2 and others").arg(names[0]).arg(names[1])
+                               : qsTr("%1 and %2").arg(names[0]).arg(names[1]);
+    return recording ? qsTr("%1 are recording audio…").arg(who) : qsTr("%1 are typing…").arg(who);
 }
 
 var quickReactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"];

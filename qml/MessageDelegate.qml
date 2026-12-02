@@ -48,7 +48,7 @@ Item {
         ? (Settings.ownBubble.valid ? Settings.ownBubble : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.28)))
         : (Settings.otherBubble.valid ? Settings.otherBubble : Kirigami.Theme.alternateBackgroundColor)
     readonly property color ink: customBubble ? Settings.textOn(bubbleColor) : Kirigami.Theme.textColor
-    readonly property color dimInk: customBubble ? Settings.dimTextOn(bubbleColor) : Kirigami.Theme.disabledTextColor
+    readonly property color dimInk: customBubble ? Settings.dimTextOn(bubbleColor) : Qt.alpha(Kirigami.Theme.textColor, 0.75)
     readonly property color linkInk: customBubble ? Settings.linkOn(bubbleColor, Kirigami.Theme.linkColor) : Kirigami.Theme.linkColor
     readonly property font bodyFont: Qt.font({family: Kirigami.Theme.defaultFont.family, pixelSize: Settings.chatPixelSize})
     readonly property font smallFont: Qt.font({family: Kirigami.Theme.defaultFont.family, pixelSize: Settings.chatSmallPixelSize})
@@ -75,7 +75,7 @@ Item {
                 anchors.centerIn: parent
                 text: Desktop.formatDay(del.m.t_ms)
                 font: del.smallFont
-                color: Kirigami.Theme.disabledTextColor
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
             }
         }
 
@@ -96,7 +96,7 @@ Item {
                 wrapMode: Text.Wrap
                 text: del.system ? (del.m.system.text || del.m.fallback) : ""
                 font: del.smallFont
-                color: Kirigami.Theme.disabledTextColor
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                 textFormat: Text.PlainText
             }
         }
@@ -120,7 +120,7 @@ Item {
                 QQC2.ToolButton {
                     icon.name: "mail-reply-sender"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Odpowiedz")
+                    text: qsTr("Reply")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: del.replyRequested(del.m)
@@ -128,7 +128,7 @@ Item {
                 QQC2.ToolButton {
                     icon.name: "overflow-menu"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Więcej")
+                    text: qsTr("More")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: del.contextMenuRequested(del.m, bubble)
@@ -156,7 +156,7 @@ Item {
                 spacing: 2
                 x: del.mine ? parent.width - width - Kirigami.Units.largeSpacing - del.avatarSlot
                             : Kirigami.Units.largeSpacing + del.avatarSlot
-                width: bubble.fitWidth
+                width: Math.max(bubble.fitWidth, reactionBar.visible ? reactionBar.implicitWidth + Kirigami.Units.smallSpacing * 4 : 0)
 
                 Rectangle {
                     id: bubble
@@ -169,6 +169,7 @@ Item {
                     readonly property real fitWidth: Math.min(del.maxBubble, content.implicitWidth + pad * 2)
                     readonly property real fitHeight: content.implicitHeight + pad * 2
 
+                    Layout.alignment: del.mine ? Qt.AlignRight : Qt.AlignLeft
                     Layout.preferredWidth: fitWidth
                     Layout.minimumWidth: fitWidth
                     Layout.maximumWidth: fitWidth
@@ -209,7 +210,7 @@ Item {
 
                         QQC2.Label {
                             visible: del.m.forwarded
-                            text: "<i>" + (del.m.forwarded_many ? qsTr("↪ Przekazana wiele razy") : qsTr("↪ Przekazana")) + "</i>"
+                            text: "<i>" + (del.m.forwarded_many ? qsTr("↪ Forwarded many times") : qsTr("↪ Forwarded")) + "</i>"
                             textFormat: Text.StyledText
                             font: del.smallFont
                             color: del.dimInk
@@ -240,7 +241,7 @@ Item {
                                     spacing: 0
                                     QQC2.Label {
                                         text: del.m.reply_to && del.m.reply_to.sender
-                                              ? (del.m.reply_to.sender.self ? qsTr("Ty") : (del.m.reply_to.sender.name || del.m.reply_to.sender.phone)) : ""
+                                              ? (del.m.reply_to.sender.self ? qsTr("You") : (del.m.reply_to.sender.name || del.m.reply_to.sender.phone)) : ""
                                         font.weight: Font.DemiBold
                                         font.pixelSize: Settings.chatSmallPixelSize
                                         color: del.m.reply_to ? H.colorFor(del.m.reply_to.sender ? del.m.reply_to.sender.id : "") : "transparent"
@@ -329,7 +330,7 @@ Item {
                             visible: plain.length > 0 || del.m.revoked
                             Layout.maximumWidth: del.maxBubble - bubble.pad * 2
                             Layout.fillWidth: del.visual || del.kind === "document" || del.kind === "voice" || del.kind === "audio"
-                            text: del.m.revoked ? "<i>" + qsTr("🚫 Ta wiadomość została usunięta") + "</i>" : H.richText(plain, del.linkInk)
+                            text: del.m.revoked ? "<i>" + qsTr("🚫 This message was deleted") + "</i>" : H.richText(plain, del.linkInk)
                             textFormat: Text.StyledText
                             wrapMode: Text.Wrap
                             font: del.jumbo ? Qt.font({family: Kirigami.Theme.defaultFont.family, pixelSize: Settings.chatJumboPixelSize})
@@ -404,7 +405,7 @@ Item {
                             }
                             QQC2.Label {
                                 visible: del.m.edited && !del.m.revoked
-                                text: "<i>" + qsTr("edytowano") + "</i>"
+                                text: "<i>" + qsTr("edited") + "</i>"
                                 textFormat: Text.StyledText
                                 font: del.smallFont
                                 color: del.dimInk
@@ -429,11 +430,13 @@ Item {
                 }
 
                 ReactionBar {
+                    id: reactionBar
                     message: del.m
+                    // hung on the bubble's bottom edge, in from its corner
                     Layout.alignment: del.mine ? Qt.AlignRight : Qt.AlignLeft
-                    Layout.leftMargin: Kirigami.Units.largeSpacing
-                    Layout.rightMargin: Kirigami.Units.largeSpacing
-                    Layout.maximumWidth: del.maxBubble
+                    Layout.topMargin: -Kirigami.Units.smallSpacing * 1.5
+                    Layout.leftMargin: Kirigami.Units.smallSpacing * 2
+                    Layout.rightMargin: Kirigami.Units.smallSpacing * 2
                     z: 5
                 }
             }
@@ -445,7 +448,7 @@ Item {
         id: doc
         required property var message
         property color ink: Kirigami.Theme.textColor
-        property color dimInk: Kirigami.Theme.disabledTextColor
+        property color dimInk: Qt.alpha(Kirigami.Theme.textColor, 0.75)
         property font smallFont: Kirigami.Theme.smallFont
         readonly property var media: message.document.media
         implicitWidth: Kirigami.Units.gridUnit * 16
@@ -466,7 +469,7 @@ Item {
                 spacing: 0
                 QQC2.Label {
                     color: doc.ink
-                    text: doc.message.document.filename || qsTr("Dokument")
+                    text: doc.message.document.filename || qsTr("Document")
                     elide: Text.ElideMiddle
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
@@ -475,7 +478,7 @@ Item {
                     text: {
                         const p = [];
                         if (doc.media.size_bytes > 0) p.push(Desktop.formatSize(doc.media.size_bytes));
-                        if (doc.message.document.page_count > 0) p.push(qsTr("%1 str.").arg(doc.message.document.page_count));
+                        if (doc.message.document.page_count > 0) p.push(qsTr("%n page(s)", "", doc.message.document.page_count));
                         if (doc.media.download_error) p.push(doc.media.download_error);
                         return p.join(" · ");
                     }
@@ -514,7 +517,7 @@ Item {
         id: audio
         required property var message
         property color ink: Kirigami.Theme.textColor
-        property color dimInk: Kirigami.Theme.disabledTextColor
+        property color dimInk: Qt.alpha(Kirigami.Theme.textColor, 0.75)
         property font smallFont: Kirigami.Theme.smallFont
         readonly property bool isVoice: message.body_case === "voice"
         readonly property var media: isVoice ? message.voice.media : message.audio.media

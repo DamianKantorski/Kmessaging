@@ -5,7 +5,9 @@ import WhatevrKde
 
 // the reaction chips under a bubble: click yours to take it back, another
 // to add the same one
-Flow {
+// a Row, not a Flow: its implicit width is known, so the column under a
+// short bubble widens for several chips instead of cutting them off
+Row {
     id: bar
 
     required property var message
@@ -20,13 +22,20 @@ Flow {
             id: chip
             required property var modelData
 
-            implicitWidth: row.implicitWidth + Kirigami.Units.largeSpacing
-            implicitHeight: row.implicitHeight + Kirigami.Units.smallSpacing
+            // the padding places the emoji inside the pill: without it the
+            // content sat at the top left, half outside the drawn outline
+            leftPadding: Kirigami.Units.smallSpacing * 1.5
+            rightPadding: leftPadding
+            topPadding: 2
+            bottomPadding: 2
+            implicitWidth: leftPadding + rightPadding + row.implicitWidth
+            implicitHeight: topPadding + bottomPadding + row.implicitHeight
             hoverEnabled: true
 
             background: Rectangle {
                 radius: height / 2
-                color: chip.modelData.mine ? Qt.alpha(Kirigami.Theme.highlightColor, 0.35) : Kirigami.Theme.alternateBackgroundColor
+                // opaque: the pill overlaps the bubble's edge
+                color: chip.modelData.mine ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.35)) : Kirigami.Theme.backgroundColor
                 border.color: chip.modelData.mine ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.15)
                 border.width: 1
             }
@@ -36,11 +45,13 @@ Flow {
                 spacing: 2
                 QQC2.Label {
                     text: chip.modelData.emoji
+                    font.pixelSize: Settings.chatPixelSize
+                    anchors.verticalCenter: parent.verticalCenter
                 }
                 QQC2.Label {
                     visible: chip.modelData.count > 1
                     text: chip.modelData.count
-                    font: Kirigami.Theme.smallFont
+                    font.pixelSize: Settings.chatSmallPixelSize
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
@@ -50,9 +61,9 @@ Flow {
             QQC2.ToolTip.text: {
                 const names = (bar.message.reactions || [])
                     .filter(r => r.emoji === chip.modelData.emoji)
-                    .map(r => r.sender.self ? qsTr("Ty") : (r.sender.name || r.sender.phone));
+                    .map(r => r.sender.self ? qsTr("You") : (r.sender.name || r.sender.phone));
                 const more = chip.modelData.count - names.length;
-                return names.join(", ") + (more > 0 ? qsTr(" i %1 innych").arg(more) : "");
+                return names.join(", ") + (more > 0 ? qsTr(" and %n other(s)", "", more) : "");
             }
 
             onClicked: Client.call("message_react", {

@@ -21,6 +21,8 @@ class Desktop : public QObject
     Q_PROPERTY(QWindow *window READ window WRITE setWindow NOTIFY windowChanged)
     Q_PROPERTY(int unread READ unread WRITE setUnread NOTIFY unreadChanged)
     Q_PROPERTY(bool trayAvailable READ trayAvailable CONSTANT)
+    // the system's region as a two-letter code ("PL"), for local phone numbers
+    Q_PROPERTY(QString territory READ territory CONSTANT)
 
 public:
     explicit Desktop(QObject *parent = nullptr);
@@ -49,6 +51,7 @@ public:
     Q_INVOKABLE QString formatDuration(double ms) const;
     Q_INVOKABLE QString formatTime(double ms) const;
     Q_INVOKABLE QString formatDay(double ms) const;
+    QString territory() const;
     Q_INVOKABLE QString formatListTime(double ms) const;
     Q_INVOKABLE double now() const;
     // what's held right now (QML clicks don't carry it)

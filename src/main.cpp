@@ -1,10 +1,13 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QIcon>
+#include <QLibraryInfo>
+#include <QLocale>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QTranslator>
 
 #include <memory>
 
@@ -39,6 +42,20 @@ int main(int argc, char *argv[])
     QApplication::setDesktopFileName(QStringLiteral("io.github.whatevr_kde"));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.whatevr_kde")));
     QApplication::setQuitOnLastWindowClosed(false);
+
+    // English plural forms first ("1 chat", not "1 chat(s)"), then the
+    // system language's translation over them, then Qt's own ("Close")
+    {
+        auto *en = new QTranslator(&app);
+        if (en->load(QStringLiteral("whatevr-kde_en"), QStringLiteral(":/i18n")))
+            QCoreApplication::installTranslator(en);
+        auto *t = new QTranslator(&app);
+        if (t->load(QLocale(), QStringLiteral("whatevr-kde"), QStringLiteral("_"), QStringLiteral(":/i18n")))
+            QCoreApplication::installTranslator(t);
+        auto *qt = new QTranslator(&app);
+        if (qt->load(QLocale(), QStringLiteral("qt"), QStringLiteral("_"), QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+            QCoreApplication::installTranslator(qt);
+    }
 
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));

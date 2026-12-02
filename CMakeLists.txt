@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(whatevr-kde VERSION 0.3.4 LANGUAGES CXX)
+project(whatevr-kde VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,7 +9,7 @@ list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 
-find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus LinguistTools)
 find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
 find_package(Protobuf CONFIG REQUIRED)
 
@@ -84,6 +84,15 @@ target_link_libraries(whatevr-kde PRIVATE
     Qt6::Network Qt6::DBus
     KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::DBusAddons
 )
+
+# Translations: the source strings are English; translations/*.ts are compiled
+# into the binary under :/i18n. `cmake --build build --target update_translations`
+# refreshes the .ts files from the sources (lupdate).
+qt_add_translations(TARGETS whatevr-kde
+    TS_FILES translations/whatevr-kde_pl.ts
+    PLURALS_TS_FILE translations/whatevr-kde_en.ts
+    RESOURCE_PREFIX /i18n
+    LUPDATE_OPTIONS -no-obsolete -locations none)
 
 install(TARGETS whatevr-kde ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(FILES packaging/io.github.whatevr_kde.desktop DESTINATION ${KDE_INSTALL_APPDIR})

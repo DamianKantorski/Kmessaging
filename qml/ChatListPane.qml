@@ -36,26 +36,26 @@ Item {
     QQC2.Menu {
         id: filterMenu
         QQC2.MenuItem {
-            text: qsTr("Wszystkie")
+            text: qsTr("All")
             checkable: true
             checked: page.filter === "CHAT_FILTER_ALL"
             onTriggered: page.filter = "CHAT_FILTER_ALL"
         }
         QQC2.MenuItem {
-            text: qsTr("Osoby")
+            text: qsTr("People")
             checkable: true
             checked: page.filter === "CHAT_FILTER_DIRECT"
             onTriggered: page.filter = "CHAT_FILTER_DIRECT"
         }
         QQC2.MenuItem {
-            text: qsTr("Grupy")
+            text: qsTr("Groups")
             checkable: true
             checked: page.filter === "CHAT_FILTER_GROUPS"
             onTriggered: page.filter = "CHAT_FILTER_GROUPS"
         }
         QQC2.MenuSeparator {}
         QQC2.MenuItem {
-            text: qsTr("Zarchiwizowane")
+            text: qsTr("Archived")
             icon.name: "archive-extract"
             checkable: true
             checked: page.showArchived
@@ -80,13 +80,13 @@ Item {
                     visible: page.showArchived && !page.collapsed
                     icon.name: "go-previous"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Wróć do czatów")
+                    text: qsTr("Back to chats")
                     onClicked: page.showArchived = false
                 }
                 Kirigami.Heading {
                     visible: !page.collapsed
                     level: 2
-                    text: page.showArchived ? qsTr("Zarchiwizowane") : qsTr("Czaty")
+                    text: page.showArchived ? qsTr("Archived") : qsTr("Chats")
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                     Layout.leftMargin: Kirigami.Units.smallSpacing
@@ -94,7 +94,7 @@ Item {
                 QQC2.ToolButton {
                     icon.name: "list-add"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Nowy czat (Ctrl+N)")
+                    text: qsTr("New chat (Ctrl+N)")
                     Layout.alignment: Qt.AlignHCenter
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
@@ -104,7 +104,7 @@ Item {
                     visible: !page.collapsed
                     icon.name: "view-filter"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Pokaż")
+                    text: qsTr("Show")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: filterMenu.popup()
@@ -112,7 +112,7 @@ Item {
                 QQC2.ToolButton {
                     icon.name: "configure"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Ustawienia (Ctrl+,)")
+                    text: qsTr("Settings (Ctrl+,)")
                     Layout.alignment: Qt.AlignHCenter
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
@@ -121,7 +121,7 @@ Item {
                 QQC2.ToolButton {
                     icon.name: page.collapsed ? "sidebar-expand-left" : "sidebar-collapse-left"
                     display: QQC2.AbstractButton.IconOnly
-                    text: page.collapsed ? qsTr("Rozwiń listę (Ctrl+B)") : qsTr("Zwiń listę do awatarów (Ctrl+B)")
+                    text: page.collapsed ? qsTr("Expand the list (Ctrl+B)") : qsTr("Collapse the list to avatars (Ctrl+B)")
                     Layout.alignment: Qt.AlignHCenter
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
@@ -135,7 +135,7 @@ Item {
             Layout.fillWidth: true
             contentItem: Kirigami.SearchField {
                 id: searchField
-                placeholderText: qsTr("Szukaj czatów…")
+                placeholderText: qsTr("Search chats…")
                 delaySearch: true
                 onAccepted: {
                     if (!text) {
@@ -168,8 +168,8 @@ Item {
             width: parent.width - Kirigami.Units.gridUnit * 4
             visible: list.count === 0 && !page.collapsed
             icon.name: page.searching ? "search" : "dialog-messages"
-            text: page.searching ? qsTr("Nic nie znaleziono")
-                                 : (page.chats.ready ? qsTr("Brak czatów") : qsTr("Wczytywanie…"))
+            text: page.searching ? qsTr("Nothing found")
+                                 : (page.chats.ready ? qsTr("No chats") : qsTr("Loading…"))
         }
 
         delegate: QQC2.ItemDelegate {
@@ -209,34 +209,34 @@ Item {
             QQC2.Menu {
                 id: chatMenu
                 QQC2.MenuItem {
-                    text: qsTr("Otwórz w nowej karcie")
+                    text: qsTr("Open in a new tab")
                     icon.name: "tab-new"
                     onTriggered: Workspace.openChat(del.chat.id)
                 }
                 QQC2.MenuItem {
-                    text: qsTr("Otwórz obok bieżącego czatu")
+                    text: qsTr("Open beside the current chat")
                     icon.name: "view-split-left-right"
                     enabled: Workspace.count > 0
                     onTriggered: Workspace.openBeside(del.chat.id)
                 }
                 QQC2.MenuSeparator {}
                 QQC2.MenuItem {
-                    text: del.chat.pinned ? qsTr("Odepnij") : qsTr("Przypnij")
+                    text: del.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
                     icon.name: "pin"
                     onTriggered: Client.call("chat_pin", {chat_id: del.chat.id, pinned: !del.chat.pinned})
                 }
                 QQC2.MenuItem {
-                    text: del.chat.muted ? qsTr("Włącz powiadomienia") : qsTr("Wycisz")
+                    text: del.chat.muted ? qsTr("Unmute") : qsTr("Mute")
                     icon.name: del.chat.muted ? "notifications" : "notifications-disabled"
                     onTriggered: Client.call("chat_mute", {chat_id: del.chat.id, muted: !del.chat.muted, duration_ms: 0})
                 }
                 QQC2.MenuItem {
-                    text: del.chat.archived ? qsTr("Przywróć z archiwum") : qsTr("Archiwizuj")
+                    text: del.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
                     icon.name: "archive-insert"
                     onTriggered: Client.call("chat_archive", {chat_id: del.chat.id, archived: !del.chat.archived})
                 }
                 QQC2.MenuItem {
-                    text: qsTr("Oznacz jako przeczytany")
+                    text: qsTr("Mark as read")
                     icon.name: "mail-mark-read"
                     enabled: del.hasUnread
                     onTriggered: Client.call("chat_mark_read", {chat_id: del.chat.id})
@@ -265,7 +265,7 @@ Item {
                         anchors.top: av.top
                         anchors.rightMargin: -Kirigami.Units.smallSpacing
                         radius: height / 2
-                        color: del.chat.muted ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.positiveTextColor
+                        color: del.chat.muted ? Qt.alpha(Kirigami.Theme.textColor, 0.75) : Kirigami.Theme.positiveTextColor
                         border.color: Kirigami.Theme.backgroundColor
                         border.width: 2
                         height: badge.implicitHeight + 4
@@ -319,7 +319,7 @@ Item {
                             QQC2.Label {
                                 text: Desktop.formatListTime(del.chat.last_ms)
                                 font: Kirigami.Theme.smallFont
-                                color: del.hasUnread && !del.chat.muted ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
+                                color: del.hasUnread && !del.chat.muted ? Kirigami.Theme.positiveTextColor : Qt.alpha(Kirigami.Theme.textColor, 0.75)
                             }
                         }
 
@@ -328,13 +328,13 @@ Item {
                             QQC2.Label {
                                 visible: !del.typingText && del.chat.preview !== undefined && del.chat.preview.from_me
                                 text: H.statusText(del.chat.preview ? del.chat.preview.status : "")
-                                color: H.isRead(del.chat.preview ? del.chat.preview.status : "") ? Kirigami.Theme.linkColor : Kirigami.Theme.disabledTextColor
+                                color: H.isRead(del.chat.preview ? del.chat.preview.status : "") ? Kirigami.Theme.linkColor : Qt.alpha(Kirigami.Theme.textColor, 0.75)
                                 font: Kirigami.Theme.smallFont
                             }
                             QQC2.Label {
                                 Layout.fillWidth: true
                                 text: del.typingText || (del.chat.preview ? del.chat.preview.text : "")
-                                color: del.typingText ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
+                                color: del.typingText ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor
                                 font.italic: !!del.typingText
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
@@ -345,19 +345,19 @@ Item {
                                 source: "notifications-disabled"
                                 Layout.preferredWidth: Kirigami.Units.iconSizes.small
                                 Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                                color: Kirigami.Theme.disabledTextColor
+                                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                             }
                             Kirigami.Icon {
                                 visible: del.chat.pinned
                                 source: "pin"
                                 Layout.preferredWidth: Kirigami.Units.iconSizes.small
                                 Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                                color: Kirigami.Theme.disabledTextColor
+                                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                             }
                             Rectangle {
                                 visible: del.hasUnread
                                 radius: height / 2
-                                color: del.chat.muted ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.positiveTextColor
+                                color: del.chat.muted ? Qt.alpha(Kirigami.Theme.textColor, 0.75) : Kirigami.Theme.positiveTextColor
                                 Layout.preferredHeight: unreadLabel.implicitHeight + 2
                                 Layout.preferredWidth: Math.max(Layout.preferredHeight, unreadLabel.implicitWidth + Kirigami.Units.smallSpacing * 2)
                                 QQC2.Label {

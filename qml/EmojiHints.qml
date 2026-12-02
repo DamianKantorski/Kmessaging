@@ -37,8 +37,8 @@ QQC2.Control {
     contentItem: RowLayout {
         spacing: Kirigami.Units.smallSpacing
         QQC2.Label {
-            text: hints.lookup ? qsTr("Emotki:") : "💡"
-            color: Kirigami.Theme.disabledTextColor
+            text: hints.lookup ? qsTr("Emoji:") : "💡"
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
             font: Kirigami.Theme.smallFont
         }
         Repeater {
@@ -58,8 +58,8 @@ QQC2.Control {
         QQC2.Label {
             Layout.fillWidth: true
             visible: hints.lookup
-            text: qsTr("Tab/Enter wstawia, ←/→ wybiera, Esc zamyka")
-            color: Kirigami.Theme.disabledTextColor
+            text: qsTr("Tab/Enter inserts, ←/→ selects, Esc closes")
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
             font: Kirigami.Theme.smallFont
             elide: Text.ElideRight
         }

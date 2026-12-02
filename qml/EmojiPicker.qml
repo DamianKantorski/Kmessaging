@@ -39,7 +39,7 @@ QQC2.Popup {
         Kirigami.SearchField {
             id: search
             Layout.fillWidth: true
-            placeholderText: qsTr("Szukaj emotek (np. serce, kot, smile)…")
+            placeholderText: qsTr("Search emoji (e.g. heart, cat, smile)…")
             onTextChanged: EmojiModel.query = text
             Keys.onReturnPressed: if (grid.count > 0) picker.pick(EmojiModel.data(EmojiModel.index(0, 0), Qt.UserRole + 1))
             Keys.onDownPressed: grid.forceActiveFocus()
@@ -101,7 +101,7 @@ QQC2.Popup {
                     anchors.centerIn: parent
                     width: parent.width - Kirigami.Units.gridUnit * 2
                     visible: grid.count === 0
-                    text: search.text ? qsTr("Nic nie znaleziono") : qsTr("Tu pojawią się ostatnio używane")
+                    text: search.text ? qsTr("Nothing found") : qsTr("Recently used emoji will appear here")
                 }
             }
         }
@@ -110,7 +110,7 @@ QQC2.Popup {
             Layout.fillWidth: true
             text: grid.hoveredName || " "
             elide: Text.ElideRight
-            color: Kirigami.Theme.disabledTextColor
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
             font: Kirigami.Theme.smallFont
         }
     }

@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QRegularExpression>
 #include <QSettings>
 
@@ -16,6 +17,15 @@ QSettings store()
 {
     return QSettings(QStringLiteral("whatevr-kde"), QStringLiteral("settings"));
 }
+
+// the group names, by emojibase group id (2 is skin tone components, unused)
+const char *const kGroupNames[] = {
+    QT_TRANSLATE_NOOP("EmojiModel", "Smileys & emotion"), QT_TRANSLATE_NOOP("EmojiModel", "People & body"), "",
+    QT_TRANSLATE_NOOP("EmojiModel", "Animals & nature"),  QT_TRANSLATE_NOOP("EmojiModel", "Food & drink"),
+    QT_TRANSLATE_NOOP("EmojiModel", "Travel & places"),   QT_TRANSLATE_NOOP("EmojiModel", "Activities"),
+    QT_TRANSLATE_NOOP("EmojiModel", "Objects"),           QT_TRANSLATE_NOOP("EmojiModel", "Symbols"),
+    QT_TRANSLATE_NOOP("EmojiModel", "Flags"),
+};
 
 // an icon per group for the picker's tabs
 QString groupIcon(int id)
@@ -44,24 +54,24 @@ void EmojiModel::ensureLoaded() const
         return;
     const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
     m_groups.append(QVariantMap{{QStringLiteral("id"), -1},
-                                {QStringLiteral("name"), QStringLiteral("Ostatnio używane")},
+                                {QStringLiteral("name"), tr("Recently used")},
                                 {QStringLiteral("icon"), QStringLiteral("🕘")}});
     for (const auto &g : root.value(QStringLiteral("groups")).toArray()) {
         const QJsonObject o = g.toObject();
         const int id = o.value(QStringLiteral("id")).toInt();
-        QString name = o.value(QStringLiteral("name")).toString();
-        if (!name.isEmpty())
-            name[0] = name[0].toUpper();
+        const QString name = (id >= 0 && id < int(std::size(kGroupNames))) ? tr(kGroupNames[id]) : QString();
         m_groups.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), name},
                                     {QStringLiteral("icon"), groupIcon(id)}});
     }
+    // names in Polish where the UI is Polish, English elsewhere
+    const QString nameKey = QLocale().language() == QLocale::Polish ? QStringLiteral("p") : QStringLiteral("n");
     const QJsonArray all = root.value(QStringLiteral("emoji")).toArray();
     m_all.reserve(all.size());
     for (const auto &v : all) {
         const QJsonObject o = v.toObject();
         Emoji e;
         e.emoji = o.value(QStringLiteral("e")).toString();
-        e.name = o.value(QStringLiteral("n")).toString();
+        e.name = o.value(nameKey).toString();
         e.shortcode = o.value(QStringLiteral("s")).toString();
         e.keywords = o.value(QStringLiteral("k")).toString().split(QLatin1Char(' '), Qt::SkipEmptyParts);
         e.group = o.value(QStringLiteral("g")).toInt();

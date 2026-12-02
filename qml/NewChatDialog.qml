@@ -13,7 +13,7 @@ Kirigami.Dialog {
     property string error: ""
     property string openWhenClosed: ""
 
-    title: qsTr("Nowy czat")
+    title: qsTr("New chat")
     preferredWidth: Kirigami.Units.gridUnit * 22
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.NoButton
@@ -21,7 +21,7 @@ Kirigami.Dialog {
     // digits only; nine digits without a country code are taken as Polish
     function normalized(text) {
         const digits = text.replace(/[^\d]/g, "");
-        if (!text.trim().startsWith("+") && !text.trim().startsWith("00") && digits.length === 9)
+        if (!text.trim().startsWith("+") && !text.trim().startsWith("00") && digits.length === 9 && Desktop.territory === "PL")
             return "48" + digits;
         return digits.replace(/^00/, "");
     }
@@ -29,7 +29,7 @@ Kirigami.Dialog {
     function start() {
         const phone = normalized(field.text);
         if (phone.length < 8) {
-            error = qsTr("To nie wygląda na numer telefonu.");
+            error = qsTr("That doesn't look like a phone number.");
             return;
         }
         error = "";
@@ -37,19 +37,19 @@ Kirigami.Dialog {
         Client.call("contact_check_phone", {phone: phone}, (res, err) => {
             if (err || !res) {
                 busy = false;
-                error = err ? err.message : qsTr("Nie udało się sprawdzić numeru.");
+                error = err ? err.message : qsTr("Could not check the number.");
                 return;
             }
             if (!res.registered) {
                 busy = false;
-                error = qsTr("Numer +%1 nie ma konta WhatsApp.").arg((res.phone || phone).replace(/^\+/, ""));
+                error = qsTr("+%1 has no WhatsApp account.").arg((res.phone || phone).replace(/^\+/, ""));
                 return;
             }
             const person = res.person_id ? {id: res.person_id} : {phone: res.phone || phone};
             Client.call("chat_ensure_direct", {person: person}, (r2, e2) => {
                 busy = false;
                 if (e2 || !r2 || !r2.chat_id) {
-                    error = e2 ? e2.message : qsTr("Nie udało się otworzyć czatu.");
+                    error = e2 ? e2.message : qsTr("Could not open the chat.");
                     return;
                 }
                 // open it once the dialog has handed focus back, so the
@@ -81,8 +81,8 @@ Kirigami.Dialog {
         QQC2.Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: qsTr("Numer telefonu z kierunkowym kraju. Dziewięć cyfr bez kierunkowego to numer polski (+48).")
-            color: Kirigami.Theme.disabledTextColor
+            text: qsTr("A phone number with its country code, e.g. +44 7700 900123.")
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
         }
 
         RowLayout {
@@ -90,14 +90,14 @@ Kirigami.Dialog {
             QQC2.TextField {
                 id: field
                 Layout.fillWidth: true
-                placeholderText: qsTr("np. +48 600 123 456")
+                placeholderText: qsTr("e.g. +44 7700 900123")
                 inputMethodHints: Qt.ImhDialableCharactersOnly
                 enabled: !dialog.busy
                 onAccepted: dialog.start()
                 onTextChanged: dialog.error = ""
             }
             QQC2.Button {
-                text: qsTr("Otwórz czat")
+                text: qsTr("Open chat")
                 icon.name: "go-next"
                 enabled: !dialog.busy && field.text.trim().length > 0
                 onClicked: dialog.start()

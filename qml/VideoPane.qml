@@ -35,7 +35,7 @@ Item {
         audioOutput: AudioOutput { id: audioOut }
         loops: pane.loop ? MediaPlayer.Infinite : 1
         onSourceChanged: if (source.toString() !== "") play()
-        onErrorOccurred: (error, errorString) => root.showError(qsTr("Odtwarzacz: %1").arg(errorString))
+        onErrorOccurred: (error, errorString) => root.showError(qsTr("Player: %1").arg(errorString))
     }
 
     VideoOutput {

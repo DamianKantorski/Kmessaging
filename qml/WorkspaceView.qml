@@ -119,7 +119,7 @@ Item {
                     width: parent.width - Kirigami.Units.largeSpacing
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
-                    text: strip.dropMode === "merge" ? qsTr("Połącz w grupę") : qsTr("Przenieś")
+                    text: strip.dropMode === "merge" ? qsTr("Group together") : qsTr("Move")
                 }
             }
         }
@@ -168,8 +168,8 @@ Item {
                 width: parent.width - Kirigami.Units.gridUnit * 4
                 visible: Workspace.count === 0
                 icon.name: "dialog-messages"
-                text: qsTr("Wybierz czat z listy")
-                explanation: qsTr("Kliknięcie otwiera czat w nowej karcie. Ctrl+klik albo środkowy przycisk myszy otwiera go obok czatów bieżącej karty, żeby pisać z kilkoma osobami naraz. Kartę można też przeciągnąć na inną, żeby połączyć je w grupę.")
+                text: qsTr("Pick a chat from the list")
+                explanation: qsTr("A click opens a chat in a new tab. Ctrl+click or the middle mouse button opens it beside the chats of the current tab, to talk to several people at once. Drag a tab onto another to group them.")
             }
         }
     }

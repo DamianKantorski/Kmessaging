@@ -92,15 +92,15 @@ FocusScope {
         if (typingText)
             return typingText;
         if (isGroup)
-            return qsTr("Grupa");
+            return qsTr("Group");
         for (let i = 0; i < presence.count; ++i) {
             const p = presence.get(i);
             if (p.person && p.person.self)
                 continue;
             if (p.availability === "AVAILABILITY_ONLINE")
-                return qsTr("dostępny(a)");
+                return qsTr("online");
             if (p.last_seen_ms > 0)
-                return qsTr("ostatnio: %1 %2").arg(Desktop.formatDay(p.last_seen_ms).toLowerCase()).arg(Desktop.formatTime(p.last_seen_ms));
+                return qsTr("last seen %1 %2").arg(Desktop.formatDay(p.last_seen_ms).toLowerCase()).arg(Desktop.formatTime(p.last_seen_ms));
         }
         return "";
     }
@@ -156,7 +156,7 @@ FocusScope {
             if (text && text !== composer.editing.text)
                 Client.call("message_edit", {message_id: id, text: text}, (res, err) => {
                     if (err && err.code === "ERROR_CODE_EXPIRED")
-                        root.showError(qsTr("Tej wiadomości nie można już edytować"));
+                        root.showError(qsTr("This message can no longer be edited"));
                 });
             composer.clearAll();
             return;
@@ -232,7 +232,7 @@ FocusScope {
                 QQC2.ToolButton {
                     icon.name: "list-add"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Inna reakcja…")
+                    text: qsTr("Other reaction…")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: {
@@ -246,34 +246,34 @@ FocusScope {
         }
         QQC2.MenuSeparator {}
         QQC2.MenuItem {
-            text: qsTr("Odpowiedz")
+            text: qsTr("Reply")
             icon.name: "mail-reply-sender"
             enabled: !messageMenu.m.revoked && !page.chat.read_only
             onTriggered: { composer.replyTo = messageMenu.m; composer.editing = null; composer.focusInput(); }
         }
         QQC2.MenuItem {
-            text: qsTr("Edytuj")
+            text: qsTr("Edit")
             icon.name: "document-edit"
             visible: H.canEdit(messageMenu.m, Desktop.now())
             height: visible ? implicitHeight : 0
             onTriggered: composer.startEdit(messageMenu.m)
         }
         QQC2.MenuItem {
-            text: qsTr("Kopiuj tekst")
+            text: qsTr("Copy text")
             icon.name: "edit-copy"
             visible: !!messageMenu.m.text
             height: visible ? implicitHeight : 0
             onTriggered: Desktop.copyText(messageMenu.m.text)
         }
         QQC2.MenuItem {
-            text: qsTr("Pobierz")
+            text: qsTr("Download")
             icon.name: "download"
             visible: !!H.mediaOf(messageMenu.m || {}) && !messageMenu.media.path && !messageMenu.media.downloading
             height: visible ? implicitHeight : 0
             onTriggered: Client.call("media_download", {message_id: messageMenu.m.id})
         }
         QQC2.MenuItem {
-            text: qsTr("Zapisz jako…")
+            text: qsTr("Save as…")
             icon.name: "document-save-as"
             visible: !!messageMenu.media.path
             height: visible ? implicitHeight : 0
@@ -284,25 +284,25 @@ FocusScope {
             }
         }
         QQC2.MenuItem {
-            text: qsTr("Pokaż w folderze")
+            text: qsTr("Show in folder")
             icon.name: "folder-open"
             visible: !!messageMenu.media.path
             height: visible ? implicitHeight : 0
             onTriggered: Desktop.showInFolder(messageMenu.media.path)
         }
         QQC2.MenuItem {
-            text: messageMenu.m.starred ? qsTr("Usuń gwiazdkę") : qsTr("Oznacz gwiazdką")
+            text: messageMenu.m.starred ? qsTr("Unstar") : qsTr("Star")
             icon.name: "starred-symbolic"
             onTriggered: Client.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
         }
         QQC2.MenuSeparator {}
         QQC2.MenuItem {
-            text: qsTr("Usuń u mnie")
+            text: qsTr("Delete for me")
             icon.name: "edit-delete"
             onTriggered: Client.call("message_delete", {message_id: messageMenu.m.id})
         }
         QQC2.MenuItem {
-            text: qsTr("Usuń dla wszystkich")
+            text: qsTr("Delete for everyone")
             icon.name: "edit-delete-remove"
             visible: !!messageMenu.m.from_me && !messageMenu.m.revoked
             height: visible ? implicitHeight : 0
@@ -321,12 +321,12 @@ FocusScope {
 
     Kirigami.PromptDialog {
         id: deleteDialog
-        title: qsTr("Usunąć dla wszystkich?")
-        subtitle: qsTr("Wiadomość zniknie u wszystkich uczestników czatu.")
+        title: qsTr("Delete for everyone?")
+        subtitle: qsTr("The message will disappear for everyone in the chat.")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
         onAccepted: Client.call("message_revoke", {message_id: page.menuMessage.id}, (res, err) => {
             if (err && err.code === "ERROR_CODE_EXPIRED")
-                root.showError(qsTr("Na usunięcie dla wszystkich jest już za późno"));
+                root.showError(qsTr("It is too late to delete this for everyone"));
         })
     }
 
@@ -334,7 +334,7 @@ FocusScope {
         id: saveDialog
         property string path
         fileMode: FileDialog.SaveFile
-        onAccepted: if (!Desktop.saveCopy(path, selectedFile)) root.showError(qsTr("Nie udało się zapisać pliku"))
+        onAccepted: if (!Desktop.saveCopy(path, selectedFile)) root.showError(qsTr("Could not save the file"))
     }
 
     // --- layout
@@ -370,7 +370,7 @@ FocusScope {
                         visible: text.length > 0
                         text: page.subtitle
                         font: Kirigami.Theme.smallFont
-                        color: page.typingText ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
+                        color: page.typingText ? Kirigami.Theme.positiveTextColor : Qt.alpha(Kirigami.Theme.textColor, 0.75)
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -379,7 +379,7 @@ FocusScope {
                     visible: page.inGroup
                     icon.name: "window-new"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Otwórz w osobnej karcie")
+                    text: qsTr("Open in its own tab")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: Workspace.detachChat(page.chatId)
@@ -387,22 +387,22 @@ FocusScope {
                 QQC2.ToolButton {
                     icon.name: "overflow-menu"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Czat")
+                    text: qsTr("Chat")
                     onClicked: chatMenu.popup()
                     QQC2.Menu {
                         id: chatMenu
                         QQC2.MenuItem {
-                            text: page.chat.muted ? qsTr("Włącz powiadomienia") : qsTr("Wycisz")
+                            text: page.chat.muted ? qsTr("Unmute") : qsTr("Mute")
                             icon.name: page.chat.muted ? "notifications" : "notifications-disabled"
                             onTriggered: Client.call("chat_mute", {chat_id: page.chatId, muted: !page.chat.muted, duration_ms: 0})
                         }
                         QQC2.MenuItem {
-                            text: page.chat.pinned ? qsTr("Odepnij") : qsTr("Przypnij")
+                            text: page.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
                             icon.name: "pin"
                             onTriggered: Client.call("chat_pin", {chat_id: page.chatId, pinned: !page.chat.pinned})
                         }
                         QQC2.MenuItem {
-                            text: page.chat.archived ? qsTr("Przywróć z archiwum") : qsTr("Archiwizuj")
+                            text: page.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
                             icon.name: "archive-insert"
                             onTriggered: Client.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
                         }
@@ -410,12 +410,12 @@ FocusScope {
                         QQC2.MenuItem {
                             visible: page.inGroup
                             height: visible ? implicitHeight : 0
-                            text: qsTr("Otwórz w osobnej karcie")
+                            text: qsTr("Open in its own tab")
                             icon.name: "window-new"
                             onTriggered: Workspace.detachChat(page.chatId)
                         }
                         QQC2.MenuItem {
-                            text: page.inGroup ? qsTr("Zamknij ten czat") : qsTr("Zamknij kartę")
+                            text: page.inGroup ? qsTr("Close this chat") : qsTr("Close tab")
                             icon.name: "tab-close"
                             onTriggered: Workspace.closeChat(page.chatId)
                         }
@@ -425,7 +425,7 @@ FocusScope {
                     visible: page.inGroup
                     icon.name: "tab-close"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Zamknij ten czat")
+                    text: qsTr("Close this chat")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: Workspace.closeChat(page.chatId)
@@ -548,7 +548,7 @@ FocusScope {
                             QQC2.Button {
                                 Layout.alignment: Qt.AlignHCenter
                                 visible: messages.ready && messages.windowSize >= 256 && !messages.exhausted
-                                text: qsTr("Starsze wiadomości znajdziesz przez wyszukiwanie")
+                                text: qsTr("Find older messages by searching")
                                 flat: true
                                 enabled: false
                             }
@@ -556,7 +556,7 @@ FocusScope {
                                 Layout.alignment: Qt.AlignHCenter
                                 visible: messages.ready && messages.exhausted && !page.chat.history_exhausted
                                          && !page.chat.loading_older
-                                text: qsTr("Wczytaj starsze z telefonu")
+                                text: qsTr("Load older from the phone")
                                 icon.name: "view-history"
                                 onClicked: Client.call("chat_request_older", {chat_id: page.chatId})
                             }
@@ -566,7 +566,7 @@ FocusScope {
                     Kirigami.PlaceholderMessage {
                         anchors.centerIn: parent
                         visible: messages.ready && messages.count === 0
-                        text: qsTr("Brak wiadomości")
+                        text: qsTr("No messages")
                         icon.name: "dialog-messages"
                     }
                 }
@@ -617,7 +617,7 @@ FocusScope {
             border.width: 2
             Kirigami.Heading {
                 anchors.centerIn: parent
-                text: qsTr("Upuść, aby załączyć")
+                text: qsTr("Drop to attach")
             }
         }
     }

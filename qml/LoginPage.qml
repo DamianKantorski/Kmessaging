@@ -24,14 +24,14 @@ Item {
         Kirigami.Heading {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: qsTr("Połącz z telefonem")
+            text: qsTr("Link with your phone")
         }
 
         QQC2.Label {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: qsTr("Na telefonie otwórz WhatsApp → Ustawienia → Połączone urządzenia → Połącz urządzenie i zeskanuj kod.")
+            text: qsTr("On your phone open WhatsApp → Settings → Linked devices → Link a device and scan the code.")
         }
 
         Rectangle {
@@ -63,12 +63,12 @@ Item {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            color: page.login.state === "LOGIN_STATE_FAILED" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+            color: page.login.state === "LOGIN_STATE_FAILED" ? Kirigami.Theme.negativeTextColor : Qt.alpha(Kirigami.Theme.textColor, 0.75)
             text: {
                 switch (page.login.state) {
-                case "LOGIN_STATE_PAIRING": return qsTr("Parowanie…");
-                case "LOGIN_STATE_FAILED": return page.login.detail || qsTr("Parowanie nie powiodło się.");
-                case "LOGIN_STATE_QR": return qsTr("Kod odświeża się automatycznie.");
+                case "LOGIN_STATE_PAIRING": return qsTr("Pairing…");
+                case "LOGIN_STATE_FAILED": return page.login.detail || qsTr("Pairing failed.");
+                case "LOGIN_STATE_QR": return qsTr("The code refreshes automatically.");
                 }
                 return page.login.detail || "";
             }

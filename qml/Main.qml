@@ -104,7 +104,7 @@ Kirigami.ApplicationWindow {
     Connections {
         target: Workspace
         function onGroupFull() {
-            root.showError(qsTr("W jednej karcie mieści się najwyżej %1 czatów").arg(Workspace.maxPerTab));
+            root.showError(qsTr("A tab holds at most %n chat(s)", "", Workspace.maxPerTab));
         }
     }
 
@@ -146,7 +146,7 @@ Kirigami.ApplicationWindow {
         function onRequestFailed(method, error) {
             if (method === "session_update" || method === "chat_typing")
                 return;
-            root.showError(qsTr("Błąd (%1): %2").arg(method).arg(error.message));
+            root.showError(qsTr("Error (%1): %2").arg(method).arg(error.message));
         }
     }
 
@@ -247,9 +247,9 @@ Kirigami.ApplicationWindow {
                 visible: !Client.connected || root.connection.state === undefined
                          || root.connection.state === "CONNECTION_STATE_STARTING"
                 icon.name: Client.connected ? "network-connect" : "network-disconnect"
-                text: Client.connected ? qsTr("Uruchamianie whatevrd…") : qsTr("Brak połączenia z whatevrd")
+                text: Client.connected ? qsTr("Starting whatevrd…") : qsTr("Not connected to whatevrd")
                 explanation: Client.connected ? "" :
-                    qsTr("Uruchom demona poleceniem:\nsystemctl --user enable --now whatevrd.socket\n\nGniazdo: %1\n%2")
+                    qsTr("Start the daemon with:\nsystemctl --user enable --now whatevrd.socket\n\nSocket: %1\n%2")
                         .arg(Client.socketPath).arg(Client.lastError)
             }
         }
@@ -266,12 +266,12 @@ Kirigami.ApplicationWindow {
             }
             QQC2.Label {
                 Layout.fillWidth: true
-                text: root.connection.detail || qsTr("Brak połączenia z WhatsApp")
+                text: root.connection.detail || qsTr("Not connected to WhatsApp")
                 elide: Text.ElideRight
             }
             QQC2.Button {
                 visible: root.connection.can_reconnect === true
-                text: qsTr("Połącz ponownie")
+                text: qsTr("Reconnect")
                 icon.name: "view-refresh"
                 onClicked: Client.call("daemon_reconnect")
             }

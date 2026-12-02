@@ -75,7 +75,7 @@ QQC2.Popup {
                 else
                     viewer.source = Desktop.fileUrl(u.path);
             } else {
-                root.showError(qsTr("Nie udało się odtworzyć: %1").arg(u.error));
+                root.showError(qsTr("Could not play: %1").arg(u.error));
             }
         }
     }
@@ -86,7 +86,7 @@ QQC2.Popup {
         currentFile: viewer.media.path ? "file:///" + viewer.media.path.split("/").pop() : ""
         onAccepted: {
             if (!Desktop.saveCopy(viewer.media.path, selectedFile))
-                root.showError(qsTr("Nie udało się zapisać pliku"));
+                root.showError(qsTr("Could not save the file"));
         }
     }
 
@@ -134,7 +134,7 @@ QQC2.Popup {
                 Layout.fillWidth: true
                 color: "white"
                 elide: Text.ElideRight
-                text: viewer.message ? ((viewer.message.from_me ? qsTr("Ty") : (viewer.message.sender.name || viewer.message.sender.phone))
+                text: viewer.message ? ((viewer.message.from_me ? qsTr("You") : (viewer.message.sender.name || viewer.message.sender.phone))
                                         + " · " + Desktop.formatDay(viewer.message.t_ms) + " " + Desktop.formatTime(viewer.message.t_ms)
                                         + (viewer.message.text ? " — " + viewer.message.text : "")) : ""
             }
@@ -142,7 +142,7 @@ QQC2.Popup {
                 icon.name: "document-save-as"
                 icon.color: "white"
                 display: QQC2.AbstractButton.IconOnly
-                text: qsTr("Zapisz jako…")
+                text: qsTr("Save as…")
                 enabled: !!viewer.media.path
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
@@ -152,7 +152,7 @@ QQC2.Popup {
                 icon.name: "document-open"
                 icon.color: "white"
                 display: QQC2.AbstractButton.IconOnly
-                text: qsTr("Otwórz w innym programie")
+                text: qsTr("Open with another application")
                 enabled: !!viewer.media.path
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
@@ -162,7 +162,7 @@ QQC2.Popup {
                 icon.name: "window-close"
                 icon.color: "white"
                 display: QQC2.AbstractButton.IconOnly
-                text: qsTr("Zamknij")
+                text: qsTr("Close")
                 onClicked: viewer.close()
             }
         }
