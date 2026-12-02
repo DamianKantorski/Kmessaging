@@ -111,4 +111,7 @@ modules:
       - type: git
         url: https://github.com/DamianKantorski/whatevr-kde.git
         tag: v0.5.0
-        # commit: filled in once the tag exists
+        commit: 5c771fbafcd8b422bf668c7dabe0099dada7f6d7
+        x-checker-data:
+          type: git
+          tag-pattern: ^v([\d.]+)$
