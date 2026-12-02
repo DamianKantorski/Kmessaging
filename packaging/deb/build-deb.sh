@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Pakiet Debian/Ubuntu: dist/whatevr-kde_<wersja>_amd64.deb z build-dist/stage
+# (packaging/linux/build-stage.sh). Biblioteki z Debiana 13 (Qt 6.8, KF 6.13):
+# działa na Debianie 13 i nowszych oraz Ubuntu 25.04 i nowszych.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+log()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
+fail() { printf '\n\033[1;31mBŁĄD [deb]: %s\033[0m\n' "$*" >&2; exit 1; }
+trap 'fail "przerwano w linii $LINENO: $BASH_COMMAND"' ERR
+
+WORK="$ROOT/build-dist"
+VERSION="$(cat "$WORK/VERSION")"
+PKG="$WORK/deb/whatevr-kde_${VERSION}_amd64"
+DIST="$ROOT/dist"
+[[ -x "$WORK/stage/usr/bin/whatevr-kde" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
+
+log "deb: składanie $VERSION"
+rm -rf "$PKG"
+mkdir -p "$PKG/DEBIAN" "$DIST"
+cp -a "$WORK/stage/." "$PKG/"
+# Debian: licencje w /usr/share/doc/<pakiet>/copyright
+doc="$PKG/usr/share/doc/whatevr-kde"
+mkdir -p "$doc"
+{
+    echo "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/"
+    echo "Upstream-Name: whatevr-kde"
+    echo "Source: https://github.com/DamianKantorski/whatevr-kde"
+    echo
+    for f in "$PKG"/usr/share/licenses/whatevr-kde/*; do
+        echo "Files: ($(basename "$f"))"
+        echo "License: see below"
+        sed 's/^$/./; s/^/ /' "$f"
+        echo
+    done
+} > "$doc/copyright"
+rm -rf "$PKG/usr/share/licenses"
+
+# zależności bibliotek z dpkg-shlibdeps, moduły QML i wtyczki ręcznie
+# (ładowane w czasie działania, shlibdeps ich nie widzi)
+tmp="$(mktemp -d)"
+mkdir -p "$tmp/debian"
+printf 'Source: whatevr-kde\n\nPackage: whatevr-kde\nArchitecture: amd64\n' > "$tmp/debian/control"
+shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/whatevr-kde" "$PKG/usr/bin/whatevrd" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+rm -rf "$tmp"
+qml="qml6-module-org-kde-kirigami, qml6-module-org-kde-prison, qml6-module-org-kde-desktop, \
+qml6-module-org-kde-sonnet, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, \
+qml6-module-qtquick-dialogs, qml6-module-qtquick-window, qml6-module-qtquick-templates, \
+qml6-module-qtqml-workerscript, qml6-module-qtmultimedia, qt6-image-formats-plugins, qt6-svg-plugins, \
+sonnet6-plugins"
+
+size="$(du -sk --apparent-size "$PKG" | cut -f1)"
+cat > "$PKG/DEBIAN/control" <<CTRL
+Package: whatevr-kde
+Version: $VERSION
+Architecture: amd64
+Maintainer: Damian Kantorski <noreply@github.com>
+Installed-Size: $size
+Depends: $shlibs, $qml
+Recommends: ffmpeg, qt6-wayland, breeze-icon-theme
+Suggests: hunspell-pl, hunspell-en-us
+Provides: whatevrd
+Section: net
+Priority: optional
+Homepage: https://github.com/DamianKantorski/whatevr-kde
+Description: Lightweight WhatsApp client for KDE Plasma
+ A native WhatsApp client written in Qt, QML and Kirigami, with the whatevrd
+ daemon (built on whatsmeow) it talks to. It links to your phone as a
+ companion device. Unofficial, not affiliated with WhatsApp or Meta.
+CTRL
+# demon jako usługa użytkownika (gniazdo), włączona dla wszystkich kont
+cat > "$PKG/DEBIAN/postinst" <<'SH'
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && command -v systemctl >/dev/null; then
+    systemctl --global enable whatevrd.socket >/dev/null 2>&1 || true
+fi
+SH
+cat > "$PKG/DEBIAN/prerm" <<'SH'
+#!/bin/sh
+set -e
+if [ "$1" = remove ] && command -v systemctl >/dev/null; then
+    systemctl --global disable whatevrd.socket >/dev/null 2>&1 || true
+fi
+SH
+chmod 755 "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/prerm"
+
+out="$DIST/whatevr-kde_${VERSION}_amd64.deb"
+dpkg-deb --root-owner-group -Zxz --build "$PKG" "$out" > /dev/null
+(cd "$DIST" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
+log "deb: $out"
+dpkg-deb --info "$out" | sed -n '/Depends/p'

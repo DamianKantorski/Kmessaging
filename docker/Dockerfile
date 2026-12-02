@@ -1,0 +1,41 @@
+# Środowisko budowania wydań: pakiet .deb i AppImage na Debianie 13 "trixie"
+# (glibc 2.41, Qt 6.8, KDE Frameworks 6.13). Obraz zawiera tylko narzędzia;
+# kod, cache i wyniki są montowane z hosta (patrz build-local.sh).
+FROM debian:trixie
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential cmake ninja-build extra-cmake-modules pkg-config git curl ca-certificates \
+        xz-utils zstd file patchelf dpkg-dev fakeroot desktop-file-utils squashfs-tools appstream \
+        qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev \
+        qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools qt6-multimedia-dev qt6-wayland \
+        qt6-image-formats-plugins qt6-svg-plugins \
+        libkirigami-dev libkf6notifications-dev libkf6statusnotifieritem-dev libkf6windowsystem-dev \
+        libkf6dbusaddons-dev libkf6sonnet-dev libkf6prison-dev \
+        qml6-module-org-kde-kirigami qml6-module-org-kde-prison qml6-module-org-kde-desktop \
+        qml6-module-org-kde-sonnet qml6-module-qtquick qml6-module-qtquick-controls \
+        qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window \
+        qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtmultimedia \
+        qml6-module-qt-labs-folderlistmodel qml6-module-qtquick-shapes qml6-module-qt5compat-graphicaleffects \
+        sonnet6-plugins libjpeg-dev libturbojpeg0-dev zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Go z go.dev: demon wymaga nowszego niż golang-go z Debiana (1.24)
+ARG GO_VERSION=1.27.3
+RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | tar -xz -C /usr/local
+ENV PATH=/usr/local/go/bin:$PATH
+
+# statyczne abseil + protobuf (Debian ma za stare dla plików .proto demona)
+COPY build-protobuf.sh /tmp/
+RUN bash /tmp/build-protobuf.sh && rm -rf /tmp/build-protobuf.sh /tmp/protobuf-src
+
+# narzędzia AppImage (uruchamiane bez FUSE: APPIMAGE_EXTRACT_AND_RUN=1)
+RUN mkdir -p /opt/appimage && cd /opt/appimage \
+    && for t in linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \
+                linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage \
+                AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage; do \
+           curl -fsSLO "https://github.com/$t"; done \
+    && chmod +x *.AppImage
+ENV PATH=/opt/appimage:$PATH
+
+WORKDIR /src

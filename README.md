@@ -69,6 +69,29 @@ systemctl --user enable --now whatevrd.socket   # tylko za pierwszym razem
 Wersję demona ustawia `_whatevrver` w `PKGBUILD` (razem z sumą `sha256sums`).
 Budowanie potrzebuje dostępu do sieci (moduły Go).
 
+## Pakiety do wydania
+
+`./build-local.sh` buduje wszystkie formaty do `dist/` (każdy z sumą `.sha256`),
+`./release.sh v<wersja>` wysyła je jako wydanie na GitHubie (jak w VideoPipeline):
+
+| plik | dla kogo | jak powstaje |
+|---|---|---|
+| `whatevr-kde_<wersja>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
+| `Whatevr_KDE-<wersja>-x86_64.AppImage` | inne dystrybucje z glibc ≥ 2.41 | Docker, Debian 13; Qt, KF i QML w środku |
+| `whatevr-kde-<wersja>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | Docker, `archlinux:latest` + `packaging/arch/PKGBUILD` |
+| `whatevr-kde-<wersja>-x86_64.flatpak` | każda dystrybucja z Flatpakiem | `flatpak-builder` na hoście |
+
+```fish
+./build-local.sh                 # wszystko (Docker albo DOCKER=podman, do Flatpaka flatpak-builder)
+./build-local.sh deb appimage    # wybrane: deb, appimage, arch, flatpak
+git push origin main v0.5.2
+./release.sh v0.5.2              # wymaga gh (gh auth login); opis z docs/release-notes/v0.5.2.md
+```
+
+Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging/arch/PKGBUILD`).
+Pakiety .deb i Arch włączają go jako usługę systemd użytkownika (`whatevrd.socket`);
+AppImage i Flatpak uruchamiają go z aplikacji.
+
 ## Budowanie ręczne
 
 Demon `whatevrd` z osobnego pakietu (AUR `whatevr-bin` albo `whatevr`) i biblioteki KDE/Qt:

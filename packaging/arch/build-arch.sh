@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Uruchamiane WEWNĄTRZ kontenera archlinux:latest (build-local.sh): buduje
+# pakiet z packaging/arch/PKGBUILD jak makepkg na Archu, do dist/.
+# Natywnie na Archu/CachyOS to samo daje: cd packaging/arch && makepkg -C
+set -euo pipefail
+trap 'echo "BŁĄD [Arch]: przerwano w linii $LINENO: $BASH_COMMAND" >&2' ERR
+cd /src/packaging/arch
+# shellcheck disable=SC1091
+source PKGBUILD
+pacman -Syu --noconfirm --needed base-devel git "${depends[@]}" "${makedepends[@]}" > /tmp/pacman.log \
+    || { tail -20 /tmp/pacman.log; exit 1; }
+# makepkg nie działa jako root: osobny użytkownik, pakiet do /tmp/out,
+# skąd root kopiuje go do dist/ z właścicielem repozytorium
+owner="$(stat -c %u:%g /src)"
+id builder >/dev/null 2>&1 || useradd -m builder
+mkdir -p /src/build-dist/arch /src/build-dist/cache/gomod /src/dist /tmp/out
+chown -R builder /src/build-dist/arch /src/build-dist/cache/gomod /tmp/out
+su builder -c "cd /src/packaging/arch && BUILDDIR=/src/build-dist/arch/build SRCDEST=/src/build-dist/arch/src \
+    PKGDEST=/tmp/out GOMODCACHE=/src/build-dist/cache/gomod makepkg -f -C --noconfirm --nocheck"
+chown -R "$owner" /src/build-dist/arch /src/build-dist/cache/gomod
+cd /tmp/out
+for f in whatevr-kde-"$pkgver"-*.pkg.tar.zst; do
+    [[ "$f" == *-debug-* ]] && continue
+    install -m644 -o "${owner%:*}" -g "${owner#*:}" "$f" /src/dist/
+    (cd /src/dist && sha256sum "$f" > "$f.sha256" && chown "$owner" "$f.sha256")
+    echo "Arch: /src/dist/$f"
+done

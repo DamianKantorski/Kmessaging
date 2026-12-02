@@ -109,6 +109,11 @@
   </categories>
 
   <releases>
+    <release version="0.5.2" date="2026-12-02">
+      <description>
+        <p>Runs on KDE Frameworks 6.13 (Debian 13): an own avatar component instead of Kirigami.Avatar. Packages for Debian, Arch, AppImage and Flatpak.</p>
+      </description>
+    </release>
     <release version="0.5.1" date="2026-12-02">
       <description>
         <p>The emoji picker stays inside the window when opened from a chat at its right edge. New screenshots.</p>

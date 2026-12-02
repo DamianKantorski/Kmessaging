@@ -24,4 +24,7 @@ open(dst, "w").write(text)
 PY
 cp "$here/whatevrd-go-sources.json" "$work/"
 cd "$work"
-flatpak-builder --user --install --repo=repo --force-clean --ccache --install-deps-from=flathub build "$id.yml"
+# FLATPAK_INSTALL=0: only build into repo/ (build-local.sh in the root bundles it)
+install=--install
+[ "${FLATPAK_INSTALL:-1}" = 0 ] && install=
+flatpak-builder --user $install --repo=repo --force-clean --ccache --install-deps-from=flathub build "$id.yml"
