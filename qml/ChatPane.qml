@@ -221,6 +221,17 @@ FocusScope {
                         }
                     }
                 }
+                QQC2.ToolButton {
+                    icon.name: "list-add"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Inna reakcja…")
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: {
+                        messageMenu.close();
+                        reactionPicker.open();
+                    }
+                }
             }
             background: Item {}
             enabled: !messageMenu.m.revoked
@@ -289,6 +300,15 @@ FocusScope {
             height: visible ? implicitHeight : 0
             onTriggered: deleteDialog.open()
         }
+    }
+
+    // any emoji as a reaction, from the menu's "+"
+    EmojiPicker {
+        id: reactionPicker
+        closeOnPick: true
+        x: (page.width - width) / 2
+        y: (page.height - height) / 2
+        onPicked: e => Client.call("message_react", {message_id: page.menuMessage.id, emoji: e})
     }
 
     Kirigami.PromptDialog {
@@ -405,112 +425,136 @@ FocusScope {
             }
         }
 
-        QQC2.ScrollView {
+        // the transcript over the chosen wallpaper
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            clip: true
 
-            ListView {
-                id: list
-                // panes sit next to each other: nothing may spill out
-                clip: true
-                property bool wantOlder: false
-                property bool wasAtNewest: true
-                // is the newest message (row 0, at the bottom) on screen?
-                function newestVisible() {
-                    if (count === 0)
-                        return true;
-                    const it = itemAtIndex(0);
-                    return !!it && it.y < contentY + height && it.y + it.height > contentY;
-                }
-                model: messages
-                verticalLayoutDirection: ListView.BottomToTop
-                spacing: 0
-                topMargin: Kirigami.Units.largeSpacing
-                bottomMargin: Kirigami.Units.largeSpacing
-                cacheBuffer: height * 2
-                boundsBehavior: Flickable.StopAtBounds
+            Image {
+                // tiles are drawn at the screen's real pixels (1:1 even on a
+                // 150-200% display); a photo is just cropped to the pane
+                readonly property real k: Settings.backgroundTiled ? Screen.devicePixelRatio : 1
+                width: parent.width * k
+                height: parent.height * k
+                scale: 1 / k
+                transformOrigin: Item.TopLeft
+                visible: Settings.backgroundSource.toString() !== ""
+                source: Settings.backgroundSource
+                fillMode: Settings.backgroundTiled ? Image.Tile : Image.PreserveAspectCrop
+                // a photo is decoded at the pane's size, not its own
+                sourceSize.width: Settings.backgroundTiled ? 0 : Math.ceil(Math.max(width, height) * Screen.devicePixelRatio)
+                opacity: Settings.backgroundOpacity
+                asynchronous: true
+                cache: true
+            }
 
-                delegate: MessageDelegate {
-                    required property var model
-                    width: ListView.view.width
-                    isGroup: page.isGroup
-                    // older is the next row down the model (descending)
-                    older: index + 1 < messages.count ? messages.get(index + 1) : ({})
-                    onContextMenuRequested: (message, at) => {
-                        page.menuMessage = message;
-                        messageMenu.popup();
+            QQC2.ScrollView {
+                anchors.fill: parent
+
+                ListView {
+                    id: list
+                    // panes sit next to each other: nothing may spill out
+                    clip: true
+                    property bool wantOlder: false
+                    property bool wasAtNewest: true
+                    // is the newest message (row 0, at the bottom) on screen?
+                    function newestVisible() {
+                        if (count === 0)
+                            return true;
+                        const it = itemAtIndex(0);
+                        return !!it && it.y < contentY + height && it.y + it.height > contentY;
                     }
-                    onOpenMedia: message => page.showMedia(message)
-                    onReplyRequested: message => {
-                        composer.replyTo = message;
-                        composer.editing = null;
-                        composer.focusInput();
-                    }
-                    Component.onCompleted: {
-                        if (index >= messages.count - 5) {
-                            list.wantOlder = true;
-                            page.loadOlder();
+                    model: messages
+                    verticalLayoutDirection: ListView.BottomToTop
+                    spacing: 0
+                    topMargin: Kirigami.Units.largeSpacing
+                    bottomMargin: Kirigami.Units.largeSpacing
+                    cacheBuffer: height * 2
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: MessageDelegate {
+                        required property var model
+                        width: ListView.view.width
+                        isGroup: page.isGroup
+                        // older is the next row down the model (descending)
+                        older: index + 1 < messages.count ? messages.get(index + 1) : ({})
+                        onContextMenuRequested: (message, at) => {
+                            page.menuMessage = message;
+                            messageMenu.popup();
+                        }
+                        onOpenMedia: message => page.showMedia(message)
+                        onReplyRequested: message => {
+                            composer.replyTo = message;
+                            composer.editing = null;
+                            composer.focusInput();
+                        }
+                        Component.onCompleted: {
+                            if (index >= messages.count - 5) {
+                                list.wantOlder = true;
+                                page.loadOlder();
+                            }
                         }
                     }
-                }
 
-                header: Item {
-                    // BottomToTop: the header sits at the bottom, under the newest
-                    width: ListView.view.width
-                    height: page.typingText ? typingBubble.height + Kirigami.Units.smallSpacing : 0
-                    Rectangle {
-                        id: typingBubble
-                        visible: !!page.typingText
-                        x: Kirigami.Units.largeSpacing
-                        radius: Kirigami.Units.cornerRadius * 2
-                        color: Kirigami.Theme.alternateBackgroundColor
-                        width: typingLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
-                        height: typingLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
-                        QQC2.Label {
-                            id: typingLabel
-                            anchors.centerIn: parent
-                            text: page.typingText
-                            font.italic: true
-                            color: Kirigami.Theme.positiveTextColor
+                    header: Item {
+                        // BottomToTop: the header sits at the bottom, under the newest
+                        width: ListView.view.width
+                        height: page.typingText ? typingBubble.height + Kirigami.Units.smallSpacing : 0
+                        Rectangle {
+                            id: typingBubble
+                            visible: !!page.typingText
+                            x: Kirigami.Units.largeSpacing
+                            radius: Kirigami.Units.cornerRadius * 2
+                            color: Kirigami.Theme.alternateBackgroundColor
+                            width: typingLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
+                            height: typingLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
+                            QQC2.Label {
+                                id: typingLabel
+                                anchors.centerIn: parent
+                                text: page.typingText
+                                font.italic: true
+                                color: Kirigami.Theme.positiveTextColor
+                            }
                         }
                     }
-                }
 
-                footer: Item {
-                    // BottomToTop: the footer is above the oldest message
-                    width: ListView.view.width
-                    height: footerCol.implicitHeight + Kirigami.Units.largeSpacing
-                    ColumnLayout {
-                        id: footerCol
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        QQC2.BusyIndicator {
-                            Layout.alignment: Qt.AlignHCenter
-                            visible: !messages.ready || !!page.chat.loading_older
-                            running: visible
-                        }
-                        QQC2.Button {
-                            Layout.alignment: Qt.AlignHCenter
-                            visible: messages.ready && messages.windowSize >= 256 && !messages.exhausted
-                            text: qsTr("Starsze wiadomości znajdziesz przez wyszukiwanie")
-                            flat: true
-                            enabled: false
-                        }
-                        QQC2.Button {
-                            Layout.alignment: Qt.AlignHCenter
-                            visible: messages.ready && messages.exhausted && !page.chat.history_exhausted
-                                     && !page.chat.loading_older
-                            text: qsTr("Wczytaj starsze z telefonu")
-                            icon.name: "view-history"
-                            onClicked: Client.call("chat_request_older", {chat_id: page.chatId})
+                    footer: Item {
+                        // BottomToTop: the footer is above the oldest message
+                        width: ListView.view.width
+                        height: footerCol.implicitHeight + Kirigami.Units.largeSpacing
+                        ColumnLayout {
+                            id: footerCol
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            QQC2.BusyIndicator {
+                                Layout.alignment: Qt.AlignHCenter
+                                visible: !messages.ready || !!page.chat.loading_older
+                                running: visible
+                            }
+                            QQC2.Button {
+                                Layout.alignment: Qt.AlignHCenter
+                                visible: messages.ready && messages.windowSize >= 256 && !messages.exhausted
+                                text: qsTr("Starsze wiadomości znajdziesz przez wyszukiwanie")
+                                flat: true
+                                enabled: false
+                            }
+                            QQC2.Button {
+                                Layout.alignment: Qt.AlignHCenter
+                                visible: messages.ready && messages.exhausted && !page.chat.history_exhausted
+                                         && !page.chat.loading_older
+                                text: qsTr("Wczytaj starsze z telefonu")
+                                icon.name: "view-history"
+                                onClicked: Client.call("chat_request_older", {chat_id: page.chatId})
+                            }
                         }
                     }
-                }
 
-                Kirigami.PlaceholderMessage {
-                    anchors.centerIn: parent
-                    visible: messages.ready && messages.count === 0
-                    text: qsTr("Brak wiadomości")
-                    icon.name: "dialog-messages"
+                    Kirigami.PlaceholderMessage {
+                        anchors.centerIn: parent
+                        visible: messages.ready && messages.count === 0
+                        text: qsTr("Brak wiadomości")
+                        icon.name: "dialog-messages"
+                    }
                 }
             }
         }

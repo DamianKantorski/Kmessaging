@@ -1,0 +1,312 @@
+#include "settings.h"
+
+#include <QFileInfo>
+#include <QFontInfo>
+#include <QGuiApplication>
+#include <QSettings>
+#include <QWheelEvent>
+#include <QWindow>
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+QSettings store()
+{
+    return QSettings(QStringLiteral("whatevr-kde"), QStringLiteral("settings"));
+}
+
+struct Builtin {
+    const char *id;
+    const char *name;
+};
+// files in assets/backgrounds, served from qrc:/backgrounds/<id>.png
+constexpr Builtin kBackgrounds[] = {
+    {"kremowy", "Kremowe"},
+    {"mietowy", "Miętowe"},
+    {"blekitny", "Błękitne"},
+    {"grafitowy", "Grafitowe"},
+};
+
+constexpr double kZoomSteps[] = {0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.4, 1.6, 1.8, 2.0};
+
+// WCAG relative luminance
+double luminance(const QColor &c)
+{
+    auto ch = [](double v) { return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * ch(c.redF()) + 0.7152 * ch(c.greenF()) + 0.0722 * ch(c.blueF());
+}
+
+double contrast(const QColor &a, const QColor &b)
+{
+    const double la = luminance(a), lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+} // namespace
+
+Settings::Settings(QObject *parent)
+    : QObject(parent)
+{
+    // the real size the system font renders at; scaling this keeps chat text
+    // exactly the theme's size at 100%
+    m_basePixelSize = QFontInfo(QGuiApplication::font()).pixelSize();
+    if (m_basePixelSize <= 0)
+        m_basePixelSize = 13;
+
+    QSettings s = store();
+    m_background = s.value(QStringLiteral("background"), m_background).toString();
+    m_customBackground = s.value(QStringLiteral("customBackground")).toString();
+    m_backgroundOpacity = std::clamp(s.value(QStringLiteral("backgroundOpacity"), 1.0).toDouble(), 0.1, 1.0);
+    m_fontScale = std::clamp(s.value(QStringLiteral("fontScale"), 1.0).toDouble(), 0.7, 2.0);
+    m_uiScale = std::clamp(s.value(QStringLiteral("uiScale"), 1.0).toDouble(), kZoomSteps[0], kZoomSteps[std::size(kZoomSteps) - 1]);
+    m_ownBubble = QColor(s.value(QStringLiteral("ownBubble")).toString());
+    m_otherBubble = QColor(s.value(QStringLiteral("otherBubble")).toString());
+    m_spellcheck = s.value(QStringLiteral("spellcheck"), true).toBool();
+    m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
+
+    m_saveTimer.setSingleShot(true);
+    m_saveTimer.setInterval(400);
+    connect(&m_saveTimer, &QTimer::timeout, this, &Settings::save);
+}
+
+Settings::~Settings()
+{
+    if (m_saveTimer.isActive())
+        save();
+}
+
+void Settings::scheduleSave()
+{
+    m_saveTimer.start();
+}
+
+void Settings::save() const
+{
+    QSettings s = store();
+    s.setValue(QStringLiteral("background"), m_background);
+    s.setValue(QStringLiteral("customBackground"), m_customBackground);
+    s.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
+    s.setValue(QStringLiteral("fontScale"), m_fontScale);
+    s.setValue(QStringLiteral("uiScale"), m_uiScale);
+    s.setValue(QStringLiteral("ownBubble"), m_ownBubble.isValid() ? m_ownBubble.name() : QString());
+    s.setValue(QStringLiteral("otherBubble"), m_otherBubble.isValid() ? m_otherBubble.name() : QString());
+    s.setValue(QStringLiteral("spellcheck"), m_spellcheck);
+    s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
+}
+
+void Settings::setBackground(const QString &id)
+{
+    if (m_background == id)
+        return;
+    m_background = id;
+    Q_EMIT backgroundChanged();
+    scheduleSave();
+}
+
+void Settings::setCustomBackground(const QString &path)
+{
+    if (m_customBackground == path && m_background == QLatin1String("custom"))
+        return;
+    m_customBackground = path;
+    m_background = path.isEmpty() ? QStringLiteral("none") : QStringLiteral("custom");
+    Q_EMIT backgroundChanged();
+    scheduleSave();
+}
+
+QUrl Settings::backgroundSource() const
+{
+    if (m_background == QLatin1String("custom"))
+        return QFileInfo::exists(m_customBackground) ? QUrl::fromLocalFile(m_customBackground) : QUrl();
+    for (const auto &b : kBackgrounds)
+        if (m_background == QLatin1String(b.id))
+            return QUrl(QStringLiteral("qrc:/backgrounds/%1.png").arg(QLatin1String(b.id)));
+    return {};
+}
+
+void Settings::setBackgroundOpacity(double o)
+{
+    o = std::clamp(o, 0.1, 1.0);
+    if (qFuzzyCompare(m_backgroundOpacity, o))
+        return;
+    m_backgroundOpacity = o;
+    Q_EMIT backgroundChanged();
+    scheduleSave();
+}
+
+void Settings::setFontScale(double s)
+{
+    s = std::clamp(std::round(s * 20.0) / 20.0, 0.7, 2.0);
+    if (qFuzzyCompare(m_fontScale, s))
+        return;
+    m_fontScale = s;
+    Q_EMIT fontScaleChanged();
+    scheduleSave();
+}
+
+int Settings::chatPixelSize() const
+{
+    return std::max(8, int(std::lround(m_basePixelSize * m_fontScale)));
+}
+
+int Settings::chatSmallPixelSize() const
+{
+    return std::max(7, int(std::lround(m_basePixelSize * m_fontScale * 0.85)));
+}
+
+int Settings::chatJumboPixelSize() const
+{
+    return int(std::lround(m_basePixelSize * m_fontScale * 2.6));
+}
+
+void Settings::setUiScale(double s)
+{
+    s = std::clamp(s, kZoomSteps[0], kZoomSteps[std::size(kZoomSteps) - 1]);
+    if (qFuzzyCompare(m_uiScale, s))
+        return;
+    m_uiScale = s;
+    Q_EMIT uiScaleChanged();
+    scheduleSave();
+}
+
+void Settings::attachZoom(QWindow *window)
+{
+    if (window)
+        window->installEventFilter(this);
+}
+
+bool Settings::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::Wheel) {
+        auto *we = static_cast<QWheelEvent *>(event);
+        if (we->modifiers() & Qt::ControlModifier) {
+            // a touchpad sends many small deltas: one step per notch's worth
+            m_wheelAccumulated += we->angleDelta().y();
+            while (m_wheelAccumulated >= 120) {
+                zoomIn();
+                m_wheelAccumulated -= 120;
+            }
+            while (m_wheelAccumulated <= -120) {
+                zoomOut();
+                m_wheelAccumulated += 120;
+            }
+            return true;
+        }
+        m_wheelAccumulated = 0;
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void Settings::zoomIn()
+{
+    for (double z : kZoomSteps)
+        if (z > m_uiScale + 0.001) {
+            setUiScale(z);
+            return;
+        }
+}
+
+void Settings::zoomOut()
+{
+    for (auto it = std::rbegin(kZoomSteps); it != std::rend(kZoomSteps); ++it)
+        if (*it < m_uiScale - 0.001) {
+            setUiScale(*it);
+            return;
+        }
+}
+
+void Settings::zoomReset()
+{
+    setUiScale(1.0);
+}
+
+void Settings::setOwnBubble(const QColor &c)
+{
+    if (m_ownBubble == c)
+        return;
+    m_ownBubble = c;
+    Q_EMIT bubblesChanged();
+    scheduleSave();
+}
+
+void Settings::setOtherBubble(const QColor &c)
+{
+    if (m_otherBubble == c)
+        return;
+    m_otherBubble = c;
+    Q_EMIT bubblesChanged();
+    scheduleSave();
+}
+
+void Settings::useThemeBubble(bool own)
+{
+    if (own)
+        setOwnBubble(QColor());
+    else
+        setOtherBubble(QColor());
+}
+
+void Settings::setSpellcheck(bool on)
+{
+    if (m_spellcheck == on)
+        return;
+    m_spellcheck = on;
+    Q_EMIT typingChanged();
+    scheduleSave();
+}
+
+void Settings::setEmojiHints(bool on)
+{
+    if (m_emojiHints == on)
+        return;
+    m_emojiHints = on;
+    Q_EMIT typingChanged();
+    scheduleSave();
+}
+
+QVariantList Settings::backgrounds() const
+{
+    QVariantList out;
+    out.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("none")},
+                           {QStringLiteral("name"), QStringLiteral("Brak")},
+                           {QStringLiteral("source"), QString()}});
+    for (const auto &b : kBackgrounds)
+        out.append(QVariantMap{{QStringLiteral("id"), QString::fromLatin1(b.id)},
+                               {QStringLiteral("name"), QString::fromUtf8(b.name)},
+                               {QStringLiteral("source"), QStringLiteral("qrc:/backgrounds/%1.png").arg(QLatin1String(b.id))}});
+    return out;
+}
+
+QVariantList Settings::bubblePresets() const
+{
+    static const std::pair<const char *, const char *> presets[] = {
+        {"Zielony", "#d9fdd3"},   {"Ciemnozielony", "#005c4b"}, {"Niebieski", "#cfe6ff"},
+        {"Granatowy", "#1d4f91"}, {"Fioletowy", "#e6d9ff"},     {"Śliwkowy", "#4b2e6f"},
+        {"Różowy", "#ffd9e8"},    {"Pomarańczowy", "#ffe2c2"},  {"Szary", "#e9edef"},
+        {"Grafitowy", "#2a3942"}, {"Biały", "#ffffff"},         {"Czarny", "#111b21"},
+    };
+    QVariantList out;
+    for (const auto &[name, color] : presets)
+        out.append(QVariantMap{{QStringLiteral("name"), QString::fromUtf8(name)},
+                               {QStringLiteral("color"), QColor(QLatin1String(color))}});
+    return out;
+}
+
+QColor Settings::textOn(const QColor &bg) const
+{
+    return contrast(bg, Qt::black) >= contrast(bg, Qt::white) ? QColor(0x11, 0x1b, 0x21) : QColor(0xf5, 0xf7, 0xf8);
+}
+
+QColor Settings::dimTextOn(const QColor &bg) const
+{
+    QColor t = textOn(bg);
+    t.setAlphaF(0.6);
+    return t;
+}
+
+QColor Settings::linkOn(const QColor &bg, const QColor &themeLink) const
+{
+    if (contrast(bg, themeLink) >= 4.5)
+        return themeLink;
+    // the theme's link would vanish on this bubble: a link blue that won't
+    return luminance(bg) > 0.4 ? QColor(0x0b, 0x57, 0xd0) : QColor(0x8a, 0xb4, 0xf8);
+}

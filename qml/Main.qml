@@ -31,6 +31,15 @@ Kirigami.ApplicationWindow {
         padding: 0
         globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
 
+        // the window's zoom: the whole layout is laid out at 1/scale of the
+        // window and scaled back up, so everything grows together
+        Item {
+            id: zoomed
+            width: parent.width / Settings.uiScale
+            height: parent.height / Settings.uiScale
+            scale: Settings.uiScale
+            transformOrigin: Item.TopLeft
+
         RowLayout {
             anchors.fill: parent
             spacing: 0
@@ -53,6 +62,8 @@ Kirigami.ApplicationWindow {
                 Layout.fillHeight: true
             }
         }
+        }
+
     }
 
     function openChat(chatId) {
@@ -67,6 +78,21 @@ Kirigami.ApplicationWindow {
     Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; onActivated: Workspace.nextTab() }
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; onActivated: Workspace.previousTab() }
     Shortcut { sequence: "Ctrl+B"; onActivated: Workspace.sidebarCollapsed = !Workspace.sidebarCollapsed }
+    Shortcut { sequences: ["Ctrl++", "Ctrl+="]; onActivated: Settings.zoomIn() }
+    Shortcut { sequence: "Ctrl+-"; onActivated: Settings.zoomOut() }
+    Shortcut { sequence: "Ctrl+0"; onActivated: Settings.zoomReset() }
+    Shortcut { sequences: [StandardKey.Preferences, "Ctrl+,"]; onActivated: root.openSettings() }
+
+    function openSettings() {
+        settingsLoader.active = true;
+        settingsLoader.item.open();
+    }
+    // made on first use, kept after
+    Loader {
+        id: settingsLoader
+        active: false
+        sourceComponent: SettingsDialog {}
+    }
     Instantiator {
         model: 9
         delegate: Shortcut {

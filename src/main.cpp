@@ -16,6 +16,7 @@
 #include <KDBusService>
 
 #include "client.h"
+#include "settings.h"
 
 int main(int argc, char *argv[])
 {
@@ -83,6 +84,7 @@ int main(int argc, char *argv[])
 #endif
     });
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    engine.singletonInstance<Settings *>("WhatevrKde", "Settings")->attachZoom(window);
     auto handleArgs = [client](const QStringList &args, const QString &) {
         for (const QString &a : args) {
             if (a.startsWith(QLatin1String("whatevr://")) || a.startsWith(QLatin1String("whatevr-dev://")))

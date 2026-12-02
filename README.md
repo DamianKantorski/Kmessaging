@@ -16,6 +16,11 @@ uniksowym, `PROTOCOL.md` w repozytorium whatevr).
 - karty jak w przeglądarce: każdy otwarty czat ma swoją kartę; kolejność zmienia się przeciąganiem, a karta upuszczona na środek innej łączy się z nią w grupę
 - grupy: kilka czatów obok siebie w jednej karcie (do 6), każdy z własną historią i polem wiadomości; siatka sama dobiera liczbę kolumn do szerokości okna; aktywny czat grupy ma ramkę
 - lista czatów zwijana do kolumny awatarów (z licznikami nieprzeczytanych i kropką „pisze…”); w wąskim oknie zwija się sama
+- ustawienia (przycisk z zębatką albo Ctrl+,): tło czatu (cztery wzory albo własny obraz, z regulacją intensywności), rozmiar tekstu w czacie, skala całego interfejsu, kolory moich i cudzych dymków (kolor tekstu, godzin i linków dobiera się sam pod kątem czytelności)
+- skala interfejsu w locie: Ctrl + kółko myszy, Ctrl + plus / minus, Ctrl + 0
+- sprawdzanie pisowni KDE (Sonnet): podkreślenia, poprawki i wybór języka w menu pod prawym przyciskiem; polski słownik to pakiet `hunspell-pl`
+- emotki: okno wyboru z kategoriami i wyszukiwaniem po polsku i angielsku, ostatnio używane, dowolna emotka jako reakcja („+” w menu wiadomości)
+- podpowiedzi emotek przy pisaniu: pasek nad polem wiadomości dla pisanego słowa („kocham” → 🥰😍…), a po dwukropku wyszukiwanie („:serce”, „:joy”); Tab wstawia, przy „:” także Enter i strzałki
 - szkice wiadomości przetrwają zamknięcie aplikacji (po wylogowaniu są czyszczone); aplikacja startuje bez otwartych kart
 - nowy czat po numerze telefonu (przycisk „+” albo Ctrl+N; dziewięć cyfr bez kierunkowego = +48)
 - lista czatów: nieprzeczytane, przypięte, wyciszone, „pisze…”, filtr osoby/grupy, archiwum, wyszukiwanie
@@ -80,6 +85,8 @@ zainstalowanego `whatevr-kde.notifyrc`) i ikoną aplikacji.
 | Ctrl+1 … Ctrl+8, Ctrl+9 | karta o numerze, ostatnia karta |
 | Ctrl+B | zwija / rozwija listę czatów |
 | Ctrl+N | nowy czat po numerze |
+| Ctrl+, | ustawienia |
+| Ctrl + kółko, Ctrl++ / Ctrl+− / Ctrl+0 | skala interfejsu |
 
 ## Przydatne
 
@@ -97,6 +104,9 @@ zainstalowanego `whatevr-kde.notifyrc`) i ikoną aplikacji.
 | --- | --- |
 | `src/client.*` | gniazdo, ramki (varint + protobuf), `hello`, żądania po nazwie, routing zdarzeń |
 | `src/workspace.*` | karty, grupy, fokus, szkice (zapisywane w `~/.config/whatevr-kde/workspace.conf`); QML tylko to rysuje |
+| `src/settings.*` | ustawienia (`~/.config/whatevr-kde/settings.conf`), rozmiary czcionek, kontrast kolorów, Ctrl+kółko |
+| `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
+| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) wkompilowane w program |
 | `src/view.*` | widok demona jako `QAbstractListModel` (subskrypcja, upsert/remove, sortowanie po kluczu demona, `extend`) |
 | `src/pbconvert.*` | refleksja protobuf ↔ `QVariantMap`, dzięki czemu QML czyta każdy wiersz i wywołuje każdą metodę bez ręcznego mapowania |
 | `src/desktop.*` | KNotification, KStatusNotifierItem, plakietka, schowek, pliki |
@@ -116,6 +126,6 @@ Używasz na własne ryzyko.
 
 ## Licencja
 
-BSD-3-Clause, patrz `LICENSE`. Katalog `proto/` to kopia schematu z
+BSD-3-Clause, patrz `LICENSE`. Dane emotek: emojibase (MIT) na bazie Unicode CLDR. Katalog `proto/` to kopia schematu z
 [whatevr](https://github.com/codelif/whatevr) na tej samej licencji
 (`proto/LICENSE.whatevr`).

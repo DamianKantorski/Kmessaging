@@ -73,7 +73,7 @@ Item {
             contentItem: GridLayout {
                 // folded: the buttons stack; open: title and buttons in a row
                 flow: page.collapsed ? GridLayout.TopToBottom : GridLayout.LeftToRight
-                rows: page.collapsed ? 3 : 1
+                rows: page.collapsed ? 4 : 1
                 columnSpacing: 0
                 rowSpacing: 0
                 QQC2.ToolButton {
@@ -108,6 +108,15 @@ Item {
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: filterMenu.popup()
+                }
+                QQC2.ToolButton {
+                    icon.name: "configure"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Ustawienia (Ctrl+,)")
+                    Layout.alignment: Qt.AlignHCenter
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: root.openSettings()
                 }
                 QQC2.ToolButton {
                     icon.name: page.collapsed ? "sidebar-expand-left" : "sidebar-collapse-left"

@@ -1,0 +1,122 @@
+// The app's own preferences (Ustawienia): chat wallpaper, text size, UI
+// scale, bubble colours, spell checking and emoji hints. Kept in
+// ~/.config/whatevr-kde/settings.conf. QML binds to these and asks for the
+// derived values (font sizes, text colour on a bubble) instead of computing.
+#pragma once
+
+#include <QColor>
+#include <QObject>
+#include <QQmlEngine>
+#include <QTimer>
+#include <QUrl>
+
+class QWindow;
+
+class Settings : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+    // wallpaper: "none", one of the built-in ids, or "custom" (customBackground)
+    Q_PROPERTY(QString background READ background WRITE setBackground NOTIFY backgroundChanged)
+    Q_PROPERTY(QString customBackground READ customBackground WRITE setCustomBackground NOTIFY backgroundChanged)
+    Q_PROPERTY(QUrl backgroundSource READ backgroundSource NOTIFY backgroundChanged)
+    Q_PROPERTY(bool backgroundTiled READ backgroundTiled NOTIFY backgroundChanged)
+    Q_PROPERTY(double backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundChanged)
+
+    // chat text, as a factor of the system font; and the pixel sizes it gives
+    Q_PROPERTY(double fontScale READ fontScale WRITE setFontScale NOTIFY fontScaleChanged)
+    Q_PROPERTY(int chatPixelSize READ chatPixelSize NOTIFY fontScaleChanged)
+    Q_PROPERTY(int chatSmallPixelSize READ chatSmallPixelSize NOTIFY fontScaleChanged)
+    Q_PROPERTY(int chatJumboPixelSize READ chatJumboPixelSize NOTIFY fontScaleChanged)
+
+    // the whole window's zoom (Ctrl+wheel, Ctrl +/-/0)
+    Q_PROPERTY(double uiScale READ uiScale WRITE setUiScale NOTIFY uiScaleChanged)
+
+    // bubble colours; invalid = follow the colour scheme
+    Q_PROPERTY(QColor ownBubble READ ownBubble WRITE setOwnBubble NOTIFY bubblesChanged)
+    Q_PROPERTY(QColor otherBubble READ otherBubble WRITE setOtherBubble NOTIFY bubblesChanged)
+
+    Q_PROPERTY(bool spellcheck READ spellcheck WRITE setSpellcheck NOTIFY typingChanged)
+    Q_PROPERTY(bool emojiHints READ emojiHints WRITE setEmojiHints NOTIFY typingChanged)
+
+public:
+    explicit Settings(QObject *parent = nullptr);
+    ~Settings() override;
+
+    QString background() const { return m_background; }
+    void setBackground(const QString &id);
+    QString customBackground() const { return m_customBackground; }
+    void setCustomBackground(const QString &path);
+    QUrl backgroundSource() const;
+    bool backgroundTiled() const { return m_background != QLatin1String("custom"); }
+    double backgroundOpacity() const { return m_backgroundOpacity; }
+    void setBackgroundOpacity(double o);
+
+    double fontScale() const { return m_fontScale; }
+    void setFontScale(double s);
+    int chatPixelSize() const;
+    int chatSmallPixelSize() const;
+    int chatJumboPixelSize() const;
+
+    double uiScale() const { return m_uiScale; }
+    void setUiScale(double s);
+
+    QColor ownBubble() const { return m_ownBubble; }
+    void setOwnBubble(const QColor &c);
+    QColor otherBubble() const { return m_otherBubble; }
+    void setOtherBubble(const QColor &c);
+
+    bool spellcheck() const { return m_spellcheck; }
+    void setSpellcheck(bool on);
+    bool emojiHints() const { return m_emojiHints; }
+    void setEmojiHints(bool on);
+
+    // [{id, name, source}] for the picker, "none" first
+    Q_INVOKABLE QVariantList backgrounds() const;
+    // [{name, color}] ready-made bubble colours
+    Q_INVOKABLE QVariantList bubblePresets() const;
+    // black or white, whichever reads better on `bg`
+    Q_INVOKABLE QColor textOn(const QColor &bg) const;
+    // a softer variant of that for times and ticks
+    Q_INVOKABLE QColor dimTextOn(const QColor &bg) const;
+    // a link colour that stays readable on `bg`
+    Q_INVOKABLE QColor linkOn(const QColor &bg, const QColor &themeLink) const;
+
+    // back to the colour scheme's colour for my / others' bubbles
+    Q_INVOKABLE void useThemeBubble(bool own);
+    // Ctrl+wheel anywhere in the window zooms (taken before any list or
+    // scroll view under the pointer can scroll with it)
+    void attachZoom(QWindow *window);
+    Q_INVOKABLE void zoomIn();
+    Q_INVOKABLE void zoomOut();
+    Q_INVOKABLE void zoomReset();
+
+Q_SIGNALS:
+    void backgroundChanged();
+    void fontScaleChanged();
+    void uiScaleChanged();
+    void bubblesChanged();
+    void typingChanged();
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    void scheduleSave();
+    void save() const;
+
+    QString m_background = QStringLiteral("none");
+    QString m_customBackground;
+    double m_backgroundOpacity = 1.0;
+    double m_fontScale = 1.0;
+    double m_uiScale = 1.0;
+    QColor m_ownBubble;
+    QColor m_otherBubble;
+    bool m_spellcheck = true;
+    bool m_emojiHints = true;
+    int m_basePixelSize = 0;
+    int m_wheelAccumulated = 0;
+    QTimer m_saveTimer;
+};

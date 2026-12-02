@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(whatevr-kde VERSION 0.2.1 LANGUAGES CXX)
+project(whatevr-kde VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +39,8 @@ qt_add_qml_module(whatevr-kde
         src/client.h src/client.cpp
         src/view.h src/view.cpp
         src/workspace.h src/workspace.cpp
+        src/settings.h src/settings.cpp
+        src/emojimodel.h src/emojimodel.cpp
         src/desktop.h src/desktop.cpp
         src/pbconvert.h src/pbconvert.cpp
     QML_FILES
@@ -47,6 +49,9 @@ qt_add_qml_module(whatevr-kde
         qml/ChatListPane.qml
         qml/ChatPane.qml
         qml/WorkspaceView.qml
+        qml/SettingsDialog.qml
+        qml/EmojiPicker.qml
+        qml/EmojiHints.qml
         qml/TabItem.qml
         qml/MessageDelegate.qml
         qml/MediaBox.qml
@@ -58,6 +63,19 @@ qt_add_qml_module(whatevr-kde
         qml/Avatar.qml
         qml/NewChatDialog.qml
         qml/Helpers.js
+)
+
+# chat wallpapers and the emoji data, compiled in
+qt_add_resources(whatevr-kde "backgrounds"
+    PREFIX "/backgrounds"
+    BASE assets/backgrounds
+    FILES assets/backgrounds/kremowy.png assets/backgrounds/mietowy.png
+          assets/backgrounds/blekitny.png assets/backgrounds/grafitowy.png
+)
+qt_add_resources(whatevr-kde "emoji"
+    PREFIX "/emoji"
+    BASE assets
+    FILES assets/emoji.json
 )
 
 target_link_libraries(whatevr-kde PRIVATE

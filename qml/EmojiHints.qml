@@ -1,0 +1,68 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import WhatevrKde
+
+// The strip above the composer with emoji for the word being typed.
+// After ":" it's a lookup (":serce", ":joy"); otherwise a gentle offer.
+QQC2.Control {
+    id: hints
+
+    // what to suggest for; starts with ":" for a lookup
+    property string word: ""
+    readonly property bool lookup: word.startsWith(":")
+    readonly property var items: word ? EmojiModel.suggest(lookup ? word.slice(1) : word, lookup ? 10 : 6) : []
+    property int current: 0
+
+    signal chosen(string emoji)
+
+    function acceptCurrent() {
+        if (items.length === 0)
+            return false;
+        chosen(items[Math.min(current, items.length - 1)].emoji);
+        return true;
+    }
+    function move(step) {
+        if (items.length)
+            current = (current + step + items.length) % items.length;
+    }
+
+    onWordChanged: current = 0
+    visible: items.length > 0
+    padding: Kirigami.Units.smallSpacing
+    topPadding: 2
+    bottomPadding: 2
+
+    contentItem: RowLayout {
+        spacing: Kirigami.Units.smallSpacing
+        QQC2.Label {
+            text: hints.lookup ? qsTr("Emotki:") : "💡"
+            color: Kirigami.Theme.disabledTextColor
+            font: Kirigami.Theme.smallFont
+        }
+        Repeater {
+            model: hints.items
+            delegate: QQC2.ToolButton {
+                required property var modelData
+                required property int index
+                text: modelData.emoji
+                font.pixelSize: Math.round(Settings.chatPixelSize * 1.4)
+                highlighted: hints.lookup && index === hints.current
+                onClicked: hints.chosen(modelData.emoji)
+                QQC2.ToolTip.text: modelData.name + (modelData.shortcode ? "  :" + modelData.shortcode + ":" : "")
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            }
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            visible: hints.lookup
+            text: qsTr("Tab/Enter wstawia, ←/→ wybiera, Esc zamyka")
+            color: Kirigami.Theme.disabledTextColor
+            font: Kirigami.Theme.smallFont
+            elide: Text.ElideRight
+        }
+        Item { Layout.fillWidth: !hints.lookup }
+    }
+}

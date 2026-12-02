@@ -22,6 +22,35 @@ QQC2.Control {
 
     function focusInput() { input.forceActiveFocus() }
 
+    // emoji: at the cursor, from the picker or a hint
+    function insertEmoji(e) {
+        input.insert(input.cursorPosition, e);
+        focusInput();
+    }
+    // the word an emoji hint is for (":query" for a lookup), "" for none
+    property string dismissedHint: ""
+    readonly property string hintWord: {
+        if (!Settings.emojiHints || composer.readOnly || !input.activeFocus)
+            return "";
+        const w = EmojiModel.hintWord(input.text.substring(0, input.cursorPosition));
+        return w === dismissedHint ? "" : w;
+    }
+    function applyHint(e) {
+        const cur = input.cursorPosition;
+        if (hints.lookup) {
+            // ":serce" becomes the heart
+            const start = cur - composer.hintWord.length;
+            input.remove(start, cur);
+            input.insert(start, e);
+        } else {
+            // "kocham" stays and gets its heart
+            input.insert(cur, " " + e);
+        }
+        EmojiModel.markUsed(e);
+        dismissedHint = "";
+        focusInput();
+    }
+
     function addFiles(paths) {
         const a = attachments.slice();
         for (const p of paths)
@@ -142,6 +171,13 @@ QQC2.Control {
             }
         }
 
+        EmojiHints {
+            id: hints
+            Layout.fillWidth: true
+            word: composer.hintWord
+            onChosen: e => composer.applyHint(e)
+        }
+
         RowLayout {
             Layout.fillWidth: true
 
@@ -153,6 +189,23 @@ QQC2.Control {
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
                 onClicked: fileDialog.open()
+            }
+
+            QQC2.ToolButton {
+                id: emojiButton
+                icon.name: "face-smile"
+                display: QQC2.AbstractButton.IconOnly
+                text: qsTr("Emotki")
+                enabled: !composer.readOnly
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: hovered
+                onClicked: emojiPicker.opened ? emojiPicker.close() : emojiPicker.open()
+                EmojiPicker {
+                    id: emojiPicker
+                    y: -height - Kirigami.Units.smallSpacing
+                    onPicked: e => composer.insertEmoji(e)
+                    onClosed: composer.focusInput()
+                }
             }
 
             QQC2.ScrollView {
@@ -167,8 +220,27 @@ QQC2.Control {
                     textFormat: TextEdit.PlainText
                     persistentSelection: true
                     background: Item {}
+                    font.pixelSize: Settings.chatPixelSize
+                    // KDE's spell checking (Sonnet): misspellings underlined,
+                    // suggestions and the language in the context menu
+                    Kirigami.SpellCheck.enabled: Settings.spellcheck && !composer.readOnly
                     onTextChanged: if (length > 0 && activeFocus) composer.typed()
                     Keys.onPressed: event => {
+                        // the emoji hints get the keys they need first
+                        if (hints.visible) {
+                            const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+                            if ((event.key === Qt.Key_Tab) || (enter && hints.lookup)) {
+                                event.accepted = hints.acceptCurrent();
+                                if (event.accepted)
+                                    return;
+                            } else if (hints.lookup && event.key === Qt.Key_Right) {
+                                hints.move(1); event.accepted = true; return;
+                            } else if (hints.lookup && event.key === Qt.Key_Left) {
+                                hints.move(-1); event.accepted = true; return;
+                            } else if (event.key === Qt.Key_Escape) {
+                                composer.dismissedHint = composer.hintWord; event.accepted = true; return;
+                            }
+                        }
                         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                 && !(event.modifiers & Qt.ShiftModifier)) {
                             event.accepted = true;
