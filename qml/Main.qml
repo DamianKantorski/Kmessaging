@@ -20,7 +20,7 @@ Kirigami.ApplicationWindow {
     // chat id -> TypingRow, for the list and the chat header
     property var typing: ({})
 
-    title: "WhatsApp"
+    title: "Whatevr KDE"
     width: Kirigami.Units.gridUnit * 64
     height: Kirigami.Units.gridUnit * 44
     minimumWidth: Kirigami.Units.gridUnit * 20

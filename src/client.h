@@ -6,6 +6,7 @@
 #include <QLocalSocket>
 #include <QObject>
 #include <QPointer>
+#include <QProcess>
 #include <QQmlEngine>
 #include <QTimer>
 
@@ -83,6 +84,15 @@ private:
 
     QLocalSocket m_sock;
     QTimer m_retry;
+
+    // Inside a Flatpak there is no systemd user unit to start whatevrd: the
+    // app runs its bundled copy itself, for as long as the app runs.
+    // WHATEVR_KDE_START_DAEMON=1 does the same outside one.
+    void startDaemon();
+    void stopDaemon();
+    bool m_startsDaemon = false;
+    QProcess *m_daemon = nullptr;
+    int m_daemonStarts = 0;
     QByteArray m_buf;
     QString m_path;
     QString m_version;

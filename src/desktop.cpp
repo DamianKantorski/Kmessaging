@@ -24,7 +24,7 @@
 #include <QWindow>
 
 namespace {
-const QString kIcon = QStringLiteral("io.github.whatevr_kde");
+const QString kIcon = QStringLiteral("io.github.damiankantorski.whatevr-kde");
 }
 
 Desktop::Desktop(QObject *parent)
@@ -32,9 +32,9 @@ Desktop::Desktop(QObject *parent)
 {
     m_tray = new KStatusNotifierItem(QStringLiteral("whatevr-kde"), this);
     m_tray->setCategory(KStatusNotifierItem::Communications);
-    m_tray->setTitle(QStringLiteral("WhatsApp"));
+    m_tray->setTitle(QStringLiteral("Whatevr KDE"));
     m_tray->setIconByName(kIcon);
-    m_tray->setToolTip(kIcon, QStringLiteral("WhatsApp"), QString());
+    m_tray->setToolTip(kIcon, QStringLiteral("Whatevr KDE"), QString());
     m_tray->setStatus(KStatusNotifierItem::Active);
     connect(m_tray, &KStatusNotifierItem::quitRequested, this, &Desktop::quitRequested);
 }
@@ -63,10 +63,10 @@ void Desktop::setUnread(int n)
     m_unread = n;
     updateTray();
     // the unread badge on the task manager entry
-    QDBusMessage msg = QDBusMessage::createSignal(QStringLiteral("/io/github/whatevr_kde"),
+    QDBusMessage msg = QDBusMessage::createSignal(QStringLiteral("/io/github/damiankantorski/whatevr_kde"),
                                                   QStringLiteral("com.canonical.Unity.LauncherEntry"),
                                                   QStringLiteral("Update"));
-    msg << QStringLiteral("application://io.github.whatevr_kde.desktop")
+    msg << QStringLiteral("application://io.github.damiankantorski.whatevr-kde.desktop")
         << QVariantMap{{QStringLiteral("count"), qint64(n)}, {QStringLiteral("count-visible"), n > 0}};
     QDBusConnection::sessionBus().send(msg);
     Q_EMIT unreadChanged();
@@ -78,12 +78,12 @@ void Desktop::updateTray()
         return;
     if (m_unread > 0) {
         m_tray->setStatus(KStatusNotifierItem::NeedsAttention);
-        m_tray->setAttentionIconByName(QStringLiteral("io.github.whatevr_kde-unread"));
-        m_tray->setToolTip(kIcon, QStringLiteral("WhatsApp"),
+        m_tray->setAttentionIconByName(QStringLiteral("io.github.damiankantorski.whatevr-kde-unread"));
+        m_tray->setToolTip(kIcon, QStringLiteral("Whatevr KDE"),
                            tr("%n unread message(s)", "", m_unread));
     } else {
         m_tray->setStatus(KStatusNotifierItem::Active);
-        m_tray->setToolTip(kIcon, QStringLiteral("WhatsApp"), QString());
+        m_tray->setToolTip(kIcon, QStringLiteral("Whatevr KDE"), QString());
     }
 }
 

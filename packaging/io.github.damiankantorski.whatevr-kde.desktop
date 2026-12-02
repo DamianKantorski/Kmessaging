@@ -1,16 +1,15 @@
 [Desktop Entry]
 Type=Application
-Name=WhatsApp (whatevr-kde)
+Name=Whatevr KDE
 GenericName=Messenger
 GenericName[pl]=Komunikator
 Comment=Native WhatsApp client for KDE, built on whatevrd
 Comment[pl]=Natywny klient WhatsApp dla KDE oparty na whatevrd
 Exec=whatevr-kde %u
-Icon=io.github.whatevr_kde
+Icon=io.github.damiankantorski.whatevr-kde
 Terminal=false
 Categories=Network;InstantMessaging;Qt;KDE;
 MimeType=x-scheme-handler/whatevr;
 StartupNotify=true
 StartupWMClass=whatevr-kde
-X-KDE-DBUS-Restricted-Interfaces=
 X-Whatevr-Frontend=whatevr-kde

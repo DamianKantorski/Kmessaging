@@ -1,0 +1,114 @@
+# Flatpak manifest for Flathub.
+#
+# The package holds the KDE frontend and its own copy of the whatevrd daemon,
+# which the app starts itself (there is no systemd user unit in a sandbox).
+# Everything builds offline: whatevrd's Go modules are listed, with their
+# hashes, in whatevrd-go-sources.json (see go-sources.py).
+#
+# Local test build: packaging/flatpak/build-local.sh
+id: io.github.damiankantorski.whatevr-kde
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.golang
+command: whatevr-kde
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # WhatsApp itself
+  - --share=network
+  # voice notes, audio and video
+  - --socket=pulseaudio
+  # tray icon, notifications with an inline reply, unread badge on the task
+  # manager entry, "show in folder"
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=com.canonical.Unity
+  - --talk-name=org.freedesktop.FileManager1
+  # "save as" defaults and downloaded media; files to send come through the
+  # file chooser portal
+  - --filesystem=xdg-download
+
+cleanup:
+  - /include
+  - /lib/cmake
+  - /lib/pkgconfig
+  - '*.a'
+
+modules:
+  # protobuf's C++ library is not in the KDE runtime (abseil, which it needs,
+  # is). Linked statically; protoc is only needed while building.
+  - name: protobuf
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+      - -Dprotobuf_BUILD_TESTS=OFF
+      - -Dprotobuf_BUILD_SHARED_LIBS=OFF
+      - -Dprotobuf_ABSL_PROVIDER=package
+    cleanup:
+      - /bin
+      - /lib
+    sources:
+      - type: archive
+        url: https://github.com/protocolbuffers/protobuf/releases/download/v35.1/protobuf-35.1.tar.gz
+        sha256: f0b6838e7522a8da96126d487068c959bc624926368f3024ac8fd03abd0a1ac4
+        x-checker-data:
+          type: anitya
+          project-id: 3715
+          url-template: https://github.com/protocolbuffers/protobuf/releases/download/v$version/protobuf-$version.tar.gz
+
+  # the daemon: WhatsApp's protocol (whatsmeow), the message store, media
+  - name: whatevrd
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/golang/bin
+      env:
+        CGO_ENABLED: '1'
+        GOTOOLCHAIN: local
+        GOSUMDB: 'off'
+        GOFLAGS: -modcacherw -trimpath -buildvcs=false
+    build-commands:
+      - GOPROXY="file://$PWD/goproxy" GOMODCACHE="$PWD/gomodcache"
+        go -C whatevrd build -tags sqlite_fts5 -ldflags "-s -w -X main.version=0.9.1"
+        -o /app/bin/whatevrd ./cmd/whatevrd
+      - install -Dm644 LICENSE /app/share/licenses/io.github.damiankantorski.whatevr-kde/whatevr/LICENSE
+      - install -Dm644 whatevrd/whatsmeow/LICENSE /app/share/licenses/io.github.damiankantorski.whatevr-kde/whatsmeow/LICENSE
+    sources:
+      - type: archive
+        url: https://github.com/codelif/whatevr/releases/download/v0.9.1/whatevr-0.9.1.tar.gz
+        sha256: 474c68807e30ea4fc72d832e13357124a69ac13d31f19cbccc075f9dfee737df
+      - whatevrd-go-sources.json
+
+  # spell checking dictionaries (Sonnet/hunspell finds them in /app/share/hunspell)
+  - name: dictionaries
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 pl/index.aff /app/share/hunspell/pl_PL.aff
+      - install -Dm644 pl/index.dic /app/share/hunspell/pl_PL.dic
+      - install -Dm644 en/index.aff /app/share/hunspell/en_US.aff
+      - install -Dm644 en/index.dic /app/share/hunspell/en_US.dic
+      - install -Dm644 pl/license /app/share/licenses/io.github.damiankantorski.whatevr-kde/dictionary-pl/license
+      - install -Dm644 en/license /app/share/licenses/io.github.damiankantorski.whatevr-kde/dictionary-en/license
+    sources:
+      - type: archive
+        url: https://registry.npmjs.org/dictionary-pl/-/dictionary-pl-2.0.0.tgz
+        sha256: 03a119f53a76960dce47a7b8c801cc33c62aa9de0d9c9137c5fa77cc4f18325d
+        dest: pl
+      - type: archive
+        url: https://registry.npmjs.org/dictionary-en/-/dictionary-en-4.0.0.tgz
+        sha256: 160cba5e6c0230d43d70b0c929e498566ff2c3c4bcf840318d98ce28e31ee756
+        dest: en
+
+  - name: whatevr-kde
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+    sources:
+      - type: git
+        url: https://github.com/DamianKantorski/whatevr-kde.git
+        tag: v0.5.0
+        # commit: filled in once the tag exists

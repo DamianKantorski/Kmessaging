@@ -5,3 +5,5 @@
 /tools/profile/
 .qmlls.ini
 /packaging/arch/*.tar.gz
+/packaging/flatpak/.build/
+/.flatpak-builder/

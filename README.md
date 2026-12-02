@@ -1,8 +1,8 @@
-# whatevr-kde
+# Whatevr KDE
 
-![whatevr-kde](docs/screenshot.png)
+![Whatevr KDE](docs/screenshot.png)
 
-*Dwie karty, w aktywnej grupa trzech czatów obok siebie. Zrzut z testowego, fałszywego konta (mock demona whatevrd).*
+*Dwa czaty obok siebie w jednej karcie. Zrzut z testowego, fałszywego konta (mock demona whatevrd).*
 
 Natywny klient WhatsApp dla KDE Plasma: Qt 6 + Kirigami (C++/QML), bez
 przeglądarki. Cała komunikacja z WhatsApp to demon
@@ -41,7 +41,16 @@ uniksowym, `PROTOCOL.md` w repozytorium whatevr).
 - historii dalej niż 256 wiadomości wstecz w jednym oknie czatu (limit widoku demona; starsze można znaleźć przez wyszukiwanie)
 - tworzenia grup, zarządzania członkami, statusów, ankiet (ankiety i inne nieobsługiwane typy pokazują się jako jednolinijkowy opis)
 
-## Instalacja jako pakiet (zalecane)
+## Flatpak
+
+Paczka Flatpak zawiera aplikację razem z własną kopią demona `whatevrd`, który
+aplikacja uruchamia sama (w piaskownicy nie ma usługi systemd). Konto trzeba
+sparować osobno, bo dane demona leżą w `~/.var/app/io.github.damiankantorski.whatevr-kde/`.
+
+Manifest i opis zgłoszenia na Flathub: [`packaging/flatpak/`](packaging/flatpak/).
+Lokalne zbudowanie i instalacja: `packaging/flatpak/build-local.sh`.
+
+## Pakiet Arch Linux (zalecane na Archu)
 
 Jeden pakiet zawiera wszystko: demona `whatevrd` (i `whattui`), zbudowanego ze
 źródeł wydania [whatevr](https://github.com/codelif/whatevr), oraz ten frontend.

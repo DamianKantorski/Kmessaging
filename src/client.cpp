@@ -5,11 +5,18 @@
 
 #include "whatevr/v2/frame.pb.h"
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QJSEngine>
 #include <QLoggingCategory>
 #include <QRandomGenerator>
 #include <QStandardPaths>
+
+#if defined(Q_OS_LINUX)
+#include <csignal>
+#include <sys/prctl.h>
+#endif
 
 Q_LOGGING_CATEGORY(lcClient, "whatevr.client")
 
@@ -51,11 +58,16 @@ Client::Client(QObject *parent)
     connect(&m_sock, &QLocalSocket::connected, this, &Client::onConnected);
     connect(&m_sock, &QLocalSocket::disconnected, this, &Client::onDisconnected);
     connect(&m_sock, &QLocalSocket::readyRead, this, &Client::onReadyRead);
-    connect(&m_sock, &QLocalSocket::errorOccurred, this, [this](QLocalSocket::LocalSocketError) {
+    m_startsDaemon = QFile::exists(QStringLiteral("/.flatpak-info")) || qEnvironmentVariableIntValue("WHATEVR_KDE_START_DAEMON") == 1;
+    connect(&m_sock, &QLocalSocket::errorOccurred, this, [this](QLocalSocket::LocalSocketError e) {
         setError(m_sock.errorString());
+        const bool absent = e == QLocalSocket::ServerNotFoundError || e == QLocalSocket::ConnectionRefusedError;
+        if (absent && m_startsDaemon && !m_daemon)
+            startDaemon();
         if (m_sock.state() == QLocalSocket::UnconnectedState)
             m_retry.start();
     });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &Client::stopDaemon);
     m_retry.setSingleShot(true);
     m_retry.setInterval(2000);
     connect(&m_retry, &QTimer::timeout, this, &Client::tryConnect);
@@ -64,6 +76,7 @@ Client::Client(QObject *parent)
 
 Client::~Client()
 {
+    stopDaemon();
     if (s_instance == this)
         s_instance = nullptr;
 }
@@ -86,6 +99,49 @@ void Client::setError(const QString &e)
         return;
     m_lastError = e;
     Q_EMIT lastErrorChanged();
+}
+
+void Client::startDaemon()
+{
+    // a daemon that keeps dying (a broken store, a bad build) is not
+    // restarted forever: the error shows instead
+    if (m_daemonStarts >= 5)
+        return;
+    QString exe = QStandardPaths::findExecutable(QStringLiteral("whatevrd"), {QCoreApplication::applicationDirPath()});
+    if (exe.isEmpty())
+        exe = QStandardPaths::findExecutable(QStringLiteral("whatevrd"));
+    if (exe.isEmpty()) {
+        qCWarning(lcClient) << "whatevrd not found";
+        return;
+    }
+    ++m_daemonStarts;
+    m_daemon = new QProcess(this);
+    m_daemon->setProcessChannelMode(QProcess::ForwardedChannels);
+#if defined(Q_OS_LINUX)
+    // ends with the app however the app ends, a kill included
+    m_daemon->setChildProcessModifier([] { ::prctl(PR_SET_PDEATHSIG, SIGTERM); });
+#endif
+    connect(m_daemon, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
+        qCWarning(lcClient) << "whatevrd exited" << code << status;
+        m_daemon->deleteLater();
+        m_daemon = nullptr;
+    });
+    qCInfo(lcClient) << "starting" << exe;
+    m_daemon->start(exe, {});
+    // the socket shows up quickly: try again soon rather than in 2 s
+    QTimer::singleShot(300, this, &Client::tryConnect);
+}
+
+void Client::stopDaemon()
+{
+    if (!m_daemon)
+        return;
+    QProcess *d = std::exchange(m_daemon, nullptr);
+    d->disconnect(this);
+    d->terminate();
+    if (!d->waitForFinished(5000))
+        d->kill();
+    d->deleteLater();
 }
 
 void Client::tryConnect()

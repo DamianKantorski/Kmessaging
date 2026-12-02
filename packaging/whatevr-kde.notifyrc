@@ -1,8 +1,9 @@
 [Global]
-IconName=io.github.whatevr_kde
-Name=WhatsApp (whatevr-kde)
-Comment=WhatsApp
-DesktopEntry=io.github.whatevr_kde
+IconName=io.github.damiankantorski.whatevr-kde
+Name=Whatevr KDE
+Comment=WhatsApp client
+Comment[pl]=Klient WhatsApp
+DesktopEntry=io.github.damiankantorski.whatevr-kde
 
 [Event/message]
 Name=New message

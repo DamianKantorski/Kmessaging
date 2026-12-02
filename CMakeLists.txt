@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(whatevr-kde VERSION 0.4.3 LANGUAGES CXX)
+project(whatevr-kde VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -95,7 +95,8 @@ qt_add_translations(TARGETS whatevr-kde
     LUPDATE_OPTIONS -no-obsolete -locations none)
 
 install(TARGETS whatevr-kde ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
-install(FILES packaging/io.github.whatevr_kde.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+install(FILES packaging/io.github.damiankantorski.whatevr-kde.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+install(FILES packaging/io.github.damiankantorski.whatevr-kde.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
 install(FILES packaging/whatevr-kde.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
-install(FILES packaging/io.github.whatevr_kde.svg packaging/io.github.whatevr_kde-unread.svg
+install(FILES packaging/io.github.damiankantorski.whatevr-kde.svg packaging/io.github.damiankantorski.whatevr-kde-unread.svg
         DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps)

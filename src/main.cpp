@@ -35,12 +35,15 @@ int main(int argc, char *argv[])
 
     // Kirigami's desktop style needs QApplication (QStyle)
     QApplication app(argc, argv);
+    // domain + name make the D-Bus name KDBusService registers: exactly the
+    // app id (io.github.damiankantorski.whatevr-kde), the one name a Flatpak
+    // sandbox lets an app own unasked
     QApplication::setApplicationName(QStringLiteral("whatevr-kde"));
-    QApplication::setOrganizationDomain(QStringLiteral("whatevr_kde.github.io"));
-    QApplication::setApplicationDisplayName(QStringLiteral("WhatsApp"));
+    QApplication::setOrganizationDomain(QStringLiteral("damiankantorski.github.io"));
+    QApplication::setApplicationDisplayName(QStringLiteral("Whatevr KDE"));
     QApplication::setApplicationVersion(QStringLiteral(WHATEVR_KDE_VERSION));
-    QApplication::setDesktopFileName(QStringLiteral("io.github.whatevr_kde"));
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.whatevr_kde")));
+    QApplication::setDesktopFileName(QStringLiteral("io.github.damiankantorski.whatevr-kde"));
+    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.damiankantorski.whatevr-kde")));
     QApplication::setQuitOnLastWindowClosed(false);
 
     // English plural forms first ("1 chat", not "1 chat(s)"), then the
