@@ -3,7 +3,7 @@
 # One package for everything: the whatevrd daemon (and whattui) built from the
 # upstream whatevr release, plus this KDE frontend. Replaces whatevr-bin.
 pkgname=whatevr-kde
-pkgver=0.5.0
+pkgver=0.5.1
 pkgrel=1
 # the upstream daemon release built along with the frontend
 _whatevrver=0.9.1

@@ -2,7 +2,11 @@
 
 ![Whatevr KDE](docs/screenshot.png)
 
-*Dwa czaty obok siebie w jednej karcie. Zrzut z testowego, fałszywego konta (mock demona whatevrd).*
+*Dwa czaty obok siebie w jednej karcie, motyw Breeze Dark. Zrzuty z testowego, fałszywego konta (mock demona whatevrd).*
+
+| Ustawienia | Emotki |
+|---|---|
+| ![Ustawienia](docs/screenshot-settings.png) | ![Wybór emotek](docs/screenshot-emoji.png) |
 
 Natywny klient WhatsApp dla KDE Plasma: Qt 6 + Kirigami (C++/QML), bez
 przeglądarki. Cała komunikacja z WhatsApp to demon

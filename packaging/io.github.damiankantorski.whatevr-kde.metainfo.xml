@@ -64,8 +64,16 @@
 
   <screenshots>
     <screenshot type="default">
-      <caption>Chats in tabs, two of them side by side</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/whatevr-kde/v0.5.0/docs/screenshot.png</image>
+      <caption>Two chats side by side in one tab</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/whatevr-kde/v0.5.1/docs/screenshot.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Settings: chat background, text size, interface scale, bubble colours</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/whatevr-kde/v0.5.1/docs/screenshot-settings.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Emoji picker</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/whatevr-kde/v0.5.1/docs/screenshot-emoji.png</image>
     </screenshot>
   </screenshots>
 
@@ -101,6 +109,11 @@
   </categories>
 
   <releases>
+    <release version="0.5.1" date="2026-12-02">
+      <description>
+        <p>The emoji picker stays inside the window when opened from a chat at its right edge. New screenshots.</p>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-02">
       <description>
         <p>First release for Flathub.</p>

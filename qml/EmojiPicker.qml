@@ -17,6 +17,9 @@ QQC2.Popup {
     width: Kirigami.Units.gridUnit * 22
     height: Kirigami.Units.gridUnit * 20
     padding: Kirigami.Units.smallSpacing
+    // kept inside the window: opened from a pane at the right edge it used
+    // to run off it
+    margins: Kirigami.Units.smallSpacing
     modal: false
     focus: true
     closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
