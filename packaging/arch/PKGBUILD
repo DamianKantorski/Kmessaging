@@ -1,30 +1,60 @@
 # Local package: run `makepkg -si` in packaging/arch/.
+#
+# One package for everything: the whatevrd daemon (and whattui) built from the
+# upstream whatevr release, plus this KDE frontend. Replaces whatevr-bin.
 pkgname=whatevr-kde
-pkgver=0.3.3
+pkgver=0.3.4
 pkgrel=1
-pkgdesc="Native KDE (Qt6/Kirigami) frontend for the whatevrd WhatsApp daemon"
+# the upstream daemon release built along with the frontend
+_whatevrver=0.9.1
+pkgdesc="Native KDE (Qt6/Kirigami) WhatsApp client, with the whatevrd daemon"
 arch=(x86_64 aarch64)
 url="https://github.com/DamianKantorski/whatevr-kde"
 license=(BSD-3-Clause)
 depends=(
-  whatevr
+  glibc libjpeg-turbo
   qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg
   kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons
   prison qqc2-desktop-style sonnet protobuf
 )
 optdepends=(
+  'ffmpeg: miniatury filmów i wykresy wiadomości głosowych (demon)'
   'hunspell-pl: polski słownik do sprawdzania pisowni'
   'noto-fonts-emoji: kolorowe emotki'
 )
-makedepends=(cmake extra-cmake-modules ninja)
+makedepends=(cmake extra-cmake-modules ninja go just python gcc)
+provides=("whatevr=$_whatevrver" whatevrd whattui)
+conflicts=(whatevr whatevr-bin whatevr-git)
+install=whatevr-kde.install
+source=("whatevr-$_whatevrver.tar.gz::https://github.com/codelif/whatevr/releases/download/v$_whatevrver/whatevr-$_whatevrver.tar.gz")
+sha256sums=('474c68807e30ea4fc72d832e13357124a69ac13d31f19cbccc075f9dfee737df')
 
 build() {
-  cmake -B build -S "$startdir/../.." -G Ninja \
+  # the daemon and whattui (Go; modules come from the Go proxy)
+  cd "$srcdir/whatevr-$_whatevrver"
+  export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
+  just build-release
+
+  # the frontend, from this repository
+  cmake -B "$srcdir/build" -S "$startdir/../.." -G Ninja \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release
-  cmake --build build
+  cmake --build "$srcdir/build"
 }
 
 package() {
-  DESTDIR="$pkgdir" cmake --install build
+  cd "$srcdir/whatevr-$_whatevrver"
+  export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
+  just install /usr "$pkgdir"
+
+  local share="$pkgdir/usr/share"
+  install -d "$share/bash-completion/completions" "$share/zsh/site-functions" "$share/fish/vendor_completions.d"
+  "$pkgdir/usr/bin/whatevrd" completion bash >"$share/bash-completion/completions/whatevrd"
+  "$pkgdir/usr/bin/whatevrd" completion zsh >"$share/zsh/site-functions/_whatevrd"
+  "$pkgdir/usr/bin/whatevrd" completion fish >"$share/fish/vendor_completions.d/whatevrd.fish"
+
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+
+  install -Dm644 "$startdir/../../LICENSE" "$share/licenses/$pkgname/LICENSE"
+  install -Dm644 LICENSE "$share/licenses/$pkgname/LICENSE.whatevr"
 }

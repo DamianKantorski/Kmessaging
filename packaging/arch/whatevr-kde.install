@@ -1,0 +1,15 @@
+post_install() {
+    cat <<'MSG'
+==> Demon whatevrd uruchamia się jako usługa użytkownika. Włącz go raz:
+==>   systemctl --user enable --now whatevrd.socket
+==> (albo whatevrd.service, jeśli ma działać od zalogowania)
+MSG
+}
+
+post_upgrade() {
+    cat <<'MSG'
+==> Po aktualizacji uruchom demona ponownie:
+==>   systemctl --user daemon-reload
+==>   systemctl --user try-restart whatevrd.socket whatevrd.service
+MSG
+}

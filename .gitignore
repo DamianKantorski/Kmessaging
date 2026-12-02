@@ -4,3 +4,4 @@
 /packaging/arch/*.pkg.tar.zst
 /tools/profile/
 .qmlls.ini
+/packaging/arch/*.tar.gz

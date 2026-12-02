@@ -42,25 +42,31 @@ uniksowym, `PROTOCOL.md` w repozytorium whatevr).
 - tworzenia grup, zarządzania członkami, statusów, ankiet (ankiety i inne nieobsługiwane typy pokazują się jako jednolinijkowy opis)
 - tłumaczeń: interfejs jest po polsku, napisy są wpisane bezpośrednio
 
-## Wymagania
+## Instalacja jako pakiet (zalecane)
 
-Demon `whatevrd` (pakiet AUR `whatevr-bin` albo `whatevr`) i biblioteki KDE/Qt:
+Jeden pakiet zawiera wszystko: demona `whatevrd` (i `whattui`), zbudowanego ze
+źródeł wydania [whatevr](https://github.com/codelif/whatevr), oraz ten frontend.
+Zastępuje `whatevr-bin`/`whatevr` z AUR (pacman zaproponuje ich usunięcie).
+
+```fish
+cd packaging/arch
+makepkg -siC
+systemctl --user enable --now whatevrd.socket   # tylko za pierwszym razem
+```
+
+Wersję demona ustawia `_whatevrver` w `PKGBUILD` (razem z sumą `sha256sums`).
+Budowanie potrzebuje dostępu do sieci (moduły Go).
+
+## Budowanie ręczne
+
+Demon `whatevrd` z osobnego pakietu (AUR `whatevr-bin` albo `whatevr`) i biblioteki KDE/Qt:
 
 ```fish
 sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
-    qqc2-desktop-style protobuf cmake extra-cmake-modules ninja
+    qqc2-desktop-style sonnet protobuf cmake extra-cmake-modules ninja
 systemctl --user enable --now whatevrd.socket
 ```
-
-## Instalacja jako pakiet (zalecane)
-
-```fish
-cd packaging/arch
-makepkg -si
-```
-
-## Budowanie ręczne
 
 ```fish
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
