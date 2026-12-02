@@ -49,6 +49,10 @@ QQC2.Control {
                 text: modelData.emoji
                 font.pixelSize: Math.round(Settings.chatPixelSize * 1.4)
                 highlighted: hints.lookup && index === hints.current
+                // the strip shows only while the message field has focus: a
+                // button taking it on press hid the strip, and itself, before
+                // the release, so a click never landed
+                focusPolicy: Qt.NoFocus
                 onClicked: hints.chosen(modelData.emoji)
                 QQC2.ToolTip.text: modelData.name + (modelData.shortcode ? "  :" + modelData.shortcode + ":" : "")
                 QQC2.ToolTip.visible: hovered
