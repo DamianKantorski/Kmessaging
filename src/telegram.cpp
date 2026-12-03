@@ -348,7 +348,20 @@ void TelegramClient::onAuthState(const QJsonObject &state)
     if (t == "authorizationStateWaitTdlibParameters"_L1) {
         sendParameters();
     } else if (t == "authorizationStateWaitPhoneNumber"_L1) {
-        setAuth(u"phone"_s);
+        if (m_phoneLogin) {
+            setAuth(u"phone"_s);
+        } else {
+            // straight to the QR code; the phone number stays one click away
+            setAuth(u"starting"_s);
+            send(QJsonObject{{"@type"_L1, u"requestQrCodeAuthentication"_s}, {"other_user_ids"_L1, QJsonArray()}},
+                 [this](const QJsonObject &r) {
+                     if (type(r) == "error"_L1) {
+                         setError(str(r, "message"_L1));
+                         m_phoneLogin = true;
+                         setAuth(u"phone"_s);
+                     }
+                 });
+        }
     } else if (t == "authorizationStateWaitOtherDeviceConfirmation"_L1) {
         m_qrLink = str(state, "link"_L1);
         setAuth(u"qr"_s);
@@ -392,6 +405,7 @@ void TelegramClient::onAuthState(const QJsonObject &state)
         });
         loadChats(u"chatListMain"_s);
         loadChats(u"chatListArchive"_s);
+        m_phoneLogin = false;
         setAuth(u"ready"_s);
     } else if (t == "authorizationStateLoggingOut"_L1 || t == "authorizationStateClosing"_L1) {
         setAuth(u"closing"_s);
@@ -1490,9 +1504,20 @@ void TelegramClient::setPhone(const QString &phone)
     loginStep(QJsonObject{{"@type"_L1, u"setAuthenticationPhoneNumber"_s}, {"phone_number"_L1, phone.trimmed()}});
 }
 
-void TelegramClient::requestQr()
+void TelegramClient::useQr()
 {
+    m_phoneLogin = false;
     loginStep(QJsonObject{{"@type"_L1, u"requestQrCodeAuthentication"_s}, {"other_user_ids"_L1, QJsonArray()}});
+}
+
+void TelegramClient::usePhone()
+{
+    m_phoneLogin = true;
+    setError({});
+    if (m_auth == "qr"_L1)
+        logOut(); // TDLib takes no phone number while a QR code waits: start over
+    else
+        setAuth(u"phone"_s);
 }
 
 void TelegramClient::checkCode(const QString &code)

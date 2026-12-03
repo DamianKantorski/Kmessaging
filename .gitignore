@@ -10,3 +10,4 @@
 /.flatpak-builder/
 /build-dist/
 /dist/
+/telegram-api.conf

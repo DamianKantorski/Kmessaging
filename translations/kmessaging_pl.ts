@@ -1136,8 +1136,8 @@ Gniazdo: %1
         <translation>Zaloguj się do Telegrama</translation>
     </message>
     <message>
-        <source>Telegram lets an app in only with its own key. Make one at &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) and enter it here; it stays on this computer.</source>
-        <translation>Telegram wpuszcza aplikację tylko z jej własnym kluczem. Utwórz go na &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) i wpisz tutaj; zostanie na tym komputerze.</translation>
+        <source>Telegram lets an app in only with its own key. Make one at &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) and enter it here. Everything stays on your computer.</source>
+        <translation>Telegram wpuszcza aplikację tylko z jej własnym kluczem. Utwórz go na &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) i wpisz go tutaj. Wszystko zostaje na twoim komputerze.</translation>
     </message>
     <message>
         <source>api_id:</source>
@@ -1156,8 +1156,8 @@ Gniazdo: %1
         <translation>Na telefonie otwórz Telegram → Ustawienia → Urządzenia → Połącz urządzenie i zeskanuj ten kod.</translation>
     </message>
     <message>
-        <source>Or log in with your phone number:</source>
-        <translation>Albo zaloguj się numerem telefonu:</translation>
+        <source>Log in with a phone number instead</source>
+        <translation>Zaloguj się numerem telefonu</translation>
     </message>
     <message>
         <source>Your phone number, with the country code:</source>

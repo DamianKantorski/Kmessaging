@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.4" date="2026-12-03">
+      <description>
+        <p>Telegram login opens straight on the QR code; the phone number is one click away.</p>
+      </description>
+    </release>
     <release version="0.1.3" date="2026-12-03">
       <description>
         <p>Release packages: Arch, Debian and AppImage; no Flatpak for now.</p>

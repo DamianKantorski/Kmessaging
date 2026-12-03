@@ -42,10 +42,20 @@ Kmessaging wyrósł z [whatevr-kde](https://github.com/DamianKantorski/whatevr-k
 - powiadomienia z odpowiedzią
 
 Telegram wymaga klucza aplikacji: `api_id` i `api_hash` z
-[my.telegram.org](https://my.telegram.org/apps). Można go wbudować
-(`-DKMESSAGING_TG_API_ID=… -DKMESSAGING_TG_API_HASH=…`), podać w zmiennych
-środowiskowych `KMESSAGING_TG_API_ID` / `KMESSAGING_TG_API_HASH` albo wpisać na
-stronie logowania Telegrama (zostaje w ustawieniach).
+[my.telegram.org](https://my.telegram.org/apps). Z wbudowanym kluczem
+logowanie to tylko kod QR. Aby go wbudować, zapisz go w `telegram-api.conf` w
+katalogu źródeł (git go pomija; budowanie musi móc go czytać: `chmod 644`):
+
+```
+api_id=1234567
+api_hash=0123456789abcdef0123456789abcdef
+```
+
+`./build-local.sh` wbuduje go wtedy w każdy pakiet. Działają też
+`-DKMESSAGING_TG_API_ID=… -DKMESSAGING_TG_API_HASH=…` albo te same zmienne
+środowiskowe. Wersja bez klucza poprosi o niego na stronie logowania Telegrama
+(zostaje w ustawieniach). Wbudowany klucz da się odczytać z pliku programu, jak
+w każdym innym kliencie Telegrama.
 
 Dalsza część pliku opisuje stronę WhatsAppa; Telegram korzysta z tego samego
 interfejsu wszędzie, gdzie usługi na to pozwalają.

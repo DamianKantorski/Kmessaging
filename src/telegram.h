@@ -97,7 +97,9 @@ public:
     // the app's key from my.telegram.org, kept in the settings
     Q_INVOKABLE void setApiKey(int apiId, const QString &apiHash);
     Q_INVOKABLE void setPhone(const QString &phone);
-    Q_INVOKABLE void requestQr();
+    // the QR code comes by itself; these switch between it and the phone number
+    Q_INVOKABLE void useQr();
+    Q_INVOKABLE void usePhone();
     Q_INVOKABLE void checkCode(const QString &code);
     Q_INVOKABLE void checkPassword(const QString &password);
     Q_INVOKABLE void resendCode();
@@ -202,6 +204,8 @@ private:
     QString m_qrLink;
     QString m_codeVia;
     int m_codeLength = 0;
+    // the user picked the phone number over the QR code
+    bool m_phoneLogin = false;
     QString m_passwordHint;
     QString m_lastError;
     bool m_busy = false;

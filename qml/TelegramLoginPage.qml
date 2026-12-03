@@ -13,9 +13,14 @@ Item {
     readonly property string step: Telegram.authState
     // the field of each step takes the keyboard as it appears
     onStepChanged: Qt.callLater(focusField)
-    Component.onCompleted: Qt.callLater(focusField)
+    // opening the Telegram tab is enough to start; no extra click
+    Component.onCompleted: {
+        if (step === "off")
+            Telegram.start();
+        Qt.callLater(focusField);
+    }
     function focusField() {
-        const f = ({phone: phone, qr: phone, code: code, password: password, api: apiId})[step];
+        const f = ({phone: phone, code: code, password: password, api: apiId})[step];
         if (f)
             f.forceActiveFocus();
     }
@@ -76,7 +81,7 @@ Item {
                     onLinkActivated: link => Qt.openUrlExternally(link)
                     text: qsTr("Telegram lets an app in only with its own key. Make one at "
                                + "<a href=\"https://my.telegram.org/apps\">my.telegram.org</a> "
-                               + "(API development tools) and enter it here; it stays on this computer.")
+                               + "(API development tools) and enter it here. Everything stays on your computer.")
                 }
                 Kirigami.FormLayout {
                     Layout.fillWidth: true
@@ -127,11 +132,18 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     text: qsTr("On your phone open Telegram → Settings → Devices → Link Desktop Device, and point it at this code.")
                 }
+                QQC2.Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    flat: true
+                    icon.name: "smartphone"
+                    text: qsTr("Log in with a phone number instead")
+                    onClicked: Telegram.usePhone()
+                }
             }
 
-            // --- phone number (also beside the QR code)
+            // --- phone number
             ColumnLayout {
-                visible: page.step === "phone" || page.step === "qr"
+                visible: page.step === "phone"
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 26
                 spacing: Kirigami.Units.largeSpacing
@@ -139,8 +151,7 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
-                    text: page.step === "qr" ? qsTr("Or log in with your phone number:")
-                                             : qsTr("Your phone number, with the country code:")
+                    text: qsTr("Your phone number, with the country code:")
                 }
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
@@ -158,12 +169,11 @@ Item {
                     }
                 }
                 QQC2.Button {
-                    visible: page.step === "phone"
                     Layout.alignment: Qt.AlignHCenter
                     flat: true
                     icon.name: "view-barcode-qr"
                     text: qsTr("Log in with a QR code instead")
-                    onClicked: Telegram.requestQr()
+                    onClicked: Telegram.useQr()
                 }
             }
 

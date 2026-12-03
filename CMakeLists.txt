@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.1.3 LANGUAGES CXX)
+project(kmessaging VERSION 0.1.4 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,6 +25,35 @@ option(KMESSAGING_TDLIB_STATIC "Link TDLib statically (Td::TdJsonStatic)" OFF)
 # login page asks for it (or KMESSAGING_TG_API_ID / _HASH in the environment)
 set(KMESSAGING_TG_API_ID "" CACHE STRING "Telegram api_id built into the app")
 set(KMESSAGING_TG_API_HASH "" CACHE STRING "Telegram api_hash built into the app")
+# Without -D options the key comes from the environment at configure time, or
+# from telegram-api.conf in the source tree (not in git):
+#   api_id=1234567
+#   api_hash=0123456789abcdef0123456789abcdef
+set(_tg_id "${KMESSAGING_TG_API_ID}")
+set(_tg_hash "${KMESSAGING_TG_API_HASH}")
+if(NOT _tg_id AND DEFINED ENV{KMESSAGING_TG_API_ID})
+    set(_tg_id "$ENV{KMESSAGING_TG_API_ID}")
+    set(_tg_hash "$ENV{KMESSAGING_TG_API_HASH}")
+endif()
+if(NOT _tg_id AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/telegram-api.conf")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS telegram-api.conf)
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/telegram-api.conf" _tg_lines)
+    foreach(_l IN LISTS _tg_lines)
+        if(_l MATCHES "^[ \t]*api_id[ \t]*=[ \t]*([0-9]+)")
+            set(_tg_id "${CMAKE_MATCH_1}")
+        elseif(_l MATCHES "^[ \t]*api_hash[ \t]*=[ \t]*([0-9a-fA-F]+)")
+            set(_tg_hash "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+endif()
+if(_tg_id OR _tg_hash)
+    if(NOT _tg_id MATCHES "^[0-9]+$" OR NOT _tg_hash MATCHES "^[0-9a-fA-F]+$")
+        message(FATAL_ERROR "Telegram api_id must be a number and api_hash hex")
+    endif()
+    message(STATUS "Telegram: api_id ${_tg_id} built in, no key needed at login")
+else()
+    message(STATUS "Telegram: no api_id built in, the login page will ask for one")
+endif()
 
 qt_standard_project_setup(REQUIRES 6.6)
 
@@ -109,10 +138,10 @@ if(KMESSAGING_TDLIB_STATIC)
 else()
     target_link_libraries(kmessaging PRIVATE Td::TdJson)
 endif()
-if(KMESSAGING_TG_API_ID AND KMESSAGING_TG_API_HASH)
+if(_tg_id AND _tg_hash)
     target_compile_definitions(kmessaging PRIVATE
-        KMESSAGING_TG_API_ID=${KMESSAGING_TG_API_ID}
-        KMESSAGING_TG_API_HASH="${KMESSAGING_TG_API_HASH}")
+        KMESSAGING_TG_API_ID=${_tg_id}
+        KMESSAGING_TG_API_HASH="${_tg_hash}")
 endif()
 
 # Translations: the source strings are English; translations/*.ts are compiled

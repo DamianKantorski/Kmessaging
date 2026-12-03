@@ -39,10 +39,20 @@ Kmessaging grew out of [whatevr-kde](https://github.com/DamianKantorski/whatevr-
 - notifications with an inline reply
 
 Telegram needs an app key: an `api_id` and `api_hash` from
-[my.telegram.org](https://my.telegram.org/apps). Build it in with
-`-DKMESSAGING_TG_API_ID=… -DKMESSAGING_TG_API_HASH=…`, set
-`KMESSAGING_TG_API_ID` / `KMESSAGING_TG_API_HASH` in the environment, or enter
-it on the Telegram login page (kept in the settings).
+[my.telegram.org](https://my.telegram.org/apps). With a key built in, login is
+just the QR code. To build it in, put it in `telegram-api.conf` in the source
+tree (ignored by git, readable by the build: `chmod 644`):
+
+```
+api_id=1234567
+api_hash=0123456789abcdef0123456789abcdef
+```
+
+`./build-local.sh` then builds it into every package. `-DKMESSAGING_TG_API_ID=…
+-DKMESSAGING_TG_API_HASH=…` or the same variables in the environment work too.
+A build without a key asks for one on the Telegram login page (kept in the
+settings). A key built in can be read out of the binary, as with every other
+Telegram client.
 
 The rest of this file describes the WhatsApp side, which the Telegram side
 reuses wherever the services allow.
