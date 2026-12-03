@@ -8,6 +8,7 @@
 #pragma once
 
 #include <QJSValue>
+#include <QColor>
 #include <QObject>
 #include <QQmlEngine>
 #include <QVariantMap>
@@ -69,4 +70,7 @@ public:
                               const QJSValue &callback = QJSValue());
     Q_INVOKABLE QString serviceOf(const QString &id) const { return Service::nameForId(id); }
     Q_INVOKABLE QString newKey() const;
+    // each service's own colour: the rail, chat tabs and chat headers
+    Q_INVOKABLE static QColor colorOf(const QString &service);
+    Q_INVOKABLE static QColor colorForId(const QString &id) { return colorOf(Service::nameForId(id)); }
 };

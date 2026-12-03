@@ -60,6 +60,20 @@ QQC2.AbstractButton {
         onObjectRemoved: tab.refresh()
     }
 
+    // the colours of the services its chats are on, once each
+    readonly property var tints: {
+        const out = [], seen = {};
+        for (const c of tab.chats) {
+            const sv = Messenger.serviceOf(c);
+            if (!seen[sv]) {
+                seen[sv] = true;
+                out.push(Messenger.colorOf(sv));
+            }
+        }
+        return out;
+    }
+    readonly property color tint: tints.length > 0 ? tints[0] : Kirigami.Theme.highlightColor
+
     readonly property bool anyTyping: {
         for (const c of tab.chats)
             if (root.typing[c])
@@ -95,11 +109,31 @@ QQC2.AbstractButton {
 
     background: Rectangle {
         radius: Kirigami.Units.cornerRadius
+        // tinted with the service's colour, so a WhatsApp and a Telegram
+        // chat with the same person can't be mixed up
         color: tab.dropMode === "merge" ? Qt.alpha(Kirigami.Theme.highlightColor, 0.35)
-             : tab.isCurrent ? Kirigami.Theme.backgroundColor
-             : tab.hovered ? Qt.alpha(Kirigami.Theme.textColor, 0.08) : "transparent"
-        border.color: tab.dropMode === "merge" || tab.isCurrent ? Kirigami.Theme.highlightColor : "transparent"
+             : tab.isCurrent ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, tab.tint, 0.18)
+             : Qt.alpha(tab.tint, tab.hovered ? 0.2 : 0.1)
+        border.color: tab.dropMode === "merge" ? Kirigami.Theme.highlightColor
+                    : tab.isCurrent ? tab.tint : "transparent"
         border.width: tab.dropMode === "merge" ? 2 : 1
+        // the service stripe on the left, split for a group across services
+        Column {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.margins: 1
+            width: 3
+            Repeater {
+                model: tab.tints
+                delegate: Rectangle {
+                    required property color modelData
+                    width: 3
+                    height: parent ? parent.height / tab.tints.length : 0
+                    color: modelData
+                }
+            }
+        }
         // the current tab's underline
         Rectangle {
             visible: tab.isCurrent
@@ -108,7 +142,7 @@ QQC2.AbstractButton {
             anchors.right: parent.right
             anchors.margins: 1
             height: 2
-            color: Kirigami.Theme.highlightColor
+            color: tab.tint
         }
         // where a reordered tab would go
         Rectangle {

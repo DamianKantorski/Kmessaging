@@ -112,14 +112,14 @@ Rectangle {
         ServiceButton {
             service: "whatsapp"
             label: "WhatsApp"
-            tint: "#25a35a"
+            tint: Messenger.colorOf("whatsapp")
             unread: rail.whatsappUnread
             ready: rail.whatsappReady
         }
         ServiceButton {
             service: "telegram"
             label: "Telegram"
-            tint: "#2a8fd6"
+            tint: Messenger.colorOf("telegram")
             unread: rail.telegramUnread
             ready: rail.telegramReady
         }

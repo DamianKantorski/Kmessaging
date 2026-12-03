@@ -56,3 +56,10 @@ QString Messenger::newKey() const
     const quint64 b = QRandomGenerator::system()->generate64();
     return QString::number(a, 16) + QString::number(b, 16);
 }
+
+QColor Messenger::colorOf(const QString &service)
+{
+    if (service == QLatin1String("telegram"))
+        return QColor(0x2a, 0x8f, 0xd6);
+    return QColor(0x25, 0xa3, 0x5a);
+}

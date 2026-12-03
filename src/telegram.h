@@ -192,6 +192,8 @@ private:
 
     // methods
     void runMethod(const QString &method, const QVariantMap &params, Reply reply);
+    void sendMedia(qint64 chat, const QVariantMap &params, Reply reply);
+    QJsonValue replyTo(const QString &messageId) const;
     bool parseMessageId(const QString &id, qint64 *chat, qint64 *msg) const;
     static qint64 parseChatId(const QString &id);
     QJsonObject findMessage(qint64 chat, qint64 msg) const;
@@ -230,6 +232,8 @@ private:
     QHash<qint64, QJsonObject> m_notified;
     // a media send waits for the upload: temporary message id -> reply
     QHash<QPair<qint64, qint64>, Reply> m_sending;
+    // TDLib before inputPhoto & co. took the InputFile right in the message
+    bool m_flatMedia = false;
     bool m_chatsLoaded = false;
     int m_unread = 0;
     QTimer m_unreadTimer;

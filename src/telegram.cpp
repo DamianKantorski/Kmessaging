@@ -1551,6 +1551,71 @@ void TelegramClient::logOut()
 
 // --- methods
 
+QJsonValue TelegramClient::replyTo(const QString &id) const
+{
+    qint64 c = 0, m = 0;
+    if (!parseMessageId(id, &c, &m))
+        return QJsonValue();
+    return QJsonValue(QJsonObject{{"@type"_L1, u"inputMessageReplyToMessage"_s}, {"message_id"_L1, m}});
+}
+
+void TelegramClient::sendMedia(qint64 chat, const QVariantMap &params, Reply reply)
+{
+    const QString path = params.value(u"path"_s).toString();
+    const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
+    const QJsonObject inputFile{{"@type"_L1, u"inputFileLocal"_s}, {"path"_L1, path}};
+    const QJsonObject caption{{"@type"_L1, u"formattedText"_s}, {"text"_L1, params.value(u"caption"_s).toString()}};
+
+    // kind: photo, video, document, animation, audio; newer TDLib wraps the
+    // file in inputPhoto & co., older takes it in the message itself
+    auto content = [&](const QString &kind, QJsonObject extra = {}) {
+        QString cls = kind;
+        cls[0] = cls[0].toUpper();
+        QJsonObject c{{"@type"_L1, u"inputMessage"_s + cls}, {"caption"_L1, caption}};
+        if (m_flatMedia) {
+            c.insert(kind, inputFile);
+            for (auto it = extra.begin(); it != extra.end(); ++it)
+                c.insert(it.key(), it.value());
+        } else {
+            extra.insert("@type"_L1, u"input"_s + cls);
+            extra.insert(kind, inputFile);
+            c.insert(kind, extra);
+        }
+        return c;
+    };
+    QJsonObject c;
+    if (params.value(u"as_document"_s).toBool())
+        c = content(u"document"_s);
+    else if (mime == "image/gif"_L1)
+        c = content(u"animation"_s);
+    else if (mime.startsWith("image/"_L1))
+        c = content(u"photo"_s);
+    else if (mime.startsWith("video/"_L1))
+        c = content(u"video"_s, {{"supports_streaming"_L1, true}});
+    else if (mime.startsWith("audio/"_L1))
+        c = content(u"audio"_s);
+    else
+        c = content(u"document"_s);
+
+    QJsonObject req{{"@type"_L1, u"sendMessage"_s}, {"chat_id"_L1, chat}, {"input_message_content"_L1, c}};
+    const QJsonValue rt = replyTo(params.value(u"reply_to"_s).toString());
+    if (!rt.isNull())
+        req.insert("reply_to"_L1, rt);
+    // the answer waits for the upload: the file must stay until then
+    send(req, [this, chat, params, reply](const QJsonObject &r) {
+        if (type(r) == "error"_L1) {
+            if (!m_flatMedia && str(r, "message"_L1).contains("Unknown class"_L1)) {
+                m_flatMedia = true;
+                sendMedia(chat, params, reply);
+                return;
+            }
+            reply({}, errorMap(r));
+            return;
+        }
+        m_sending.insert({num(r, "chat_id"_L1), num(r, "id"_L1)}, reply);
+    });
+}
+
 qint64 TelegramClient::parseChatId(const QString &id)
 {
     if (!id.startsWith("tg:"_L1))
@@ -1608,13 +1673,6 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
         else
             reply({}, {});
     };
-    auto replyTo = [this](const QString &id) {
-        qint64 c = 0, m = 0;
-        if (!parseMessageId(id, &c, &m))
-            return QJsonValue();
-        return QJsonValue(QJsonObject{{"@type"_L1, u"inputMessageReplyToMessage"_s}, {"message_id"_L1, m}});
-    };
-
     if (method == "send_text"_L1) {
         QJsonObject req{{"@type"_L1, u"sendMessage"_s}, {"chat_id"_L1, chat},
                         {"input_message_content"_L1,
@@ -1631,37 +1689,7 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
                 reply({{u"message_id"_s, messageKey(num(r, "chat_id"_L1), num(r, "id"_L1))}}, {});
         });
     } else if (method == "send_media"_L1) {
-        const QString path = params.value(u"path"_s).toString();
-        const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
-        const QJsonObject inputFile{{"@type"_L1, u"inputFileLocal"_s}, {"path"_L1, path}};
-        const QJsonObject caption{{"@type"_L1, u"formattedText"_s}, {"text"_L1, params.value(u"caption"_s).toString()}};
-        QJsonObject content;
-        if (params.value(u"as_document"_s).toBool()) {
-            content = {{"@type"_L1, u"inputMessageDocument"_s}, {"document"_L1, inputFile}, {"caption"_L1, caption}};
-        } else if (mime == "image/gif"_L1) {
-            content = {{"@type"_L1, u"inputMessageAnimation"_s}, {"animation"_L1, inputFile}, {"caption"_L1, caption}};
-        } else if (mime.startsWith("image/"_L1)) {
-            content = {{"@type"_L1, u"inputMessagePhoto"_s}, {"photo"_L1, inputFile}, {"caption"_L1, caption}};
-        } else if (mime.startsWith("video/"_L1)) {
-            content = {{"@type"_L1, u"inputMessageVideo"_s}, {"video"_L1, inputFile}, {"caption"_L1, caption},
-                       {"supports_streaming"_L1, true}};
-        } else if (mime.startsWith("audio/"_L1)) {
-            content = {{"@type"_L1, u"inputMessageAudio"_s}, {"audio"_L1, inputFile}, {"caption"_L1, caption}};
-        } else {
-            content = {{"@type"_L1, u"inputMessageDocument"_s}, {"document"_L1, inputFile}, {"caption"_L1, caption}};
-        }
-        QJsonObject req{{"@type"_L1, u"sendMessage"_s}, {"chat_id"_L1, chat}, {"input_message_content"_L1, content}};
-        const QJsonValue rt = replyTo(params.value(u"reply_to"_s).toString());
-        if (!rt.isNull())
-            req.insert("reply_to"_L1, rt);
-        // the answer waits for the upload: the file must stay until then
-        send(req, [this, reply](const QJsonObject &r) {
-            if (type(r) == "error"_L1) {
-                reply({}, errorMap(r));
-                return;
-            }
-            m_sending.insert({num(r, "chat_id"_L1), num(r, "id"_L1)}, reply);
-        });
+        sendMedia(chat, params, reply);
     } else if (method == "chat_mark_read"_L1) {
         const QJsonObject c = m_chats.value(chat);
         qint64 upTo = mid;

@@ -336,6 +336,12 @@ FocusScope {
         spacing: 0
 
         // header: who, what they're doing, and the pane's own actions
+        // the service's colour above the header: which app this chat is on
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 3
+            color: Messenger.colorForId(page.chatId)
+        }
         QQC2.ToolBar {
             Layout.fillWidth: true
             position: QQC2.ToolBar.Header

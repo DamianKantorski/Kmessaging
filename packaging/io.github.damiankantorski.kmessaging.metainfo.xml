@@ -114,6 +114,12 @@
   </categories>
 
   <releases>
+    <release version="0.1.8" date="2026-12-04">
+      <description>
+        <p>Sending pictures, videos and files to Telegram works with current TDLib.</p>
+        <p>Chat tabs and chat headers show the colour of their service.</p>
+      </description>
+    </release>
     <release version="0.1.7" date="2026-12-04">
       <description>
         <p>An interrupted TDLib build resumes where it stopped.</p>
