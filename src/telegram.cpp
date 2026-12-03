@@ -21,6 +21,9 @@
 #include <QStandardPaths>
 #include <QSysInfo>
 
+#include <atomic>
+#include <mutex>
+
 #include <algorithm>
 #include <limits>
 
@@ -143,12 +146,24 @@ QByteArray waveform(const QString &b64)
 }
 } // namespace
 
+namespace {
+// TDLib aborts the whole app when td_receive runs in two threads at once.
+// There is meant to be one receiver; should a second ever come up, the lock
+// makes them take turns instead of crashing, and the log says it happened.
+std::mutex g_receiveLock;
+std::atomic_int g_receivers{0};
+}
+
 void TdReceiver::run()
 {
+    if (g_receivers.fetch_add(1) > 0)
+        qCWarning(lcTg) << "a second TDLib receiver thread started" << this;
     while (!m_stop) {
+        std::lock_guard lock(g_receiveLock);
         if (const char *r = td_receive(1.0))
-            Q_EMIT received(QByteArray(r));
+            Q_EMIT received(QByteArray(r)); // copied before the lock goes
     }
+    g_receivers.fetch_sub(1);
 }
 
 TelegramClient::TelegramClient(QObject *parent)
@@ -237,6 +252,7 @@ void TelegramClient::start()
         return;
     td_execute(R"({"@type":"setLogVerbosityLevel","new_verbosity_level":1})");
     m_client = td_create_client_id();
+    qCInfo(lcTg) << "TDLib client" << m_client << "in process" << QCoreApplication::applicationPid();
     if (!m_receiver) {
         m_receiver = new TdReceiver(this);
         connect(m_receiver, &TdReceiver::received, this, &TelegramClient::onReceived, Qt::QueuedConnection);

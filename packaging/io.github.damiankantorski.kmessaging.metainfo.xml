@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.9" date="2026-12-04">
+      <description>
+        <p>Fixed a crash in the Telegram connection (TDLib called from two threads at once).</p>
+      </description>
+    </release>
     <release version="0.1.8" date="2026-12-04">
       <description>
         <p>Sending pictures, videos and files to Telegram works with current TDLib.</p>
