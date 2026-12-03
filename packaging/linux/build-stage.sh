@@ -2,6 +2,8 @@
 # Buduje demona whatevrd (z wydania whatevr) i aplikację, instaluje oba do
 # build-dist/stage (/usr). Z tego drzewa powstają pakiet .deb i AppImage.
 # Wersja demona i suma archiwum: _whatevrver i sha256sums w packaging/arch/PKGBUILD.
+# całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
+{
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -49,3 +51,5 @@ install -Dm644 "$w/whatevrd/whatsmeow/LICENSE" "$lic/LICENSE.whatsmeow"
 install -Dm644 assets/LICENSE.emojibase "$lic/LICENSE.emojibase"
 install -Dm644 /opt/tdlib/share/licenses/tdlib/LICENSE_1_0.txt "$lic/LICENSE.tdlib"
 echo "$VERSION" > "$WORK/VERSION"
+exit
+}

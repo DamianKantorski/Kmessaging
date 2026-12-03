@@ -4,6 +4,8 @@
 # a tag musi zgadzać się z wersją w CMakeLists.txt i istnieć na GitHubie (git push origin <tag>).
 # Wymaga zalogowanego `gh` (gh auth login). Istniejące wydanie dostaje pliki podmienione (--clobber),
 # a pliki innych wersji są z niego usuwane. Opis wydania z docs/release-notes/<tag>.md, jeśli istnieje.
+# całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
+{
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 TAG="${1:?podaj tag, np. ./release.sh v0.5.2}"
@@ -36,3 +38,5 @@ while read -r asset; do
     gh release delete-asset "$TAG" "$asset" --yes
 done < <(gh release view "$TAG" --json assets --jq '.assets[].name')
 echo "Gotowe: $(gh release view "$TAG" --json url -q .url)"
+exit
+}

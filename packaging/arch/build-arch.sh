@@ -2,6 +2,8 @@
 # Uruchamiane WEWNĄTRZ kontenera archlinux:latest (build-local.sh): buduje
 # pakiet z packaging/arch/PKGBUILD jak makepkg na Archu, do dist/.
 # Natywnie na Archu/CachyOS to samo daje: cd packaging/arch && makepkg -C
+# całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
+{
 set -euo pipefail
 trap 'echo "BŁĄD [Arch]: przerwano w linii $LINENO: $BASH_COMMAND" >&2' ERR
 cd /src/packaging/arch
@@ -27,3 +29,5 @@ for f in kmessaging-"$pkgver"-*.pkg.tar.zst; do
     (cd /src/dist && sha256sum "$f" > "$f.sha256" && chown "$owner" "$f.sha256")
     echo "Arch: /src/dist/$f"
 done
+exit
+}

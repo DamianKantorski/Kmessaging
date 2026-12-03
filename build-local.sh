@@ -9,6 +9,8 @@
 #          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch
 #
 # Silnik: docker lub podman (DOCKER=podman). Sieć: domyślnie hosta (DOCKER_NETWORK=bridge — mostek Dockera).
+# całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
+{
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -54,3 +56,5 @@ fi
 
 echo
 ls -lh dist/
+exit
+}
