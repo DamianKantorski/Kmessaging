@@ -113,7 +113,7 @@
   <releases>
     <release version="0.6.1" date="2026-12-03">
       <description>
-        <p>Video conversion also uses Intel Quick Sync (QSV); when an encoder refuses a file, the next working one takes it, software last.</p>
+        <p>Video conversion also uses Intel Quick Sync (QSV); when an encoder refuses a file, the next working one takes it, software last. New chat backgrounds: three seamless patterns, sharp at 200% scaling.</p>
       </description>
     </release>
     <release version="0.6.0" date="2026-12-03">

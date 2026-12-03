@@ -28,8 +28,8 @@ class Settings : public QObject
     // the decode width for a tile: 0 = as is, or a cap for a huge own picture
     Q_PROPERTY(int tileDecodeWidth READ tileDecodeWidth NOTIFY backgroundChanged)
     // the width a built-in tile is drawn at, in logical pixels (0 for an own
-    // picture, drawn at its own size): the 1024 px artwork at 512, so it stays
-    // sharp at 2x scaling and its pattern as dense as the earlier set
+    // picture, drawn at its own size): half the artwork's pixels, so it stays
+    // sharp at 2x scaling
     Q_PROPERTY(int tileLogicalWidth READ tileLogicalWidth NOTIFY backgroundChanged)
     Q_PROPERTY(double backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundChanged)
 
@@ -67,7 +67,7 @@ public:
     bool backgroundTiled() const { return m_background != QLatin1String("custom") || m_customTiled; }
     bool customTiled() const { return m_customTiled; }
     int tileDecodeWidth() const;
-    int tileLogicalWidth() const { return m_background == QLatin1String("custom") ? 0 : 512; }
+    int tileLogicalWidth() const;
     void setCustomTiled(bool t);
     double backgroundOpacity() const { return m_backgroundOpacity; }
     void setBackgroundOpacity(double o);

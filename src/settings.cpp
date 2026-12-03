@@ -20,14 +20,27 @@ QSettings store()
 struct Builtin {
     const char *id;
     const char *name;
+    int tileWidth; // logical px one tile is drawn at; the file holds it at 2x
 };
-// files in assets/backgrounds, served from qrc:/backgrounds/<id>.png
+// seamless tiles in assets/backgrounds, served from qrc:/backgrounds/<id>.jpg
 constexpr Builtin kBackgrounds[] = {
-    {"kremowy", QT_TRANSLATE_NOOP("Settings", "Cream")},
-    {"mietowy", QT_TRANSLATE_NOOP("Settings", "Mint")},
-    {"blekitny", QT_TRANSLATE_NOOP("Settings", "Sky")},
-    {"grafitowy", QT_TRANSLATE_NOOP("Settings", "Graphite")},
+    {"blekitny", QT_TRANSLATE_NOOP("Settings", "Sky"), 1024},
+    {"mietowy", QT_TRANSLATE_NOOP("Settings", "Mint"), 512},
+    {"grafitowy", QT_TRANSLATE_NOOP("Settings", "Graphite"), 1024},
 };
+
+const Builtin *builtin(const QString &id)
+{
+    for (const auto &b : kBackgrounds)
+        if (id == QLatin1String(b.id))
+            return &b;
+    return nullptr;
+}
+
+QUrl builtinSource(const Builtin &b)
+{
+    return QUrl(QStringLiteral("qrc:/backgrounds/%1.jpg").arg(QLatin1String(b.id)));
+}
 
 constexpr double kZoomSteps[] = {0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.4, 1.6, 1.8, 2.0};
 
@@ -56,6 +69,9 @@ Settings::Settings(QObject *parent)
 
     QSettings s = store();
     m_background = s.value(QStringLiteral("background"), m_background).toString();
+    // a built-in one that no longer ships (e.g. "kremowy" before 0.6.1)
+    if (m_background != QLatin1String("none") && m_background != QLatin1String("custom") && !builtin(m_background))
+        m_background = QStringLiteral("none");
     m_customBackground = s.value(QStringLiteral("customBackground")).toString();
     m_customTiled = s.value(QStringLiteral("customTiled"), true).toBool();
     m_backgroundOpacity = std::clamp(s.value(QStringLiteral("backgroundOpacity"), 1.0).toDouble(), 0.1, 1.0);
@@ -124,10 +140,15 @@ QUrl Settings::backgroundSource() const
 {
     if (m_background == QLatin1String("custom"))
         return QFileInfo::exists(m_customBackground) ? QUrl::fromLocalFile(m_customBackground) : QUrl();
-    for (const auto &b : kBackgrounds)
-        if (m_background == QLatin1String(b.id))
-            return QUrl(QStringLiteral("qrc:/backgrounds/%1.png").arg(QLatin1String(b.id)));
+    if (const Builtin *b = builtin(m_background))
+        return builtinSource(*b);
     return {};
+}
+
+int Settings::tileLogicalWidth() const
+{
+    const Builtin *b = builtin(m_background);
+    return b ? b->tileWidth : 0;
 }
 
 int Settings::tileDecodeWidth() const
@@ -313,11 +334,13 @@ QVariantList Settings::backgrounds() const
     QVariantList out;
     out.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("none")},
                            {QStringLiteral("name"), tr("None")},
-                           {QStringLiteral("source"), QString()}});
+                           {QStringLiteral("source"), QString()},
+                           {QStringLiteral("tileWidth"), 0}});
     for (const auto &b : kBackgrounds)
         out.append(QVariantMap{{QStringLiteral("id"), QString::fromLatin1(b.id)},
                                {QStringLiteral("name"), tr(b.name)},
-                               {QStringLiteral("source"), QStringLiteral("qrc:/backgrounds/%1.png").arg(QLatin1String(b.id))}});
+                               {QStringLiteral("source"), builtinSource(b)},
+                               {QStringLiteral("tileWidth"), b.tileWidth}});
     return out;
 }
 

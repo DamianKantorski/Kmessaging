@@ -661,10 +661,6 @@ Gniazdo: %1
 <context>
     <name>Settings</name>
     <message>
-        <source>Cream</source>
-        <translation>Kremowe</translation>
-    </message>
-    <message>
         <source>Mint</source>
         <translation>Miętowe</translation>
     </message>

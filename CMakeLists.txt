@@ -70,8 +70,8 @@ qt_add_qml_module(whatevr-kde
 qt_add_resources(whatevr-kde "backgrounds"
     PREFIX "/backgrounds"
     BASE assets/backgrounds
-    FILES assets/backgrounds/kremowy.png assets/backgrounds/mietowy.png
-          assets/backgrounds/blekitny.png assets/backgrounds/grafitowy.png
+    FILES assets/backgrounds/blekitny.jpg assets/backgrounds/mietowy.jpg
+          assets/backgrounds/grafitowy.jpg
 )
 qt_add_resources(whatevr-kde "emoji"
     PREFIX "/emoji"

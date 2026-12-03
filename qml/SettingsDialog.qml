@@ -187,7 +187,8 @@ Kirigami.Dialog {
                                 anchors.bottomMargin: Kirigami.Units.gridUnit * 1.2
                                 source: modelData.source
                                 fillMode: Image.Tile
-                                sourceSize.width: 313
+                                // the tile shrunk to ~0.6 so the thumbnail shows its pattern
+                                sourceSize.width: Math.round(modelData.tileWidth * 0.6)
                             }
                         }
                         contentItem: Item {
