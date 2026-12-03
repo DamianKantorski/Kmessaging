@@ -6,9 +6,9 @@
 
 *Two chats side by side in one tab, Breeze Dark theme. Screenshots from a fake test account (whatevrd's mock mode).*
 
-| Settings | Emoji |
-|---|---|
-| ![Settings](docs/screenshot-settings.png) | ![Emoji picker](docs/screenshot-emoji.png) |
+| Single chat | Settings | Emoji |
+|---|---|---|
+| ![Single chat](docs/screenshot-chat.png) | ![Settings](docs/screenshot-settings.png) | ![Emoji picker](docs/screenshot-emoji.png) |
 
 A native WhatsApp client for KDE Plasma: Qt 6 + Kirigami (C++/QML), no
 browser engine. All communication with WhatsApp is done by the
