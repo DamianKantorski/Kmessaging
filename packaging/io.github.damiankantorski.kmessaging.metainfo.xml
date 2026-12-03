@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.7" date="2026-12-04">
+      <description>
+        <p>An interrupted TDLib build resumes where it stopped.</p>
+      </description>
+    </release>
     <release version="0.1.6" date="2026-12-03">
       <description>
         <p>Build scripts survive a git pull while they run.</p>

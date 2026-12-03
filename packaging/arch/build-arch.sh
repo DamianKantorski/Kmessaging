@@ -21,7 +21,7 @@ su builder -c "cd /src/packaging/arch && BUILDDIR=/src/build-dist/arch/build SRC
     PKGDEST=/tmp/out GOMODCACHE=/src/build-dist/cache/gomod \
     KMESSAGING_TDLIB_CACHE=/src/build-dist/cache/tdlib makepkg -f -C --noconfirm --nocheck"
 chown -R "$owner" /src/build-dist/arch /src/build-dist/cache/gomod /src/build-dist/cache/tdlib
-find /src/build-dist/cache/tdlib -mindepth 1 -maxdepth 1 ! -name "td-$_tdcommit" -exec rm -rf {} +
+find /src/build-dist/cache/tdlib -mindepth 1 -maxdepth 1 ! -name "*-$_tdcommit" -exec rm -rf {} +
 cd /tmp/out
 for f in kmessaging-"$pkgver"-*.pkg.tar.zst; do
     [[ "$f" == *-debug-* ]] && continue
