@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(whatevr-kde VERSION 0.5.3 LANGUAGES CXX)
+project(whatevr-kde VERSION 0.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,6 +41,7 @@ qt_add_qml_module(whatevr-kde
         src/workspace.h src/workspace.cpp
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
+        src/outbox.h src/outbox.cpp
         src/desktop.h src/desktop.cpp
         src/pbconvert.h src/pbconvert.cpp
     QML_FILES

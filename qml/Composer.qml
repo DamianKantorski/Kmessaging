@@ -13,6 +13,12 @@ QQC2.Control {
     property var editing: null
     property var attachments: []   // local paths
     property bool asDocument: false
+    // Outbox.Quality for these files: the default from the settings, or
+    // picked here for this send
+    property int quality: Settings.mediaQuality
+    property string chatId: ""
+    // a photo or video among the files: only then quality matters
+    readonly property bool hasMedia: attachments.some(p => /^(image|video)\//.test(Desktop.mimeOf(p)))
     property bool readOnly: false
     property alias text: input.text
 
@@ -74,6 +80,7 @@ QQC2.Control {
         editing = null;
         attachments = [];
         asDocument = false;
+        quality = Qt.binding(() => Settings.mediaQuality);
     }
 
     function submit() {
@@ -168,6 +175,77 @@ QQC2.Control {
                 text: qsTr("Send as a file (uncompressed)")
                 checked: composer.asDocument
                 onToggled: composer.asDocument = checked
+            }
+            RowLayout {
+                visible: composer.hasMedia && !composer.asDocument
+                QQC2.Label { text: qsTr("Quality:") }
+                QQC2.ComboBox {
+                    model: [qsTr("Standard"), qsTr("HD"), qsTr("Original")]
+                    currentIndex: composer.quality
+                    onActivated: index => composer.quality = index
+                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    QQC2.ToolTip.text: qsTr("Standard: photos up to 4 MP, videos 720p. HD: photos up to 12 MP, videos 1080p. Original: files as they are, videos only moved to MP4.")
+                }
+            }
+        }
+
+        // files being prepared (scaled, converted) before they go
+        RowLayout {
+            id: preparingRow
+            readonly property var state: Outbox.preparing[composer.chatId] ?? null
+            visible: state !== null
+            Layout.fillWidth: true
+            QQC2.Label {
+                Layout.fillWidth: true
+                elide: Text.ElideMiddle
+                text: !preparingRow.state ? ""
+                    : preparingRow.state.count > 1
+                        ? qsTr("Preparing %1 (%2 of %3)…").arg(preparingRow.state.name).arg(preparingRow.state.index + 1).arg(preparingRow.state.count)
+                        : qsTr("Preparing %1…").arg(preparingRow.state.name)
+            }
+            // a plain bar like the app's download ones: the desktop style's
+            // ProgressBar came out 0 px high here
+            Rectangle {
+                id: track
+                readonly property real fraction: preparingRow.state ? preparingRow.state.fraction : -1
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                Layout.preferredHeight: Math.round(Kirigami.Units.smallSpacing * 1.5)
+                radius: height / 2
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+                clip: true
+                Rectangle {
+                    height: parent.height
+                    radius: parent.radius
+                    color: Kirigami.Theme.highlightColor
+                    width: track.fraction >= 0 ? parent.width * track.fraction : parent.width / 4
+                    // unknown progress (probing, a photo): a moving segment
+                    NumberAnimation on x {
+                        running: track.fraction < 0 && preparingRow.visible
+                        from: -track.width / 4
+                        to: track.width
+                        duration: 1200
+                        loops: Animation.Infinite
+                    }
+                    Binding on x {
+                        when: track.fraction >= 0
+                        value: 0
+                    }
+                }
+            }
+            QQC2.Label {
+                visible: !!preparingRow.state && preparingRow.state.fraction >= 0
+                text: preparingRow.state ? Math.round(preparingRow.state.fraction * 100) + "%" : ""
+                Layout.minimumWidth: Kirigami.Units.gridUnit * 2
+                horizontalAlignment: Text.AlignRight
+            }
+            QQC2.ToolButton {
+                icon.name: "dialog-cancel"
+                display: QQC2.AbstractButton.IconOnly
+                text: qsTr("Cancel sending")
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.text: text
+                onClicked: Outbox.cancel(composer.chatId)
             }
         }
 

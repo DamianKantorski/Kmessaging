@@ -10,6 +10,8 @@
 #include <QQmlEngine>
 #include <QTimer>
 
+#include <functional>
+
 class View;
 
 namespace whatevr::v2 {
@@ -50,6 +52,10 @@ public:
     Q_INVOKABLE double call(const QString &method, const QVariantMap &params = {},
                             const QJSValue &callback = QJSValue());
 
+    // The same for C++: reply(result, error), error empty on success.
+    using Reply = std::function<void(const QVariantMap &result, const QVariantMap &error)>;
+    void call(const QString &method, const QVariantMap &params, Reply reply);
+
     // A random key for sends (dedup across reconnects).
     Q_INVOKABLE QString newKey() const;
 
@@ -71,7 +77,10 @@ private:
         QString method;
         QJSValue callback;
         QPointer<View> view; // for subscribe
+        Reply reply = {};    // for C++ callers
     };
+
+    double callImpl(const QString &method, const QVariantMap &params, const QJSValue &callback, Reply reply);
 
     void tryConnect();
     void onConnected();

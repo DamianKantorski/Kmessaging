@@ -174,12 +174,14 @@ void Client::onDisconnected()
     // fail whatever was waiting
     const auto pending = std::exchange(m_pending, {});
     for (const auto &p : pending) {
+        const QVariantMap err{{QStringLiteral("code"), QStringLiteral("ERROR_CODE_NOT_CONNECTED")},
+                              {QStringLiteral("message"), QStringLiteral("disconnected")}};
         if (p.callback.isCallable() && m_engine) {
-            QVariantMap err{{QStringLiteral("code"), QStringLiteral("ERROR_CODE_NOT_CONNECTED")},
-                            {QStringLiteral("message"), QStringLiteral("disconnected")}};
             QJSValue cb = p.callback;
             cb.call({QJSValue(QJSValue::NullValue), m_engine->toScriptValue(err)});
         }
+        if (p.reply)
+            p.reply({}, err);
     }
     if (was)
         Q_EMIT connectedChanged();
@@ -203,6 +205,16 @@ quint64 Client::sendRequest(v2::Request &req, Pending pending)
 
 double Client::call(const QString &method, const QVariantMap &params, const QJSValue &callback)
 {
+    return callImpl(method, params, callback, {});
+}
+
+void Client::call(const QString &method, const QVariantMap &params, Reply reply)
+{
+    callImpl(method, params, QJSValue(), std::move(reply));
+}
+
+double Client::callImpl(const QString &method, const QVariantMap &params, const QJSValue &callback, Reply reply)
+{
     auto fail = [&](const QString &code, const QString &msg) {
         QVariantMap err{{QStringLiteral("code"), code}, {QStringLiteral("message"), msg}};
         qCWarning(lcClient) << method << code << msg;
@@ -211,6 +223,8 @@ double Client::call(const QString &method, const QVariantMap &params, const QJSV
             QJSValue cb = callback;
             cb.call({QJSValue(QJSValue::NullValue), m_engine->toScriptValue(err)});
         }
+        if (reply)
+            reply({}, err);
         return 0.0;
     };
     if (!m_ready)
@@ -225,7 +239,7 @@ double Client::call(const QString &method, const QVariantMap &params, const QJSV
     QString err;
     if (!pb::fromVariant(params, req.GetReflection()->MutableMessage(&req, f), &err))
         return fail(QStringLiteral("ERROR_CODE_INVALID_PARAMS"), err);
-    return double(sendRequest(req, {method, callback, {}}));
+    return double(sendRequest(req, {method, callback, {}, std::move(reply)}));
 }
 
 QString Client::newKey() const
@@ -405,4 +419,6 @@ void Client::handleResponse(const v2::Response &resp)
         if (ret.isError())
             qCWarning(lcClient) << "callback error:" << ret.toString();
     }
+    if (p.reply)
+        p.reply(result.toMap(), error.toMap());
 }

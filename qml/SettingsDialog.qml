@@ -393,6 +393,41 @@ Kirigami.Dialog {
                 }
             }
 
+            // ------------------------------------------------------- sending media
+            Kirigami.Heading {
+                level: 4
+                text: qsTr("Sending photos and videos")
+                Layout.topMargin: Kirigami.Units.largeSpacing
+            }
+            RowLayout {
+                QQC2.Label { text: qsTr("Default quality:") }
+                QQC2.ComboBox {
+                    model: [qsTr("Standard"), qsTr("HD"), qsTr("Original")]
+                    currentIndex: Settings.mediaQuality
+                    onActivated: index => Settings.mediaQuality = index
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("Standard: photos up to 4 MP, videos 720p. HD: photos up to 12 MP, videos 1080p. Original: files as they are, videos only moved to MP4. Photos and videos already within the limit go untouched. The quality can also be changed when sending.")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                font: Kirigami.Theme.smallFont
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                Component.onCompleted: Outbox.probeVideoEncoder()
+                text: Outbox.videoEncoder === "?" ? qsTr("Video encoder: checking…")
+                    : Outbox.videoEncoder === "" ? qsTr("Video encoder: none (install ffmpeg); videos are sent as they are")
+                    : qsTr("Video encoder: %1").arg(Outbox.videoEncoder === "NVENC" ? "NVIDIA NVENC"
+                                                   : Outbox.videoEncoder === "VA-API" ? "VA-API"
+                                                   : Outbox.videoEncoder === "x264" ? qsTr("x264 (software)")
+                                                   : Outbox.videoEncoder)
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                font: Kirigami.Theme.smallFont
+            }
+
             // ------------------------------------------------------- typing
             Kirigami.Heading {
                 level: 4

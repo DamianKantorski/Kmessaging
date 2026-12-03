@@ -33,6 +33,7 @@ uniksowym, `PROTOCOL.md` w repozytorium whatevr).
 - rozmowa: tekst z formatowaniem WhatsApp (`*pogrubienie*`, `_kursywa_`, `~przekreślenie~`, `` `kod` ``), linki, podgląd linków, odpowiedzi (cytaty), przekazane, wiadomości systemowe, separatory dni
 - zdjęcia (miniatura → pobranie → pełny podgląd), filmy (odtwarzacz QtMultimedia, odtwarzanie strumieniowe w trakcie pobierania, przewijanie, pełny ekran), GIF-y, naklejki, albumy
 - pliki: wysyłanie (spinacz, przeciągnij i upuść, Ctrl+V obrazka ze schowka), opcja „wyślij jako plik”, pobieranie, „Zapisz jako…”, „Pokaż w folderze”
+- jakość wysyłanych zdjęć i filmów, jak w aplikacji na telefon: **Standardowa** (zdjęcia do 4 MP, filmy 720p), **HD** (12 MP, 1080p) albo **Oryginał** (pliki bez zmian, filmy tylko przepakowane do MP4); domyślna w ustawieniach, do zmiany przy każdej wysyłce. Zdjęcia idą jako JPEG, filmy jako H.264 + AAC w MP4 przez ffmpeg, z NVIDIA NVENC albo VA-API, jeśli są dostępne, a w przeciwnym razie przez x264; pliki mieszczące się w limicie idą bez zmian. Podczas przeliczania filmu widać pasek postępu z przyciskiem anulowania
 - wiadomości głosowe i audio: odtwarzanie z falą dźwięku, znacznik „odsłuchano”
 - reakcje: szybkie reakcje z menu, chipy pod dymkiem (kliknięcie swojej cofa ją)
 - edycja wiadomości (menu albo strzałka w górę w pustym polu), usuwanie u siebie i dla wszystkich, gwiazdki
@@ -90,8 +91,8 @@ Budowanie potrzebuje dostępu do sieci (moduły Go).
 ```fish
 ./build-local.sh                 # wszystko (Docker albo DOCKER=podman, do Flatpaka flatpak-builder)
 ./build-local.sh deb appimage    # wybrane: deb, appimage, arch, flatpak
-git push origin main v0.5.3
-./release.sh v0.5.3              # wymaga gh (gh auth login); opis z docs/release-notes/v0.5.3.md
+git push origin main v0.6.0
+./release.sh v0.6.0              # wymaga gh (gh auth login); opis z docs/release-notes/v0.6.0.md
 ```
 
 Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging/arch/PKGBUILD`).
@@ -154,6 +155,7 @@ ustawień systemu. Dostępne: angielski i polski (`whatevr-kde_pl.ts`).
   `X-Whatevr-Frontend=whatevr-kde` w pliku `.desktop`, więc demon może go
   uruchomić po kliknięciu powiadomienia, kiedy aplikacja jest zamknięta
 - `WHATEVR_SOCKET=/ścieżka/do/gniazda`: inne gniazdo demona
+- `WHATEVR_KDE_VIDEO_ENCODER=nvenc|vaapi|x264`: wybiera koder wideo do wysyłania zamiast pierwszego działającego
 - `WHATEVR_KDE_START_DAEMON=1`: aplikacja sama uruchamia `whatevrd`, gdy żaden demon nie odpowiada (tak jak w AppImage i Flatpaku)
 - `tools/memprofile.fish`: pomiar pamięci (pusta Kirigami vs whatevr-kde, pmap, heaptrack)
 - `QT_LOGGING_RULES="whatevr.*.debug=true"`: logi protokołu i widoków
@@ -166,6 +168,7 @@ ustawień systemu. Dostępne: angielski i polski (`whatevr-kde_pl.ts`).
 | `src/workspace.*` | karty, grupy, fokus, szkice (zapisywane w `~/.config/whatevr-kde/workspace.conf`); QML tylko to rysuje |
 | `src/settings.*` | ustawienia (`~/.config/whatevr-kde/settings.conf`), rozmiary czcionek, kontrast kolorów, Ctrl+kółko |
 | `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
+| `src/outbox.*` | wysyłanie plików: zmniejszanie zdjęć, przeliczanie filmów (ffmpeg), kolejka, postęp |
 | `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) wkompilowane w program |
 | `src/view.*` | widok demona jako `QAbstractListModel` (subskrypcja, upsert/remove, sortowanie po kluczu demona, `extend`) |
 | `src/pbconvert.*` | refleksja protobuf ↔ `QVariantMap`, dzięki czemu QML czyta każdy wiersz i wywołuje każdą metodę bez ręcznego mapowania |

@@ -38,7 +38,9 @@
       <li xml:lang="pl">Karty jak w przeglądarce i kilka czatów obok siebie w jednej karcie</li>
       <li>Notifications with an inline reply, tray icon and unread badge</li>
       <li xml:lang="pl">Powiadomienia z odpowiedzią, ikona w zasobniku i licznik nieprzeczytanych</li>
+      <li>Photo and video quality when sending: Standard, HD or Original</li>
       <li>Emoji picker and emoji suggestions while typing, spell checking</li>
+      <li xml:lang="pl">Jakość wysyłanych zdjęć i filmów: standardowa, HD albo oryginał</li>
       <li xml:lang="pl">Wybór emotek i podpowiedzi emotek podczas pisania, sprawdzanie pisowni</li>
       <li>Chat backgrounds, bubble colours, text size and interface scaling</li>
       <li xml:lang="pl">Tła czatu, kolory dymków, rozmiar tekstu i skalowanie interfejsu</li>
@@ -109,6 +111,11 @@
   </categories>
 
   <releases>
+    <release version="0.6.0" date="2026-12-03">
+      <description>
+        <p>Photo and video quality when sending, as in the mobile app: Standard (photos up to 4 MP, videos 720p), HD (12 MP, 1080p) or Original (files as they are, videos moved to MP4). Videos convert with NVENC or VA-API when available.</p>
+      </description>
+    </release>
     <release version="0.5.3" date="2026-12-03">
       <description>
         <p>The README is in English (the Polish one is README.pl.md).</p>

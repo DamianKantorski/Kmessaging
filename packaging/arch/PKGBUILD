@@ -3,7 +3,7 @@
 # One package for everything: the whatevrd daemon (and whattui) built from the
 # upstream whatevr release, plus this KDE frontend. Replaces whatevr-bin.
 pkgname=whatevr-kde
-pkgver=0.5.3
+pkgver=0.6.0
 pkgrel=1
 # the upstream daemon release built along with the frontend
 _whatevrver=0.9.1
@@ -18,7 +18,7 @@ depends=(
   prison qqc2-desktop-style sonnet protobuf
 )
 optdepends=(
-  'ffmpeg: miniatury filmów i wykresy wiadomości głosowych (demon)'
+  'ffmpeg: przeliczanie wysyłanych filmów, miniatury filmów i fale wiadomości głosowych'
   'hunspell-pl: polski słownik do sprawdzania pisowni'
   'noto-fonts-emoji: kolorowe emotki'
 )

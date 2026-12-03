@@ -163,16 +163,8 @@ FocusScope {
         }
         const replyTo = composer.replyTo ? composer.replyTo.id : "";
         if (composer.attachments.length > 0) {
-            composer.attachments.forEach((path, i) => {
-                Client.call("send_media", {
-                    chat_id: chatId,
-                    path: path,
-                    caption: i === 0 ? text : "",
-                    reply_to: i === 0 ? replyTo : "",
-                    as_document: composer.asDocument,
-                    key: Client.newKey()
-                });
-            });
+            // prepared to the chosen quality, then sent in order (Outbox, C++)
+            Outbox.send(chatId, composer.attachments, text, replyTo, composer.asDocument, composer.quality);
         } else {
             Client.call("send_text", {chat_id: chatId, text: text, reply_to: replyTo, key: Client.newKey()});
         }
@@ -576,6 +568,7 @@ FocusScope {
         Composer {
             id: composer
             Layout.fillWidth: true
+            chatId: page.chatId
             Component.onCompleted: text = Workspace.draft(page.chatId)
             onTextChanged: Workspace.setDraft(page.chatId, text)
             readOnly: !!page.chat.read_only

@@ -46,6 +46,9 @@ class Settings : public QObject
     // the sender's picture beside a bubble, as Adium did:
     // 0 none, 1 the others', 2 the others' and mine
     Q_PROPERTY(int bubbleAvatars READ bubbleAvatars WRITE setBubbleAvatars NOTIFY bubblesChanged)
+    // the default quality of photos and videos sent (Outbox::Quality):
+    // 0 Standard, 1 HD, 2 Original
+    Q_PROPERTY(int mediaQuality READ mediaQuality WRITE setMediaQuality NOTIFY mediaQualityChanged)
     Q_PROPERTY(bool emojiHints READ emojiHints WRITE setEmojiHints NOTIFY typingChanged)
 
 public:
@@ -81,6 +84,8 @@ public:
     bool spellcheck() const { return m_spellcheck; }
     void setSpellcheck(bool on);
     bool emojiHints() const { return m_emojiHints; }
+    int mediaQuality() const { return m_mediaQuality; }
+    void setMediaQuality(int quality);
     int bubbleAvatars() const { return m_bubbleAvatars; }
     void setBubbleAvatars(int mode);
     void setEmojiHints(bool on);
@@ -110,6 +115,7 @@ Q_SIGNALS:
     void fontScaleChanged();
     void uiScaleChanged();
     void bubblesChanged();
+    void mediaQualityChanged();
     void typingChanged();
 
 protected:
@@ -129,6 +135,7 @@ private:
     QColor m_otherBubble;
     bool m_spellcheck = true;
     bool m_emojiHints = true;
+    int m_mediaQuality = 0;
     int m_bubbleAvatars = 0;
     int m_basePixelSize = 0;
     int m_wheelAccumulated = 0;

@@ -1,61 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="en">
-  <context>
+<context>
     <name>Desktop</name>
     <message numerus="yes">
-      <source>%n unread message(s)</source>
-      <translation>
-        <numerusform>%n unread message</numerusform>
-        <numerusform>%n unread messages</numerusform>
-      </translation>
+        <source>%n unread message(s)</source>
+        <translation>
+            <numerusform>%n unread message</numerusform>
+            <numerusform>%n unread messages</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
-      <source>%n new message(s)</source>
-      <translation>
-        <numerusform>%n new message</numerusform>
-        <numerusform>%n new messages</numerusform>
-      </translation>
+        <source>%n new message(s)</source>
+        <translation>
+            <numerusform>%n new message</numerusform>
+            <numerusform>%n new messages</numerusform>
+        </translation>
     </message>
-  </context>
-  <context>
+</context>
+<context>
     <name>Main</name>
     <message numerus="yes">
-      <source>A tab holds at most %n chat(s)</source>
-      <translation>
-        <numerusform>A tab holds at most %n chat</numerusform>
-        <numerusform>A tab holds at most %n chats</numerusform>
-      </translation>
+        <source>A tab holds at most %n chat(s)</source>
+        <translation>
+            <numerusform>A tab holds at most %n chat</numerusform>
+            <numerusform>A tab holds at most %n chats</numerusform>
+        </translation>
     </message>
-  </context>
-  <context>
+</context>
+<context>
     <name>MessageDelegate</name>
     <message numerus="yes">
-      <source>%n page(s)</source>
-      <translation>
-        <numerusform>%n page</numerusform>
-        <numerusform>%n pages</numerusform>
-      </translation>
+        <source>%n page(s)</source>
+        <translation>
+            <numerusform>%n page</numerusform>
+            <numerusform>%n pages</numerusform>
+        </translation>
     </message>
-  </context>
-  <context>
+</context>
+<context>
     <name>ReactionBar</name>
     <message numerus="yes">
-      <source> and %n other(s)</source>
-      <translation>
-        <numerusform> and %n other</numerusform>
-        <numerusform> and %n others</numerusform>
-      </translation>
+        <source> and %n other(s)</source>
+        <translation>
+            <numerusform> and %n other</numerusform>
+            <numerusform> and %n others</numerusform>
+        </translation>
     </message>
-  </context>
-  <context>
+</context>
+<context>
     <name>TabItem</name>
     <message numerus="yes">
-      <source>Group of %n chat(s)</source>
-      <translation>
-        <numerusform>Group of %n chat</numerusform>
-        <numerusform>Group of %n chats</numerusform>
-      </translation>
+        <source>Group of %n chat(s)</source>
+        <translation>
+            <numerusform>Group of %n chat</numerusform>
+            <numerusform>Group of %n chats</numerusform>
+        </translation>
     </message>
-  </context>
+</context>
 </TS>
