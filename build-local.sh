@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Buduje lokalnie pakiety do wydania, do dist/:
 #   dist/kmessaging_<wersja>_amd64.deb             Debian 13+/Ubuntu 25.04+  (Docker: Debian 13, glibc 2.41)
-#   dist/Whatevr_KDE-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.41 (Docker: Debian 13)
+#   dist/Kmessaging-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.41 (Docker: Debian 13)
 #   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS              (Docker: archlinux:latest)
 #   dist/kmessaging-<wersja>-x86_64.flatpak        dowolna dystrybucja z Flatpakiem (flatpak-builder na hoście)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
-# Użycie:  ./build-local.sh                  # wszystko
+# Użycie:  ./build-local.sh                  # deb, appimage i arch
 #          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch, flatpak
+# Flatpak tylko na żądanie: jego manifest (packaging/flatpak/) trzeba najpierw
+# przenieść na Kmessaging i dopisać moduł TDLib.
 #
 # Silnik: docker lub podman (DOCKER=podman). Sieć: domyślnie hosta (DOCKER_NETWORK=bridge — mostek Dockera).
 # Flatpak potrzebuje flatpak-builder i środowisk z Flathuba (patrz packaging/flatpak/README.md).
@@ -15,7 +17,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
-TARGETS="${*:-deb appimage arch flatpak}"
+TARGETS="${*:-deb appimage arch}"
 for t in $TARGETS; do
     [[ "$t" =~ ^(deb|appimage|arch|flatpak)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, flatpak)" >&2; exit 1; }
 done

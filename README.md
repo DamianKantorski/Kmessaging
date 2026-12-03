@@ -117,7 +117,7 @@ The daemon version is set by `_whatevrver` in the `PKGBUILD` (together with its
 | file | for | built with |
 |---|---|---|
 | `kmessaging_<version>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
-| `Whatevr_KDE-<version>-x86_64.AppImage` | other distributions with glibc ≥ 2.41 | Docker, Debian 13; Qt, KF and QML inside |
+| `Kmessaging-<version>-x86_64.AppImage` | other distributions with glibc ≥ 2.41 | Docker, Debian 13; Qt, KF and QML inside |
 | `kmessaging-<version>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | Docker, `archlinux:latest` + `packaging/arch/PKGBUILD` |
 | `kmessaging-<version>-x86_64.flatpak` | any distribution with Flatpak | `flatpak-builder` on the host |
 

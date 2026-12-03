@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AppImage: dist/Whatevr_KDE-<wersja>-x86_64.AppImage z build-dist/stage.
+# AppImage: dist/Kmessaging-<wersja>-x86_64.AppImage z build-dist/stage.
 # Zawiera Qt 6.8, KDE Frameworks 6.13 i moduły QML z Debiana 13 (glibc 2.41),
 # więc działa na systemach z glibc >= 2.41. Demona uruchamia sama aplikacja
 # (KMESSAGING_START_DAEMON=1), chyba że odpowiada już demon z systemd.
@@ -58,7 +58,7 @@ linuxdeploy-x86_64.AppImage --appdir "$APPDIR" \
 rm -f "$APPDIR/AppRun"
 install -m755 packaging/appimage/AppRun "$APPDIR/AppRun"
 
-out="$DIST/Whatevr_KDE-$VERSION-x86_64.AppImage"
+out="$DIST/Kmessaging-$VERSION-x86_64.AppImage"
 rm -f "$out"
 ARCH=x86_64 VERSION="$VERSION" appimagetool-x86_64.AppImage --no-appstream "$APPDIR" "$out" > "$WORK/appimagetool.log" 2>&1 \
     || { tail -20 "$WORK/appimagetool.log"; fail "appimagetool"; }

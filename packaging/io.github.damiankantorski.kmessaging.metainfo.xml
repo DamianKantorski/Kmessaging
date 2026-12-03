@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.2" date="2026-12-03">
+      <description>
+        <p>Release packages named Kmessaging; the Flatpak is built only when asked for.</p>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-03">
       <description>
         <p>Builds with any TDLib 1.8.30 or newer (its CMake package takes only its exact version).</p>
