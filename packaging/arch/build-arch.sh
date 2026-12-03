@@ -13,11 +13,13 @@ pacman -Syu --noconfirm --needed base-devel git "${depends[@]}" "${makedepends[@
 # skąd root kopiuje go do dist/ z właścicielem repozytorium
 owner="$(stat -c %u:%g /src)"
 id builder >/dev/null 2>&1 || useradd -m builder
-mkdir -p /src/build-dist/arch /src/build-dist/cache/gomod /src/dist /tmp/out
-chown -R builder /src/build-dist/arch /src/build-dist/cache/gomod /tmp/out
+mkdir -p /src/build-dist/arch /src/build-dist/cache/gomod /src/build-dist/cache/tdlib /src/dist /tmp/out
+chown -R builder /src/build-dist/arch /src/build-dist/cache/gomod /src/build-dist/cache/tdlib /tmp/out
 su builder -c "cd /src/packaging/arch && BUILDDIR=/src/build-dist/arch/build SRCDEST=/src/build-dist/arch/src \
-    PKGDEST=/tmp/out GOMODCACHE=/src/build-dist/cache/gomod makepkg -f -C --noconfirm --nocheck"
-chown -R "$owner" /src/build-dist/arch /src/build-dist/cache/gomod
+    PKGDEST=/tmp/out GOMODCACHE=/src/build-dist/cache/gomod \
+    KMESSAGING_TDLIB_CACHE=/src/build-dist/cache/tdlib makepkg -f -C --noconfirm --nocheck"
+chown -R "$owner" /src/build-dist/arch /src/build-dist/cache/gomod /src/build-dist/cache/tdlib
+find /src/build-dist/cache/tdlib -mindepth 1 -maxdepth 1 ! -name "td-$_tdcommit" -exec rm -rf {} +
 cd /tmp/out
 for f in kmessaging-"$pkgver"-*.pkg.tar.zst; do
     [[ "$f" == *-debug-* ]] && continue

@@ -103,6 +103,10 @@ makepkg -siC
 systemctl --user enable --now whatevrd.socket   # the first time only
 ```
 
+TDLib takes long to compile. With `KMESSAGING_TDLIB_CACHE=~/.cache/kmessaging-tdlib
+makepkg -siC` it is built once and then taken from that folder until
+`_tdcommit` changes. `./build-local.sh` does the same in `build-dist/cache/tdlib`.
+
 The daemon version is set by `_whatevrver` in the `PKGBUILD` (together with its
 `sha256sums`). The build needs network access (Go modules).
 

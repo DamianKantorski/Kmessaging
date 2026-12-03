@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.5" date="2026-12-03">
+      <description>
+        <p>Faster local Arch builds: TDLib is built once and reused.</p>
+      </description>
+    </release>
     <release version="0.1.4" date="2026-12-03">
       <description>
         <p>Telegram login opens straight on the QR code; the phone number is one click away.</p>

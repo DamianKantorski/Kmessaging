@@ -105,6 +105,10 @@ makepkg -siC
 systemctl --user enable --now whatevrd.socket   # tylko za pierwszym razem
 ```
 
+TDLib kompiluje się długo. Z `KMESSAGING_TDLIB_CACHE=~/.cache/kmessaging-tdlib
+makepkg -siC` buduje się raz i potem jest brany z tego katalogu, dopóki nie
+zmieni się `_tdcommit`. `./build-local.sh` robi to samo w `build-dist/cache/tdlib`.
+
 Wersję demona ustawia `_whatevrver` w `PKGBUILD` (razem z sumą `sha256sums`).
 Budowanie potrzebuje dostępu do sieci (moduły Go).
 

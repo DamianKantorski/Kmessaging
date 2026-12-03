@@ -3,7 +3,7 @@
 # One package for everything: the whatevrd daemon (and whattui) built from the
 # upstream whatevr release, plus this KDE frontend. Replaces whatevr-bin.
 pkgname=kmessaging
-pkgver=0.1.4
+pkgver=0.1.5
 pkgrel=1
 # the upstream daemon release built along with the frontend
 _whatevrver=0.9.1
@@ -39,17 +39,27 @@ build() {
   export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
   just build-release
 
-  # TDLib, static, into the build tree only
-  cmake -B "$srcdir/td-build" -S "$srcdir/td" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX="$srcdir/tdlib" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DTD_ENABLE_LTO=OFF
-  cmake --build "$srcdir/td-build" --target tdjson tdjson_static
-  cmake --install "$srcdir/td-build"
+  # TDLib, static. With KMESSAGING_TDLIB_CACHE set (build-local.sh does it),
+  # it is built once per commit and kept there; otherwise into the build tree.
+  local td="$srcdir/tdlib"
+  if [[ -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
+    td="$KMESSAGING_TDLIB_CACHE/td-$_tdcommit"
+  fi
+  if [[ ! -f "$td/lib/cmake/Td/TdConfig.cmake" ]]; then
+    rm -rf "$td.part"
+    cmake -B "$srcdir/td-build" -S "$srcdir/td" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX="$td.part" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DTD_ENABLE_LTO=OFF
+    cmake --build "$srcdir/td-build" --target tdjson tdjson_static
+    cmake --install "$srcdir/td-build"
+    rm -rf "$td"
+    mv "$td.part" "$td"
+  fi
 
   # the frontend, from this repository
   cmake -B "$srcdir/build" -S "$startdir/../.." -G Ninja \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release \
-    -DTd_DIR="$srcdir/tdlib/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON
+    -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON
   cmake --build "$srcdir/build"
 }
 
