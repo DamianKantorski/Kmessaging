@@ -432,8 +432,10 @@ FocusScope {
             clip: true
 
             Image {
-                // tiles are drawn at the screen's real pixels (1:1 even on a
-                // 150-200% display); a photo is just cropped to the pane
+                // tiles are drawn at the screen's real pixels (sharp even on a
+                // 150-200% display): a built-in one decoded at its logical
+                // width times the scale, an own one 1:1; a photo is just
+                // cropped to the pane
                 readonly property real k: Settings.backgroundTiled ? Screen.devicePixelRatio : 1
                 width: parent.width * k
                 height: parent.height * k
@@ -445,7 +447,7 @@ FocusScope {
                 // a tile at its own size (an own huge one capped at 2048 px);
                 // a filling photo decoded at the pane's size, not its own
                 sourceSize.width: Settings.backgroundTiled
-                    ? Settings.tileDecodeWidth
+                    ? (Settings.tileLogicalWidth > 0 ? Math.round(Settings.tileLogicalWidth * k) : Settings.tileDecodeWidth)
                     : Math.ceil(Math.max(width, height) * Screen.devicePixelRatio)
                 opacity: Settings.backgroundOpacity
                 asynchronous: true

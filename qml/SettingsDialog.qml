@@ -100,7 +100,8 @@ Kirigami.Dialog {
             visible: Settings.backgroundSource.toString() !== ""
             source: Settings.backgroundSource
             fillMode: Settings.backgroundTiled ? Image.Tile : Image.PreserveAspectCrop
-            sourceSize.width: Settings.backgroundTiled ? Settings.tileDecodeWidth : 0
+            sourceSize.width: Settings.backgroundTiled
+                ? (Settings.tileLogicalWidth > 0 ? Settings.tileLogicalWidth : Settings.tileDecodeWidth) : 0
             opacity: Settings.backgroundOpacity
         }
         ColumnLayout {
