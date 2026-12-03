@@ -43,6 +43,8 @@ public:
     // a local picture scaled once and cached (thumbnails.h); give the Image
     // a sourceSize
     Q_INVOKABLE QUrl thumbUrl(const QString &path) const;
+    // two message times on the same local day (the day separators)
+    Q_INVOKABLE bool sameDay(double a, double b) const;
     Q_INVOKABLE QString localPath(const QUrl &url) const;
     Q_INVOKABLE bool fileExists(const QString &path) const;
     Q_INVOKABLE void openFile(const QString &path) const;

@@ -254,7 +254,12 @@ namespace {
 // time or two as it scrolls in.
 const QTimeZone &localZone()
 {
-    static const QTimeZone tz = QTimeZone::systemTimeZone();
+    // by its IANA id: systemTimeZone() can hand back the LocalTime zone,
+    // which converts through the C library again (tzset each time)
+    static const QTimeZone tz = [] {
+        QTimeZone z(QTimeZone::systemTimeZoneId());
+        return z.isValid() ? z : QTimeZone::systemTimeZone();
+    }();
     return tz;
 }
 
@@ -268,6 +273,11 @@ QDate localToday()
     return QDateTime::currentDateTime(localZone()).date();
 }
 } // namespace
+
+bool Desktop::sameDay(double a, double b) const
+{
+    return localTime(a).date() == localTime(b).date();
+}
 
 QString Desktop::formatTime(double ms) const
 {

@@ -111,6 +111,11 @@
   </categories>
 
   <releases>
+    <release version="0.6.6" date="2026-12-03">
+      <description>
+        <p>Less work for each bubble handed a new message while scrolling: day separators and times are worked out without the C library's time zone lookup, and the bubble's strings skip a per-call context lookup.</p>
+      </description>
+    </release>
     <release version="0.6.5" date="2026-12-03">
       <description>
         <p>Scrolling reuses message bubbles instead of building and destroying them, which was most of the work while scrolling a long chat. Times are formatted without asking the system for its time zone for every bubble.</p>

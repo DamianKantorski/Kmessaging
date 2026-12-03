@@ -30,7 +30,9 @@ Item {
     readonly property bool visual: H.isVisual(kind)
     readonly property bool sticker: kind === "sticker"
     readonly property bool jumbo: kind === "text_body" && !m.reply_to && H.isJumbo(m.text)
-    readonly property bool showDay: !older.t_ms || new Date(older.t_ms).toDateString() !== new Date(m.t_ms).toDateString()
+    // strings here use qsTranslate with this file's context: qsTr has to work
+    // the context out from the file name on every call, once per bubble
+    readonly property bool showDay: !older.t_ms || !Desktop.sameDay(older.t_ms, m.t_ms)
     // consecutive messages of one sender hug each other
     readonly property bool continued: !showDay && older.sender && m.sender && older.sender.id === m.sender.id
                                       && older.body_case !== "system" && (m.t_ms - older.t_ms) < 5 * 60 * 1000
@@ -128,7 +130,7 @@ Item {
                 QQC2.ToolButton {
                     icon.name: "mail-reply-sender"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Reply")
+                    text: qsTranslate("MessageDelegate", "Reply")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: del.replyRequested(del.m)
@@ -136,7 +138,7 @@ Item {
                 QQC2.ToolButton {
                     icon.name: "overflow-menu"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("More")
+                    text: qsTranslate("MessageDelegate", "More")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: del.contextMenuRequested(del.m, bubble)
@@ -218,7 +220,7 @@ Item {
 
                         Text {
                             visible: del.m.forwarded
-                            text: "<i>" + (del.m.forwarded_many ? qsTr("↪ Forwarded many times") : qsTr("↪ Forwarded")) + "</i>"
+                            text: "<i>" + (del.m.forwarded_many ? qsTranslate("MessageDelegate", "↪ Forwarded many times") : qsTranslate("MessageDelegate", "↪ Forwarded")) + "</i>"
                             textFormat: Text.StyledText
                             font: del.smallFont
                             color: del.dimInk
@@ -249,7 +251,7 @@ Item {
                                     spacing: 0
                                     Text {
                                         text: del.m.reply_to && del.m.reply_to.sender
-                                              ? (del.m.reply_to.sender.self ? qsTr("You") : (del.m.reply_to.sender.name || del.m.reply_to.sender.phone)) : ""
+                                              ? (del.m.reply_to.sender.self ? qsTranslate("MessageDelegate", "You") : (del.m.reply_to.sender.name || del.m.reply_to.sender.phone)) : ""
                                         font.weight: Font.DemiBold
                                         font.pixelSize: Settings.chatSmallPixelSize
                                         color: del.m.reply_to ? H.colorFor(del.m.reply_to.sender ? del.m.reply_to.sender.id : "") : "transparent"
@@ -341,7 +343,7 @@ Item {
                             visible: plain.length > 0 || del.m.revoked
                             Layout.maximumWidth: del.maxBubble - bubble.pad * 2
                             Layout.fillWidth: del.visual || del.kind === "document" || del.kind === "voice" || del.kind === "audio"
-                            text: del.m.revoked ? "<i>" + qsTr("🚫 This message was deleted") + "</i>" : H.richText(plain, del.linkInk)
+                            text: del.m.revoked ? "<i>" + qsTranslate("MessageDelegate", "🚫 This message was deleted") + "</i>" : H.richText(plain, del.linkInk)
                             textFormat: Text.StyledText
                             wrapMode: Text.Wrap
                             font: del.jumbo ? Qt.font({family: del.themeFamily, pixelSize: Settings.chatJumboPixelSize})
@@ -420,7 +422,7 @@ Item {
                             }
                             Text {
                                 visible: del.m.edited && !del.m.revoked
-                                text: "<i>" + qsTr("edited") + "</i>"
+                                text: "<i>" + qsTranslate("MessageDelegate", "edited") + "</i>"
                                 textFormat: Text.StyledText
                                 font: del.smallFont
                                 color: del.dimInk
@@ -484,7 +486,7 @@ Item {
                 spacing: 0
                 QQC2.Label {
                     color: doc.ink
-                    text: doc.message.document.filename || qsTr("Document")
+                    text: doc.message.document.filename || qsTranslate("MessageDelegate", "Document")
                     elide: Text.ElideMiddle
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
@@ -493,7 +495,7 @@ Item {
                     text: {
                         const p = [];
                         if (doc.media.size_bytes > 0) p.push(Desktop.formatSize(doc.media.size_bytes));
-                        if (doc.message.document.page_count > 0) p.push(qsTr("%n page(s)", "", doc.message.document.page_count));
+                        if (doc.message.document.page_count > 0) p.push(qsTranslate("MessageDelegate", "%n page(s)", "", doc.message.document.page_count));
                         if (doc.media.download_error) p.push(doc.media.download_error);
                         return p.join(" · ");
                     }
