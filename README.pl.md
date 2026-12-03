@@ -1,0 +1,193 @@
+# Whatevr KDE
+
+[English](README.md) | **Polski**
+
+![Whatevr KDE](docs/screenshot.png)
+
+*Dwa czaty obok siebie w jednej karcie, motyw Breeze Dark. Zrzuty z testowego, fałszywego konta (mock demona whatevrd).*
+
+| Ustawienia | Emotki |
+|---|---|
+| ![Ustawienia](docs/screenshot-settings.png) | ![Wybór emotek](docs/screenshot-emoji.png) |
+
+Natywny klient WhatsApp dla KDE Plasma: Qt 6 + Kirigami (C++/QML), bez
+przeglądarki. Cała komunikacja z WhatsApp to demon
+[whatevrd](https://github.com/codelif/whatevr) (Go, whatsmeow), a to jest
+tylko frontend łączący się z nim przez jego protokół (protobuf na gnieździe
+uniksowym, `PROTOCOL.md` w repozytorium whatevr).
+
+## Co działa
+
+- logowanie kodem QR (KDE Prison), automatyczne przejście do czatów po sparowaniu
+- karty jak w przeglądarce: każdy otwarty czat ma swoją kartę; kolejność zmienia się przeciąganiem, a karta upuszczona na środek innej łączy się z nią w grupę
+- grupy: kilka czatów obok siebie w jednej karcie (do 6), każdy z własną historią i polem wiadomości; siatka sama dobiera liczbę kolumn do szerokości okna; aktywny czat grupy ma ramkę
+- lista czatów zwijana do kolumny awatarów (z licznikami nieprzeczytanych i kropką „pisze…”); w wąskim oknie zwija się sama
+- ustawienia (przycisk z zębatką albo Ctrl+,): tło czatu (cztery wzory albo własny obraz – jako kafelki lub wypełnienie – z regulacją intensywności), rozmiar tekstu w czacie, skala całego interfejsu, kolory moich i cudzych dymków (kolor tekstu, godzin i linków dobiera się sam pod kątem czytelności), zdjęcia nadawców przy dymkach jak w Adium (rozmówców albo też moje)
+- skala interfejsu w locie: Ctrl + kółko myszy, Ctrl + plus / minus, Ctrl + 0
+- sprawdzanie pisowni KDE (Sonnet): podkreślenia, poprawki i wybór języka w menu pod prawym przyciskiem; słowniki to pakiety hunspell (np. `hunspell-pl`, `hunspell-en_us`)
+- emotki: okno wyboru z kategoriami i wyszukiwaniem po polsku i angielsku, ostatnio używane, dowolna emotka jako reakcja („+” w menu wiadomości)
+- podpowiedzi emotek przy pisaniu: pasek nad polem wiadomości dla pisanego słowa („kocham” → 🥰😍…), a po dwukropku wyszukiwanie („:serce”, „:joy”); Tab wstawia, przy „:” także Enter i strzałki
+- szkice wiadomości przetrwają zamknięcie aplikacji (po wylogowaniu są czyszczone); aplikacja startuje bez otwartych kart
+- nowy czat po numerze telefonu (przycisk „+” albo Ctrl+N; przy regionie systemu Polska dziewięć cyfr bez kierunkowego = +48)
+- lista czatów: nieprzeczytane, przypięte, wyciszone, „pisze…”, filtr osoby/grupy, archiwum, wyszukiwanie
+- rozmowa: tekst z formatowaniem WhatsApp (`*pogrubienie*`, `_kursywa_`, `~przekreślenie~`, `` `kod` ``), linki, podgląd linków, odpowiedzi (cytaty), przekazane, wiadomości systemowe, separatory dni
+- zdjęcia (miniatura → pobranie → pełny podgląd), filmy (odtwarzacz QtMultimedia, odtwarzanie strumieniowe w trakcie pobierania, przewijanie, pełny ekran), GIF-y, naklejki, albumy
+- pliki: wysyłanie (spinacz, przeciągnij i upuść, Ctrl+V obrazka ze schowka), opcja „wyślij jako plik”, pobieranie, „Zapisz jako…”, „Pokaż w folderze”
+- wiadomości głosowe i audio: odtwarzanie z falą dźwięku, znacznik „odsłuchano”
+- reakcje: szybkie reakcje z menu, chipy pod dymkiem (kliknięcie swojej cofa ją)
+- edycja wiadomości (menu albo strzałka w górę w pustym polu), usuwanie u siebie i dla wszystkich, gwiazdki
+- „pisze…” w obie strony, potwierdzenia odczytu (✓ / ✓✓ / niebieskie ✓✓)
+- powiadomienia KNotification z odpowiedzią bezpośrednio z powiadomienia; demon decyduje, co zasługuje na powiadomienie (wyciszenia, otwarty czat), a jego własne powiadomienia są wtedy wyłączone
+- ikona w zasobniku (KStatusNotifierItem) z licznikiem nieprzeczytanych, plakietka na pasku zadań, zamknięcie okna chowa do zasobnika
+- jedna instancja (KDBusService), obsługa linków `whatevr://`
+- interfejs po angielsku i po polsku, według języka systemu
+
+## Czego (jeszcze) nie ma
+
+- połączeń audio/wideo (whatevrd ich nie obsługuje)
+- historii dalej niż 256 wiadomości wstecz w jednym oknie czatu (limit widoku demona; starsze można znaleźć przez wyszukiwanie)
+- tworzenia grup, zarządzania członkami, statusów, ankiet (ankiety i inne nieobsługiwane typy pokazują się jako jednolinijkowy opis)
+
+## Flatpak
+
+Paczka Flatpak zawiera aplikację razem z własną kopią demona `whatevrd`, który
+aplikacja uruchamia sama (w piaskownicy nie ma usługi systemd). Konto trzeba
+sparować osobno, bo dane demona leżą w `~/.var/app/io.github.damiankantorski.whatevr-kde/`.
+
+Manifest w [`packaging/flatpak/`](packaging/flatpak/) służy do budowania lokalnego
+i do własnych wydań (`./build-local.sh flatpak`). Został wygenerowany przez AI, więc
+zgodnie z [polityką Flathuba](https://docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy)
+nie nadaje się do zgłoszenia tam.
+Lokalne zbudowanie i instalacja: `packaging/flatpak/build-local.sh`.
+
+## Pakiet Arch Linux (zalecane na Archu)
+
+Jeden pakiet zawiera wszystko: demona `whatevrd` (i `whattui`), zbudowanego ze
+źródeł wydania [whatevr](https://github.com/codelif/whatevr), oraz ten frontend.
+Zastępuje `whatevr-bin`/`whatevr` z AUR (pacman zaproponuje ich usunięcie).
+
+```fish
+cd packaging/arch
+makepkg -siC
+systemctl --user enable --now whatevrd.socket   # tylko za pierwszym razem
+```
+
+Wersję demona ustawia `_whatevrver` w `PKGBUILD` (razem z sumą `sha256sums`).
+Budowanie potrzebuje dostępu do sieci (moduły Go).
+
+## Pakiety do wydania
+
+`./build-local.sh` buduje wszystkie formaty do `dist/` (każdy z sumą `.sha256`),
+`./release.sh v<wersja>` wysyła je jako wydanie na GitHubie (jak w VideoPipeline):
+
+| plik | dla kogo | jak powstaje |
+|---|---|---|
+| `whatevr-kde_<wersja>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
+| `Whatevr_KDE-<wersja>-x86_64.AppImage` | inne dystrybucje z glibc ≥ 2.41 | Docker, Debian 13; Qt, KF i QML w środku |
+| `whatevr-kde-<wersja>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | Docker, `archlinux:latest` + `packaging/arch/PKGBUILD` |
+| `whatevr-kde-<wersja>-x86_64.flatpak` | każda dystrybucja z Flatpakiem | `flatpak-builder` na hoście |
+
+```fish
+./build-local.sh                 # wszystko (Docker albo DOCKER=podman, do Flatpaka flatpak-builder)
+./build-local.sh deb appimage    # wybrane: deb, appimage, arch, flatpak
+git push origin main v0.5.3
+./release.sh v0.5.3              # wymaga gh (gh auth login); opis z docs/release-notes/v0.5.3.md
+```
+
+Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging/arch/PKGBUILD`).
+Pakiety .deb i Arch włączają go jako usługę systemd użytkownika (`whatevrd.socket`);
+AppImage i Flatpak uruchamiają go z aplikacji.
+
+## Budowanie ręczne
+
+Demon `whatevrd` z osobnego pakietu (AUR `whatevr-bin` albo `whatevr`) i biblioteki KDE/Qt:
+
+```fish
+sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg \
+    kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
+    qqc2-desktop-style sonnet protobuf qt6-tools cmake extra-cmake-modules ninja
+systemctl --user enable --now whatevrd.socket
+```
+
+```fish
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build
+./build/bin/whatevr-kde
+```
+
+Bez instalacji wszystko działa poza powiadomieniami (KNotification potrzebuje
+zainstalowanego `whatevr-kde.notifyrc`) i ikoną aplikacji.
+
+## Tłumaczenia
+
+Napisy w kodzie są po angielsku, a tłumaczenia leżą w `translations/` (Qt
+Linguist, `.ts`) i są wkompilowane w program. Język wybiera się sam według
+ustawień systemu. Dostępne: angielski i polski (`whatevr-kde_pl.ts`).
+
+- odświeżenie plików `.ts` po zmianach w kodzie:
+  `cmake --build build --target update_translations`
+- nowy język: dopisz `translations/whatevr-kde_<kod>.ts` do `TS_FILES` w
+  `CMakeLists.txt`, odśwież jak wyżej i przetłumacz w `linguist6`
+- `whatevr-kde_en.ts` zawiera tylko angielskie formy liczby mnogiej
+
+## Skróty i obsługa kart
+
+| | |
+| --- | --- |
+| kliknięcie czatu na liście | otwiera go w nowej karcie (albo przełącza na kartę, w której już jest) |
+| Ctrl+klik / środkowy przycisk na liście | otwiera czat obok czatów bieżącej karty |
+| przeciągnięcie karty na inną kartę | łączy je w grupę; przy krawędzi karty: zmienia kolejność |
+| środkowy przycisk na karcie | zamyka kartę |
+| prawy przycisk na karcie | zamknij, zamknij inne, rozdziel grupę, połącz z inną kartą |
+| Ctrl+W | zamyka aktywny czat grupy (albo kartę z jednym czatem) |
+| Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDown / Ctrl+PgUp | następna / poprzednia karta |
+| Ctrl+1 … Ctrl+8, Ctrl+9 | karta o numerze, ostatnia karta |
+| Ctrl+B | zwija / rozwija listę czatów |
+| Ctrl+N | nowy czat po numerze |
+| Ctrl+, | ustawienia |
+| Ctrl + kółko, Ctrl++ / Ctrl+− / Ctrl+0 | skala interfejsu |
+
+## Przydatne
+
+- `whatevr-kde --hidden`: start od razu w zasobniku (np. w autostarcie Plasmy)
+- `whatevrd frontend`: lista frontendów; whatevr-kde rejestruje się przez wpis
+  `X-Whatevr-Frontend=whatevr-kde` w pliku `.desktop`, więc demon może go
+  uruchomić po kliknięciu powiadomienia, kiedy aplikacja jest zamknięta
+- `WHATEVR_SOCKET=/ścieżka/do/gniazda`: inne gniazdo demona
+- `WHATEVR_KDE_START_DAEMON=1`: aplikacja sama uruchamia `whatevrd`, gdy żaden demon nie odpowiada (tak jak w AppImage i Flatpaku)
+- `tools/memprofile.fish`: pomiar pamięci (pusta Kirigami vs whatevr-kde, pmap, heaptrack)
+- `QT_LOGGING_RULES="whatevr.*.debug=true"`: logi protokołu i widoków
+
+## Budowa
+
+| plik | rola |
+| --- | --- |
+| `src/client.*` | gniazdo, ramki (varint + protobuf), `hello`, żądania po nazwie, routing zdarzeń, uruchamianie dołączonego demona |
+| `src/workspace.*` | karty, grupy, fokus, szkice (zapisywane w `~/.config/whatevr-kde/workspace.conf`); QML tylko to rysuje |
+| `src/settings.*` | ustawienia (`~/.config/whatevr-kde/settings.conf`), rozmiary czcionek, kontrast kolorów, Ctrl+kółko |
+| `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
+| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) wkompilowane w program |
+| `src/view.*` | widok demona jako `QAbstractListModel` (subskrypcja, upsert/remove, sortowanie po kluczu demona, `extend`) |
+| `src/pbconvert.*` | refleksja protobuf ↔ `QVariantMap`, dzięki czemu QML czyta każdy wiersz i wywołuje każdą metodę bez ręcznego mapowania |
+| `src/desktop.*` | KNotification, KStatusNotifierItem, plakietka, schowek, pliki |
+| `qml/` | interfejs Kirigami |
+| `proto/` | kopia `proto/` z whatevr (BSD-3-Clause, `proto/LICENSE.whatevr`), protokół 2 |
+| `translations/` | tłumaczenia (Qt Linguist) |
+| `packaging/`, `docker/` | pakiety Arch, Debian, AppImage i Flatpak |
+
+Przy aktualizacji whatevr do nowszej wersji wystarczy podmienić `proto/whatevr/v2/*.proto`.
+W ramach protokołu 2 schemat tylko rośnie, więc stary frontend dalej działa z nowszym demonem.
+
+## Zastrzeżenie
+
+Whatevr KDE to nieoficjalny projekt, niezwiązany z WhatsApp ani Meta i przez
+nie niewspierany. Korzysta z niego demon whatevrd, który łączy się z WhatsApp
+przez odtworzony (nieoficjalny) protokół; używanie nieoficjalnych klientów może
+naruszać regulamin WhatsApp i grozić czasową lub stałą blokadą konta.
+Używasz na własne ryzyko.
+
+## Licencja
+
+BSD-3-Clause, patrz `LICENSE`. Dane emotek: emojibase (MIT) na bazie Unicode CLDR. Katalog `proto/` to kopia schematu z
+[whatevr](https://github.com/codelif/whatevr) na tej samej licencji
+(`proto/LICENSE.whatevr`).
