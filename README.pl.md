@@ -83,18 +83,6 @@ interfejsu wszędzie, gdzie usługi na to pozwalają.
 - historii dalej niż 256 wiadomości wstecz w jednym oknie czatu (limit widoku demona; starsze można znaleźć przez wyszukiwanie)
 - tworzenia grup, zarządzania członkami, statusów, ankiet (ankiety i inne nieobsługiwane typy pokazują się jako jednolinijkowy opis)
 
-## Flatpak
-
-Paczka Flatpak zawiera aplikację razem z własną kopią demona `whatevrd`, który
-aplikacja uruchamia sama (w piaskownicy nie ma usługi systemd). Konto trzeba
-sparować osobno, bo dane demona leżą w `~/.var/app/io.github.damiankantorski.kmessaging/`.
-
-Manifest w [`packaging/flatpak/`](packaging/flatpak/) służy do budowania lokalnego
-i do własnych wydań (`./build-local.sh flatpak`). Został wygenerowany przez AI, więc
-zgodnie z [polityką Flathuba](https://docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy)
-nie nadaje się do zgłoszenia tam.
-Lokalne zbudowanie i instalacja: `packaging/flatpak/build-local.sh`.
-
 ## Pakiet Arch Linux (zalecane na Archu)
 
 Jeden pakiet zawiera wszystko: demona `whatevrd` (i `whattui`), zbudowanego ze
@@ -120,18 +108,17 @@ Budowanie potrzebuje dostępu do sieci (moduły Go).
 | `kmessaging_<wersja>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
 | `Kmessaging-<wersja>-x86_64.AppImage` | inne dystrybucje z glibc ≥ 2.41 | Docker, Debian 13; Qt, KF i QML w środku |
 | `kmessaging-<wersja>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | Docker, `archlinux:latest` + `packaging/arch/PKGBUILD` |
-| `kmessaging-<wersja>-x86_64.flatpak` | każda dystrybucja z Flatpakiem | `flatpak-builder` na hoście |
 
 ```fish
-./build-local.sh                 # wszystko (Docker albo DOCKER=podman, do Flatpaka flatpak-builder)
-./build-local.sh deb appimage    # wybrane: deb, appimage, arch, flatpak
+./build-local.sh                 # wszystko (Docker albo DOCKER=podman)
+./build-local.sh deb appimage    # wybrane: deb, appimage, arch
 git push origin main v0.6.6
 ./release.sh v0.6.6              # wymaga gh (gh auth login); opis z docs/release-notes/v0.6.6.md
 ```
 
 Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging/arch/PKGBUILD`).
 Pakiety .deb i Arch włączają go jako usługę systemd użytkownika (`whatevrd.socket`);
-AppImage i Flatpak uruchamiają go z aplikacji.
+AppImage uruchamia go z aplikacji.
 
 ## Budowanie ręczne
 
@@ -195,7 +182,7 @@ ustawień systemu. Dostępne: angielski i polski (`kmessaging_pl.ts`).
   uruchomić po kliknięciu powiadomienia, kiedy aplikacja jest zamknięta
 - `WHATEVR_SOCKET=/ścieżka/do/gniazda`: inne gniazdo demona
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: zostawia tylko ten koder sprzętowy (programowy zostaje jako zapasowy)
-- `KMESSAGING_START_DAEMON=1`: aplikacja sama uruchamia `whatevrd`, gdy żaden demon nie odpowiada (tak jak w AppImage i Flatpaku)
+- `KMESSAGING_START_DAEMON=1`: aplikacja sama uruchamia `whatevrd`, gdy żaden demon nie odpowiada (tak jak w AppImage)
 - `tools/memprofile.fish`: pomiar pamięci (pusta Kirigami vs kmessaging, pmap, heaptrack)
 - `QT_LOGGING_RULES="whatevr.*.debug=true"`: logi protokołu i widoków
 
@@ -215,7 +202,7 @@ ustawień systemu. Dostępne: angielski i polski (`kmessaging_pl.ts`).
 | `qml/` | interfejs Kirigami |
 | `proto/` | kopia `proto/` z whatevr (BSD-3-Clause, `proto/LICENSE.whatevr`), protokół 2 |
 | `translations/` | tłumaczenia (Qt Linguist) |
-| `packaging/`, `docker/` | pakiety Arch, Debian, AppImage i Flatpak |
+| `packaging/`, `docker/` | pakiety Arch, Debian i AppImage (packaging/flatpak/ to stary manifest whatevr-kde, nie jest budowany) |
 
 Przy aktualizacji whatevr do nowszej wersji wystarczy podmienić `proto/whatevr/v2/*.proto`.
 W ramach protokołu 2 schemat tylko rośnie, więc stary frontend dalej działa z nowszym demonem.

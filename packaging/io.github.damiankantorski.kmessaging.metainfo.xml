@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.3" date="2026-12-03">
+      <description>
+        <p>Release packages: Arch, Debian and AppImage; no Flatpak for now.</p>
+      </description>
+    </release>
     <release version="0.1.2" date="2026-12-03">
       <description>
         <p>Release packages named Kmessaging; the Flatpak is built only when asked for.</p>

@@ -80,19 +80,6 @@ reuses wherever the services allow.
 - history more than 256 messages back in one chat view (the daemon's view limit; older messages can be found by searching)
 - creating groups, managing members, statuses, polls (polls and other unsupported types show as a one-line description)
 
-## Flatpak
-
-The Flatpak bundles the app with its own copy of the `whatevrd` daemon, which
-the app starts itself (there is no systemd service in the sandbox). The account
-has to be paired separately, as the daemon's data lives in
-`~/.var/app/io.github.damiankantorski.kmessaging/`.
-
-The manifest in [`packaging/flatpak/`](packaging/flatpak/) is for local builds
-and the project's own releases (`./build-local.sh flatpak`). It was generated
-with AI, so under [Flathub's policy](https://docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy)
-it cannot be submitted there.
-Local build and install: `packaging/flatpak/build-local.sh`.
-
 ## Arch Linux package (recommended on Arch)
 
 One package holds everything: the `whatevrd` daemon (and `whattui`), built from
@@ -119,19 +106,18 @@ The daemon version is set by `_whatevrver` in the `PKGBUILD` (together with its
 | `kmessaging_<version>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
 | `Kmessaging-<version>-x86_64.AppImage` | other distributions with glibc ≥ 2.41 | Docker, Debian 13; Qt, KF and QML inside |
 | `kmessaging-<version>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | Docker, `archlinux:latest` + `packaging/arch/PKGBUILD` |
-| `kmessaging-<version>-x86_64.flatpak` | any distribution with Flatpak | `flatpak-builder` on the host |
 
 ```fish
-./build-local.sh                 # everything (Docker, or DOCKER=podman; flatpak-builder for the Flatpak)
-./build-local.sh deb appimage    # a selection: deb, appimage, arch, flatpak
+./build-local.sh                 # everything (Docker, or DOCKER=podman)
+./build-local.sh deb appimage    # a selection: deb, appimage, arch
 git push origin main v0.6.6
 ./release.sh v0.6.6              # needs gh (gh auth login); notes from docs/release-notes/v0.6.6.md
 ```
 
 Every package also contains the `whatevrd` daemon (version: `_whatevrver` in
 `packaging/arch/PKGBUILD`). The .deb and Arch packages enable it as a systemd
-user service (`whatevrd.socket`); the AppImage and the Flatpak start it from
-the app.
+user service (`whatevrd.socket`); the AppImage starts it from the
+app.
 
 ## Building by hand
 
@@ -196,7 +182,7 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
   can start it when a notification is clicked while the app is closed
 - `WHATEVR_SOCKET=/path/to/socket`: a different daemon socket
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
-- `KMESSAGING_START_DAEMON=1`: the app starts `whatevrd` itself when no daemon answers (as in the AppImage and the Flatpak)
+- `KMESSAGING_START_DAEMON=1`: the app starts `whatevrd` itself when no daemon answers (as in the AppImage)
 - `tools/memprofile.fish`: memory measurement (empty Kirigami vs kmessaging, pmap, heaptrack)
 - `QT_LOGGING_RULES="whatevr.*.debug=true"`: protocol and view logs
 
@@ -216,7 +202,7 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 | `qml/` | the Kirigami interface |
 | `proto/` | a copy of `proto/` from whatevr (BSD-3-Clause, `proto/LICENSE.whatevr`), protocol 2 |
 | `translations/` | translations (Qt Linguist) |
-| `packaging/`, `docker/` | Arch, Debian, AppImage and Flatpak packaging |
+| `packaging/`, `docker/` | Arch, Debian and AppImage packaging (packaging/flatpak/ holds the old whatevr-kde manifest, not built) |
 
 To update whatevr to a newer version, replacing `proto/whatevr/v2/*.proto` is enough.
 Within protocol 2 the schema only grows, so an old frontend keeps working with a newer daemon.

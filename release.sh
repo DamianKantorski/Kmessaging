@@ -15,8 +15,7 @@ git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "BŁĄD: brak ta
 shopt -s nullglob
 FILES=(dist/kmessaging_"$VER"_*.deb dist/kmessaging_"$VER"_*.deb.sha256
        dist/Kmessaging-"$VER"-*.AppImage dist/Kmessaging-"$VER"-*.AppImage.sha256
-       dist/kmessaging-"$VER"-*-x86_64.pkg.tar.zst dist/kmessaging-"$VER"-*-x86_64.pkg.tar.zst.sha256
-       dist/kmessaging-"$VER"-x86_64.flatpak dist/kmessaging-"$VER"-x86_64.flatpak.sha256)
+       dist/kmessaging-"$VER"-*-x86_64.pkg.tar.zst dist/kmessaging-"$VER"-*-x86_64.pkg.tar.zst.sha256)
 [[ ${#FILES[@]} -gt 0 ]] || { echo "BŁĄD: brak plików wersji $VER w dist/ — najpierw ./build-local.sh" >&2; exit 1; }
 printf 'Wysyłam:\n'; printf '  %s\n' "${FILES[@]}"
 
