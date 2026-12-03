@@ -484,7 +484,9 @@ FocusScope {
                     spacing: 0
                     topMargin: Kirigami.Units.largeSpacing
                     bottomMargin: Kirigami.Units.largeSpacing
-                    cacheBuffer: height * 2
+                    // half a screen ready on each side: every live bubble is walked on
+                    // each scrolled frame, so more of them costs at 165 Hz
+                    cacheBuffer: height / 2
                     boundsBehavior: Flickable.StopAtBounds
 
                     delegate: MessageDelegate {

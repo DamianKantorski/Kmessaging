@@ -111,6 +111,11 @@
   </categories>
 
   <releases>
+    <release version="0.6.4" date="2026-12-03">
+      <description>
+        <p>Less work per scrolled frame: message bubbles read the theme once instead of in every label, and fewer off-screen bubbles are kept alive.</p>
+      </description>
+    </release>
     <release version="0.6.3" date="2026-12-03">
       <description>
         <p>Smoother, lighter scrolling through chats full of photos: pictures are scaled once and kept in a small cache instead of being decoded again whenever they come back into view, and the scroll bars are drawn without the desktop style's per-frame repaint.</p>

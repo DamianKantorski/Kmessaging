@@ -12,6 +12,11 @@ Row {
 
     required property var message
 
+    // the theme read once for all chips (see MessageDelegate)
+    readonly property color themeBackground: Kirigami.Theme.backgroundColor
+    readonly property color themeHighlight: Kirigami.Theme.highlightColor
+    readonly property color themeText: Kirigami.Theme.textColor
+
     spacing: Kirigami.Units.smallSpacing
     visible: message.reaction_counts && message.reaction_counts.length > 0
 
@@ -35,20 +40,22 @@ Row {
             background: Rectangle {
                 radius: height / 2
                 // opaque: the pill overlaps the bubble's edge
-                color: chip.modelData.mine ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.35)) : Kirigami.Theme.backgroundColor
-                border.color: chip.modelData.mine ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.15)
+                color: chip.modelData.mine ? Qt.tint(bar.themeBackground, Qt.alpha(bar.themeHighlight, 0.35)) : bar.themeBackground
+                border.color: chip.modelData.mine ? bar.themeHighlight : Qt.alpha(bar.themeText, 0.15)
                 border.width: 1
             }
 
             contentItem: Row {
                 id: row
                 spacing: 2
-                QQC2.Label {
+                Text {
+                    color: bar.themeText
                     text: chip.modelData.emoji
                     font.pixelSize: Settings.chatPixelSize
                     anchors.verticalCenter: parent.verticalCenter
                 }
-                QQC2.Label {
+                Text {
+                    color: bar.themeText
                     visible: chip.modelData.count > 1
                     text: chip.modelData.count
                     font.pixelSize: Settings.chatSmallPixelSize

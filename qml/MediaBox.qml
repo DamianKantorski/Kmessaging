@@ -95,7 +95,7 @@ Item {
         color: Qt.rgba(0, 0, 0, 0.6)
         width: badge.implicitWidth + Kirigami.Units.smallSpacing * 2
         height: badge.implicitHeight + 2
-        QQC2.Label {
+        Text {
             id: badge
             anchors.centerIn: parent
             color: "white"

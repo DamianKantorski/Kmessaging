@@ -46,10 +46,18 @@ Item {
     readonly property bool customBubble: mine ? Settings.ownBubble.valid : Settings.otherBubble.valid
     readonly property color bubbleColor: mine
         ? (Settings.ownBubble.valid ? Settings.ownBubble : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.28)))
-        : (Settings.otherBubble.valid ? Settings.otherBubble : Kirigami.Theme.alternateBackgroundColor)
+        : (Settings.otherBubble.valid ? Settings.otherBubble : del.themeAltBackground)
     readonly property color ink: customBubble ? Settings.textOn(bubbleColor) : Kirigami.Theme.textColor
     readonly property color dimInk: customBubble ? Settings.dimTextOn(bubbleColor) : Qt.alpha(Kirigami.Theme.textColor, 0.75)
     readonly property color linkInk: customBubble ? Settings.linkOn(bubbleColor, Kirigami.Theme.linkColor) : Kirigami.Theme.linkColor
+    // the theme, read once here: every nested item that touched
+    // Kirigami.Theme would get its own attached theme object, built anew
+    // for each bubble scrolled into view
+    readonly property color themeText: Kirigami.Theme.textColor
+    readonly property color themeAltBackground: Kirigami.Theme.alternateBackgroundColor
+    readonly property color themeNeutral: Kirigami.Theme.neutralTextColor
+    readonly property color themeNegative: Kirigami.Theme.negativeTextColor
+    readonly property string themeFamily: Kirigami.Theme.defaultFont.family
     readonly property font bodyFont: Qt.font({family: Kirigami.Theme.defaultFont.family, pixelSize: Settings.chatPixelSize})
     readonly property font smallFont: Qt.font({family: Kirigami.Theme.defaultFont.family, pixelSize: Settings.chatSmallPixelSize})
 
@@ -67,15 +75,15 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: Kirigami.Units.largeSpacing
             radius: Kirigami.Units.cornerRadius
-            color: Kirigami.Theme.alternateBackgroundColor
+            color: del.themeAltBackground
             implicitWidth: dayLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
             implicitHeight: dayLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
-            QQC2.Label {
+            Text {
                 id: dayLabel
                 anchors.centerIn: parent
                 text: Desktop.formatDay(del.m.t_ms)
                 font: del.smallFont
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                color: Qt.alpha(del.themeText, 0.75)
             }
         }
 
@@ -87,8 +95,8 @@ Item {
             implicitWidth: sysLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
             implicitHeight: sysLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
             radius: Kirigami.Units.cornerRadius
-            color: Kirigami.Theme.alternateBackgroundColor
-            QQC2.Label {
+            color: del.themeAltBackground
+            Text {
                 id: sysLabel
                 anchors.centerIn: parent
                 width: Math.min(implicitWidth, parent.Layout.maximumWidth - Kirigami.Units.largeSpacing * 2)
@@ -96,7 +104,7 @@ Item {
                 wrapMode: Text.Wrap
                 text: del.system ? (del.m.system.text || del.m.fallback) : ""
                 font: del.smallFont
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                color: Qt.alpha(del.themeText, 0.75)
                 textFormat: Text.PlainText
             }
         }
@@ -197,7 +205,7 @@ Item {
                         width: bubble.width - bubble.pad * 2
                         spacing: Kirigami.Units.smallSpacing
 
-                        QQC2.Label {
+                        Text {
                             visible: del.showSender
                             text: del.m.sender ? (del.m.sender.name || ("+" + del.m.sender.phone)) : ""
                             color: H.colorFor(del.m.sender ? del.m.sender.id : "")
@@ -208,7 +216,7 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        QQC2.Label {
+                        Text {
                             visible: del.m.forwarded
                             text: "<i>" + (del.m.forwarded_many ? qsTr("↪ Forwarded many times") : qsTr("↪ Forwarded")) + "</i>"
                             textFormat: Text.StyledText
@@ -239,7 +247,7 @@ Item {
                                     id: quoteCol
                                     Layout.fillWidth: true
                                     spacing: 0
-                                    QQC2.Label {
+                                    Text {
                                         text: del.m.reply_to && del.m.reply_to.sender
                                               ? (del.m.reply_to.sender.self ? qsTr("You") : (del.m.reply_to.sender.name || del.m.reply_to.sender.phone)) : ""
                                         font.weight: Font.DemiBold
@@ -248,7 +256,7 @@ Item {
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
-                                    QQC2.Label {
+                                    Text {
                                         color: del.ink
                                         text: del.m.reply_to ? del.m.reply_to.text : ""
                                         elide: Text.ElideRight
@@ -319,7 +327,7 @@ Item {
                         }
 
                         // the words
-                        QQC2.Label {
+                        Text {
                             id: textLabel
                             readonly property string plain: {
                                 if (del.m.revoked)
@@ -336,9 +344,10 @@ Item {
                             text: del.m.revoked ? "<i>" + qsTr("🚫 This message was deleted") + "</i>" : H.richText(plain, del.linkInk)
                             textFormat: Text.StyledText
                             wrapMode: Text.Wrap
-                            font: del.jumbo ? Qt.font({family: Kirigami.Theme.defaultFont.family, pixelSize: Settings.chatJumboPixelSize})
+                            font: del.jumbo ? Qt.font({family: del.themeFamily, pixelSize: Settings.chatJumboPixelSize})
                                             : del.bodyFont
                             color: del.m.revoked ? del.dimInk : del.ink
+                            linkColor: del.linkInk
                             onLinkActivated: link => Qt.openUrlExternally(link)
                             HoverHandler {
                                 cursorShape: textLabel.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor
@@ -375,7 +384,7 @@ Item {
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 0
-                                        QQC2.Label {
+                                        Text {
                                             color: del.ink
                                             text: card.lp.title
                                             font.weight: Font.DemiBold
@@ -383,7 +392,7 @@ Item {
                                             elide: Text.ElideRight
                                             Layout.fillWidth: true
                                         }
-                                        QQC2.Label {
+                                        Text {
                                             text: card.lp.description || card.lp.host
                                             elide: Text.ElideRight
                                             maximumLineCount: 2
@@ -403,29 +412,29 @@ Item {
                         RowLayout {
                             Layout.alignment: Qt.AlignRight
                             spacing: Kirigami.Units.smallSpacing
-                            QQC2.Label {
+                            Text {
                                 visible: del.m.starred
                                 text: "★"
                                 font: del.smallFont
-                                color: Kirigami.Theme.neutralTextColor
+                                color: del.themeNeutral
                             }
-                            QQC2.Label {
+                            Text {
                                 visible: del.m.edited && !del.m.revoked
                                 text: "<i>" + qsTr("edited") + "</i>"
                                 textFormat: Text.StyledText
                                 font: del.smallFont
                                 color: del.dimInk
                             }
-                            QQC2.Label {
+                            Text {
                                 text: Desktop.formatTime(del.m.t_ms)
                                 font: del.smallFont
                                 color: del.dimInk
                             }
-                            QQC2.Label {
+                            Text {
                                 visible: del.mine
                                 text: H.statusText(del.m.status)
                                 font: del.smallFont
-                                color: del.m.status === "MESSAGE_STATUS_FAILED" ? Kirigami.Theme.negativeTextColor
+                                color: del.m.status === "MESSAGE_STATUS_FAILED" ? del.themeNegative
                                      : H.isRead(del.m.status) ? del.linkInk : del.dimInk
                                 QQC2.ToolTip.visible: failHover.hovered && !!del.m.error
                                 QQC2.ToolTip.text: del.m.error || ""
