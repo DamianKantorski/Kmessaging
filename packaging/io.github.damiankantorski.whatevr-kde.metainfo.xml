@@ -111,6 +111,11 @@
   </categories>
 
   <releases>
+    <release version="0.6.5" date="2026-12-03">
+      <description>
+        <p>Scrolling reuses message bubbles instead of building and destroying them, which was most of the work while scrolling a long chat. Times are formatted without asking the system for its time zone for every bubble.</p>
+      </description>
+    </release>
     <release version="0.6.4" date="2026-12-03">
       <description>
         <p>Less work per scrolled frame: message bubbles read the theme once instead of in every label, and fewer off-screen bubbles are kept alive.</p>

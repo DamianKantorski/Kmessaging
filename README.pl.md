@@ -91,8 +91,8 @@ Budowanie potrzebuje dostępu do sieci (moduły Go).
 ```fish
 ./build-local.sh                 # wszystko (Docker albo DOCKER=podman, do Flatpaka flatpak-builder)
 ./build-local.sh deb appimage    # wybrane: deb, appimage, arch, flatpak
-git push origin main v0.6.4
-./release.sh v0.6.4              # wymaga gh (gh auth login); opis z docs/release-notes/v0.6.4.md
+git push origin main v0.6.5
+./release.sh v0.6.5              # wymaga gh (gh auth login); opis z docs/release-notes/v0.6.5.md
 ```
 
 Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging/arch/PKGBUILD`).

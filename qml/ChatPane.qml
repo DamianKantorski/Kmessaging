@@ -487,6 +487,10 @@ FocusScope {
                     // half a screen ready on each side: every live bubble is walked on
                     // each scrolled frame, so more of them costs at 165 Hz
                     cacheBuffer: height / 2
+                    // bubbles scrolled out are kept and handed the next row
+                    // instead of being destroyed and built again: building and
+                    // tearing down was most of the GUI thread while scrolling
+                    reuseItems: true
                     boundsBehavior: Flickable.StopAtBounds
 
                     delegate: MessageDelegate {
@@ -508,12 +512,14 @@ FocusScope {
                             composer.editing = null;
                             composer.focusInput();
                         }
-                        Component.onCompleted: {
+                        function nearOldest() {
                             if (index >= messages.count - 5) {
                                 list.wantOlder = true;
                                 page.loadOlder();
                             }
                         }
+                        Component.onCompleted: nearOldest()
+                        ListView.onReused: nearOldest()
                     }
 
                     header: Item {

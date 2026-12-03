@@ -1,6 +1,8 @@
 #include "desktop.h"
 #include "thumbnails.h"
 
+#include <QTimeZone>
+
 #include <KNotification>
 #include <KNotificationReplyAction>
 #include <KStatusNotifierItem>
@@ -246,15 +248,36 @@ QString Desktop::formatDuration(double ms) const
     return QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
 }
 
+namespace {
+// Local time through a QTimeZone kept for the session: plain local-time
+// QDateTimes call tzset() on every conversion, and every bubble formats a
+// time or two as it scrolls in.
+const QTimeZone &localZone()
+{
+    static const QTimeZone tz = QTimeZone::systemTimeZone();
+    return tz;
+}
+
+QDateTime localTime(double ms)
+{
+    return QDateTime::fromMSecsSinceEpoch(qint64(ms), localZone());
+}
+
+QDate localToday()
+{
+    return QDateTime::currentDateTime(localZone()).date();
+}
+} // namespace
+
 QString Desktop::formatTime(double ms) const
 {
-    return QLocale().toString(QDateTime::fromMSecsSinceEpoch(qint64(ms)).time(), QLocale::ShortFormat);
+    return QLocale().toString(localTime(ms).time(), QLocale::ShortFormat);
 }
 
 QString Desktop::formatDay(double ms) const
 {
-    const QDate d = QDateTime::fromMSecsSinceEpoch(qint64(ms)).date();
-    const QDate today = QDate::currentDate();
+    const QDate d = localTime(ms).date();
+    const QDate today = localToday();
     if (d == today)
         return tr("Today");
     if (d == today.addDays(-1))
@@ -268,8 +291,8 @@ QString Desktop::formatListTime(double ms) const
 {
     if (ms <= 0)
         return {};
-    const QDateTime t = QDateTime::fromMSecsSinceEpoch(qint64(ms));
-    const QDate today = QDate::currentDate();
+    const QDateTime t = localTime(ms);
+    const QDate today = localToday();
     if (t.date() == today)
         return QLocale().toString(t.time(), QLocale::ShortFormat);
     if (t.date() == today.addDays(-1))

@@ -538,6 +538,18 @@ Item {
         readonly property var media: isVoice ? message.voice.media : message.audio.media
         property bool wantPlay: false
         property var player: null
+        // a bubble scrolled out is handed another message (ListView
+        // reuseItems): what played here belongs to the old one
+        readonly property string messageId: message.id || ""
+        onMessageIdChanged: {
+            wantPlay = false;
+            if (player) {
+                const p = player;
+                player = null;
+                p.stop();
+                p.destroy();
+            }
+        }
         readonly property bool playing: player !== null && player.playing
         readonly property real position: player ? player.position : 0
         readonly property real duration: player && player.duration > 0 ? player.duration : (media.duration_ms || 0)
