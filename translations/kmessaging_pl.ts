@@ -659,6 +659,13 @@ Gniazdo: %1
     </message>
 </context>
 <context>
+    <name>ServiceRail</name>
+    <message>
+        <source>not logged in</source>
+        <translation>niezalogowany</translation>
+    </message>
+</context>
+<context>
     <name>Settings</name>
     <message>
         <source>Mint</source>
@@ -904,6 +911,30 @@ Gniazdo: %1
         <translation>Koder wideo: %1</translation>
     </message>
     <message>
+        <source>Telegram</source>
+        <translation>Telegram</translation>
+    </message>
+    <message>
+        <source>Logged in. Chats, files and the login stay in ~/.local/share/kmessaging/telegram.</source>
+        <translation>Zalogowano. Czaty, pliki i logowanie są w ~/.local/share/kmessaging/telegram.</translation>
+    </message>
+    <message>
+        <source>Not logged in.</source>
+        <translation>Niezalogowano.</translation>
+    </message>
+    <message>
+        <source>Log out</source>
+        <translation>Wyloguj</translation>
+    </message>
+    <message>
+        <source>Log out of Telegram?</source>
+        <translation>Wylogować z Telegrama?</translation>
+    </message>
+    <message>
+        <source>This computer stops receiving your Telegram messages; its chats and files are deleted here.</source>
+        <translation>Ten komputer przestanie odbierać Twoje wiadomości z Telegrama; czaty i pliki zostaną tu usunięte.</translation>
+    </message>
+    <message>
         <source>x264 (software)</source>
         <translation>x264 (programowy)</translation>
     </message>
@@ -961,6 +992,216 @@ Gniazdo: %1
     <message>
         <source>Tab %1</source>
         <translation>Karta %1</translation>
+    </message>
+</context>
+<context>
+    <name>TelegramClient</name>
+    <message>
+        <source>to the Telegram app on your other device</source>
+        <translation>w aplikacji Telegram na innym urządzeniu</translation>
+    </message>
+    <message>
+        <source>by SMS</source>
+        <translation>SMS-em</translation>
+    </message>
+    <message>
+        <source>by a phone call</source>
+        <translation>połączeniem telefonicznym</translation>
+    </message>
+    <message>
+        <source>through fragment.com</source>
+        <translation>przez fragment.com</translation>
+    </message>
+    <message>
+        <source>in Telegram</source>
+        <translation>w Telegramie</translation>
+    </message>
+    <message>
+        <source>📷 Photo</source>
+        <translation>📷 Zdjęcie</translation>
+    </message>
+    <message>
+        <source>🎥 Video</source>
+        <translation>🎥 Film</translation>
+    </message>
+    <message>
+        <source>GIF</source>
+        <translation>GIF</translation>
+    </message>
+    <message>
+        <source>🎤 Voice message</source>
+        <translation>🎤 Wiadomość głosowa</translation>
+    </message>
+    <message>
+        <source>📹 Video message</source>
+        <translation>📹 Wiadomość wideo</translation>
+    </message>
+    <message>
+        <source>🎵 %1</source>
+        <translation>🎵 %1</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <translation>Dźwięk</translation>
+    </message>
+    <message>
+        <source>Sticker</source>
+        <translation>Naklejka</translation>
+    </message>
+    <message>
+        <source>📍 Location</source>
+        <translation>📍 Lokalizacja</translation>
+    </message>
+    <message>
+        <source>👤 Contact</source>
+        <translation>👤 Kontakt</translation>
+    </message>
+    <message>
+        <source>📊 %1</source>
+        <translation>📊 %1</translation>
+    </message>
+    <message>
+        <source>📞 Call</source>
+        <translation>📞 Połączenie</translation>
+    </message>
+    <message>
+        <source>Pinned a message</source>
+        <translation>Przypiął(-ęła) wiadomość</translation>
+    </message>
+    <message>
+        <source>Added members</source>
+        <translation>Dodał(a) członków</translation>
+    </message>
+    <message>
+        <source>Joined the group</source>
+        <translation>Dołączył(a) do grupy</translation>
+    </message>
+    <message>
+        <source>Left the group</source>
+        <translation>Opuścił(a) grupę</translation>
+    </message>
+    <message>
+        <source>Changed the name to “%1”</source>
+        <translation>Zmienił(a) nazwę na „%1”</translation>
+    </message>
+    <message>
+        <source>Changed the group picture</source>
+        <translation>Zmienił(a) zdjęcie grupy</translation>
+    </message>
+    <message>
+        <source>Created the group</source>
+        <translation>Utworzył(a) grupę</translation>
+    </message>
+    <message>
+        <source>Joined Telegram</source>
+        <translation>Dołączył(a) do Telegrama</translation>
+    </message>
+    <message>
+        <source>Took a screenshot</source>
+        <translation>Zrobił(a) zrzut ekranu</translation>
+    </message>
+    <message>
+        <source>Message not supported yet</source>
+        <translation>Ten rodzaj wiadomości nie jest jeszcze obsługiwany</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Ty</translation>
+    </message>
+    <message>
+        <source>Telegram is not connected</source>
+        <translation>Brak połączenia z Telegramem</translation>
+    </message>
+    <message>
+        <source>This message has no file</source>
+        <translation>Ta wiadomość nie ma pliku</translation>
+    </message>
+    <message>
+        <source>Not available for Telegram yet: %1</source>
+        <translation>Jeszcze niedostępne dla Telegrama: %1</translation>
+    </message>
+</context>
+<context>
+    <name>TelegramLoginPage</name>
+    <message>
+        <source>Telegram</source>
+        <translation>Telegram</translation>
+    </message>
+    <message>
+        <source>Log in to see your Telegram chats here, beside WhatsApp.</source>
+        <translation>Zaloguj się, żeby widzieć tu czaty z Telegrama obok WhatsAppa.</translation>
+    </message>
+    <message>
+        <source>Log in to Telegram</source>
+        <translation>Zaloguj się do Telegrama</translation>
+    </message>
+    <message>
+        <source>Telegram lets an app in only with its own key. Make one at &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) and enter it here; it stays on this computer.</source>
+        <translation>Telegram wpuszcza aplikację tylko z jej własnym kluczem. Utwórz go na &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) i wpisz tutaj; zostanie na tym komputerze.</translation>
+    </message>
+    <message>
+        <source>api_id:</source>
+        <translation>api_id:</translation>
+    </message>
+    <message>
+        <source>api_hash:</source>
+        <translation>api_hash:</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Dalej</translation>
+    </message>
+    <message>
+        <source>On your phone open Telegram → Settings → Devices → Link Desktop Device, and point it at this code.</source>
+        <translation>Na telefonie otwórz Telegram → Ustawienia → Urządzenia → Połącz urządzenie i zeskanuj ten kod.</translation>
+    </message>
+    <message>
+        <source>Or log in with your phone number:</source>
+        <translation>Albo zaloguj się numerem telefonu:</translation>
+    </message>
+    <message>
+        <source>Your phone number, with the country code:</source>
+        <translation>Twój numer telefonu z kierunkowym kraju:</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Dalej</translation>
+    </message>
+    <message>
+        <source>Log in with a QR code instead</source>
+        <translation>Zaloguj się kodem QR</translation>
+    </message>
+    <message>
+        <source>Enter the code Telegram sent %1.</source>
+        <translation>Wpisz kod, który Telegram wysłał %1.</translation>
+    </message>
+    <message>
+        <source>Log in</source>
+        <translation>Zaloguj</translation>
+    </message>
+    <message>
+        <source>Send the code again</source>
+        <translation>Wyślij kod ponownie</translation>
+    </message>
+    <message>
+        <source>Wrong number</source>
+        <translation>Zły numer</translation>
+    </message>
+    <message>
+        <source>Your account has a password (hint: %1).</source>
+        <translation>Twoje konto ma hasło (podpowiedź: %1).</translation>
+    </message>
+    <message>
+        <source>Your account has a password.</source>
+        <translation>Twoje konto ma hasło.</translation>
+    </message>
+    <message>
+        <source>This number has no Telegram account yet. Create it in the Telegram app on your phone, then log in here.</source>
+        <translation>Ten numer nie ma jeszcze konta Telegram. Załóż je w aplikacji Telegram na telefonie, a potem zaloguj się tutaj.</translation>
+    </message>
+    <message>
+        <source>Telegram wants an email address for this account. Set it up in the Telegram app on your phone, then log in here.</source>
+        <translation>Telegram wymaga adresu e-mail dla tego konta. Ustaw go w aplikacji Telegram na telefonie, a potem zaloguj się tutaj.</translation>
     </message>
 </context>
 <context>

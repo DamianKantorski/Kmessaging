@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // A round picture, or initials on a colour picked from the name when there is
 // no picture (or a group icon for a group without one).

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // One tab of the strip: the avatars and names of its chats, their unread
 // count, a close button. Click to show, middle click to close, drag to

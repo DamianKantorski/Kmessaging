@@ -2,32 +2,36 @@
 #
 # One package for everything: the whatevrd daemon (and whattui) built from the
 # upstream whatevr release, plus this KDE frontend. Replaces whatevr-bin.
-pkgname=whatevr-kde
-pkgver=0.6.6
+pkgname=kmessaging
+pkgver=0.1.0
 pkgrel=1
 # the upstream daemon release built along with the frontend
 _whatevrver=0.9.1
-pkgdesc="Native KDE (Qt6/Kirigami) WhatsApp client, with the whatevrd daemon"
+# TDLib for Telegram, linked statically (the same commit as docker/build-tdlib.sh)
+_tdcommit=d18edaa2992e9caf2968d44b5fb8bec52ebd1e66
+pkgdesc="WhatsApp and Telegram in one native KDE (Qt6/Kirigami) app, with the whatevrd daemon and TDLib"
 arch=(x86_64 aarch64)
-url="https://github.com/DamianKantorski/whatevr-kde"
-license=(BSD-3-Clause)
+url="https://github.com/DamianKantorski/Kmessaging"
+license=(BSD-3-Clause BSL-1.0)
 depends=(
   glibc libjpeg-turbo
   qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg
   kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons
-  prison qqc2-desktop-style sonnet protobuf
+  prison qqc2-desktop-style sonnet protobuf openssl zlib
 )
 optdepends=(
   'ffmpeg: przeliczanie wysyłanych filmów, miniatury filmów i fale wiadomości głosowych'
   'hunspell-pl: polski słownik do sprawdzania pisowni'
   'noto-fonts-emoji: kolorowe emotki'
 )
-makedepends=(cmake extra-cmake-modules ninja qt6-tools go just python gcc)
+makedepends=(cmake extra-cmake-modules ninja qt6-tools go just python gcc git gperf)
 provides=("whatevr=$_whatevrver" whatevrd whattui)
-conflicts=(whatevr whatevr-bin whatevr-git)
-install=whatevr-kde.install
-source=("whatevr-$_whatevrver.tar.gz::https://github.com/codelif/whatevr/releases/download/v$_whatevrver/whatevr-$_whatevrver.tar.gz")
-sha256sums=('474c68807e30ea4fc72d832e13357124a69ac13d31f19cbccc075f9dfee737df')
+conflicts=(whatevr whatevr-bin whatevr-git whatevr-kde)
+install=kmessaging.install
+source=("whatevr-$_whatevrver.tar.gz::https://github.com/codelif/whatevr/releases/download/v$_whatevrver/whatevr-$_whatevrver.tar.gz"
+        "td::git+https://github.com/tdlib/td.git#commit=$_tdcommit")
+sha256sums=('474c68807e30ea4fc72d832e13357124a69ac13d31f19cbccc075f9dfee737df'
+            'SKIP')
 
 build() {
   # the daemon and whattui (Go; modules come from the Go proxy)
@@ -35,10 +39,17 @@ build() {
   export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
   just build-release
 
+  # TDLib, static, into the build tree only
+  cmake -B "$srcdir/td-build" -S "$srcdir/td" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$srcdir/tdlib" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DTD_ENABLE_LTO=OFF
+  cmake --build "$srcdir/td-build" --target tdjson tdjson_static
+  cmake --install "$srcdir/td-build"
+
   # the frontend, from this repository
   cmake -B "$srcdir/build" -S "$startdir/../.." -G Ninja \
     -DCMAKE_INSTALL_PREFIX=/usr \
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release \
+    -DTd_DIR="$srcdir/tdlib/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON
   cmake --build "$srcdir/build"
 }
 
@@ -57,4 +68,5 @@ package() {
 
   install -Dm644 "$startdir/../../LICENSE" "$share/licenses/$pkgname/LICENSE"
   install -Dm644 LICENSE "$share/licenses/$pkgname/LICENSE.whatevr"
+  install -Dm644 "$srcdir/td/LICENSE_1_0.txt" "$share/licenses/$pkgname/LICENSE.tdlib"
 }

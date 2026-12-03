@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window \
         qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtmultimedia \
         qml6-module-qt-labs-folderlistmodel qml6-module-qtquick-shapes qml6-module-qt5compat-graphicaleffects \
-        sonnet6-plugins libjpeg-dev libturbojpeg0-dev zlib1g-dev \
+        sonnet6-plugins libjpeg-dev libturbojpeg0-dev zlib1g-dev gperf libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Go z go.dev: demon wymaga nowszego niż golang-go z Debiana (1.24)
@@ -28,6 +28,10 @@ ENV PATH=/usr/local/go/bin:$PATH
 # statyczne abseil + protobuf (Debian ma za stare dla plików .proto demona)
 COPY build-protobuf.sh /tmp/
 RUN bash /tmp/build-protobuf.sh && rm -rf /tmp/build-protobuf.sh /tmp/protobuf-src
+
+# TDLib dla Telegrama, statycznie (Debian go nie ma)
+COPY build-tdlib.sh /tmp/
+RUN bash /tmp/build-tdlib.sh && rm -f /tmp/build-tdlib.sh
 
 # narzędzia AppImage (uruchamiane bez FUSE: APPIMAGE_EXTRACT_AND_RUN=1)
 RUN mkdir -p /opt/appimage && cd /opt/appimage \

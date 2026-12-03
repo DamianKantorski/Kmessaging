@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.prison as Prison
-import WhatevrKde
+import Kmessaging
 
 // subscribing to `login` is what starts the QR pairing
 Item {

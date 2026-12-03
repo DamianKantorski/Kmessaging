@@ -72,6 +72,8 @@ public:
     Q_INVOKABLE void moveTab(int from, int to);
     // logged out: no tab, group or draft may carry over to the next account
     Q_INVOKABLE void reset();
+    // closes one service's chats and drops their drafts (its account logged out)
+    Q_INVOKABLE void resetService(const QString &service);
     // a person seen by phone and lid folded into one id
     Q_INVOKABLE void replaceChat(const QString &oldId, const QString &newId);
 

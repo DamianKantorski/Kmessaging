@@ -51,14 +51,14 @@ QByteArray encodeVarint(quint64 n)
 } // namespace
 
 Client::Client(QObject *parent)
-    : QObject(parent)
+    : Service(parent)
     , m_path(defaultSocket())
 {
     s_instance = this;
     connect(&m_sock, &QLocalSocket::connected, this, &Client::onConnected);
     connect(&m_sock, &QLocalSocket::disconnected, this, &Client::onDisconnected);
     connect(&m_sock, &QLocalSocket::readyRead, this, &Client::onReadyRead);
-    m_startsDaemon = QFile::exists(QStringLiteral("/.flatpak-info")) || qEnvironmentVariableIntValue("WHATEVR_KDE_START_DAEMON") == 1;
+    m_startsDaemon = QFile::exists(QStringLiteral("/.flatpak-info")) || qEnvironmentVariableIntValue("KMESSAGING_START_DAEMON") == 1;
     connect(&m_sock, &QLocalSocket::errorOccurred, this, [this](QLocalSocket::LocalSocketError e) {
         setError(m_sock.errorString());
         const bool absent = e == QLocalSocket::ServerNotFoundError || e == QLocalSocket::ConnectionRefusedError;
@@ -84,6 +84,7 @@ Client::~Client()
 Client *Client::create(QQmlEngine *engine, QJSEngine *)
 {
     auto *c = s_instance ? s_instance : new Client;
+    QQmlEngine::setObjectOwnership(c, QQmlEngine::CppOwnership);
     c->m_engine = engine;
     return c;
 }
@@ -159,9 +160,9 @@ void Client::onConnected()
     qCInfo(lcClient) << "connected to" << m_path;
     v2::Request req;
     auto *h = req.mutable_hello();
-    h->set_client("whatevr-kde");
+    h->set_client("kmessaging");
     h->set_protocol(2);
-    h->set_frontend_id("whatevr-kde");
+    h->set_frontend_id("kmessaging");
     m_helloId = sendRequest(req, {QStringLiteral("hello"), {}, {}});
 }
 
@@ -183,8 +184,10 @@ void Client::onDisconnected()
         if (p.reply)
             p.reply({}, err);
     }
-    if (was)
+    if (was) {
         Q_EMIT connectedChanged();
+        Q_EMIT serviceConnectedChanged();
+    }
     m_retry.start();
 }
 
@@ -379,6 +382,7 @@ void Client::handleResponse(const v2::Response &resp)
         setError({});
         qCInfo(lcClient) << "hello:" << pb::qstr(h.daemon()) << m_version;
         Q_EMIT connectedChanged();
+        Q_EMIT serviceConnectedChanged();
         return;
     }
 

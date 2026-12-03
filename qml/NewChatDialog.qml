@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // a direct chat with somebody by phone number: check the number is on
 // whatsapp, then open the chat (nothing is sent until you write)

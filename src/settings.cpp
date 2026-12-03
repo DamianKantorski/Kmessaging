@@ -14,7 +14,7 @@
 namespace {
 QSettings store()
 {
-    return QSettings(QStringLiteral("whatevr-kde"), QStringLiteral("settings"));
+    return QSettings(QStringLiteral("kmessaging"), QStringLiteral("settings"));
 }
 
 struct Builtin {
@@ -69,6 +69,7 @@ Settings::Settings(QObject *parent)
 
     QSettings s = store();
     m_background = s.value(QStringLiteral("background"), m_background).toString();
+    m_currentService = s.value(QStringLiteral("currentService"), m_currentService).toString();
     // a built-in one that no longer ships (e.g. "kremowy" before 0.6.1)
     if (m_background != QLatin1String("none") && m_background != QLatin1String("custom") && !builtin(m_background))
         m_background = QStringLiteral("none");
@@ -103,6 +104,7 @@ void Settings::scheduleSave()
 void Settings::save() const
 {
     QSettings s = store();
+    s.setValue(QStringLiteral("currentService"), m_currentService);
     s.setValue(QStringLiteral("background"), m_background);
     s.setValue(QStringLiteral("customBackground"), m_customBackground);
     s.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
@@ -115,6 +117,15 @@ void Settings::save() const
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
     s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
+}
+
+void Settings::setCurrentService(const QString &s)
+{
+    if (m_currentService == s)
+        return;
+    m_currentService = s;
+    Q_EMIT currentServiceChanged();
+    scheduleSave();
 }
 
 void Settings::setBackground(const QString &id)

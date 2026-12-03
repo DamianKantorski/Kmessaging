@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtMultimedia
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // The video half of the viewer. It lives in its own file and is loaded by
 // url, so QtMultimedia (and the FFmpeg plugin, which probes GPU decoders as

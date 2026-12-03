@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.damiankantorski.kmessaging</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>BSD-3-Clause AND MPL-2.0 AND MIT AND BSL-1.0</project_license>
+
+  <name>Kmessaging</name>
+  <summary>WhatsApp and Telegram in one native KDE app</summary>
+  <summary xml:lang="pl">WhatsApp i Telegram w jednej natywnej aplikacji KDE</summary>
+
+  <developer id="io.github.damiankantorski">
+    <name>Damian Kantorski</name>
+  </developer>
+
+  <description>
+    <p>
+      A native multi-protocol messenger written in Qt, QML and Kirigami, with
+      WhatsApp and Telegram side by side, each with its own chat list. It talks
+      to WhatsApp through whatevrd, a small daemon built on the whatsmeow
+      library, as a companion device linked to your phone, and to Telegram
+      through TDLib, Telegram's own client library. No browser engine and no
+      bridge server: your messages go straight between this computer and the
+      service.
+    </p>
+    <p xml:lang="pl">
+      Natywny komunikator dla wielu usług napisany w Qt, QML i Kirigami:
+      WhatsApp i Telegram obok siebie, każdy z własną listą czatów. Z WhatsAppem
+      łączy się przez whatevrd, mały demon oparty na bibliotece whatsmeow, jako
+      urządzenie połączone z telefonem, a z Telegramem przez TDLib, oficjalną
+      bibliotekę klienta Telegrama. Bez silnika przeglądarki i bez serwera
+      pośredniczącego: wiadomości idą wprost między tym komputerem a usługą.
+    </p>
+    <p>Features:</p>
+    <p xml:lang="pl">Funkcje:</p>
+    <ul>
+      <li>Text messages, photos, videos, voice notes and files</li>
+      <li xml:lang="pl">Wiadomości tekstowe, zdjęcia, filmy, wiadomości głosowe i pliki</li>
+      <li>Reactions, replies, editing and deleting messages, typing indicators</li>
+      <li xml:lang="pl">Reakcje, odpowiedzi, edycja i usuwanie wiadomości, informacja o pisaniu</li>
+      <li>Browser-like tabs, and several chats side by side in one tab</li>
+      <li xml:lang="pl">Karty jak w przeglądarce i kilka czatów obok siebie w jednej karcie</li>
+      <li>Notifications with an inline reply, tray icon and unread badge</li>
+      <li xml:lang="pl">Powiadomienia z odpowiedzią, ikona w zasobniku i licznik nieprzeczytanych</li>
+      <li>Photo and video quality when sending: Standard, HD or Original</li>
+      <li>Emoji picker and emoji suggestions while typing, spell checking</li>
+      <li xml:lang="pl">Jakość wysyłanych zdjęć i filmów: standardowa, HD albo oryginał</li>
+      <li xml:lang="pl">Wybór emotek i podpowiedzi emotek podczas pisania, sprawdzanie pisowni</li>
+      <li>Chat backgrounds, bubble colours, text size and interface scaling</li>
+      <li xml:lang="pl">Tła czatu, kolory dymków, rozmiar tekstu i skalowanie interfejsu</li>
+    </ul>
+    <p>
+      Calls are not supported. This is an unofficial client, not affiliated
+      with, endorsed by or connected to WhatsApp or Meta Platforms.
+    </p>
+    <p xml:lang="pl">
+      Połączenia nie są obsługiwane. To nieoficjalny klient, niezwiązany z
+      WhatsAppem ani Meta Platforms.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.damiankantorski.kmessaging.desktop</launchable>
+  <provides>
+    <binary>kmessaging</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/DamianKantorski/Kmessaging</url>
+  <url type="bugtracker">https://github.com/DamianKantorski/Kmessaging/issues</url>
+  <url type="vcs-browser">https://github.com/DamianKantorski/Kmessaging</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Two chats side by side in one tab</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.5.1/docs/screenshot.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Settings: chat background, text size, interface scale, bubble colours</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.5.1/docs/screenshot-settings.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Emoji picker</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.5.1/docs/screenshot-emoji.png</image>
+    </screenshot>
+  </screenshots>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#a3d0f5</color>
+    <color type="primary" scheme_preference="dark">#1d4f91</color>
+  </branding>
+
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+    <content_attribute id="social-contacts">intense</content_attribute>
+  </content_rating>
+
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <keywords>
+    <keyword>WhatsApp</keyword>
+    <keyword>chat</keyword>
+    <keyword>messenger</keyword>
+    <keyword>whatsmeow</keyword>
+  </keywords>
+
+  <categories>
+    <category>Network</category>
+    <category>InstantMessaging</category>
+  </categories>
+
+  <releases>
+    <release version="0.1.0" date="2026-12-03">
+      <description>
+        <p>First release as Kmessaging: the whatevr-kde WhatsApp client with Telegram added through TDLib, each service in its own tab of chats.</p>
+      </description>
+    </release>
+  </releases>
+</component>

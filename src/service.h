@@ -1,0 +1,72 @@
+// One messaging service (WhatsApp through whatevrd, Telegram through TDLib)
+// as the rest of the app sees it: views it can feed (chats, chat, messages,
+// self, ...) and methods it runs (send_text, chat_mark_read, ...), both in
+// whatevrd's shapes, so QML draws either without knowing which it is.
+//
+// Ids say where they belong: a Telegram chat is "tg:<id>", its messages
+// "tg:<chat>/<message>"; everything else is WhatsApp's.
+#pragma once
+
+#include <QJSValue>
+#include <QObject>
+#include <QQmlEngine>
+#include <QVariantMap>
+
+#include <functional>
+
+class View;
+
+class Service : public QObject
+{
+    Q_OBJECT
+
+public:
+    using QObject::QObject;
+
+    // callback(result, error): error is {code, message} or empty
+    using Reply = std::function<void(const QVariantMap &result, const QVariantMap &error)>;
+
+    virtual QString serviceName() const = 0;
+    virtual bool isConnected() const = 0;
+
+    virtual quint64 subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit) = 0;
+    virtual void unsubscribe(quint64 sub) = 0;
+    virtual void extend(quint64 sub, uint count, bool older) = 0;
+
+    virtual double call(const QString &method, const QVariantMap &params, const QJSValue &callback) = 0;
+    virtual void call(const QString &method, const QVariantMap &params, Reply reply) = 0;
+
+    static constexpr QLatin1StringView whatsapp{"whatsapp"};
+    static constexpr QLatin1StringView telegram{"telegram"};
+
+    // by name ("whatsapp", "telegram")
+    static Service *byName(const QString &name);
+    // the service an id belongs to
+    static QString nameForId(const QString &id);
+    // the service a method or a view's params point at: their chat_id,
+    // message_id or up_to_message_id
+    static QString nameForParams(const QVariantMap &params);
+
+Q_SIGNALS:
+    // connected, or gone; views resubscribe
+    void serviceConnectedChanged();
+};
+
+// The services for QML: Messenger.call() goes wherever its ids point, and
+// Messenger.callOn("telegram", ...) where it is told.
+class Messenger : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+public:
+    using QObject::QObject;
+
+    Q_INVOKABLE double call(const QString &method, const QVariantMap &params = {},
+                            const QJSValue &callback = QJSValue());
+    Q_INVOKABLE double callOn(const QString &service, const QString &method, const QVariantMap &params = {},
+                              const QJSValue &callback = QJSValue());
+    Q_INVOKABLE QString serviceOf(const QString &id) const { return Service::nameForId(id); }
+    Q_INVOKABLE QString newKey() const;
+};

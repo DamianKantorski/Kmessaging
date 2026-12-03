@@ -1,8 +1,8 @@
-# Whatevr KDE
+# Kmessaging
 
 **English** | [Polski](README.pl.md)
 
-![Whatevr KDE](docs/screenshot.png)
+![Kmessaging](docs/screenshot.png)
 
 *Two chats side by side in one tab, Breeze Dark theme. Screenshots from a fake test account (whatevrd's mock mode).*
 
@@ -10,11 +10,42 @@
 |---|---|---|
 | ![Single chat](docs/screenshot-chat.png) | ![Settings](docs/screenshot-settings.png) | ![Emoji picker](docs/screenshot-emoji.png) |
 
-A native WhatsApp client for KDE Plasma: Qt 6 + Kirigami (C++/QML), no
-browser engine. All communication with WhatsApp is done by the
-[whatevrd](https://github.com/codelif/whatevr) daemon (Go, whatsmeow); this is
-only a frontend that talks to it over its protocol (protobuf on a Unix socket,
-see `PROTOCOL.md` in the whatevr repository).
+A native multi-protocol messenger for KDE Plasma: **WhatsApp and Telegram** in
+one Qt 6 + Kirigami (C++/QML) app, no browser engine and no bridge server.
+Each service is a tab down the left edge with its own chat list; open chats
+from both share the tabs and groups on the right.
+
+- **WhatsApp** goes through the [whatevrd](https://github.com/codelif/whatevr)
+  daemon (Go, whatsmeow), linked to your phone as a companion device; the app
+  talks to it over its protocol (protobuf on a Unix socket, see `PROTOCOL.md`
+  in the whatevr repository).
+- **Telegram** goes through [TDLib](https://github.com/tdlib/td), Telegram's
+  own client library, inside the app. Its account, database and files live in
+  `~/.local/share/kmessaging/telegram`.
+
+Kmessaging grew out of [whatevr-kde](https://github.com/DamianKantorski/whatevr-kde).
+
+## Telegram (early)
+
+- login by QR code (Telegram → Settings → Devices → Link Desktop Device) or by
+  phone number, code and two-step password
+- chat list with unread counts, pinned, muted, archive, people/groups filter
+  and search; private chats, groups and channels
+- history with scrolling back, text with link previews, photos, videos, GIFs,
+  voice notes (with their waveform), audio, files, stickers (still picture for
+  animated ones), replies, reactions, edits, read receipts, "typing…"
+- sending text and media (with the same Standard/HD/Original preparation as
+  WhatsApp), replying, reacting, editing, deleting, marking read
+- notifications with an inline reply
+
+Telegram needs an app key: an `api_id` and `api_hash` from
+[my.telegram.org](https://my.telegram.org/apps). Build it in with
+`-DKMESSAGING_TG_API_ID=… -DKMESSAGING_TG_API_HASH=…`, set
+`KMESSAGING_TG_API_ID` / `KMESSAGING_TG_API_HASH` in the environment, or enter
+it on the Telegram login page (kept in the settings).
+
+The rest of this file describes the WhatsApp side, which the Telegram side
+reuses wherever the services allow.
 
 ## What works
 
@@ -54,7 +85,7 @@ see `PROTOCOL.md` in the whatevr repository).
 The Flatpak bundles the app with its own copy of the `whatevrd` daemon, which
 the app starts itself (there is no systemd service in the sandbox). The account
 has to be paired separately, as the daemon's data lives in
-`~/.var/app/io.github.damiankantorski.whatevr-kde/`.
+`~/.var/app/io.github.damiankantorski.kmessaging/`.
 
 The manifest in [`packaging/flatpak/`](packaging/flatpak/) is for local builds
 and the project's own releases (`./build-local.sh flatpak`). It was generated
@@ -85,10 +116,10 @@ The daemon version is set by `_whatevrver` in the `PKGBUILD` (together with its
 
 | file | for | built with |
 |---|---|---|
-| `whatevr-kde_<version>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
+| `kmessaging_<version>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
 | `Whatevr_KDE-<version>-x86_64.AppImage` | other distributions with glibc ≥ 2.41 | Docker, Debian 13; Qt, KF and QML inside |
-| `whatevr-kde-<version>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | Docker, `archlinux:latest` + `packaging/arch/PKGBUILD` |
-| `whatevr-kde-<version>-x86_64.flatpak` | any distribution with Flatpak | `flatpak-builder` on the host |
+| `kmessaging-<version>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | Docker, `archlinux:latest` + `packaging/arch/PKGBUILD` |
+| `kmessaging-<version>-x86_64.flatpak` | any distribution with Flatpak | `flatpak-builder` on the host |
 
 ```fish
 ./build-local.sh                 # everything (Docker, or DOCKER=podman; flatpak-builder for the Flatpak)
@@ -104,35 +135,41 @@ the app.
 
 ## Building by hand
 
-The `whatevrd` daemon from a separate package (AUR `whatevr-bin` or `whatevr`) and the KDE/Qt libraries:
+The `whatevrd` daemon from a separate package (AUR `whatevr-bin` or `whatevr`),
+TDLib (AUR `telegram-tdlib`, or built from source as in `docker/build-tdlib.sh`)
+and the KDE/Qt libraries:
 
 ```fish
 sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
-    qqc2-desktop-style sonnet protobuf qt6-tools cmake extra-cmake-modules ninja
+    qqc2-desktop-style sonnet protobuf qt6-tools cmake extra-cmake-modules ninja gperf
+paru -S telegram-tdlib
 systemctl --user enable --now whatevrd.socket
 ```
 
 ```fish
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
-./build/bin/whatevr-kde
+./build/bin/kmessaging
 ```
 
+With TDLib somewhere else: `-DTd_DIR=<prefix>/lib/cmake/Td`; to link it
+statically as the release packages do, add `-DKMESSAGING_TDLIB_STATIC=ON`.
+
 Without installing, everything works except notifications (KNotification needs
-the installed `whatevr-kde.notifyrc`) and the application icon.
+the installed `kmessaging.notifyrc`) and the application icon.
 
 ## Translations
 
 The strings in the code are in English; translations live in `translations/`
 (Qt Linguist, `.ts`) and are compiled into the program. The language follows
-the system settings. Available: English and Polish (`whatevr-kde_pl.ts`).
+the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 
 - refresh the `.ts` files after code changes:
   `cmake --build build --target update_translations`
-- a new language: add `translations/whatevr-kde_<code>.ts` to `TS_FILES` in
+- a new language: add `translations/kmessaging_<code>.ts` to `TS_FILES` in
   `CMakeLists.txt`, refresh as above and translate it in `linguist6`
-- `whatevr-kde_en.ts` holds only the English plural forms
+- `kmessaging_en.ts` holds only the English plural forms
 
 ## Shortcuts and tabs
 
@@ -153,14 +190,14 @@ the system settings. Available: English and Polish (`whatevr-kde_pl.ts`).
 
 ## Useful
 
-- `whatevr-kde --hidden`: start straight in the tray (e.g. from Plasma's autostart)
-- `whatevrd frontend`: list of frontends; whatevr-kde registers itself with the
-  `X-Whatevr-Frontend=whatevr-kde` entry in its `.desktop` file, so the daemon
+- `kmessaging --hidden`: start straight in the tray (e.g. from Plasma's autostart)
+- `whatevrd frontend`: list of frontends; kmessaging registers itself with the
+  `X-Whatevr-Frontend=kmessaging` entry in its `.desktop` file, so the daemon
   can start it when a notification is clicked while the app is closed
 - `WHATEVR_SOCKET=/path/to/socket`: a different daemon socket
-- `WHATEVR_KDE_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
-- `WHATEVR_KDE_START_DAEMON=1`: the app starts `whatevrd` itself when no daemon answers (as in the AppImage and the Flatpak)
-- `tools/memprofile.fish`: memory measurement (empty Kirigami vs whatevr-kde, pmap, heaptrack)
+- `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
+- `KMESSAGING_START_DAEMON=1`: the app starts `whatevrd` itself when no daemon answers (as in the AppImage and the Flatpak)
+- `tools/memprofile.fish`: memory measurement (empty Kirigami vs kmessaging, pmap, heaptrack)
 - `QT_LOGGING_RULES="whatevr.*.debug=true"`: protocol and view logs
 
 ## Structure
@@ -168,8 +205,8 @@ the system settings. Available: English and Polish (`whatevr-kde_pl.ts`).
 | file | role |
 | --- | --- |
 | `src/client.*` | socket, frames (varint + protobuf), `hello`, requests by name, event routing, starting the bundled daemon |
-| `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/whatevr-kde/workspace.conf`); QML only draws it |
-| `src/settings.*` | settings (`~/.config/whatevr-kde/settings.conf`), font sizes, colour contrast, Ctrl+wheel |
+| `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/kmessaging/workspace.conf`); QML only draws it |
+| `src/settings.*` | settings (`~/.config/kmessaging/settings.conf`), font sizes, colour contrast, Ctrl+wheel |
 | `src/emojimodel.*` | emoji: categories, search, suggestions, recently used |
 | `src/outbox.*` | sending files: scaling photos, converting videos (ffmpeg), the queue, progress |
 | `assets/` | chat backgrounds and emoji data (`emoji.json` from [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) compiled into the program |
@@ -186,7 +223,7 @@ Within protocol 2 the schema only grows, so an old frontend keeps working with a
 
 ## Disclaimer
 
-Whatevr KDE is an unofficial project, not affiliated with, endorsed by or
+Kmessaging is an unofficial project, not affiliated with, endorsed by or
 supported by WhatsApp or Meta. It relies on the whatevrd daemon, which connects
 to WhatsApp through a reverse-engineered (unofficial) protocol; using
 unofficial clients may violate WhatsApp's terms of service and can lead to a

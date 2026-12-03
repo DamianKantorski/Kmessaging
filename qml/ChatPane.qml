@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 import "Helpers.js" as H
 
 // One chat: header, transcript, composer. Lives in a tab of the workspace,
@@ -76,6 +76,7 @@ FocusScope {
     // the account itself, for my own picture beside my bubbles
     View {
         id: selfView
+        service: Messenger.serviceOf(page.chatId)
         view: "self"
         enabled: Settings.bubbleAvatars === 2
     }
@@ -115,7 +116,7 @@ FocusScope {
         if (!newest || newest.id === lastMarked)
             return;
         lastMarked = newest.id;
-        Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: newest.id});
+        Messenger.call("chat_mark_read", {chat_id: chatId, up_to_message_id: newest.id});
     }
 
     Connections {
@@ -131,7 +132,7 @@ FocusScope {
         if (!messages.exhausted && messages.windowSize < cap) {
             messages.extendOlder(Math.min(50, cap - messages.windowSize));
         } else if (messages.exhausted && !chat.history_exhausted && !chat.loading_older) {
-            Client.call("chat_request_older", {chat_id: chatId});
+            Messenger.call("chat_request_older", {chat_id: chatId});
         }
     }
 
@@ -146,15 +147,15 @@ FocusScope {
         if (composing === on)
             return;
         composing = on;
-        Client.call("chat_typing", {chat_id: chatId, composing: on});
+        Messenger.call("chat_typing", {chat_id: chatId, composing: on});
     }
-    Component.onDestruction: if (composing) Client.call("chat_typing", {chat_id: chatId, composing: false})
+    Component.onDestruction: if (composing) Messenger.call("chat_typing", {chat_id: chatId, composing: false})
 
     function send(text) {
         if (composer.editing) {
             const id = composer.editing.id;
             if (text && text !== composer.editing.text)
-                Client.call("message_edit", {message_id: id, text: text}, (res, err) => {
+                Messenger.call("message_edit", {message_id: id, text: text}, (res, err) => {
                     if (err && err.code === "ERROR_CODE_EXPIRED")
                         root.showError(qsTr("This message can no longer be edited"));
                 });
@@ -166,7 +167,7 @@ FocusScope {
             // prepared to the chosen quality, then sent in order (Outbox, C++)
             Outbox.send(chatId, composer.attachments, text, replyTo, composer.asDocument, composer.quality);
         } else {
-            Client.call("send_text", {chat_id: chatId, text: text, reply_to: replyTo, key: Client.newKey()});
+            Messenger.call("send_text", {chat_id: chatId, text: text, reply_to: replyTo, key: Messenger.newKey()});
         }
         setComposing(false);
         typingTimer.stop();
@@ -216,7 +217,7 @@ FocusScope {
                         text: modelData
                         onClicked: {
                             const mine = (messageMenu.m.reaction_counts || []).some(r => r.mine && r.emoji === modelData);
-                            Client.call("message_react", {message_id: messageMenu.m.id, emoji: mine ? "" : modelData});
+                            Messenger.call("message_react", {message_id: messageMenu.m.id, emoji: mine ? "" : modelData});
                             messageMenu.close();
                         }
                     }
@@ -262,7 +263,7 @@ FocusScope {
             icon.name: "download"
             visible: !!H.mediaOf(messageMenu.m || {}) && !messageMenu.media.path && !messageMenu.media.downloading
             height: visible ? implicitHeight : 0
-            onTriggered: Client.call("media_download", {message_id: messageMenu.m.id})
+            onTriggered: Messenger.call("media_download", {message_id: messageMenu.m.id})
         }
         QQC2.MenuItem {
             text: qsTr("Save as…")
@@ -285,13 +286,13 @@ FocusScope {
         QQC2.MenuItem {
             text: messageMenu.m.starred ? qsTr("Unstar") : qsTr("Star")
             icon.name: "starred-symbolic"
-            onTriggered: Client.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
+            onTriggered: Messenger.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
         }
         QQC2.MenuSeparator {}
         QQC2.MenuItem {
             text: qsTr("Delete for me")
             icon.name: "edit-delete"
-            onTriggered: Client.call("message_delete", {message_id: messageMenu.m.id})
+            onTriggered: Messenger.call("message_delete", {message_id: messageMenu.m.id})
         }
         QQC2.MenuItem {
             text: qsTr("Delete for everyone")
@@ -308,7 +309,7 @@ FocusScope {
         closeOnPick: true
         x: (page.width - width) / 2
         y: (page.height - height) / 2
-        onPicked: e => Client.call("message_react", {message_id: page.menuMessage.id, emoji: e})
+        onPicked: e => Messenger.call("message_react", {message_id: page.menuMessage.id, emoji: e})
     }
 
     Kirigami.PromptDialog {
@@ -316,7 +317,7 @@ FocusScope {
         title: qsTr("Delete for everyone?")
         subtitle: qsTr("The message will disappear for everyone in the chat.")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-        onAccepted: Client.call("message_revoke", {message_id: page.menuMessage.id}, (res, err) => {
+        onAccepted: Messenger.call("message_revoke", {message_id: page.menuMessage.id}, (res, err) => {
             if (err && err.code === "ERROR_CODE_EXPIRED")
                 root.showError(qsTr("It is too late to delete this for everyone"));
         })
@@ -386,17 +387,17 @@ FocusScope {
                         QQC2.MenuItem {
                             text: page.chat.muted ? qsTr("Unmute") : qsTr("Mute")
                             icon.name: page.chat.muted ? "notifications" : "notifications-disabled"
-                            onTriggered: Client.call("chat_mute", {chat_id: page.chatId, muted: !page.chat.muted, duration_ms: 0})
+                            onTriggered: Messenger.call("chat_mute", {chat_id: page.chatId, muted: !page.chat.muted, duration_ms: 0})
                         }
                         QQC2.MenuItem {
                             text: page.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
                             icon.name: "pin"
-                            onTriggered: Client.call("chat_pin", {chat_id: page.chatId, pinned: !page.chat.pinned})
+                            onTriggered: Messenger.call("chat_pin", {chat_id: page.chatId, pinned: !page.chat.pinned})
                         }
                         QQC2.MenuItem {
                             text: page.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
                             icon.name: "archive-insert"
-                            onTriggered: Client.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
+                            onTriggered: Messenger.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
                         }
                         QQC2.MenuSeparator {}
                         QQC2.MenuItem {
@@ -569,7 +570,7 @@ FocusScope {
                                          && !page.chat.loading_older
                                 text: qsTr("Load older from the phone")
                                 icon.name: "view-history"
-                                onClicked: Client.call("chat_request_older", {chat_id: page.chatId})
+                                onClicked: Messenger.call("chat_request_older", {chat_id: page.chatId})
                             }
                         }
                     }

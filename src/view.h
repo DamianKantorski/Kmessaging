@@ -1,6 +1,10 @@
 // A live view of the daemon as a QML list model.
 //
 //   View { view: "chats"; params: ({filter: "CHAT_FILTER_ALL"}); limit: 500 }
+//   View { service: "telegram"; view: "chats"; ... }
+//
+// The service is the one named, or else the one the params' chat_id or
+// message_id belongs to (service.h), WhatsApp by default.
 //
 // Each row exposes `rowId` and `item` (the upsert's item arm as a map).
 // Object views (connection, login, self, chat, ...) expose `object`.
@@ -15,12 +19,15 @@ namespace whatevr::v2 {
 class ViewUpdate;
 }
 
+class Service;
+
 class View : public QAbstractListModel, public QQmlParserStatus
 {
     Q_OBJECT
     QML_ELEMENT
     Q_INTERFACES(QQmlParserStatus)
 
+    Q_PROPERTY(QString service READ service WRITE setService NOTIFY serviceChanged)
     Q_PROPERTY(QString view READ view WRITE setView NOTIFY viewChanged)
     Q_PROPERTY(QVariantMap params READ params WRITE setParams NOTIFY paramsChanged)
     Q_PROPERTY(int limit READ limit WRITE setLimit NOTIFY limitChanged)
@@ -48,6 +55,8 @@ public:
     void classBegin() override {}
     void componentComplete() override;
 
+    QString service() const { return m_service; }
+    void setService(const QString &s);
     QString view() const { return m_view; }
     void setView(const QString &v);
     QVariantMap params() const { return m_params; }
@@ -81,6 +90,7 @@ public:
     void applyUpdate(const whatevr::v2::ViewUpdate &u);
 
 Q_SIGNALS:
+    void serviceChanged();
     void viewChanged();
     void paramsChanged();
     void limitChanged();
@@ -110,11 +120,17 @@ private:
     };
 
     void resubscribe();
+    // where this view's rows come from now
+    Service *source() const;
+    void onServiceConnectedChanged();
     void dropSubscription();
     int lowerBound(const QByteArray &sort, const QString &id) const;
     bool before(const Row &a, const QByteArray &sort, const QString &id) const;
     int find(const QString &id) const;
 
+    QString m_service;
+    // the service the live subscription is with
+    Service *m_subService = nullptr;
     QString m_view;
     QVariantMap m_params;
     int m_limit = 0;

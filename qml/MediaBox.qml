@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 import "Helpers.js" as H
 
 // a picture, video, gif, round video or sticker inside a bubble
@@ -145,7 +145,7 @@ Item {
             if (box.isVideo || box.hasFile)
                 box.openRequested(box.message);
             else if (!box.media.downloading)
-                Client.call("media_download", {message_id: box.message.id});
+                Messenger.call("media_download", {message_id: box.message.id});
         }
     }
 

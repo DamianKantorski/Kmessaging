@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 import "Helpers.js" as H
 
 // The chat list, full or folded down to a column of avatars.
@@ -12,6 +12,9 @@ Item {
     id: page
 
     required property View chats
+    // whose chats these are: "whatsapp" or "telegram"
+    property string service: "whatsapp"
+    property string title: qsTr("Chats")
     property bool collapsed: false
     property bool showArchived: false
     property string filter: "CHAT_FILTER_ALL"
@@ -20,6 +23,7 @@ Item {
 
     View {
         id: filteredView
+        service: page.service
         view: "chats"
         params: ({filter: page.filter, archived: page.showArchived})
         limit: 500
@@ -30,6 +34,7 @@ Item {
 
     Shortcut {
         sequence: "Ctrl+N"
+        enabled: page.service === "whatsapp" && page.visible
         onActivated: newChatDialog.open()
     }
 
@@ -86,12 +91,14 @@ Item {
                 Kirigami.Heading {
                     visible: !page.collapsed
                     level: 2
-                    text: page.showArchived ? qsTr("Archived") : qsTr("Chats")
+                    text: page.showArchived ? qsTr("Archived") : page.title
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                     Layout.leftMargin: Kirigami.Units.smallSpacing
                 }
                 QQC2.ToolButton {
+                    // new chats by phone number: WhatsApp's for now
+                    visible: page.service === "whatsapp"
                     icon.name: "list-add"
                     display: QQC2.AbstractButton.IconOnly
                     text: qsTr("New chat (Ctrl+N)")
@@ -142,7 +149,7 @@ Item {
                         page.searchResults = [];
                         return;
                     }
-                    Client.call("search_chats", {query: text, limit: 100}, (res, err) => {
+                    Messenger.callOn(page.service, "search_chats", {query: text, limit: 100}, (res, err) => {
                         if (res && searchField.text === text)
                             page.searchResults = res.chats;
                     });
@@ -231,17 +238,17 @@ Item {
                 QQC2.MenuItem {
                     text: del.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
                     icon.name: "pin"
-                    onTriggered: Client.call("chat_pin", {chat_id: del.chat.id, pinned: !del.chat.pinned})
+                    onTriggered: Messenger.call("chat_pin", {chat_id: del.chat.id, pinned: !del.chat.pinned})
                 }
                 QQC2.MenuItem {
                     text: del.chat.muted ? qsTr("Unmute") : qsTr("Mute")
                     icon.name: del.chat.muted ? "notifications" : "notifications-disabled"
-                    onTriggered: Client.call("chat_mute", {chat_id: del.chat.id, muted: !del.chat.muted, duration_ms: 0})
+                    onTriggered: Messenger.call("chat_mute", {chat_id: del.chat.id, muted: !del.chat.muted, duration_ms: 0})
                 }
                 QQC2.MenuItem {
                     text: del.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
                     icon.name: "archive-insert"
-                    onTriggered: Client.call("chat_archive", {chat_id: del.chat.id, archived: !del.chat.archived})
+                    onTriggered: Messenger.call("chat_archive", {chat_id: del.chat.id, archived: !del.chat.archived})
                 }
                 QQC2.MenuItem {
                     text: qsTr("Mark as read")

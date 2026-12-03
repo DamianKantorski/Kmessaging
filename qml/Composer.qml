@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // the input at the bottom of a chat: text, attachments, reply and edit
 QQC2.Control {

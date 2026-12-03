@@ -1,6 +1,7 @@
 #include "outbox.h"
 
 #include "client.h"
+#include "service.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -89,7 +90,7 @@ QString uploadFilter(const QString &enc)
 
 // NVENC (NVIDIA), QSV (Intel), VA-API (Intel, AMD), then software; each
 // listed only if it encodes a few frames here (listed is not working: no
-// GPU, no driver). WHATEVR_KDE_VIDEO_ENCODER=nvenc|qsv|vaapi|x264 keeps one
+// GPU, no driver). KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264 keeps one
 // hardware encoder (and software as the fallback).
 QStringList probeEncoders(QString *vaapiNode, QString *qsvNode)
 {
@@ -100,7 +101,7 @@ QStringList probeEncoders(QString *vaapiNode, QString *qsvNode)
     QByteArray list;
     run(ffmpeg, {u"-hide_banner"_s, u"-encoders"_s}, &list);
     const auto has = [&](const char *name) { return list.contains(QByteArray(" ") + name + " "); };
-    const QString force = qEnvironmentVariable("WHATEVR_KDE_VIDEO_ENCODER").toLower();
+    const QString force = qEnvironmentVariable("KMESSAGING_VIDEO_ENCODER").toLower();
     const auto wanted = [&](const char *name) { return force.isEmpty() || force == QLatin1String(name); };
     const QStringList quiet{u"-hide_banner"_s, u"-nostdin"_s, u"-v"_s, u"error"_s};
     const QStringList input{u"-f"_s, u"lavfi"_s, u"-i"_s, u"color=c=black:s=320x240:r=10:d=0.5"_s};
@@ -419,11 +420,23 @@ void Outbox::finished(const Item &item, const Prepared &prepared)
                              {u"reply_to"_s, item.replyTo},
                              {u"as_document"_s, item.asDocument},
                              {u"key"_s, Client::instance()->newKey()}};
-    // the daemon copies the file before it answers: ours can go then
-    // (a failed send is shown by Main.qml from Client.requestFailed)
-    Client::instance()->call(u"send_media"_s, params, [prepared](const QVariantMap &, const QVariantMap &) {
+    // whatevrd copies the file before it answers, Telegram answers once the
+    // upload is done: ours can go then
+    Service *service = Service::byName(Service::nameForId(item.chatId));
+    if (!service) {
         if (prepared.temp)
             QFile::remove(prepared.path);
+        next();
+        return;
+    }
+    QPointer<Outbox> self(this);
+    const QString chatId = item.chatId;
+    service->call(u"send_media"_s, params, [prepared, self, chatId](const QVariantMap &, const QVariantMap &error) {
+        if (prepared.temp)
+            QFile::remove(prepared.path);
+        // whatevrd's failures reach Main.qml through Client.requestFailed
+        if (!error.isEmpty() && self && chatId.startsWith(u"tg:"_s))
+            Q_EMIT self->failed(chatId, error.value(u"message"_s).toString());
     });
     next();
 }

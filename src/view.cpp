@@ -1,6 +1,7 @@
 #include "view.h"
 
 #include "client.h"
+#include "service.h"
 #include "pbconvert.h"
 
 #include "whatevr/v2/frame.pb.h"
@@ -38,19 +39,48 @@ View::~View()
 void View::componentComplete()
 {
     m_complete = true;
-    if (auto *c = Client::instance()) {
-        connect(c, &Client::connectedChanged, this, [this, c] {
-            if (c->connected()) {
-                resubscribe();
-            } else {
-                m_sub = 0;
-                if (m_ready) {
-                    m_ready = false;
-                    Q_EMIT readyChanged();
-                }
-            }
-        });
+    for (const QString &name : {QString(Service::whatsapp), QString(Service::telegram)}) {
+        if (Service *s = Service::byName(name))
+            connect(s, &Service::serviceConnectedChanged, this, [this, s] {
+                if (source() == s)
+                    onServiceConnectedChanged();
+            });
     }
+    resubscribe();
+}
+
+void View::onServiceConnectedChanged()
+{
+    Service *s = source();
+    if (s && s->isConnected()) {
+        resubscribe();
+    } else {
+        m_sub = 0;
+        m_subService = nullptr;
+        if (m_ready) {
+            m_ready = false;
+            Q_EMIT readyChanged();
+        }
+    }
+}
+
+Service *View::source() const
+{
+    return Service::byName(m_service.isEmpty() ? Service::nameForParams(m_params) : m_service);
+}
+
+void View::setService(const QString &s)
+{
+    if (m_service == s)
+        return;
+    m_service = s;
+    Q_EMIT serviceChanged();
+    beginResetModel();
+    m_rows.clear();
+    m_sortOf.clear();
+    endResetModel();
+    Q_EMIT countChanged();
+    Q_EMIT objectChanged();
     resubscribe();
 }
 
@@ -114,10 +144,11 @@ void View::setEnabled(bool e)
 void View::dropSubscription()
 {
     if (m_sub) {
-        if (auto *c = Client::instance())
-            c->unsubscribe(m_sub);
+        if (m_subService)
+            m_subService->unsubscribe(m_sub);
         m_sub = 0;
     }
+    m_subService = nullptr;
 }
 
 void View::resubscribe()
@@ -127,8 +158,8 @@ void View::resubscribe()
     dropSubscription();
     if (!m_enabled)
         return;
-    auto *c = Client::instance();
-    if (!c || !c->connected())
+    Service *c = source();
+    if (!c || !c->isConnected())
         return;
     // whatever we hold now is stale until the new window says otherwise
     m_stale = QSet<QString>(m_sortOf.keyBegin(), m_sortOf.keyEnd());
@@ -139,6 +170,7 @@ void View::resubscribe()
         m_ready = false;
         Q_EMIT readyChanged();
     }
+    m_subService = c;
     c->subscribe(this, m_view, m_params, uint(m_limit));
 }
 
@@ -219,7 +251,7 @@ int View::unreadTotal() const
 
 void View::extendOlder(int count)
 {
-    auto *c = Client::instance();
+    Service *c = m_subService;
     if (!c || !m_sub || m_extending || count <= 0)
         return;
     m_extending = true;
@@ -230,7 +262,7 @@ void View::extendOlder(int count)
 
 void View::extendNewer(int count)
 {
-    auto *c = Client::instance();
+    Service *c = m_subService;
     if (!c || !m_sub || m_extending || count <= 0)
         return;
     m_extending = true;

@@ -20,6 +20,7 @@
 
 #include "client.h"
 #include "settings.h"
+#include "telegram.h"
 #include "thumbnails.h"
 
 int main(int argc, char *argv[])
@@ -37,24 +38,24 @@ int main(int argc, char *argv[])
     // Kirigami's desktop style needs QApplication (QStyle)
     QApplication app(argc, argv);
     // domain + name make the D-Bus name KDBusService registers: exactly the
-    // app id (io.github.damiankantorski.whatevr-kde), the one name a Flatpak
+    // app id (io.github.damiankantorski.kmessaging), the one name a Flatpak
     // sandbox lets an app own unasked
-    QApplication::setApplicationName(QStringLiteral("whatevr-kde"));
+    QApplication::setApplicationName(QStringLiteral("kmessaging"));
     QApplication::setOrganizationDomain(QStringLiteral("damiankantorski.github.io"));
-    QApplication::setApplicationDisplayName(QStringLiteral("Whatevr KDE"));
-    QApplication::setApplicationVersion(QStringLiteral(WHATEVR_KDE_VERSION));
-    QApplication::setDesktopFileName(QStringLiteral("io.github.damiankantorski.whatevr-kde"));
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.damiankantorski.whatevr-kde")));
+    QApplication::setApplicationDisplayName(QStringLiteral("Kmessaging"));
+    QApplication::setApplicationVersion(QStringLiteral(KMESSAGING_VERSION));
+    QApplication::setDesktopFileName(QStringLiteral("io.github.damiankantorski.kmessaging"));
+    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.damiankantorski.kmessaging")));
     QApplication::setQuitOnLastWindowClosed(false);
 
     // English plural forms first ("1 chat", not "1 chat(s)"), then the
     // system language's translation over them, then Qt's own ("Close")
     {
         auto *en = new QTranslator(&app);
-        if (en->load(QStringLiteral("whatevr-kde_en"), QStringLiteral(":/i18n")))
+        if (en->load(QStringLiteral("kmessaging_en"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(en);
         auto *t = new QTranslator(&app);
-        if (t->load(QLocale(), QStringLiteral("whatevr-kde"), QStringLiteral("_"), QStringLiteral(":/i18n")))
+        if (t->load(QLocale(), QStringLiteral("kmessaging"), QStringLiteral("_"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(t);
         auto *qt = new QTranslator(&app);
         if (qt->load(QLocale(), QStringLiteral("qt"), QStringLiteral("_"), QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
@@ -77,14 +78,17 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
+    // both services before any View looks for them
+    new Client(&app);
+    new TelegramClient(&app);
     engine.rootContext()->setContextProperty(QStringLiteral("startHidden"), parser.isSet(hidden));
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
-    engine.loadFromModule("WhatevrKde", "Main");
+    engine.loadFromModule("Kmessaging", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
 
-    auto *client = engine.singletonInstance<Client *>("WhatevrKde", "Client");
+    auto *client = engine.singletonInstance<Client *>("Kmessaging", "Client");
 
     // A burst (history sync, a busy group) leaves freed memory parked in the
     // JS heap and in glibc's arenas, where it stays counted against us. Every
@@ -106,7 +110,7 @@ int main(int argc, char *argv[])
 #endif
     });
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
-    engine.singletonInstance<Settings *>("WhatevrKde", "Settings")->attachZoom(window);
+    engine.singletonInstance<Settings *>("Kmessaging", "Settings")->attachZoom(window);
     auto handleArgs = [client](const QStringList &args, const QString &) {
         for (const QString &a : args) {
             if (a.startsWith(QLatin1String("whatevr://")) || a.startsWith(QLatin1String("whatevr-dev://")))

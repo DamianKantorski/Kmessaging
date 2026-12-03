@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Buduje lokalnie pakiety do wydania, do dist/:
-#   dist/whatevr-kde_<wersja>_amd64.deb             Debian 13+/Ubuntu 25.04+  (Docker: Debian 13, glibc 2.41)
+#   dist/kmessaging_<wersja>_amd64.deb             Debian 13+/Ubuntu 25.04+  (Docker: Debian 13, glibc 2.41)
 #   dist/Whatevr_KDE-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.41 (Docker: Debian 13)
-#   dist/whatevr-kde-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS              (Docker: archlinux:latest)
-#   dist/whatevr-kde-<wersja>-x86_64.flatpak        dowolna dystrybucja z Flatpakiem (flatpak-builder na hoście)
+#   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS              (Docker: archlinux:latest)
+#   dist/kmessaging-<wersja>-x86_64.flatpak        dowolna dystrybucja z Flatpakiem (flatpak-builder na hoście)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
 # Użycie:  ./build-local.sh                  # wszystko
@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-VERSION="$(sed -nE 's/^project\(whatevr-kde VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
+VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 TARGETS="${*:-deb appimage arch flatpak}"
 for t in $TARGETS; do
     [[ "$t" =~ ^(deb|appimage|arch|flatpak)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, flatpak)" >&2; exit 1; }
@@ -45,7 +45,7 @@ has arch     && rm -f dist/*.pkg.tar.zst dist/*.pkg.tar.zst.sha256
 has flatpak  && rm -f dist/*.flatpak dist/*.flatpak.sha256
 
 if has deb || has appimage; then
-    IMAGE="whatevr-kde-build:trixie"
+    IMAGE="kmessaging-build:trixie"
     "$ENGINE" build --network "$NET" -t "$IMAGE" docker
     deb_targets=""
     has deb && deb_targets+="deb "
@@ -61,9 +61,9 @@ if has arch; then
 fi
 
 if has flatpak; then
-    id=io.github.damiankantorski.whatevr-kde
+    id=io.github.damiankantorski.kmessaging
     WORK="$PWD/build-dist/flatpak" FLATPAK_INSTALL=0 sh packaging/flatpak/build-local.sh
-    out="dist/whatevr-kde-$VERSION-x86_64.flatpak"
+    out="dist/kmessaging-$VERSION-x86_64.flatpak"
     flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
         build-dist/flatpak/repo "$out" "$id"
     (cd dist && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")

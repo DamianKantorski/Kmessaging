@@ -2,7 +2,7 @@
 # AppImage: dist/Whatevr_KDE-<wersja>-x86_64.AppImage z build-dist/stage.
 # Zawiera Qt 6.8, KDE Frameworks 6.13 i moduły QML z Debiana 13 (glibc 2.41),
 # więc działa na systemach z glibc >= 2.41. Demona uruchamia sama aplikacja
-# (WHATEVR_KDE_START_DAEMON=1), chyba że odpowiada już demon z systemd.
+# (KMESSAGING_START_DAEMON=1), chyba że odpowiada już demon z systemd.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -12,14 +12,14 @@ trap 'fail "przerwano w linii $LINENO: $BASH_COMMAND"' ERR
 
 WORK="$ROOT/build-dist"
 VERSION="$(cat "$WORK/VERSION")"
-ID=io.github.damiankantorski.whatevr-kde
+ID=io.github.damiankantorski.kmessaging
 APPDIR="$WORK/AppDir"
 DIST="$ROOT/dist"
 QT_LIB="$(dirname "$(dirname "$(qtpaths6 --query QT_INSTALL_PLUGINS)")")"   # /usr/lib/x86_64-linux-gnu
 QT_QML="$(qtpaths6 --query QT_INSTALL_QML)"
 QT_PLUGINS="$(qtpaths6 --query QT_INSTALL_PLUGINS)"
 export APPIMAGE_EXTRACT_AND_RUN=1
-[[ -x "$WORK/stage/usr/bin/whatevr-kde" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
+[[ -x "$WORK/stage/usr/bin/kmessaging" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
 
 log "AppImage: AppDir $VERSION"
 rm -rf "$APPDIR"
@@ -49,7 +49,7 @@ for so in "$APPDIR"/usr/plugins/kf6/*/*.so "$APPDIR"/usr/plugins/kf6/kirigami/*/
     [[ -f "$so" ]] && extra_libs+=(--deploy-deps-only "$so")
 done
 linuxdeploy-x86_64.AppImage --appdir "$APPDIR" \
-    -e "$APPDIR/usr/bin/whatevr-kde" -e "$APPDIR/usr/bin/whatevrd" "${extra_libs[@]}" \
+    -e "$APPDIR/usr/bin/kmessaging" -e "$APPDIR/usr/bin/whatevrd" "${extra_libs[@]}" \
     -d "$APPDIR/usr/share/applications/$ID.desktop" -i "$APPDIR/usr/share/icons/hicolor/scalable/apps/$ID.svg" \
     --plugin qt > "$WORK/linuxdeploy.log" 2>&1 || { tail -40 "$WORK/linuxdeploy.log"; fail "linuxdeploy"; }
 

@@ -1,6 +1,6 @@
 // The app's own preferences (Ustawienia): chat wallpaper, text size, UI
 // scale, bubble colours, spell checking and emoji hints. Kept in
-// ~/.config/whatevr-kde/settings.conf. QML binds to these and asks for the
+// ~/.config/kmessaging/settings.conf. QML binds to these and asks for the
 // derived values (font sizes, text colour on a bubble) instead of computing.
 #pragma once
 
@@ -20,6 +20,8 @@ class Settings : public QObject
 
     // wallpaper: "none", one of the built-in ids, or "custom" (customBackground)
     Q_PROPERTY(QString background READ background WRITE setBackground NOTIFY backgroundChanged)
+    // the service whose chats the list shows: "whatsapp" or "telegram"
+    Q_PROPERTY(QString currentService READ currentService WRITE setCurrentService NOTIFY currentServiceChanged)
     Q_PROPERTY(QString customBackground READ customBackground WRITE setCustomBackground NOTIFY backgroundChanged)
     Q_PROPERTY(QUrl backgroundSource READ backgroundSource NOTIFY backgroundChanged)
     Q_PROPERTY(bool backgroundTiled READ backgroundTiled NOTIFY backgroundChanged)
@@ -59,6 +61,8 @@ public:
     explicit Settings(QObject *parent = nullptr);
     ~Settings() override;
 
+    QString currentService() const { return m_currentService; }
+    void setCurrentService(const QString &s);
     QString background() const { return m_background; }
     void setBackground(const QString &id);
     QString customBackground() const { return m_customBackground; }
@@ -116,6 +120,7 @@ public:
     Q_INVOKABLE void zoomReset();
 
 Q_SIGNALS:
+    void currentServiceChanged();
     void backgroundChanged();
     void fontScaleChanged();
     void uiScaleChanged();
@@ -131,6 +136,7 @@ private:
     void save() const;
 
     QString m_background = QStringLiteral("none");
+    QString m_currentService = QStringLiteral("whatsapp");
     QString m_customBackground;
     double m_backgroundOpacity = 1.0;
     bool m_customTiled = true;

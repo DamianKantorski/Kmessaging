@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // the reaction chips under a bubble: click yours to take it back, another
 // to add the same one
@@ -73,7 +73,7 @@ Row {
                 return names.join(", ") + (more > 0 ? qsTr(" and %n other(s)", "", more) : "");
             }
 
-            onClicked: Client.call("message_react", {
+            onClicked: Messenger.call("message_react", {
                 message_id: bar.message.id,
                 emoji: chip.modelData.mine ? "" : chip.modelData.emoji
             })

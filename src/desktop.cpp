@@ -27,17 +27,17 @@
 #include <QWindow>
 
 namespace {
-const QString kIcon = QStringLiteral("io.github.damiankantorski.whatevr-kde");
+const QString kIcon = QStringLiteral("io.github.damiankantorski.kmessaging");
 }
 
 Desktop::Desktop(QObject *parent)
     : QObject(parent)
 {
-    m_tray = new KStatusNotifierItem(QStringLiteral("whatevr-kde"), this);
+    m_tray = new KStatusNotifierItem(QStringLiteral("kmessaging"), this);
     m_tray->setCategory(KStatusNotifierItem::Communications);
-    m_tray->setTitle(QStringLiteral("Whatevr KDE"));
+    m_tray->setTitle(QStringLiteral("Kmessaging"));
     m_tray->setIconByName(kIcon);
-    m_tray->setToolTip(kIcon, QStringLiteral("Whatevr KDE"), QString());
+    m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"), QString());
     m_tray->setStatus(KStatusNotifierItem::Active);
     connect(m_tray, &KStatusNotifierItem::quitRequested, this, &Desktop::quitRequested);
 }
@@ -66,10 +66,10 @@ void Desktop::setUnread(int n)
     m_unread = n;
     updateTray();
     // the unread badge on the task manager entry
-    QDBusMessage msg = QDBusMessage::createSignal(QStringLiteral("/io/github/damiankantorski/whatevr_kde"),
+    QDBusMessage msg = QDBusMessage::createSignal(QStringLiteral("/io/github/damiankantorski/kmessaging"),
                                                   QStringLiteral("com.canonical.Unity.LauncherEntry"),
                                                   QStringLiteral("Update"));
-    msg << QStringLiteral("application://io.github.damiankantorski.whatevr-kde.desktop")
+    msg << QStringLiteral("application://io.github.damiankantorski.kmessaging.desktop")
         << QVariantMap{{QStringLiteral("count"), qint64(n)}, {QStringLiteral("count-visible"), n > 0}};
     QDBusConnection::sessionBus().send(msg);
     Q_EMIT unreadChanged();
@@ -81,12 +81,12 @@ void Desktop::updateTray()
         return;
     if (m_unread > 0) {
         m_tray->setStatus(KStatusNotifierItem::NeedsAttention);
-        m_tray->setAttentionIconByName(QStringLiteral("io.github.damiankantorski.whatevr-kde-unread"));
-        m_tray->setToolTip(kIcon, QStringLiteral("Whatevr KDE"),
+        m_tray->setAttentionIconByName(QStringLiteral("io.github.damiankantorski.kmessaging-unread"));
+        m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"),
                            tr("%n unread message(s)", "", m_unread));
     } else {
         m_tray->setStatus(KStatusNotifierItem::Active);
-        m_tray->setToolTip(kIcon, QStringLiteral("Whatevr KDE"), QString());
+        m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"), QString());
     }
 }
 
@@ -99,7 +99,7 @@ void Desktop::notify(const QVariantMap &row)
         old->close();
 
     auto *n = new KNotification(QStringLiteral("message"), KNotification::CloseOnTimeout);
-    n->setComponentName(QStringLiteral("whatevr-kde"));
+    n->setComponentName(QStringLiteral("kmessaging"));
     n->setTitle(row.value(QStringLiteral("title")).toString().toHtmlEscaped());
     QString body = row.value(QStringLiteral("body")).toString();
     const int count = row.value(QStringLiteral("count")).toInt();

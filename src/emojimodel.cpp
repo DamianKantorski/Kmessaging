@@ -15,7 +15,7 @@ constexpr int kRecentMax = 40;
 
 QSettings store()
 {
-    return QSettings(QStringLiteral("whatevr-kde"), QStringLiteral("settings"));
+    return QSettings(QStringLiteral("kmessaging"), QStringLiteral("settings"));
 }
 
 // the group names, by emojibase group id (2 is skin tone components, unused)

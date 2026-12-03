@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // Ustawienia: wallpaper, text size, UI scale, bubble colours, typing aids.
 // Everything applies at once and is saved by Settings (C++).
@@ -465,6 +465,35 @@ Kirigami.Dialog {
                 text: qsTr("Emoji matching the word you type (e.g. “love”, “cat”) show above the message field. Type a colon to look one up: “:heart”, “:joy”. Tab inserts the first.")
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                 font: Kirigami.Theme.smallFont
+            }
+
+            // ------------------------------------------------------- accounts
+            Kirigami.Heading {
+                level: 4
+                text: qsTr("Telegram")
+                Layout.topMargin: Kirigami.Units.largeSpacing
+            }
+            Kirigami.Separator { Layout.fillWidth: true }
+            RowLayout {
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: Telegram.ready ? qsTr("Logged in. Chats, files and the login stay in ~/.local/share/kmessaging/telegram.")
+                                         : qsTr("Not logged in.")
+                }
+                QQC2.Button {
+                    visible: Telegram.ready
+                    text: qsTr("Log out")
+                    icon.name: "system-log-out"
+                    onClicked: logoutConfirm.open()
+                }
+            }
+            Kirigami.PromptDialog {
+                id: logoutConfirm
+                title: qsTr("Log out of Telegram?")
+                subtitle: qsTr("This computer stops receiving your Telegram messages; its chats and files are deleted here.")
+                standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                onAccepted: Telegram.logOut()
             }
         }
     }

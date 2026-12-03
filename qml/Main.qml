@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 import "Helpers.js" as H
 
 Kirigami.ApplicationWindow {
@@ -17,10 +17,30 @@ Kirigami.ApplicationWindow {
     readonly property bool loggedIn: Client.connected && connection.state !== undefined
                                      && connection.state !== "CONNECTION_STATE_NEED_LOGIN"
                                      && connection.state !== "CONNECTION_STATE_STARTING"
-    // chat id -> TypingRow, for the list and the chat header
-    property var typing: ({})
+    // chat id -> TypingRow, for the list and the chat header, both services
+    property var waTyping: ({})
+    property var tgTyping: ({})
+    readonly property var typing: Object.assign({}, waTyping, tgTyping)
+    readonly property bool onTelegram: Settings.currentService === "telegram"
+    // the service on show needs a login (or isn't there at all)
+    readonly property bool needsLogin: onTelegram ? !Telegram.ready : !root.loggedIn
 
-    title: "Whatevr KDE"
+    property int waUnread: 0
+    function updateUnread() {
+        waUnread = chatsView.enabled ? chatsView.unreadTotal() : 0;
+        Desktop.unread = waUnread + Telegram.unread;
+    }
+    Connections {
+        target: Telegram
+        function onUnreadChanged() { root.updateUnread() }
+        // logged out: its tabs and drafts go with the account
+        function onAuthStateChanged() {
+            if (Telegram.authState === "phone" || Telegram.authState === "qr")
+                Workspace.resetService("telegram");
+        }
+    }
+
+    title: "Kmessaging"
     width: Kirigami.Units.gridUnit * 64
     height: Kirigami.Units.gridUnit * 44
     minimumWidth: Kirigami.Units.gridUnit * 20
@@ -45,22 +65,65 @@ Kirigami.ApplicationWindow {
             anchors.fill: parent
             spacing: 0
 
-            ChatListPane {
-                chats: chatsView
-                collapsed: root.sidebarFolded
+            // the services, one above the other; each has its own list
+            ServiceRail {
                 Layout.fillHeight: true
-                Layout.preferredWidth: collapsed ? Kirigami.Units.iconSizes.large + Kirigami.Units.largeSpacing * 3
-                                                 : Kirigami.Units.gridUnit * 21
-                Behavior on Layout.preferredWidth {
-                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.InOutQuad }
-                }
+                whatsappUnread: root.waUnread
+                telegramUnread: Telegram.unread
+                whatsappReady: root.loggedIn
+                telegramReady: Telegram.ready
             }
             Kirigami.Separator {
                 Layout.fillHeight: true
             }
-            WorkspaceView {
+
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 0
+
+                    StackLayout {
+                        currentIndex: root.onTelegram ? 1 : 0
+                        Layout.fillHeight: true
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: root.sidebarFolded
+                                               ? Kirigami.Units.iconSizes.large + Kirigami.Units.largeSpacing * 3
+                                               : Kirigami.Units.gridUnit * 21
+                        Behavior on Layout.preferredWidth {
+                            NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.InOutQuad }
+                        }
+                        ChatListPane {
+                            service: "whatsapp"
+                            title: "WhatsApp"
+                            chats: chatsView
+                            collapsed: root.sidebarFolded
+                        }
+                        ChatListPane {
+                            service: "telegram"
+                            title: "Telegram"
+                            chats: tgChatsView
+                            collapsed: root.sidebarFolded
+                        }
+                    }
+                    Kirigami.Separator {
+                        Layout.fillHeight: true
+                    }
+                    WorkspaceView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                    }
+                }
+
+                // whatever stands between the user and this service's chats
+                Loader {
+                    anchors.fill: parent
+                    z: 1000
+                    active: root.needsLogin
+                    sourceComponent: root.onTelegram ? telegramLogin : whatsappLogin
+                }
             }
         }
         }
@@ -167,7 +230,7 @@ Kirigami.ApplicationWindow {
             // stored it. Neither id at hand works: the notification's is the
             // bare WhatsApp id (whatevrd 0.9.1), and the reply's own is not
             // stored until WhatsApp's server acks it ("no message ...").
-            Client.call("send_text", {chat_id: chatId, text: text, key: Client.newKey()},
+            Messenger.call("send_text", {chat_id: chatId, text: text, key: Messenger.newKey()},
                         () => root.markChatRead(chatId, messageId));
         }
         function onQuitRequested() { Qt.quit() }
@@ -178,7 +241,7 @@ Kirigami.ApplicationWindow {
     // less, so the newest one is looked up through a one-row messages view.
     function markChatRead(chatId, upTo) {
         if (upTo && upTo.indexOf("/") > 0) {
-            Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: upTo});
+            Messenger.call("chat_mark_read", {chat_id: chatId, up_to_message_id: upTo});
             return;
         }
         newestLookup.createObject(root, {chatId: chatId});
@@ -197,7 +260,7 @@ Kirigami.ApplicationWindow {
             onCountChanged: {
                 const newest = H.newestStored(lookup);
                 if (newest) {
-                    Client.call("chat_mark_read", {chat_id: chatId, up_to_message_id: newest.id});
+                    Messenger.call("chat_mark_read", {chat_id: chatId, up_to_message_id: newest.id});
                     lookup.destroy();
                 }
             }
@@ -212,7 +275,7 @@ Kirigami.ApplicationWindow {
         view: "connection"
         // logged out (or another account about to log in): drop every tab
         // and draft of the old one
-        onObjectChanged: if (object.state === "CONNECTION_STATE_NEED_LOGIN") Workspace.reset()
+        onObjectChanged: if (object.state === "CONNECTION_STATE_NEED_LOGIN") Workspace.resetService("whatsapp")
     }
 
     View {
@@ -221,32 +284,49 @@ Kirigami.ApplicationWindow {
         params: ({filter: "CHAT_FILTER_ALL"})
         limit: 500
         enabled: root.loggedIn
-        onUpdated: Desktop.unread = unreadTotal()
+        onUpdated: root.updateUnread()
+        onEnabledChanged: root.updateUnread()
         onReplaced: (oldId, newId) => {
             Workspace.replaceChat(oldId, newId);
         }
     }
 
     View {
-        id: typingView
+        id: tgChatsView
+        service: "telegram"
+        view: "chats"
+        params: ({filter: "CHAT_FILTER_ALL"})
+        limit: 500
+        enabled: Telegram.ready
+    }
+
+    component TypingFeed: View {
         view: "typing"
-        enabled: root.loggedIn
-        onUpdated: {
+        function rows() {
             const t = {};
             for (let i = 0; i < count; ++i) {
                 const r = get(i);
                 t[r.chat_id] = r;
             }
-            root.typing = t;
+            return t;
         }
     }
+    TypingFeed {
+        enabled: root.loggedIn
+        onUpdated: root.waTyping = rows()
+    }
+    TypingFeed {
+        service: "telegram"
+        enabled: Telegram.ready
+        onUpdated: root.tgTyping = rows()
+    }
 
-    // the daemon decides what deserves a popup; we draw it with KNotification
-    View {
-        id: notificationsView
+    // the daemon (or the Telegram client) decides what deserves a popup; we
+    // draw it with KNotification
+    component NotificationFeed: View {
+        id: feed
         property var shown: ({})
         view: "notifications"
-        enabled: root.loggedIn
         function show(id, item) {
             if (!ready || shown[id] === item.message_id)
                 return;
@@ -271,13 +351,17 @@ Kirigami.ApplicationWindow {
             }
         }
     }
+    NotificationFeed {
+        enabled: root.loggedIn
+    }
+    NotificationFeed {
+        service: "telegram"
+        enabled: Telegram.ready
+    }
 
-    // whatever stands between the user and the chats
-    Loader {
-        anchors.fill: parent
-        z: 1000
-        active: !root.loggedIn
-        sourceComponent: Rectangle {
+    Component {
+        id: whatsappLogin
+        Rectangle {
             color: Kirigami.Theme.backgroundColor
             Kirigami.Theme.colorSet: Kirigami.Theme.Window
             Kirigami.Theme.inherit: false
@@ -298,6 +382,18 @@ Kirigami.ApplicationWindow {
                 explanation: Client.connected ? "" :
                     qsTr("Start the daemon with:\nsystemctl --user enable --now whatevrd.socket\n\nSocket: %1\n%2")
                         .arg(Client.socketPath).arg(Client.lastError)
+            }
+        }
+    }
+
+    Component {
+        id: telegramLogin
+        Rectangle {
+            color: Kirigami.Theme.backgroundColor
+            Kirigami.Theme.colorSet: Kirigami.Theme.Window
+            Kirigami.Theme.inherit: false
+            TelegramLoginPage {
+                anchors.fill: parent
             }
         }
     }

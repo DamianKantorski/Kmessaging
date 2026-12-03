@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pakiet Debian/Ubuntu: dist/whatevr-kde_<wersja>_amd64.deb z build-dist/stage
+# Pakiet Debian/Ubuntu: dist/kmessaging_<wersja>_amd64.deb z build-dist/stage
 # (packaging/linux/build-stage.sh). Biblioteki z Debiana 13 (Qt 6.8, KF 6.13):
 # działa na Debianie 13 i nowszych oraz Ubuntu 25.04 i nowszych.
 set -euo pipefail
@@ -11,23 +11,23 @@ trap 'fail "przerwano w linii $LINENO: $BASH_COMMAND"' ERR
 
 WORK="$ROOT/build-dist"
 VERSION="$(cat "$WORK/VERSION")"
-PKG="$WORK/deb/whatevr-kde_${VERSION}_amd64"
+PKG="$WORK/deb/kmessaging_${VERSION}_amd64"
 DIST="$ROOT/dist"
-[[ -x "$WORK/stage/usr/bin/whatevr-kde" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
+[[ -x "$WORK/stage/usr/bin/kmessaging" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
 
 log "deb: składanie $VERSION"
 rm -rf "$PKG"
 mkdir -p "$PKG/DEBIAN" "$DIST"
 cp -a "$WORK/stage/." "$PKG/"
 # Debian: licencje w /usr/share/doc/<pakiet>/copyright
-doc="$PKG/usr/share/doc/whatevr-kde"
+doc="$PKG/usr/share/doc/kmessaging"
 mkdir -p "$doc"
 {
     echo "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/"
-    echo "Upstream-Name: whatevr-kde"
-    echo "Source: https://github.com/DamianKantorski/whatevr-kde"
+    echo "Upstream-Name: kmessaging"
+    echo "Source: https://github.com/DamianKantorski/Kmessaging"
     echo
-    for f in "$PKG"/usr/share/licenses/whatevr-kde/*; do
+    for f in "$PKG"/usr/share/licenses/kmessaging/*; do
         echo "Files: ($(basename "$f"))"
         echo "License: see below"
         sed 's/^$/./; s/^/ /' "$f"
@@ -40,8 +40,8 @@ rm -rf "$PKG/usr/share/licenses"
 # (ładowane w czasie działania, shlibdeps ich nie widzi)
 tmp="$(mktemp -d)"
 mkdir -p "$tmp/debian"
-printf 'Source: whatevr-kde\n\nPackage: whatevr-kde\nArchitecture: amd64\n' > "$tmp/debian/control"
-shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/whatevr-kde" "$PKG/usr/bin/whatevrd" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+printf 'Source: kmessaging\n\nPackage: kmessaging\nArchitecture: amd64\n' > "$tmp/debian/control"
+shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/kmessaging" "$PKG/usr/bin/whatevrd" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
 rm -rf "$tmp"
 qml="qml6-module-org-kde-kirigami, qml6-module-org-kde-prison, qml6-module-org-kde-desktop, \
 qml6-module-org-kde-sonnet, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, \
@@ -51,7 +51,7 @@ sonnet6-plugins"
 
 size="$(du -sk --apparent-size "$PKG" | cut -f1)"
 cat > "$PKG/DEBIAN/control" <<CTRL
-Package: whatevr-kde
+Package: kmessaging
 Version: $VERSION
 Architecture: amd64
 Maintainer: Damian Kantorski <noreply@github.com>
@@ -62,7 +62,7 @@ Suggests: hunspell-pl, hunspell-en-us
 Provides: whatevrd
 Section: net
 Priority: optional
-Homepage: https://github.com/DamianKantorski/whatevr-kde
+Homepage: https://github.com/DamianKantorski/Kmessaging
 Description: Lightweight WhatsApp client for KDE Plasma
  A native WhatsApp client written in Qt, QML and Kirigami, with the whatevrd
  daemon (built on whatsmeow) it talks to. It links to your phone as a
@@ -85,7 +85,7 @@ fi
 SH
 chmod 755 "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/prerm"
 
-out="$DIST/whatevr-kde_${VERSION}_amd64.deb"
+out="$DIST/kmessaging_${VERSION}_amd64.deb"
 dpkg-deb --root-owner-group -Zxz --build "$PKG" "$out" > /dev/null
 (cd "$DIST" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
 log "deb: $out"

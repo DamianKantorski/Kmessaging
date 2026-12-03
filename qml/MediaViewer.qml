@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 import "Helpers.js" as H
 
 // full-window viewer for a picture, or a player for a video
@@ -26,13 +26,13 @@ QQC2.Popup {
         } else if (H.isVideo(msg.body_case)) {
             // play while it downloads; the row gets its path when done
             source = "";
-            Client.call("media_stream", {message_id: msg.id}, (res, err) => {
+            Messenger.call("media_stream", {message_id: msg.id}, (res, err) => {
                 if (res && viewer.message && viewer.message.id === msg.id) {
                     viewer.streamId = res.stream_id;
                     viewer.source = res.url;
                 } else if (err) {
                     // no streaming for this one: download, then play
-                    Client.call("media_download", {message_id: msg.id});
+                    Messenger.call("media_download", {message_id: msg.id});
                 }
             });
         }

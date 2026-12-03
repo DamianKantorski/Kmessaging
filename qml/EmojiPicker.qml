@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // A popup grid of emoji: search (Polish or English), groups, recently used.
 // Stays open while you pick several; Esc or a click outside closes it.

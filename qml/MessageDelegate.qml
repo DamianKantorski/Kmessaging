@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 import "Helpers.js" as H
 
 Item {
@@ -523,7 +523,7 @@ Item {
             if (doc.media.path)
                 Desktop.openFile(doc.media.path);
             else if (!doc.media.downloading)
-                Client.call("media_download", {message_id: doc.message.id});
+                Messenger.call("media_download", {message_id: doc.message.id});
         }
     }
 
@@ -567,7 +567,7 @@ Item {
                 const p = c.createObject(audio, {source: Desktop.fileUrl(media.path)});
                 p.started.connect(() => {
                     if (audio.isVoice && !audio.message.from_me && !audio.message.voice.played)
-                        Client.call("message_mark_played", {message_id: audio.message.id});
+                        Messenger.call("message_mark_played", {message_id: audio.message.id});
                 });
                 // done: give the decoder and the audio stream back
                 p.finished.connect(() => Qt.callLater(() => {
@@ -598,7 +598,7 @@ Item {
                     audio.play();
                 } else {
                     audio.wantPlay = true;
-                    Client.call("media_download", {message_id: audio.message.id});
+                    Messenger.call("media_download", {message_id: audio.message.id});
                 }
             }
         }

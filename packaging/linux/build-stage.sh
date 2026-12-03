@@ -8,7 +8,7 @@ cd "$ROOT"
 log()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 fail() { printf '\n\033[1;31mBŁĄD [stage]: %s\033[0m\n' "$*" >&2; exit 1; }
 
-VERSION="$(sed -nE 's/^project\(whatevr-kde VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
+VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 WVER="$(sed -nE 's/^_whatevrver=(.*)/\1/p' packaging/arch/PKGBUILD)"
 WSHA="$(sed -nE "s/^sha256sums=\('([0-9a-f]{64})'.*/\1/p" packaging/arch/PKGBUILD)"
 [[ -n "$VERSION" && -n "$WVER" && -n "$WSHA" ]] || fail "nie odczytano wersji (CMakeLists.txt, PKGBUILD)"
@@ -29,9 +29,9 @@ export GOMODCACHE="$CACHE/gomod" GOCACHE="$CACHE/gobuild" GOTOOLCHAIN=local CGO_
 go -C "$WORK/whatevr-$WVER/whatevrd" build -trimpath -buildvcs=false -tags sqlite_fts5 \
     -ldflags "-s -w -X main.version=$WVER" -o "$WORK/whatevrd" ./cmd/whatevrd
 
-log "whatevr-kde $VERSION: kompilacja"
+log "kmessaging $VERSION: kompilacja"
 cmake -S "$ROOT" -B "$WORK/app" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-    -DCMAKE_PREFIX_PATH=/opt/protobuf -Wno-dev > "$WORK/cmake.log" || { cat "$WORK/cmake.log"; fail "cmake"; }
+    -DCMAKE_PREFIX_PATH="/opt/protobuf;/opt/tdlib" -DKMESSAGING_TDLIB_STATIC=ON -Wno-dev > "$WORK/cmake.log" || { cat "$WORK/cmake.log"; fail "cmake"; }
 cmake --build "$WORK/app"
 
 log "instalacja do $STAGE"
@@ -42,9 +42,10 @@ w="$WORK/whatevr-$WVER"
 sed 's|@BINDIR@|/usr/bin|' "$w/packaging/systemd/whatevrd.service.in" > "$WORK/whatevrd.service"
 install -Dm644 "$WORK/whatevrd.service" "$STAGE/usr/lib/systemd/user/whatevrd.service"
 install -Dm644 "$w/packaging/systemd/whatevrd.socket" "$STAGE/usr/lib/systemd/user/whatevrd.socket"
-lic="$STAGE/usr/share/licenses/whatevr-kde"
+lic="$STAGE/usr/share/licenses/kmessaging"
 install -Dm644 LICENSE "$lic/LICENSE"
 install -Dm644 "$w/LICENSE" "$lic/LICENSE.whatevr"
 install -Dm644 "$w/whatevrd/whatsmeow/LICENSE" "$lic/LICENSE.whatsmeow"
 install -Dm644 assets/LICENSE.emojibase "$lic/LICENSE.emojibase"
+install -Dm644 /opt/tdlib/share/licenses/tdlib/LICENSE_1_0.txt "$lic/LICENSE.tdlib"
 echo "$VERSION" > "$WORK/VERSION"

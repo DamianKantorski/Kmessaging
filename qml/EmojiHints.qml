@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // The strip above the composer with emoji for the word being typed.
 // After ":" it's a lookup (":serce", ":joy"); otherwise a gentle offer.

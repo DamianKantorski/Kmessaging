@@ -1,0 +1,235 @@
+// Telegram through TDLib's JSON interface, in this process.
+//
+// TDLib keeps the account, its database and files under
+// AppDataLocation/telegram; this class turns its objects into the rows
+// whatevrd sends (ChatRow, MessageRow, ...) so the same QML draws them, and
+// runs the same methods (send_text, chat_mark_read, ...) on TDLib.
+//
+// Ids: chat "tg:<chat id>", message "tg:<chat id>/<message id>", person
+// "tg:<user id>" (or "tg:<chat id>" for a channel speaking as itself).
+//
+// QML: the singleton Telegram, for the login (authState and the methods
+// below); everything else goes through View and Messenger.
+#pragma once
+
+#include "service.h"
+
+#include <QHash>
+#include <QJsonObject>
+#include <QMap>
+#include <QPointer>
+#include <QSet>
+#include <QThread>
+#include <QTimer>
+
+#include <atomic>
+#include <functional>
+
+namespace whatevr::v2 {
+class ChatRow;
+class MessageRow;
+class Person;
+class Media;
+class ViewUpdate;
+}
+
+// td_receive in a loop, off the GUI thread
+class TdReceiver : public QThread
+{
+    Q_OBJECT
+public:
+    using QThread::QThread;
+    void stop() { m_stop = true; }
+
+Q_SIGNALS:
+    void received(const QByteArray &json);
+
+protected:
+    void run() override;
+
+private:
+    std::atomic_bool m_stop{false};
+};
+
+class TelegramClient : public Service
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(Telegram)
+    QML_SINGLETON
+
+    // "off" (never started), "starting", "api" (no api id/hash yet), "phone",
+    // "qr", "code", "password", "email", "register", "ready", "closing",
+    // "error"
+    Q_PROPERTY(QString authState READ authState NOTIFY authStateChanged)
+    Q_PROPERTY(bool ready READ isConnected NOTIFY authStateChanged)
+    // the tg://login link to show as a QR code
+    Q_PROPERTY(QString qrLink READ qrLink NOTIFY authStateChanged)
+    // where the code went ("Telegram app", "SMS", ...) and its length
+    Q_PROPERTY(QString codeVia READ codeVia NOTIFY authStateChanged)
+    Q_PROPERTY(int codeLength READ codeLength NOTIFY authStateChanged)
+    Q_PROPERTY(QString passwordHint READ passwordHint NOTIFY authStateChanged)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    // a login step is out, waiting for Telegram's answer
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool hasApiKey READ hasApiKey NOTIFY authStateChanged)
+    // unread messages over unmuted chats in the main list
+    Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
+
+public:
+    explicit TelegramClient(QObject *parent = nullptr);
+    ~TelegramClient() override;
+
+    static TelegramClient *create(QQmlEngine *engine, QJSEngine *);
+    static TelegramClient *instance();
+
+    QString authState() const { return m_auth; }
+    QString qrLink() const { return m_qrLink; }
+    QString codeVia() const { return m_codeVia; }
+    int codeLength() const { return m_codeLength; }
+    QString passwordHint() const { return m_passwordHint; }
+    QString lastError() const { return m_lastError; }
+    bool busy() const { return m_busy; }
+    bool hasApiKey() const;
+    int unread() const { return m_unread; }
+
+    // starts TDLib (it starts by itself when an account is already there)
+    Q_INVOKABLE void start();
+    // the app's key from my.telegram.org, kept in the settings
+    Q_INVOKABLE void setApiKey(int apiId, const QString &apiHash);
+    Q_INVOKABLE void setPhone(const QString &phone);
+    Q_INVOKABLE void requestQr();
+    Q_INVOKABLE void checkCode(const QString &code);
+    Q_INVOKABLE void checkPassword(const QString &password);
+    Q_INVOKABLE void resendCode();
+    // back to the phone number (a mistyped one)
+    Q_INVOKABLE void restartLogin();
+    Q_INVOKABLE void logOut();
+
+    // Service
+    QString serviceName() const override { return QString(telegram); }
+    bool isConnected() const override { return m_auth == QLatin1String("ready"); }
+    quint64 subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit) override;
+    void unsubscribe(quint64 sub) override;
+    void extend(quint64 sub, uint count, bool older) override;
+    double call(const QString &method, const QVariantMap &params, const QJSValue &callback) override;
+    void call(const QString &method, const QVariantMap &params, Reply reply) override;
+
+Q_SIGNALS:
+    void authStateChanged();
+    void lastErrorChanged();
+    void busyChanged();
+    void unreadChanged();
+
+private:
+    using Callback = std::function<void(const QJsonObject &)>;
+
+    struct Sub {
+        quint64 id = 0;
+        QPointer<View> view;
+        QString kind; // chats, chat, messages, self, typing, notifications
+        QVariantMap params;
+        qint64 chatId = 0;
+        uint limit = 0;
+        // chats: rows sent; messages: the window
+        QSet<qint64> shown;
+        QMap<qint64, QJsonObject> messages;
+        bool loading = false;
+        bool exhausted = false;
+        bool readySent = false;
+    };
+
+    // TDLib
+    void send(QJsonObject request, Callback cb = {});
+    void onReceived(const QByteArray &json);
+    void handleUpdate(const QJsonObject &u);
+    void onAuthState(const QJsonObject &state);
+    void setAuth(const QString &state);
+    void setError(const QString &e);
+    void setBusy(bool b);
+    // a login request: busy until its answer, its error shown
+    void loginStep(const QJsonObject &request);
+    void sendParameters();
+    void loadChats(const QString &list);
+
+    // caches
+    void putChat(const QJsonObject &chat);
+    void putUser(const QJsonObject &user);
+    void putFile(const QJsonObject &file);
+    QJsonObject file(const QJsonObject &embedded) const;
+    // asks for a small file (avatars, thumbnails) once
+    void want(const QJsonObject &file, int priority = 1);
+    void chatChanged(qint64 chatId);
+    void messageChanged(qint64 chatId, const QJsonObject &message);
+    void recountUnread();
+
+    // rows
+    bool inList(const QJsonObject &chat, const QString &list, qint64 *order = nullptr, bool *pinned = nullptr) const;
+    void fillChat(const QJsonObject &chat, whatevr::v2::ChatRow *row);
+    void fillPerson(const QJsonObject &senderId, whatevr::v2::Person *p);
+    void fillMessage(const QJsonObject &m, whatevr::v2::MessageRow *row);
+    void fillMedia(const QJsonObject &fileObj, whatevr::v2::Media *media, const QString &mime, int w, int h,
+                   int durationSecs, const QJsonObject &thumbFile);
+    QString preview(const QJsonObject &content) const;
+    QString personName(const QJsonObject &senderId) const;
+    QString avatarOfChat(const QJsonObject &chat);
+    QString avatarOfUser(qint64 userId);
+    // the file a message is about (photo's biggest size, the video, ...)
+    QJsonObject mainFile(const QJsonObject &content) const;
+
+    // views
+    void emitUpdate(Sub &s, whatevr::v2::ViewUpdate &u);
+    void refreshChats(qint64 chatId);
+    void fullChats(Sub &s);
+    void fetchHistory(quint64 subId, qint64 fromId, int need);
+    void upsertMessage(Sub &s, const QJsonObject &m, whatevr::v2::ViewUpdate &u);
+    void refreshMessage(qint64 chatId, qint64 messageId);
+    void sendSelf(Sub &s);
+    void sendTyping(qint64 chatId);
+    void notifyMessage(const QJsonObject &m);
+    void dropNotification(qint64 chatId);
+
+    // methods
+    void runMethod(const QString &method, const QVariantMap &params, Reply reply);
+    bool parseMessageId(const QString &id, qint64 *chat, qint64 *msg) const;
+    static qint64 parseChatId(const QString &id);
+    QJsonObject findMessage(qint64 chat, qint64 msg) const;
+
+    QJSEngine *m_engine = nullptr;
+    int m_client = 0;
+    TdReceiver *m_receiver = nullptr;
+    QString m_dir;
+    QString m_auth = QStringLiteral("off");
+    QString m_qrLink;
+    QString m_codeVia;
+    int m_codeLength = 0;
+    QString m_passwordHint;
+    QString m_lastError;
+    bool m_busy = false;
+    quint64 m_nextExtra = 1;
+    QHash<quint64, Callback> m_callbacks;
+
+    qint64 m_myId = 0;
+    QHash<qint64, QJsonObject> m_chats;
+    QHash<qint64, QJsonObject> m_users;
+    QHash<int, QJsonObject> m_files;
+    QSet<int> m_wanted;
+    QHash<int, QSet<qint64>> m_fileChats;      // chat photos
+    QHash<int, QSet<qint64>> m_fileUsers;      // profile photos
+    QHash<int, QSet<QPair<qint64, qint64>>> m_fileMessages;
+    // replied-to messages outside any window: (chat, id) -> message
+    QHash<QPair<qint64, qint64>, QJsonObject> m_quoted;
+    QSet<QPair<qint64, qint64>> m_quoting;
+    // chat -> sender -> (recording, until ms)
+    QHash<qint64, QHash<QString, QPair<bool, qint64>>> m_typing;
+    QTimer m_typingExpiry;
+    // chat -> the newest unread incoming message, for its notification
+    QHash<qint64, QJsonObject> m_notified;
+    // a media send waits for the upload: temporary message id -> reply
+    QHash<QPair<qint64, qint64>, Reply> m_sending;
+    bool m_chatsLoaded = false;
+    int m_unread = 0;
+    QTimer m_unreadTimer;
+
+    quint64 m_nextSub = 1;
+    QHash<quint64, Sub> m_subs;
+};

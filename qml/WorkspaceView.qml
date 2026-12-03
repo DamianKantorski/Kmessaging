@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import WhatevrKde
+import Kmessaging
 
 // The tab strip and, under it, the chats of the current tab in a grid that
 // reflows with the width. All decisions are Workspace's (C++); this draws.

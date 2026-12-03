@@ -19,7 +19,7 @@ su builder -c "cd /src/packaging/arch && BUILDDIR=/src/build-dist/arch/build SRC
     PKGDEST=/tmp/out GOMODCACHE=/src/build-dist/cache/gomod makepkg -f -C --noconfirm --nocheck"
 chown -R "$owner" /src/build-dist/arch /src/build-dist/cache/gomod
 cd /tmp/out
-for f in whatevr-kde-"$pkgver"-*.pkg.tar.zst; do
+for f in kmessaging-"$pkgver"-*.pkg.tar.zst; do
     [[ "$f" == *-debug-* ]] && continue
     install -m644 -o "${owner%:*}" -g "${owner#*:}" "$f" /src/dist/
     (cd /src/dist && sha256sum "$f" > "$f.sha256" && chown "$owner" "$f.sha256")

@@ -1,14 +1,14 @@
 #!/bin/sh
-# Start AppImage'a Whatevr KDE.
+# Start AppImage'a Kmessaging.
 HERE="$(dirname "$(readlink -f "$0")")"
 export APPDIR="${APPDIR:-$HERE}"
 # bez usługi systemd: aplikacja sama uruchamia dołączony whatevrd, gdy żaden
 # demon nie odpowiada (z systemd, np. z pakietu, użyje tamtego)
-export WHATEVR_KDE_START_DAEMON=1
+export KMESSAGING_START_DAEMON=1
 # pliki programu (powiadomienia, ikona) przed systemowymi
 export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 # tylko wtyczki i moduły QML z AppImage'a: systemowe są z innej wersji Qt
 export QT_PLUGIN_PATH="$APPDIR/usr/plugins"
 export QML_IMPORT_PATH="$APPDIR/usr/qml"
 unset QML2_IMPORT_PATH QT_QUICK_CONTROLS_STYLE_PATH
-exec "$APPDIR/usr/bin/whatevr-kde" "$@"
+exec "$APPDIR/usr/bin/kmessaging" "$@"
