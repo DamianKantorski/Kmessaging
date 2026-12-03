@@ -151,9 +151,17 @@ Item {
         }
 
         QQC2.ScrollView {
+            id: chatScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+            QQC2.ScrollBar.vertical: ThinScrollBar {
+                parent: chatScroll
+                z: 1
+                x: chatScroll.mirrored ? 0 : chatScroll.width - width
+                y: chatScroll.topPadding
+                height: chatScroll.availableHeight
+            }
 
     ListView {
         id: list

@@ -63,7 +63,7 @@ Item {
         visible: avatar.hasPicture
         radius: width / 2
         color: "transparent"
-        source: avatar.path ? Desktop.fileUrl(avatar.path) : ""
+        source: Desktop.thumbUrl(avatar.path)
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         // decoded at the size it is drawn, not the file's own

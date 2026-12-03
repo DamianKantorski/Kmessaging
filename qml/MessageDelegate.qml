@@ -261,7 +261,7 @@ Item {
                                 }
                                 Image {
                                     visible: !!del.m.reply_to && !!del.m.reply_to.thumbnail_path
-                                    source: visible ? Desktop.fileUrl(del.m.reply_to.thumbnail_path) : ""
+                                    source: visible ? Desktop.thumbUrl(del.m.reply_to.thumbnail_path) : ""
                                     Layout.preferredWidth: Kirigami.Units.gridUnit * 2
                                     Layout.preferredHeight: Kirigami.Units.gridUnit * 2
                                     fillMode: Image.PreserveAspectCrop
@@ -364,7 +364,7 @@ Item {
                                     anchors.margins: Kirigami.Units.smallSpacing
                                     Image {
                                         visible: !!card.lp.thumbnail_path
-                                        source: visible ? Desktop.fileUrl(card.lp.thumbnail_path) : ""
+                                        source: visible ? Desktop.thumbUrl(card.lp.thumbnail_path) : ""
                                         Layout.preferredWidth: Kirigami.Units.gridUnit * 3
                                         Layout.preferredHeight: Kirigami.Units.gridUnit * 3
                                         fillMode: Image.PreserveAspectCrop

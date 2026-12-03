@@ -1,4 +1,5 @@
 #include "desktop.h"
+#include "thumbnails.h"
 
 #include <KNotification>
 #include <KNotificationReplyAction>
@@ -181,6 +182,11 @@ void Desktop::raise()
 QUrl Desktop::fileUrl(const QString &path) const
 {
     return path.isEmpty() ? QUrl() : QUrl::fromLocalFile(path);
+}
+
+QUrl Desktop::thumbUrl(const QString &path) const
+{
+    return ThumbnailProvider::urlFor(path);
 }
 
 QString Desktop::localPath(const QUrl &url) const

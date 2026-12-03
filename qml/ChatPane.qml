@@ -455,7 +455,16 @@ FocusScope {
             }
 
             QQC2.ScrollView {
+                id: transcript
                 anchors.fill: parent
+
+                QQC2.ScrollBar.vertical: ThinScrollBar {
+                    parent: transcript
+                    z: 1
+                    x: transcript.mirrored ? 0 : transcript.width - width
+                    y: transcript.topPadding
+                    height: transcript.availableHeight
+                }
 
                 ListView {
                     id: list

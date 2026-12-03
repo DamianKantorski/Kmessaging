@@ -40,11 +40,10 @@ Item {
         Image {
             id: img
             anchors.fill: parent
-            source: box.shownPath ? Desktop.fileUrl(box.shownPath) : ""
+            source: Desktop.thumbUrl(box.shownPath)
             fillMode: box.isSticker ? Image.PreserveAspectFit : Image.PreserveAspectCrop
             asynchronous: true
             smooth: true
-            mipmap: true
             sourceSize.width: Math.ceil(box.implicitWidth * Screen.devicePixelRatio)
             sourceSize.height: Math.ceil(box.implicitHeight * Screen.devicePixelRatio)
             // the thumbnail is tiny; let it be a blur until the real one lands

@@ -111,6 +111,11 @@
   </categories>
 
   <releases>
+    <release version="0.6.3" date="2026-12-03">
+      <description>
+        <p>Smoother, lighter scrolling through chats full of photos: pictures are scaled once and kept in a small cache instead of being decoded again whenever they come back into view, and the scroll bars are drawn without the desktop style's per-frame repaint.</p>
+      </description>
+    </release>
     <release version="0.6.2" date="2026-12-03">
       <description>
         <p>Much lower memory and CPU use in chats with animated stickers: their frames are no longer all kept decoded at full size, and they only play while the window is active.</p>

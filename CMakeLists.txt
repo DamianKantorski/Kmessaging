@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(whatevr-kde VERSION 0.6.2 LANGUAGES CXX)
+project(whatevr-kde VERSION 0.6.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,6 +43,7 @@ qt_add_qml_module(whatevr-kde
         src/emojimodel.h src/emojimodel.cpp
         src/outbox.h src/outbox.cpp
         src/desktop.h src/desktop.cpp
+        src/thumbnails.h src/thumbnails.cpp
         src/pbconvert.h src/pbconvert.cpp
     QML_FILES
         qml/Main.qml
@@ -56,6 +57,7 @@ qt_add_qml_module(whatevr-kde
         qml/TabItem.qml
         qml/MessageDelegate.qml
         qml/MediaBox.qml
+        qml/ThinScrollBar.qml
         qml/ReactionBar.qml
         qml/Composer.qml
         qml/MediaViewer.qml

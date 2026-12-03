@@ -40,6 +40,9 @@ public:
     Q_INVOKABLE void raise();
 
     Q_INVOKABLE QUrl fileUrl(const QString &path) const;
+    // a local picture scaled once and cached (thumbnails.h); give the Image
+    // a sourceSize
+    Q_INVOKABLE QUrl thumbUrl(const QString &path) const;
     Q_INVOKABLE QString localPath(const QUrl &url) const;
     Q_INVOKABLE bool fileExists(const QString &path) const;
     Q_INVOKABLE void openFile(const QString &path) const;
