@@ -111,6 +111,11 @@
   </categories>
 
   <releases>
+    <release version="0.6.2" date="2026-12-03">
+      <description>
+        <p>Much lower memory and CPU use in chats with animated stickers: their frames are no longer all kept decoded at full size, and they only play while the window is active.</p>
+      </description>
+    </release>
     <release version="0.6.1" date="2026-12-03">
       <description>
         <p>Video conversion also uses Intel Quick Sync (QSV); when an encoder refuses a file, the next working one takes it, software last. New chat backgrounds: three seamless patterns, sharp at 200% scaling.</p>

@@ -57,7 +57,15 @@ Item {
             visible: box.isSticker && box.message.sticker && box.message.sticker.animated && !box.message.sticker.lottie && box.hasFile
             source: visible ? Desktop.fileUrl(box.media.path) : ""
             fillMode: Image.PreserveAspectFit
-            playing: visible
+            // no frame cache: with it every sticker keeps all its frames
+            // decoded at full size (a 512 px, 60-frame one is ~60 MB), and
+            // they are decoded at the size they are drawn at
+            cache: false
+            // (stickers are square; a box would stretch frames to fill it)
+            sourceSize.width: Math.ceil(Math.min(width, height) * Screen.devicePixelRatio)
+            sourceSize.height: Math.ceil(Math.min(width, height) * Screen.devicePixelRatio)
+            // only animated while somebody can see it
+            playing: visible && Qt.application.state === Qt.ApplicationActive
         }
     }
 

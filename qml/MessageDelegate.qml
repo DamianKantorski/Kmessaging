@@ -265,6 +265,9 @@ Item {
                                     Layout.preferredWidth: Kirigami.Units.gridUnit * 2
                                     Layout.preferredHeight: Kirigami.Units.gridUnit * 2
                                     fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    sourceSize: Qt.size(Math.ceil(Kirigami.Units.gridUnit * 2 * Screen.devicePixelRatio),
+                                                        Math.ceil(Kirigami.Units.gridUnit * 2 * Screen.devicePixelRatio))
                                 }
                             }
                         }
@@ -365,6 +368,9 @@ Item {
                                         Layout.preferredWidth: Kirigami.Units.gridUnit * 3
                                         Layout.preferredHeight: Kirigami.Units.gridUnit * 3
                                         fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        sourceSize: Qt.size(Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio),
+                                                            Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio))
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true

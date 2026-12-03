@@ -93,8 +93,8 @@ The daemon version is set by `_whatevrver` in the `PKGBUILD` (together with its
 ```fish
 ./build-local.sh                 # everything (Docker, or DOCKER=podman; flatpak-builder for the Flatpak)
 ./build-local.sh deb appimage    # a selection: deb, appimage, arch, flatpak
-git push origin main v0.6.1
-./release.sh v0.6.1              # needs gh (gh auth login); notes from docs/release-notes/v0.6.1.md
+git push origin main v0.6.2
+./release.sh v0.6.2              # needs gh (gh auth login); notes from docs/release-notes/v0.6.2.md
 ```
 
 Every package also contains the `whatevrd` daemon (version: `_whatevrver` in
