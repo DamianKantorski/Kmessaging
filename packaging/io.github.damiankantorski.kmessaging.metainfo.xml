@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.1" date="2026-12-03">
+      <description>
+        <p>Builds with any TDLib 1.8.30 or newer (its CMake package takes only its exact version).</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-03">
       <description>
         <p>First release as Kmessaging: the whatevr-kde WhatsApp client with Telegram added through TDLib, each service in its own tab of chats.</p>

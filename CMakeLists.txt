@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.1.0 LANGUAGES CXX)
+project(kmessaging VERSION 0.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,7 +14,11 @@ find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierIt
 find_package(Protobuf CONFIG REQUIRED)
 # Telegram: TDLib, through its JSON interface (libtdjson); the release
 # packages link it statically (docker/build-tdlib.sh, packaging/arch/PKGBUILD)
-find_package(Td 1.8.30 REQUIRED)
+# (TDLib's version file takes only its exact version, so the minimum is checked here)
+find_package(Td REQUIRED)
+if(Td_VERSION VERSION_LESS 1.8.30)
+    message(FATAL_ERROR "TDLib ${Td_VERSION} is too old, 1.8.30 or newer is needed")
+endif()
 option(KMESSAGING_TDLIB_STATIC "Link TDLib statically (Td::TdJsonStatic)" OFF)
 
 # the key Telegram gives an app at my.telegram.org; without one built in, the
