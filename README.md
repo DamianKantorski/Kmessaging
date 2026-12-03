@@ -33,7 +33,7 @@ see `PROTOCOL.md` in the whatevr repository).
 - conversation: text with WhatsApp formatting (`*bold*`, `_italic_`, `~strikethrough~`, `` `code` ``), links, link previews, replies (quotes), forwarded, system messages, day separators
 - photos (thumbnail → download → full view), videos (QtMultimedia player, streaming playback while downloading, seeking, full screen), GIFs, stickers, albums
 - files: sending (paper clip, drag and drop, Ctrl+V of an image from the clipboard), a "send as a file" option, downloading, "Save as…", "Show in folder"
-- photo and video quality when sending, as in the mobile app: **Standard** (photos up to 4 MP, videos 720p), **HD** (12 MP, 1080p) or **Original** (files as they are, videos only moved to MP4); the default in the settings, changeable for each send. Photos become JPEG; videos H.264 + AAC in MP4 through ffmpeg, with NVIDIA NVENC or VA-API when available and x264 otherwise; files already within the limit go untouched. A progress bar with a cancel button shows while a video converts
+- photo and video quality when sending, as in the mobile app: **Standard** (photos up to 4 MP, videos 720p), **HD** (12 MP, 1080p) or **Original** (files as they are, videos only moved to MP4); the default in the settings, changeable for each send. Photos become JPEG; videos H.264 + AAC in MP4 through ffmpeg, with the first hardware encoder that works (NVIDIA NVENC, Intel Quick Sync, VA-API for Intel and AMD) and x264 otherwise; if one refuses a file, the next one takes it; files already within the limit go untouched. A progress bar with a cancel button shows while a video converts
 - voice notes and audio: playback with a waveform, "played" marker
 - reactions: quick reactions from the menu, chips under the bubble (clicking your own takes it back)
 - message editing (menu, or the up arrow in an empty field), deleting for me and for everyone, stars
@@ -93,8 +93,8 @@ The daemon version is set by `_whatevrver` in the `PKGBUILD` (together with its
 ```fish
 ./build-local.sh                 # everything (Docker, or DOCKER=podman; flatpak-builder for the Flatpak)
 ./build-local.sh deb appimage    # a selection: deb, appimage, arch, flatpak
-git push origin main v0.6.0
-./release.sh v0.6.0              # needs gh (gh auth login); notes from docs/release-notes/v0.6.0.md
+git push origin main v0.6.1
+./release.sh v0.6.1              # needs gh (gh auth login); notes from docs/release-notes/v0.6.1.md
 ```
 
 Every package also contains the `whatevrd` daemon (version: `_whatevrver` in
@@ -158,7 +158,7 @@ the system settings. Available: English and Polish (`whatevr-kde_pl.ts`).
   `X-Whatevr-Frontend=whatevr-kde` entry in its `.desktop` file, so the daemon
   can start it when a notification is clicked while the app is closed
 - `WHATEVR_SOCKET=/path/to/socket`: a different daemon socket
-- `WHATEVR_KDE_VIDEO_ENCODER=nvenc|vaapi|x264`: picks the video encoder for sending instead of the first one that works
+- `WHATEVR_KDE_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
 - `WHATEVR_KDE_START_DAEMON=1`: the app starts `whatevrd` itself when no daemon answers (as in the AppImage and the Flatpak)
 - `tools/memprofile.fish`: memory measurement (empty Kirigami vs whatevr-kde, pmap, heaptrack)
 - `QT_LOGGING_RULES="whatevr.*.debug=true"`: protocol and view logs

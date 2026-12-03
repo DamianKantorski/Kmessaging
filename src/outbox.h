@@ -8,7 +8,7 @@
 // A photo already within the limit, in a format WhatsApp shows (JPEG, PNG,
 // WebP), and an MP4 video with H.264 already within the limit, go untouched.
 // Videos go through ffmpeg with a hardware encoder when one works (NVENC,
-// then VA-API), libx264 otherwise. "Send as a file" skips all of it.
+// QSV, then VA-API), libx264 otherwise. "Send as a file" skips all of it.
 #pragma once
 
 #include <QHash>
@@ -28,9 +28,10 @@ class Outbox : public QObject
 
     // chat id -> {name, fraction (0-1, -1 unknown), index, count}
     Q_PROPERTY(QVariantMap preparing READ preparing NOTIFY preparingChanged)
-    // the video encoder in use once probed: "NVENC", "VA-API", "x264", ""
-    // (none found), "?" (not probed yet)
-    Q_PROPERTY(QString videoEncoder READ videoEncoder NOTIFY videoEncoderChanged)
+    // the video encoders that work here, in the order they are tried:
+    // "NVENC", "QSV", "VA-API", "x264" ("OpenH264"); empty with no ffmpeg
+    Q_PROPERTY(QStringList videoEncoders READ videoEncoders NOTIFY videoEncodersChanged)
+    Q_PROPERTY(bool videoEncodersProbed READ videoEncodersProbed NOTIFY videoEncodersChanged)
 
 public:
     enum Quality { Standard = 0, High = 1, Original = 2 };
@@ -40,7 +41,8 @@ public:
     ~Outbox() override;
 
     QVariantMap preparing() const { return m_preparing; }
-    QString videoEncoder() const;
+    QStringList videoEncoders() const;
+    bool videoEncodersProbed() const;
 
     // caption and replyTo go with the first file
     Q_INVOKABLE void send(const QString &chatId, const QStringList &paths, const QString &caption,
@@ -52,7 +54,7 @@ public:
 
 Q_SIGNALS:
     void preparingChanged();
-    void videoEncoderChanged();
+    void videoEncodersChanged();
     void failed(const QString &chatId, const QString &message);
 
 private:

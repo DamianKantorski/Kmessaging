@@ -912,6 +912,10 @@ Gniazdo: %1
         <translation>x264 (programowy)</translation>
     </message>
     <message>
+        <source>Video encoder: %1, then %2</source>
+        <translation>Koder wideo: %1, a gdy zawiedzie: %2</translation>
+    </message>
+    <message>
         <source>Typing</source>
         <translation>Pisanie</translation>
     </message>

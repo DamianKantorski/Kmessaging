@@ -111,6 +111,11 @@
   </categories>
 
   <releases>
+    <release version="0.6.1" date="2026-12-03">
+      <description>
+        <p>Video conversion also uses Intel Quick Sync (QSV); when an encoder refuses a file, the next working one takes it, software last.</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-03">
       <description>
         <p>Photo and video quality when sending, as in the mobile app: Standard (photos up to 4 MP, videos 720p), HD (12 MP, 1080p) or Original (files as they are, videos moved to MP4). Videos convert with NVENC or VA-API when available.</p>

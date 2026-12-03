@@ -418,12 +418,16 @@ Kirigami.Dialog {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 Component.onCompleted: Outbox.probeVideoEncoder()
-                text: Outbox.videoEncoder === "?" ? qsTr("Video encoder: checking…")
-                    : Outbox.videoEncoder === "" ? qsTr("Video encoder: none (install ffmpeg); videos are sent as they are")
-                    : qsTr("Video encoder: %1").arg(Outbox.videoEncoder === "NVENC" ? "NVIDIA NVENC"
-                                                   : Outbox.videoEncoder === "VA-API" ? "VA-API"
-                                                   : Outbox.videoEncoder === "x264" ? qsTr("x264 (software)")
-                                                   : Outbox.videoEncoder)
+                // the encoders that work here, tried in this order
+                readonly property var names: ({
+                    "NVENC": "NVIDIA NVENC", "QSV": "Intel Quick Sync (QSV)", "VA-API": "VA-API",
+                    "x264": qsTr("x264 (software)"), "OpenH264": "OpenH264"
+                })
+                text: !Outbox.videoEncodersProbed ? qsTr("Video encoder: checking…")
+                    : Outbox.videoEncoders.length === 0 ? qsTr("Video encoder: none (install ffmpeg); videos are sent as they are")
+                    : Outbox.videoEncoders.length === 1 ? qsTr("Video encoder: %1").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
+                    : qsTr("Video encoder: %1, then %2").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
+                          .arg(Outbox.videoEncoders.slice(1).map(e => names[e] || e).join(", "))
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                 font: Kirigami.Theme.smallFont
             }

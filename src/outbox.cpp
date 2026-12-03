@@ -35,11 +35,14 @@ constexpr double kPhotoPixels[] = {4.0e6, 12.0e6};
 constexpr int kVideoBox[][2] = {{1280, 720}, {1920, 1080}};
 constexpr int kJpegQuality[] = {82, 90};
 
-// the video encoder, found once: probing runs ffmpeg a few times
+// the video encoders that work here, in the order they are tried: found
+// once, as probing runs ffmpeg a few times
 QMutex s_probeLock;  // one probe at a time
 QMutex s_resultLock; // the result, read by the UI
-QString s_encoder = u"?"_s;
-QString s_vaapiDevice;
+bool s_probed = false;
+QStringList s_encoders;
+QString s_vaapiDevice; // the render node VA-API works on
+QString s_qsvDevice;   // and QSV
 
 QString tool(const QString &name)
 {
@@ -63,68 +66,109 @@ bool run(const QString &program, const QStringList &args, QByteArray *out = null
     return p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
 }
 
-QString probeEncoder()
+// what goes before -i for a hardware encoder on a render node
+QStringList deviceArgs(const QString &enc, const QString &node)
 {
+    if (enc == u"VA-API")
+        return {u"-vaapi_device"_s, node};
+    if (enc == u"QSV")
+        return {u"-init_hw_device"_s, u"vaapi=va:"_s + node, u"-init_hw_device"_s, u"qsv=hw@va"_s,
+                u"-filter_hw_device"_s, u"hw"_s};
+    return {};
+}
+
+// the end of the filter chain: frames in the form (and memory) the encoder takes
+QString uploadFilter(const QString &enc)
+{
+    if (enc == u"VA-API")
+        return u",format=nv12,hwupload"_s;
+    if (enc == u"QSV")
+        return u",format=nv12,hwupload=extra_hw_frames=64"_s;
+    return u",format=yuv420p"_s;
+}
+
+// NVENC (NVIDIA), QSV (Intel), VA-API (Intel, AMD), then software; each
+// listed only if it encodes a few frames here (listed is not working: no
+// GPU, no driver). WHATEVR_KDE_VIDEO_ENCODER=nvenc|qsv|vaapi|x264 keeps one
+// hardware encoder (and software as the fallback).
+QStringList probeEncoders(QString *vaapiNode, QString *qsvNode)
+{
+    QStringList found;
     const QString ffmpeg = tool(u"ffmpeg"_s);
     if (ffmpeg.isEmpty())
-        return {};
+        return found;
     QByteArray list;
     run(ffmpeg, {u"-hide_banner"_s, u"-encoders"_s}, &list);
     const auto has = [&](const char *name) { return list.contains(QByteArray(" ") + name + " "); };
-    // a listed encoder may still not work (no GPU, no driver): encode a few
-    // frames to be sure
-    const QStringList input{u"-f"_s, u"lavfi"_s, u"-i"_s, u"color=c=black:s=320x240:r=10:d=0.5"_s};
-    const QStringList quiet{u"-hide_banner"_s, u"-nostdin"_s, u"-v"_s, u"error"_s};
-    const QStringList sink{u"-f"_s, u"null"_s, u"-"_s};
-    // WHATEVR_KDE_VIDEO_ENCODER=nvenc|vaapi|x264 picks one
     const QString force = qEnvironmentVariable("WHATEVR_KDE_VIDEO_ENCODER").toLower();
+    const auto wanted = [&](const char *name) { return force.isEmpty() || force == QLatin1String(name); };
+    const QStringList quiet{u"-hide_banner"_s, u"-nostdin"_s, u"-v"_s, u"error"_s};
+    const QStringList input{u"-f"_s, u"lavfi"_s, u"-i"_s, u"color=c=black:s=320x240:r=10:d=0.5"_s};
+    const QStringList sink{u"-f"_s, u"null"_s, u"-"_s};
+    const auto works = [&](const QString &enc, const QString &codec, const QString &node) {
+        const QStringList args = quiet + deviceArgs(enc, node) + input
+            + QStringList{u"-vf"_s, uploadFilter(enc).mid(1), u"-c:v"_s, codec} + sink;
+        return run(ffmpeg, args, nullptr, 20000);
+    };
+    const auto nodes = QDir(u"/dev/dri"_s).entryInfoList({u"renderD*"_s}, QDir::System | QDir::Files, QDir::Name);
 
-    if ((force.isEmpty() || force == u"nvenc") && has("h264_nvenc")
-        && run(ffmpeg, quiet + input + QStringList{u"-c:v"_s, u"h264_nvenc"_s} + sink, nullptr, 20000))
-        return u"NVENC"_s;
-    if ((force.isEmpty() || force == u"vaapi") && has("h264_vaapi")) {
-        const auto nodes = QDir(u"/dev/dri"_s).entryInfoList({u"renderD*"_s}, QDir::System | QDir::Files, QDir::Name);
+    if (wanted("nvenc") && has("h264_nvenc") && works(u"NVENC"_s, u"h264_nvenc"_s, {}))
+        found << u"NVENC"_s;
+    if (wanted("qsv") && has("h264_qsv")) {
         for (const QFileInfo &node : nodes) {
-            const QStringList args = quiet + QStringList{u"-vaapi_device"_s, node.filePath()} + input
-                + QStringList{u"-vf"_s, u"format=nv12,hwupload"_s, u"-c:v"_s, u"h264_vaapi"_s} + sink;
-            if (run(ffmpeg, args, nullptr, 20000)) {
-                QMutexLocker l(&s_resultLock);
-                s_vaapiDevice = node.filePath();
-                return u"VA-API"_s;
+            if (works(u"QSV"_s, u"h264_qsv"_s, node.filePath())) {
+                *qsvNode = node.filePath();
+                found << u"QSV"_s;
+                break;
+            }
+        }
+    }
+    if (wanted("vaapi") && has("h264_vaapi")) {
+        for (const QFileInfo &node : nodes) {
+            if (works(u"VA-API"_s, u"h264_vaapi"_s, node.filePath())) {
+                *vaapiNode = node.filePath();
+                found << u"VA-API"_s;
+                break;
             }
         }
     }
     if (has("libx264"))
-        return u"x264"_s;
-    if (has("libopenh264"))
-        return u"OpenH264"_s;
-    return {};
+        found << u"x264"_s;
+    else if (has("libopenh264"))
+        found << u"OpenH264"_s;
+    return found;
 }
 
 // blocking; call from a worker thread
-QString encoder()
+QStringList encoders()
 {
     QMutexLocker probe(&s_probeLock);
     {
         QMutexLocker l(&s_resultLock);
-        if (s_encoder != u"?")
-            return s_encoder;
+        if (s_probed)
+            return s_encoders;
     }
-    const QString found = probeEncoder();
-    qCInfo(lcOutbox) << "video encoder:" << (found.isEmpty() ? u"none (no ffmpeg or no H.264 encoder)"_s : found);
+    QString vaapi, qsv;
+    const QStringList found = probeEncoders(&vaapi, &qsv);
+    qCInfo(lcOutbox) << "video encoders:" << (found.isEmpty() ? QStringList{u"none (no ffmpeg or no H.264 encoder)"_s} : found);
     QMutexLocker l(&s_resultLock);
-    s_encoder = found;
+    s_encoders = found;
+    s_vaapiDevice = vaapi;
+    s_qsvDevice = qsv;
+    s_probed = true;
     return found;
 }
 
 QStringList encoderArgs(const QString &enc, int quality)
 {
     static const char *const crf[] = {"24", "22", "20"}; // x264
-    static const char *const cq[] = {"26", "23", "21"};  // NVENC and VA-API
+    static const char *const cq[] = {"26", "23", "21"};  // NVENC, QSV, VA-API
     const QString q = QString::fromLatin1(enc == u"x264" ? crf[quality] : cq[quality]);
     if (enc == u"NVENC")
         return {u"-c:v"_s, u"h264_nvenc"_s, u"-preset"_s, u"p5"_s, u"-rc"_s, u"vbr"_s, u"-cq"_s, q,
                 u"-b:v"_s, u"0"_s, u"-profile:v"_s, u"high"_s};
+    if (enc == u"QSV")
+        return {u"-c:v"_s, u"h264_qsv"_s, u"-preset"_s, u"medium"_s, u"-global_quality"_s, q, u"-profile:v"_s, u"high"_s};
     if (enc == u"VA-API")
         return {u"-c:v"_s, u"h264_vaapi"_s, u"-qp"_s, q, u"-profile:v"_s, u"high"_s};
     if (enc == u"OpenH264") {
@@ -242,20 +286,26 @@ Outbox::~Outbox()
         *m_cancel = true;
 }
 
-QString Outbox::videoEncoder() const
+QStringList Outbox::videoEncoders() const
 {
     QMutexLocker l(&s_resultLock);
-    return s_encoder;
+    return s_encoders;
+}
+
+bool Outbox::videoEncodersProbed() const
+{
+    QMutexLocker l(&s_resultLock);
+    return s_probed;
 }
 
 void Outbox::probeVideoEncoder()
 {
     QPointer<Outbox> self(this);
     QThreadPool::globalInstance()->start([self] {
-        encoder();
+        encoders();
         QMetaObject::invokeMethod(qApp, [self] {
             if (self)
-                Q_EMIT self->videoEncoderChanged();
+                Q_EMIT self->videoEncodersChanged();
         });
     });
 }
@@ -439,7 +489,7 @@ Outbox::Prepared Outbox::prepareVideo(const Item &item, const QString &tempDir, 
                                       const std::function<void(double)> &progress)
 {
     const Prepared asIs{item.path, false, {}};
-    const QString enc = encoder();
+    const QStringList encs = encoders();
     if (tool(u"ffmpeg"_s).isEmpty() || tool(u"ffprobe"_s).isEmpty())
         return asIs; // nothing to convert with: as before, the file as it is
     const Probe p = probeFile(item.path);
@@ -491,31 +541,28 @@ Outbox::Prepared Outbox::prepareVideo(const Item &item, const QString &tempDir, 
         scale = u"scale='if(gte(iw,ih),min(%1,iw),min(%2,iw))':'if(gte(iw,ih),min(%2,ih),min(%1,ih))'"
                 ":force_original_aspect_ratio=decrease:force_divisible_by=2"_s.arg(w).arg(h);
     }
-    const auto transcode = [&](const QString &encName) {
-        QStringList args;
-        QString vaapi;
+    const auto transcode = [&](const QString &enc) {
+        QString node;
         {
             QMutexLocker l(&s_resultLock);
-            vaapi = s_vaapiDevice;
+            node = enc == u"QSV" ? s_qsvDevice : s_vaapiDevice;
         }
-        if (encName == u"VA-API")
-            args << u"-vaapi_device"_s << vaapi;
+        QStringList args = deviceArgs(enc, node);
         args << u"-i"_s << item.path << streams;
-        args << u"-vf"_s << scale + (encName == u"VA-API" ? u",format=nv12,hwupload"_s : u",format=yuv420p"_s);
-        args << encoderArgs(encName, item.quality) << audio << tail << out;
+        args << u"-vf"_s << scale + uploadFilter(enc);
+        args << encoderArgs(enc, item.quality) << audio << tail << out;
         return runFfmpeg(args, p.duration, cancelled, progress, &error);
     };
-    if (enc.isEmpty())
+    if (encs.isEmpty())
         return {item.path, false, u"no H.264 encoder in ffmpeg"_s};
-    if (transcode(enc))
-        return {out, true, {}};
-    if (error == u"cancelled")
-        return {out, true, error};
-    // a hardware encoder can refuse a file (size, bit depth): the software one won't
-    if (enc != u"x264" && !tool(u"ffmpeg"_s).isEmpty()) {
-        qCInfo(lcOutbox) << enc << "failed, trying x264:" << error;
-        if (transcode(u"x264"_s))
+    // the first that works; a hardware encoder can still refuse a file (its
+    // size, 10-bit colour): then the next one, software last
+    for (const QString &enc : encs) {
+        if (transcode(enc))
             return {out, true, {}};
+        if (error == u"cancelled")
+            return {out, true, error};
+        qCInfo(lcOutbox) << enc << "failed on" << item.path << ":" << error;
     }
     QFile::remove(out);
     return {item.path, false, error};
