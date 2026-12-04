@@ -129,6 +129,8 @@ Q_SIGNALS:
     void foldersChanged();
     // an animated emoji's effect to play over the chat (a Lottie file)
     void emojiEffect(const QString &messageId, const QString &path);
+    // a picker's preview file landed (pickerItem's preview_file_id)
+    void pickerFileReady(int fileId, const QString &path);
 
 private:
     using Callback = std::function<void(const QJsonObject &)>;
@@ -169,6 +171,9 @@ private:
     // asks for a small file (avatars, thumbnails) once
     void want(const QJsonObject &file, int priority = 1);
     void playEffect(const QString &messageId, const QJsonObject &sticker);
+    // a sticker or animation for the picker (telegram_files.cpp)
+    QVariantMap pickerItem(const QJsonObject &item);
+    QString localPath(const QJsonObject &file, bool fetch);
     void chatChanged(qint64 chatId);
     void messageChanged(qint64 chatId, const QJsonObject &message);
     void recountUnread();
@@ -214,6 +219,9 @@ private:
     };
     void callSendText(const Call &call);
     void callSendMedia(const Call &call);
+    void callStickerSets(const Call &call);
+    void callStickers(const Call &call);
+    void callAnimations(const Call &call);
     void callChatMarkRead(const Call &call);
     void callChatTyping(const Call &call);
     void callMediaDownload(const Call &call);
@@ -264,6 +272,8 @@ private:
     QHash<int, QSet<QPair<qint64, qint64>>> m_fileMessages;
     // effect files being fetched -> the message to play them over
     QHash<int, QString> m_effectFiles;
+    // previews a picker waits for
+    QSet<int> m_pickerFiles;
     // replied-to messages outside any window: (chat, id) -> message
     QHash<QPair<qint64, qint64>, QJsonObject> m_quoted;
     QSet<QPair<qint64, qint64>> m_quoting;

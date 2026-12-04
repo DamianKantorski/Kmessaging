@@ -15,11 +15,67 @@ void TelegramClient::playEffect(const QString &messageId, const QJsonObject &sti
     want(f, 32);
 }
 
+// a file's path once it is here; else "" and (fetch) on its way, announced
+// by pickerFileReady
+QString TelegramClient::localPath(const QJsonObject &embedded, bool fetch)
+{
+    const QJsonObject f = file(embedded);
+    if (f.isEmpty())
+        return {};
+    if (obj(f, "local"_L1).value("is_downloading_completed"_L1).toBool())
+        return str(obj(f, "local"_L1), "path"_L1);
+    if (fetch) {
+        m_pickerFiles.insert(f.value("id"_L1).toInt());
+        want(f, 4);
+    }
+    return {};
+}
+
+// A sticker or a GIF (TDLib's sticker / animation) as the picker draws it:
+// the file to send (by id, already on Telegram's servers) and a preview:
+// a small still picture, the Lottie itself, or the tiny inline one
+QVariantMap TelegramClient::pickerItem(const QJsonObject &item)
+{
+    const bool sticker = type(item) == "sticker"_L1;
+    const QJsonObject main = obj(item, sticker ? "sticker"_L1 : "animation"_L1);
+    QVariantMap m{{u"kind"_s, sticker ? u"sticker"_s : u"animation"_s},
+                  {u"file_id"_s, main.value("id"_L1).toInt()},
+                  {u"width"_s, item.value("width"_L1).toInt()},
+                  {u"height"_s, item.value("height"_L1).toInt()},
+                  {u"duration"_s, item.value("duration"_L1).toInt()},
+                  {u"emoji"_s, str(item, "emoji"_L1)}};
+    const QJsonObject thumb = obj(item, "thumbnail"_L1);
+    const QString thumbFormat = type(obj(thumb, "format"_L1));
+    QJsonObject preview;
+    bool lottie = false;
+    if (thumbFormat == "thumbnailFormatWebp"_L1 || thumbFormat == "thumbnailFormatJpeg"_L1
+        || thumbFormat == "thumbnailFormatPng"_L1) {
+        preview = obj(thumb, "file"_L1);
+    } else if (sticker && type(obj(item, "format"_L1)) == "stickerFormatWebp"_L1) {
+        preview = main;
+    } else if (sticker && type(obj(item, "format"_L1)) == "stickerFormatTgs"_L1) {
+        preview = main;
+        lottie = true;
+    }
+    if (!preview.isEmpty()) {
+        m.insert(u"preview_file_id"_s, preview.value("id"_L1).toInt());
+        m.insert(u"preview_path"_s, localPath(preview, true));
+        m.insert(u"preview_lottie"_s, lottie);
+    }
+    // a GIF's thumbnail is often a video: its tiny JPEG meanwhile
+    const QJsonObject mini = obj(item, "minithumbnail"_L1);
+    if (!mini.isEmpty())
+        m.insert(u"preview_data"_s, u"data:image/jpeg;base64,"_s + str(mini, "data"_L1));
+    return m;
+}
+
 void TelegramClient::putFile(const QJsonObject &f)
 {
     const int id = f.value("id"_L1).toInt();
     m_files.insert(id, f);
     const bool done = obj(f, "local"_L1).value("is_downloading_completed"_L1).toBool();
+    if (done && m_pickerFiles.remove(id))
+        Q_EMIT pickerFileReady(id, str(obj(f, "local"_L1), "path"_L1));
     if (done && m_effectFiles.contains(id))
         Q_EMIT emojiEffect(m_effectFiles.take(id), str(obj(f, "local"_L1), "path"_L1));
     const bool active = obj(f, "local"_L1).value("is_downloading_active"_L1).toBool();

@@ -69,40 +69,60 @@ static QJsonObject formatted(const QString &text)
 void TelegramClient::sendMedia(qint64 chat, const QVariantMap &params, Reply reply)
 {
     const QString path = params.value(u"path"_s).toString();
-    const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
-    const QJsonObject inputFile{{"@type"_L1, u"inputFileLocal"_s}, {"path"_L1, path}};
+    const QString mime = path.isEmpty() ? QString() : QMimeDatabase().mimeTypeForFile(path).name();
+    // a file Telegram already has (a sticker or GIF from the library) goes
+    // by its id; one of ours is uploaded
+    const int fileId = params.value(u"file_id"_s).toInt();
+    const QJsonObject inputFile = fileId ? QJsonObject{{"@type"_L1, u"inputFileId"_s}, {"id"_L1, fileId}}
+                                         : QJsonObject{{"@type"_L1, u"inputFileLocal"_s}, {"path"_L1, path}};
     const QJsonObject caption = formatted(params.value(u"caption"_s).toString());
 
-    // kind: photo, video, document, animation, audio; newer TDLib wraps the
-    // file in inputPhoto & co., older takes it in the message itself
-    auto content = [&](const QString &kind, QJsonObject extra = {}) {
-        QString cls = kind;
-        cls[0] = cls[0].toUpper();
-        QJsonObject c{{"@type"_L1, u"inputMessage"_s + cls}, {"caption"_L1, caption}};
+    // field: photo, video, document, animation, audio, sticker, voice_note;
+    // cls its class name part. Newer TDLib wraps the file in inputPhoto &
+    // co., older takes it in the message itself
+    auto content = [&](const QString &field, const QString &cls, QJsonObject extra = {}, bool withCaption = true) {
+        QJsonObject c{{"@type"_L1, u"inputMessage"_s + cls}};
+        if (withCaption)
+            c.insert("caption"_L1, caption);
         if (m_flatMedia) {
-            c.insert(kind, inputFile);
+            c.insert(field, inputFile);
             for (auto it = extra.begin(); it != extra.end(); ++it)
                 c.insert(it.key(), it.value());
         } else {
             extra.insert("@type"_L1, u"input"_s + cls);
-            extra.insert(kind, inputFile);
-            c.insert(kind, extra);
+            extra.insert(field, inputFile);
+            c.insert(field, extra);
         }
         return c;
     };
+    const QString kind = params.value(u"kind"_s).toString();
+    const QJsonObject size{{"width"_L1, params.value(u"width"_s).toInt()}, {"height"_L1, params.value(u"height"_s).toInt()}};
     QJsonObject c;
-    if (params.value(u"as_document"_s).toBool())
-        c = content(u"document"_s);
+    if (kind == "sticker"_L1) {
+        c = content(u"sticker"_s, u"Sticker"_s, size, false);
+        // beside the sticker in both forms
+        c.insert("emoji"_L1, params.value(u"emoji"_s).toString());
+    } else if (kind == "voice_note"_L1) {
+        // waveform: TDLib's bytes, as base64
+        c = content(u"voice_note"_s, u"VoiceNote"_s,
+                    {{"duration"_L1, params.value(u"duration"_s).toInt()},
+                     {"waveform"_L1, params.value(u"waveform"_s).toString()}});
+    } else if (kind == "animation"_L1) {
+        QJsonObject extra = size;
+        extra.insert("duration"_L1, params.value(u"duration"_s).toInt());
+        c = content(u"animation"_s, u"Animation"_s, extra);
+    } else if (params.value(u"as_document"_s).toBool())
+        c = content(u"document"_s, u"Document"_s);
     else if (mime == "image/gif"_L1)
-        c = content(u"animation"_s);
+        c = content(u"animation"_s, u"Animation"_s);
     else if (mime.startsWith("image/"_L1))
-        c = content(u"photo"_s);
+        c = content(u"photo"_s, u"Photo"_s);
     else if (mime.startsWith("video/"_L1))
-        c = content(u"video"_s, {{"supports_streaming"_L1, true}});
+        c = content(u"video"_s, u"Video"_s, {{"supports_streaming"_L1, true}});
     else if (mime.startsWith("audio/"_L1))
-        c = content(u"audio"_s);
+        c = content(u"audio"_s, u"Audio"_s);
     else
-        c = content(u"document"_s);
+        c = content(u"document"_s, u"Document"_s);
 
     QJsonObject req{{"@type"_L1, u"sendMessage"_s}, {"chat_id"_L1, chat}, {"input_message_content"_L1, c}};
     const QJsonValue rt = replyTo(params.value(u"reply_to"_s).toString());
@@ -152,6 +172,9 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
     static const QHash<QString, void (TelegramClient::*)(const Call &)> handlers{
         {u"send_text"_s, &TelegramClient::callSendText},
         {u"send_media"_s, &TelegramClient::callSendMedia},
+        {u"sticker_sets"_s, &TelegramClient::callStickerSets},
+        {u"stickers"_s, &TelegramClient::callStickers},
+        {u"animations"_s, &TelegramClient::callAnimations},
         {u"chat_mark_read"_s, &TelegramClient::callChatMarkRead},
         {u"chat_typing"_s, &TelegramClient::callChatTyping},
         {u"media_download"_s, &TelegramClient::callMediaDownload},
@@ -516,4 +539,72 @@ void TelegramClient::callSearchChats(const Call &call)
 void TelegramClient::callNothing(const Call &call)
 {
     call.reply({}, {});
+}
+
+// --- the sticker and GIF picker
+
+// installed sticker sets: {sets: [{id, title, cover}]}
+void TelegramClient::callStickerSets(const Call &call)
+{
+    const Reply reply = call.reply;
+    send(QJsonObject{{"@type"_L1, u"getInstalledStickerSets"_s},
+                     {"sticker_type"_L1, QJsonObject{{"@type"_L1, u"stickerTypeRegular"_s}}}},
+         [this, reply](const QJsonObject &r) {
+             if (type(r) == "error"_L1) {
+                 reply({}, errorMap(r));
+                 return;
+             }
+             QVariantList sets;
+             const QJsonArray arr = r.value("sets"_L1).toArray();
+             for (const QJsonValue &v : arr) {
+                 const QJsonObject set = v.toObject();
+                 const QJsonArray covers = set.value("covers"_L1).toArray();
+                 sets << QVariantMap{{u"id"_s, QString::number(num(set, "id"_L1))},
+                                     {u"title"_s, str(set, "title"_L1)},
+                                     {u"cover"_s, covers.isEmpty() ? QVariantMap() : pickerItem(covers.first().toObject())}};
+             }
+             reply({{u"sets"_s, sets}}, {});
+         });
+}
+
+// one set's stickers, or "recent" / "favorite": {items: [pickerItem]}
+void TelegramClient::callStickers(const Call &call)
+{
+    const Reply reply = call.reply;
+    const QString set = call.params.value(u"set"_s).toString();
+    QJsonObject req;
+    if (set == "recent"_L1)
+        req = {{"@type"_L1, u"getRecentStickers"_s}, {"is_attached"_L1, false}};
+    else if (set == "favorite"_L1)
+        req = {{"@type"_L1, u"getFavoriteStickers"_s}};
+    else
+        req = {{"@type"_L1, u"getStickerSet"_s}, {"set_id"_L1, set}};
+    send(req, [this, reply](const QJsonObject &r) {
+        if (type(r) == "error"_L1) {
+            reply({}, errorMap(r));
+            return;
+        }
+        QVariantList items;
+        const QJsonArray arr = r.value("stickers"_L1).toArray();
+        for (const QJsonValue &v : arr)
+            items << pickerItem(v.toObject());
+        reply({{u"items"_s, items}}, {});
+    });
+}
+
+// the saved GIFs: {items: [pickerItem]}
+void TelegramClient::callAnimations(const Call &call)
+{
+    const Reply reply = call.reply;
+    send(QJsonObject{{"@type"_L1, u"getSavedAnimations"_s}}, [this, reply](const QJsonObject &r) {
+        if (type(r) == "error"_L1) {
+            reply({}, errorMap(r));
+            return;
+        }
+        QVariantList items;
+        const QJsonArray arr = r.value("animations"_L1).toArray();
+        for (const QJsonValue &v : arr)
+            items << pickerItem(v.toObject());
+        reply({{u"items"_s, items}}, {});
+    });
 }

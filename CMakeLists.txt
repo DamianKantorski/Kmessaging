@@ -9,7 +9,7 @@ list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 
-find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus LinguistTools)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
 find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
 find_package(Protobuf CONFIG REQUIRED)
 # Telegram: TDLib, through its JSON interface (libtdjson); the release
@@ -88,6 +88,7 @@ qt_add_qml_module(kmessaging
         src/outbox.h src/outbox.cpp
         src/desktop.h src/desktop.cpp
         src/autostart.h src/autostart.cpp
+        src/voicerecorder.h src/voicerecorder.cpp
         src/thumbnails.h src/thumbnails.cpp
         src/pbconvert.h src/pbconvert.cpp
         src/service.h src/service.cpp
@@ -103,6 +104,7 @@ qt_add_qml_module(kmessaging
         qml/WorkspaceView.qml
         qml/SettingsDialog.qml
         qml/EmojiPicker.qml
+        qml/StickerPicker.qml
         qml/EmojiHints.qml
         qml/TabItem.qml
         qml/MessageDelegate.qml
@@ -138,7 +140,7 @@ qt_add_resources(kmessaging "emoji"
 target_link_libraries(kmessaging PRIVATE
     whatevr_proto
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
-    Qt6::Network Qt6::DBus
+    Qt6::Network Qt6::DBus Qt6::Multimedia
     KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::DBusAddons
     ZLIB::ZLIB
 )

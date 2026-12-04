@@ -28,6 +28,36 @@ QQC2.Control {
 
     function focusInput() { input.forceActiveFocus() }
 
+    // Telegram's own: stickers and GIFs from its library, voice messages
+    readonly property bool telegram: chatId.startsWith("tg:")
+    // a sticker or GIF from the picker; nothing to upload
+    function sendLibraryItem(item) {
+        const p = Object.assign({chat_id: composer.chatId, key: Messenger.newKey()}, item);
+        if (composer.replyTo)
+            p.reply_to = composer.replyTo.id;
+        Messenger.call("send_media", p);
+        composer.replyTo = null;
+        focusInput();
+    }
+    // the microphone: a voice message, sent when stopped
+    readonly property bool voiceMode: telegram && !composer.readOnly && !composer.editing
+                                      && input.length === 0 && composer.attachments.length === 0
+    VoiceRecorder {
+        id: recorder
+        onRecordingChanged: Messenger.call("chat_typing", {chat_id: composer.chatId, recording: recording})
+        onFinished: (path, ms, wave) => {
+            // a slip of the finger
+            if (ms < 700)
+                return;
+            const p = {chat_id: composer.chatId, kind: "voice_note", path: path,
+                       duration: Math.round(ms / 1000), waveform: wave, key: Messenger.newKey()};
+            if (composer.replyTo)
+                p.reply_to = composer.replyTo.id;
+            Messenger.call("send_media", p);
+            composer.replyTo = null;
+        }
+    }
+
     // emoji: at the cursor, from the picker or a hint
     function insertEmoji(e) {
         input.insert(input.cursorPosition, e);
@@ -336,7 +366,57 @@ QQC2.Control {
                 }
             }
 
+            QQC2.ToolButton {
+                id: stickerButton
+                visible: composer.telegram
+                icon.name: "image-gif"
+                display: QQC2.AbstractButton.IconOnly
+                text: qsTr("Stickers and GIFs")
+                enabled: !composer.readOnly && !composer.editing && !recorder.recording
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: hovered
+                onClicked: stickerPicker.opened ? stickerPicker.close() : stickerPicker.open()
+                StickerPicker {
+                    id: stickerPicker
+                    y: -height - Kirigami.Units.smallSpacing
+                    onPicked: item => composer.sendLibraryItem(item)
+                    onClosed: composer.focusInput()
+                }
+            }
+
+            // while recording: in place of the text field
+            RowLayout {
+                visible: recorder.recording
+                Layout.fillWidth: true
+                Rectangle {
+                    width: Kirigami.Units.smallSpacing * 2.5
+                    height: width
+                    radius: width / 2
+                    color: Kirigami.Theme.negativeTextColor
+                    SequentialAnimation on opacity {
+                        running: recorder.recording
+                        loops: Animation.Infinite
+                        NumberAnimation { to: 0.25; duration: 600 }
+                        NumberAnimation { to: 1; duration: 600 }
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Recording %1").arg(Desktop.formatDuration(recorder.durationMs))
+                    font.pixelSize: Settings.chatPixelSize
+                }
+                QQC2.ToolButton {
+                    icon.name: "edit-delete"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Discard the recording")
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: recorder.cancel()
+                }
+            }
+
             QQC2.ScrollView {
+                visible: !recorder.recording
                 Layout.fillWidth: true
                 Layout.maximumHeight: Kirigami.Units.gridUnit * 8
                 QQC2.TextArea {
@@ -396,7 +476,19 @@ QQC2.Control {
                 }
             }
 
+            // a voice message: the microphone starts it, then it sends it
             QQC2.ToolButton {
+                visible: composer.voiceMode || recorder.recording
+                icon.name: recorder.recording ? "document-send" : "audio-input-microphone"
+                display: QQC2.AbstractButton.IconOnly
+                text: recorder.recording ? qsTr("Send the voice message") : qsTr("Record a voice message")
+                QQC2.ToolTip.text: recorder.error || text
+                QQC2.ToolTip.visible: hovered || recorder.error !== ""
+                onClicked: recorder.recording ? recorder.stop() : recorder.start()
+            }
+
+            QQC2.ToolButton {
+                visible: !composer.voiceMode && !recorder.recording
                 icon.name: composer.editing ? "dialog-ok-apply" : "document-send"
                 display: QQC2.AbstractButton.IconOnly
                 text: composer.editing ? qsTr("Save") : qsTr("Send")
