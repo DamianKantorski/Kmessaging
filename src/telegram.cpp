@@ -512,6 +512,9 @@ void TelegramClient::handleUpdate(const QJsonObject &u)
         putUser(obj(u, "user"_L1));
     } else if (t == "updateFile"_L1) {
         putFile(obj(u, "file"_L1));
+    } else if (t == "updateAnimatedEmojiMessageClicked"_L1) {
+        // the other side tapped an animated emoji in a chat we have open
+        playEffect(messageKey(num(u, "chat_id"_L1), num(u, "message_id"_L1)), obj(u, "sticker"_L1));
     } else if (t == "updateChatFolders"_L1) {
         m_folders.clear();
         const QJsonArray folders = u.value("chat_folders"_L1).toArray();
@@ -698,11 +701,28 @@ void TelegramClient::putUser(const QJsonObject &user)
                 sendSelf(s);
 }
 
+void TelegramClient::playEffect(const QString &messageId, const QJsonObject &sticker)
+{
+    const QJsonObject f = file(obj(sticker, "sticker"_L1));
+    if (f.isEmpty())
+        return;
+    if (obj(f, "local"_L1).value("is_downloading_completed"_L1).toBool()) {
+        Q_EMIT emojiEffect(messageId, str(obj(f, "local"_L1), "path"_L1));
+        return;
+    }
+    // played when it lands, if still fresh (putFile)
+    m_effectFiles.insert(f.value("id"_L1).toInt(), messageId);
+    m_wanted.remove(f.value("id"_L1).toInt());
+    want(f, 32);
+}
+
 void TelegramClient::putFile(const QJsonObject &f)
 {
     const int id = f.value("id"_L1).toInt();
     m_files.insert(id, f);
     const bool done = obj(f, "local"_L1).value("is_downloading_completed"_L1).toBool();
+    if (done && m_effectFiles.contains(id))
+        Q_EMIT emojiEffect(m_effectFiles.take(id), str(obj(f, "local"_L1), "path"_L1));
     const bool active = obj(f, "local"_L1).value("is_downloading_active"_L1).toBool();
     // a file only matters to the rows at the end of a download, or as one starts
     if (!done && !active && !m_fileMessages.contains(id))
@@ -889,6 +909,8 @@ QString TelegramClient::preview(const QJsonObject &content) const
         return with(u"📄 "_s + str(obj(content, "document"_L1), "file_name"_L1));
     if (t == "messageSticker"_L1)
         return str(obj(content, "sticker"_L1), "emoji"_L1) + u' ' + tr("Sticker");
+    if (t == "messageAnimatedEmoji"_L1)
+        return str(content, "emoji"_L1);
     if (t == "messageLocation"_L1 || t == "messageVenue"_L1)
         return tr("📍 Location");
     if (t == "messageContact"_L1)
@@ -994,6 +1016,8 @@ QJsonObject TelegramClient::mainFile(const QJsonObject &c) const
         return obj(obj(c, "document"_L1), "document"_L1);
     if (t == "messageSticker"_L1)
         return obj(obj(c, "sticker"_L1), "sticker"_L1);
+    if (t == "messageAnimatedEmoji"_L1)
+        return obj(obj(obj(c, "animated_emoji"_L1), "sticker"_L1), "sticker"_L1);
     return {};
 }
 
@@ -1166,8 +1190,13 @@ void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
         fillMedia(obj(d, "document"_L1), doc->mutable_media(), str(d, "mime_type"_L1), 0, 0, 0,
                   track(obj(obj(d, "thumbnail"_L1), "file"_L1)));
         doc->set_filename(sd(str(d, "file_name"_L1)));
-    } else if (t == "messageSticker"_L1) {
-        const QJsonObject st = obj(c, "sticker"_L1);
+    } else if (t == "messageAnimatedEmoji"_L1 && obj(obj(c, "animated_emoji"_L1), "sticker"_L1).isEmpty()) {
+        // an emoji without an animation of its own: a big emoji, as text
+        row->set_text(sd(str(c, "emoji"_L1)));
+        row->mutable_text_body();
+    } else if (t == "messageSticker"_L1 || t == "messageAnimatedEmoji"_L1) {
+        const bool emoji = t == "messageAnimatedEmoji"_L1;
+        const QJsonObject st = obj(emoji ? obj(c, "animated_emoji"_L1) : c, "sticker"_L1);
         const QString fmt = type(obj(st, "format"_L1));
         auto *sticker = row->mutable_sticker();
         sticker->set_sticker_id(sd(QString::number(num(st, "id"_L1))));
@@ -1187,6 +1216,8 @@ void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
             sticker->set_animated(true);
             sticker->set_lottie(lottie);
         }
+        if (emoji)
+            sticker->set_animated_emoji(sd(str(c, "emoji"_L1)));
     } else if (t.startsWith("messageChat"_L1) || t == "messagePinMessage"_L1 || t == "messageBasicGroupChatCreate"_L1
                || t == "messageSupergroupChatCreate"_L1 || t == "messageContactRegistered"_L1
                || t == "messageScreenshotTaken"_L1) {
@@ -1865,6 +1896,17 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
         send(QJsonObject{{"@type"_L1, u"deleteMessages"_s}, {"chat_id"_L1, mchat},
                          {"message_ids"_L1, QJsonArray{mid}}, {"revoke"_L1, method == "message_revoke"_L1}},
              done);
+    } else if (method == "emoji_click"_L1) {
+        // TDLib tells the other side; the answer is the effect to play over
+        // the chat, or a 404 when the emoji itself should just play again
+        const QString key = messageKey(mchat, mid);
+        send(QJsonObject{{"@type"_L1, u"clickAnimatedEmojiMessage"_s}, {"chat_id"_L1, mchat}, {"message_id"_L1, mid}},
+             [this, reply, key](const QJsonObject &r) {
+                 const bool effect = type(r) == "sticker"_L1;
+                 if (effect)
+                     playEffect(key, r);
+                 reply({{u"effect"_s, effect}}, {});
+             });
     } else if (method == "message_mark_played"_L1) {
         send(QJsonObject{{"@type"_L1, u"openMessageContent"_s}, {"chat_id"_L1, mchat}, {"message_id"_L1, mid}}, done);
     } else if (method == "chat_pin"_L1) {

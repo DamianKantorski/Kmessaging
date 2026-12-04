@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.19" date="2026-12-04">
+      <description>
+        <p>Telegram's animated emoji: a message of a single emoji plays as an animation instead of showing as an unsupported message. A click plays it again with its effect over the chat, and the other side sees the effect too; their clicks play here as well.</p>
+      </description>
+    </release>
     <release version="0.1.18" date="2026-12-04">
       <description>
         <p>Less memory in the tray: two minutes after the window is hidden, it is let go entirely (tabs, lists, pictures, its share of the GPU driver); connections, notifications and unread counts keep running. The tray icon, a notification or starting the app again bring it back with the same tabs. Started with --hidden, no window is made until asked for.</p>

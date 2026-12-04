@@ -127,6 +127,8 @@ Q_SIGNALS:
     void busyChanged();
     void unreadChanged();
     void foldersChanged();
+    // an animated emoji's effect to play over the chat (a Lottie file)
+    void emojiEffect(const QString &messageId, const QString &path);
 
 private:
     using Callback = std::function<void(const QJsonObject &)>;
@@ -166,6 +168,7 @@ private:
     QJsonObject file(const QJsonObject &embedded) const;
     // asks for a small file (avatars, thumbnails) once
     void want(const QJsonObject &file, int priority = 1);
+    void playEffect(const QString &messageId, const QJsonObject &sticker);
     void chatChanged(qint64 chatId);
     void messageChanged(qint64 chatId, const QJsonObject &message);
     void recountUnread();
@@ -230,6 +233,8 @@ private:
     QHash<int, QSet<qint64>> m_fileChats;      // chat photos
     QHash<int, QSet<qint64>> m_fileUsers;      // profile photos
     QHash<int, QSet<QPair<qint64, qint64>>> m_fileMessages;
+    // effect files being fetched -> the message to play them over
+    QHash<int, QString> m_effectFiles;
     // replied-to messages outside any window: (chat, id) -> message
     QHash<QPair<qint64, qint64>, QJsonObject> m_quoted;
     QSet<QPair<qint64, qint64>> m_quoting;

@@ -274,6 +274,10 @@ message Sticker {
   string sticker_id = 2;
   bool animated = 3;
   bool lottie = 4;
+  // Kmessaging only (not in whatevr): set for Telegram's animated emoji, a
+  // one-emoji message drawn as a sticker; a click plays an effect over the
+  // chat on both sides (emoji_click)
+  string animated_emoji = 1001;
 }
 
 message Location {

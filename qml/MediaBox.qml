@@ -16,6 +16,12 @@ Item {
     readonly property string kind: message.body_case
     readonly property var media: H.mediaOf(message) || ({})
     readonly property bool isSticker: kind === "sticker"
+    // Telegram's animated emoji: plays once, a click plays it again and an
+    // effect over the chat, on both sides
+    readonly property bool isEmoji: isSticker && !!message.sticker && !!message.sticker.animated_emoji
+    // the effect playing over the chat (a Lottie file), "" when none
+    property string effectPath: ""
+    readonly property bool effectRunning: effectPath !== ""
     readonly property bool isVideo: H.isVideo(kind)
     readonly property bool hasFile: !!media.path
     // a sticker that is a Lottie or a WebM: its still picture under the animation
@@ -46,7 +52,7 @@ Item {
 
     readonly property real naturalW: media.width > 0 ? media.width : Kirigami.Units.gridUnit * 16
     readonly property real naturalH: media.height > 0 ? media.height : Kirigami.Units.gridUnit * 12
-    readonly property real scale_: isSticker ? Math.min(1, Kirigami.Units.gridUnit * 8 / Math.max(naturalW, naturalH))
+    readonly property real scale_: isSticker ? Math.min(1, Kirigami.Units.gridUnit * (isEmoji ? 6 : 8) / Math.max(naturalW, naturalH))
                                              : Math.min(1, maxWidth / naturalW, maxHeight / naturalH)
 
     implicitWidth: Math.max(Kirigami.Units.gridUnit * 6, naturalW * scale_)
@@ -98,7 +104,49 @@ Item {
             anchors.fill: parent
             active: box.playable && box.message.sticker.lottie && box.visibleNow
             source: "LottieSticker.qml"
-            onLoaded: item.path = Qt.binding(() => box.media.path)
+            onLoaded: {
+                item.once = box.isEmoji;
+                item.path = Qt.binding(() => box.media.path);
+            }
+        }
+    }
+
+    // a click on an animated emoji (ours or the other side's, through
+    // TDLib): the emoji plays again and the effect bursts over the chat
+    Connections {
+        target: Telegram
+        enabled: box.isEmoji
+        function onEmojiEffect(messageId, path) {
+            if (messageId !== box.message.id)
+                return;
+            box.effectPath = "";
+            box.effectPath = path;
+            if (lottieLoader.item)
+                lottieLoader.item.replay();
+        }
+    }
+    Loader {
+        id: effectLoader
+        // drawn for an emoji on the right (ours): it sits at the effect's
+        // right edge and the burst flies left; mirrored for the other side's
+        readonly property real side: Math.max(box.width, box.height) * 3
+        readonly property bool mine: !!box.message.from_me
+        z: 10
+        width: side
+        height: side
+        x: mine ? box.width - side + box.width * 0.15 : -box.width * 0.15
+        y: (box.height - side) / 2
+        transform: Scale { origin.x: effectLoader.side / 2; xScale: effectLoader.mine ? 1 : -1 }
+        active: box.effectRunning && box.visibleNow
+        source: "LottieSticker.qml"
+        onLoaded: {
+            item.once = true;
+            item.path = box.effectPath;
+        }
+        onActiveChanged: if (!active) box.effectPath = ""
+        Connections {
+            target: effectLoader.item
+            function onFinished() { box.effectPath = "" }
         }
     }
 
@@ -176,6 +224,16 @@ Item {
     TapHandler {
         acceptedButtons: Qt.LeftButton
         onTapped: {
+            if (box.isEmoji) {
+                // TDLib passes the click on and answers with the effect
+                // (played through Telegram.emojiEffect); without one the
+                // emoji just plays again
+                Messenger.call("emoji_click", {message_id: box.message.id}, (res, err) => {
+                    if ((!res || !res.effect) && lottieLoader.item)
+                        lottieLoader.item.replay();
+                });
+                return;
+            }
             if (box.isVideo || box.hasFile)
                 box.openRequested(box.message);
             else if (!box.media.downloading)

@@ -4,7 +4,7 @@
 # whatevr fork (github.com/DamianKantorski/whatevr: upstream plus send_cancel),
 # plus this KDE frontend. Replaces whatevr-bin.
 pkgname=kmessaging
-pkgver=0.1.18
+pkgver=0.1.19
 pkgrel=1
 # the upstream daemon release built along with the frontend
 _whatevrver=0.9.1.1

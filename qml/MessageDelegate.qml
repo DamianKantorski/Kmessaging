@@ -329,6 +329,9 @@ Item {
                                 message: del.m
                                 maxWidth: Math.min(del.maxBubble - bubble.padX * 2, Kirigami.Units.gridUnit * 18)
                                 onOpenRequested: msg => del.openMedia(msg)
+                                // an animated emoji's effect spills over the
+                                // neighbouring bubbles: drawn above them
+                                onEffectRunningChanged: del.z = effectRunning ? 5 : 0
                             }
                         }
 
