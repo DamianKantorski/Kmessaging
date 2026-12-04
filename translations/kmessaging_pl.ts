@@ -41,6 +41,13 @@ Gniazdo: %1
     </message>
 </context>
 <context>
+    <name>Autostart</name>
+    <message>
+        <source>Start with the desktop session, in the tray</source>
+        <translation>Uruchamianie razem z pulpitem, w zasobniku</translation>
+    </message>
+</context>
+<context>
     <name>ChatListPane</name>
     <message>
         <source>All</source>
@@ -707,6 +714,14 @@ Gniazdo: %1
         <translation>Grafitowe</translation>
     </message>
     <message>
+        <source>Could not write %1</source>
+        <translation>Nie udało się zapisać %1</translation>
+    </message>
+    <message>
+        <source>Could not remove %1</source>
+        <translation>Nie udało się usunąć %1</translation>
+    </message>
+    <message>
         <source>None</source>
         <translation>Brak</translation>
     </message>
@@ -936,6 +951,18 @@ Gniazdo: %1
     <message>
         <source>Video encoder: %1</source>
         <translation>Koder wideo: %1</translation>
+    </message>
+    <message>
+        <source>Startup</source>
+        <translation>Uruchamianie</translation>
+    </message>
+    <message>
+        <source>Start with the desktop, in the tray</source>
+        <translation>Uruchamiaj razem z pulpitem, w zasobniku</translation>
+    </message>
+    <message>
+        <source>Notifications and the unread count work from the start; the window opens from the tray icon.</source>
+        <translation>Powiadomienia i licznik nieprzeczytanych działają od razu; okno otwiera się z ikony w zasobniku.</translation>
     </message>
     <message>
         <source>Detect the language of each sentence</source>

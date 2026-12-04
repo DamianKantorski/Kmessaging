@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.20" date="2026-12-04">
+      <description>
+        <p>Start with the desktop session, in the tray (Settings → Startup). Rounder chat tabs, like a browser's.</p>
+      </description>
+    </release>
     <release version="0.1.19" date="2026-12-04">
       <description>
         <p>Telegram's animated emoji: a message of a single emoji plays as an animation instead of showing as an unsupported message. A click plays it again with its effect over the chat, and the other side sees the effect too; their clicks play here as well.</p>

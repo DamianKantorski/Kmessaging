@@ -5,7 +5,7 @@
     <name>AppWindow</name>
     <message numerus="yes">
         <source>A tab holds at most %n chat(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>A tab holds at most %n chat</numerusform>
             <numerusform>A tab holds at most %n chats</numerusform>
         </translation>

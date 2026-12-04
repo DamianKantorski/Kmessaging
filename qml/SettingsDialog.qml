@@ -434,6 +434,39 @@ Kirigami.Dialog {
                 font: Kirigami.Theme.smallFont
             }
 
+            // ------------------------------------------------------ startup
+            Kirigami.Heading {
+                level: 4
+                text: qsTr("Startup")
+                Layout.topMargin: Kirigami.Units.largeSpacing
+            }
+            Kirigami.Separator { Layout.fillWidth: true }
+
+            QQC2.Switch {
+                checked: Settings.autostart
+                onToggled: {
+                    Settings.autostart = checked;
+                    // the truth after the try (a failed write leaves it off)
+                    checked = Qt.binding(() => Settings.autostart);
+                }
+                text: qsTr("Start with the desktop, in the tray")
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                visible: Settings.autostartError !== ""
+                text: Settings.autostartError
+                color: Kirigami.Theme.negativeTextColor
+                font: Kirigami.Theme.smallFont
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("Notifications and the unread count work from the start; the window opens from the tray icon.")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                font: Kirigami.Theme.smallFont
+            }
+
             // ------------------------------------------------------- typing
             Kirigami.Heading {
                 level: 4

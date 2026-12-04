@@ -52,6 +52,10 @@ class Settings : public QObject
     // guess the language of each sentence: Sonnet loads the dictionary of
     // every installed language to do it (hundreds of MB), so off by default
     Q_PROPERTY(bool spellAutoLanguage READ spellAutoLanguage WRITE setSpellAutoLanguage NOTIFY typingChanged)
+    // start with the desktop session, in the tray (Autostart)
+    Q_PROPERTY(bool autostart READ autostart WRITE setAutostart NOTIFY autostartChanged)
+    // set when the last change couldn't be made
+    Q_PROPERTY(QString autostartError READ autostartError NOTIFY autostartChanged)
     // the sender's picture beside a bubble, as Adium did:
     // 0 none, 1 the others', 2 the others' and mine
     Q_PROPERTY(int bubbleAvatars READ bubbleAvatars WRITE setBubbleAvatars NOTIFY bubblesChanged)
@@ -97,6 +101,9 @@ public:
     void setSpellcheck(bool on);
     bool spellAutoLanguage() const { return m_spellAutoLanguage; }
     void setSpellAutoLanguage(bool on);
+    bool autostart() const;
+    void setAutostart(bool on);
+    QString autostartError() const { return m_autostartError; }
     bool emojiHints() const { return m_emojiHints; }
     int mediaQuality() const { return m_mediaQuality; }
     void setMediaQuality(int quality);
@@ -132,6 +139,7 @@ Q_SIGNALS:
     void bubblesChanged();
     void mediaQualityChanged();
     void typingChanged();
+    void autostartChanged();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -151,6 +159,9 @@ private:
     QColor m_otherBubble;
     bool m_spellcheck = true;
     bool m_spellAutoLanguage = false;
+    // inside Flatpak: what the portal was last asked (nothing to read back)
+    bool m_autostartAsked = false;
+    QString m_autostartError;
     bool m_emojiHints = true;
     int m_mediaQuality = 0;
     int m_bubbleAvatars = 0;

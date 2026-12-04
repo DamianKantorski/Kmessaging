@@ -193,7 +193,7 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 
 ## Useful
 
-- `kmessaging --hidden`: start straight in the tray (e.g. from Plasma's autostart)
+- `kmessaging --hidden`: start straight in the tray; Settings → Startup sets this up with the desktop session
 - `whatevrd frontend`: list of frontends; kmessaging registers itself with the
   `X-Whatevr-Frontend=kmessaging` entry in its `.desktop` file, so the daemon
   can start it when a notification is clicked while the app is closed

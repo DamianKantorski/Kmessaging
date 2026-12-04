@@ -107,9 +107,14 @@ QQC2.AbstractButton {
         onCentroidChanged: if (active) tab.dragMoved(centroid.position)
     }
 
+    // clear of the round ends: past the service stripe on the left
+    readonly property real cornerRadius: Math.round(height * 0.4)
+    leftPadding: Math.round(cornerRadius * 0.45) + 3 + Kirigami.Units.smallSpacing
+    rightPadding: Math.round(cornerRadius * 0.6)
+
     background: Rectangle {
-        // rounded like a browser's tabs
-        radius: Math.min(height / 2, Kirigami.Units.cornerRadius * 1.6)
+        // rounded like a browser's tabs (Chrome's, nearly a pill)
+        radius: tab.cornerRadius
         // tinted with the service's colour, so a WhatsApp and a Telegram
         // chat with the same person can't be mixed up
         color: tab.dropMode === "merge" ? Qt.alpha(Kirigami.Theme.highlightColor, 0.35)
@@ -122,9 +127,9 @@ QQC2.AbstractButton {
         // kept off the rounded corners
         Column {
             anchors.left: parent.left
-            anchors.leftMargin: 3
+            anchors.leftMargin: Math.round(parent.radius * 0.45)
             anchors.verticalCenter: parent.verticalCenter
-            height: parent.height - parent.radius * 2
+            height: parent.height - parent.radius * 1.2
             width: 3
             spacing: 1
             Repeater {

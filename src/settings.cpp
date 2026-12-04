@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "autostart.h"
 
 #include <QFileInfo>
 #include <QFontInfo>
@@ -82,6 +83,7 @@ Settings::Settings(QObject *parent)
     m_otherBubble = QColor(s.value(QStringLiteral("otherBubble")).toString());
     m_spellcheck = s.value(QStringLiteral("spellcheck"), true).toBool();
     m_spellAutoLanguage = s.value(QStringLiteral("spellAutoLanguage"), false).toBool();
+    m_autostartAsked = s.value(QStringLiteral("autostart"), false).toBool();
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
     m_bubbleAvatars = std::clamp(s.value(QStringLiteral("bubbleAvatars"), 0).toInt(), 0, 2);
@@ -116,6 +118,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("otherBubble"), m_otherBubble.isValid() ? m_otherBubble.name() : QString());
     s.setValue(QStringLiteral("spellcheck"), m_spellcheck);
     s.setValue(QStringLiteral("spellAutoLanguage"), m_spellAutoLanguage);
+    s.setValue(QStringLiteral("autostart"), m_autostartAsked);
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
     s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
@@ -320,6 +323,24 @@ void Settings::setSpellAutoLanguage(bool on)
     m_spellAutoLanguage = on;
     Q_EMIT typingChanged();
     scheduleSave();
+}
+
+bool Settings::autostart() const
+{
+    return Autostart::inFlatpak() ? m_autostartAsked : Autostart::enabled();
+}
+
+void Settings::setAutostart(bool on)
+{
+    if (Autostart::setEnabled(on)) {
+        m_autostartAsked = on;
+        m_autostartError.clear();
+        scheduleSave();
+    } else {
+        m_autostartError = on ? tr("Could not write %1").arg(Autostart::entryPath())
+                              : tr("Could not remove %1").arg(Autostart::entryPath());
+    }
+    Q_EMIT autostartChanged();
 }
 
 void Settings::setEmojiHints(bool on)
