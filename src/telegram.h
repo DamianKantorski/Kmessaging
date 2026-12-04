@@ -76,7 +76,9 @@ class TelegramClient : public Service
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
 
 public:
-    explicit TelegramClient(QObject *parent = nullptr);
+    // no default argument: QML would then build its own second copy
+    // instead of taking this one from create()
+    explicit TelegramClient(QObject *parent);
     ~TelegramClient() override;
 
     static TelegramClient *create(QQmlEngine *engine, QJSEngine *);

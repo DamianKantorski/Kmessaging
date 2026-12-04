@@ -83,7 +83,7 @@ Client::~Client()
 
 Client *Client::create(QQmlEngine *engine, QJSEngine *)
 {
-    auto *c = s_instance ? s_instance : new Client;
+    auto *c = s_instance ? s_instance : new Client(nullptr);
     QQmlEngine::setObjectOwnership(c, QQmlEngine::CppOwnership);
     c->m_engine = engine;
     return c;

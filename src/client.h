@@ -36,7 +36,9 @@ class Client : public Service
     Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
 
 public:
-    explicit Client(QObject *parent = nullptr);
+    // no default argument: QML would then build its own second copy
+    // instead of taking this one from create()
+    explicit Client(QObject *parent);
     ~Client() override;
 
     static Client *create(QQmlEngine *engine, QJSEngine *);

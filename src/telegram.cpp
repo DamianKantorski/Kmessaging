@@ -214,7 +214,7 @@ TelegramClient::~TelegramClient()
 
 TelegramClient *TelegramClient::create(QQmlEngine *engine, QJSEngine *)
 {
-    auto *c = s_instance ? s_instance : new TelegramClient;
+    auto *c = s_instance ? s_instance : new TelegramClient(nullptr);
     QQmlEngine::setObjectOwnership(c, QQmlEngine::CppOwnership);
     c->m_engine = engine;
     return c;
