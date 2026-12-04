@@ -16,8 +16,9 @@
 #include <cmath>
 
 namespace {
-// decoded thumbnails in memory, cost in KiB
-constexpr int kMemoryKiB = 32 * 1024;
+// decoded thumbnails in memory, cost in KiB. Small: what is on screen is in
+// Qt's own image cache and on the GPU anyway, and the disk cache is quick
+constexpr int kMemoryKiB = 12 * 1024;
 // a file on disk older than this goes at the next start (made again if needed)
 constexpr int kKeepDays = 60;
 

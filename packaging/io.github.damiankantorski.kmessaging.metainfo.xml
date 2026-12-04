@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.12" date="2026-12-04">
+      <description>
+        <p>Less memory: at most four malloc arenas instead of one per busy thread, and a smaller in-memory thumbnail cache.</p>
+      </description>
+    </release>
     <release version="0.1.11" date="2026-12-04">
       <description>
         <p>A message still being sent, or one that failed, can be taken back: "Cancel sending" in its menu, on WhatsApp and Telegram.</p>

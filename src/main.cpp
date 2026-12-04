@@ -25,6 +25,13 @@
 
 int main(int argc, char *argv[])
 {
+#if defined(__GLIBC__)
+    // glibc gives each thread that allocates an arena of its own, up to 8 per
+    // core; TDLib, the image loaders and the render thread made 15 of them,
+    // each keeping its own free pages. A few shared ones hold far less.
+    // Before any thread starts.
+    mallopt(M_ARENA_MAX, 4);
+#endif
     // WhatsApp clips are short and small; decoding them on the CPU is cheap,
     // while hardware decoding (NVDEC/CUDA on NVIDIA) pulls a whole GPU compute
     // stack into the process and can run out of decode surfaces. Set the
