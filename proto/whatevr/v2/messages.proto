@@ -155,6 +155,10 @@ message MessageRow {
     Waiting waiting = 53;
     Unsupported unsupported = 54;
   }
+  // Kmessaging only (not in whatevr): the text with its formatting as
+  // StyledText (Telegram's entities); spoilers sit between U+0005 n U+0006
+  // and U+0007 for the frontend to hide or show
+  string text_html = 1001;
 }
 
 enum MessageStatus {

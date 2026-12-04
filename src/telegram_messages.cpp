@@ -55,6 +55,107 @@ QString TelegramClient::preview(const QJsonObject &content) const
     return tr("Message not supported yet");
 }
 
+// Telegram's formatted text (text + entities, offsets in UTF-16 units like
+// QString's) as StyledText. Entities nest but never cross. Spoilers are left
+// as U+0005 n U+0006 ... U+0007 for the bubble, which hides them until
+// clicked; a quote's lines start with a bar.
+static QString entitiesHtml(const QJsonObject &formatted)
+{
+    const QString text = str(formatted, "text"_L1);
+    const QJsonArray entities = formatted.value("entities"_L1).toArray();
+    if (entities.isEmpty())
+        return {};
+    struct Span {
+        int from, to;
+        QString open, close;
+        bool quote = false;
+    };
+    QList<Span> spans;
+    int spoilers = 0;
+    for (const QJsonValue &v : entities) {
+        const QJsonObject e = v.toObject();
+        const int from = e.value("offset"_L1).toInt();
+        const int to = from + e.value("length"_L1).toInt();
+        if (from < 0 || to > text.size() || to <= from)
+            continue;
+        const QJsonObject et = obj(e, "type"_L1);
+        const QString t = type(et);
+        const QString piece = text.mid(from, to - from);
+        auto link = [&](const QString &href) {
+            spans.append({from, to, u"<a href=\"%1\">"_s.arg(href.toHtmlEscaped()), u"</a>"_s});
+        };
+        if (t == "textEntityTypeBold"_L1)
+            spans.append({from, to, u"<b>"_s, u"</b>"_s});
+        else if (t == "textEntityTypeItalic"_L1)
+            spans.append({from, to, u"<i>"_s, u"</i>"_s});
+        else if (t == "textEntityTypeUnderline"_L1)
+            spans.append({from, to, u"<u>"_s, u"</u>"_s});
+        else if (t == "textEntityTypeStrikethrough"_L1)
+            spans.append({from, to, u"<s>"_s, u"</s>"_s});
+        else if (t == "textEntityTypeCode"_L1 || t == "textEntityTypePre"_L1 || t == "textEntityTypePreCode"_L1)
+            spans.append({from, to, u"<tt>"_s, u"</tt>"_s});
+        else if (t == "textEntityTypeSpoiler"_L1)
+            spans.append({from, to, QChar(5) + QString::number(spoilers++) + QChar(6), QString(QChar(7))});
+        else if (t == "textEntityTypeBlockQuote"_L1 || t == "textEntityTypeExpandableBlockQuote"_L1)
+            spans.append({from, to, u"<i>\u258d "_s, u"</i>"_s, true});
+        else if (t == "textEntityTypeTextUrl"_L1)
+            link(str(et, "url"_L1));
+        else if (t == "textEntityTypeUrl"_L1)
+            link(piece.contains("://"_L1) ? piece : u"http://"_s + piece);
+        else if (t == "textEntityTypeEmailAddress"_L1)
+            link(u"mailto:"_s + piece);
+        else if (t == "textEntityTypePhoneNumber"_L1)
+            link(u"tel:"_s + piece);
+        else if (t == "textEntityTypeMention"_L1)
+            link(u"https://t.me/"_s + piece.mid(1));
+        else if (t == "textEntityTypeMentionName"_L1)
+            link(u"tg-user:"_s + QString::number(num(et, "user_id"_L1)));
+        else if (t == "textEntityTypeBotCommand"_L1 || t == "textEntityTypeHashtag"_L1 || t == "textEntityTypeCashtag"_L1)
+            spans.append({from, to, u"<b>"_s, u"</b>"_s});
+    }
+    if (spans.isEmpty())
+        return {};
+    // outer ones first where they start together
+    std::stable_sort(spans.begin(), spans.end(), [](const Span &a, const Span &b) {
+        return a.from != b.from ? a.from < b.from : a.to > b.to;
+    });
+    QString out;
+    QList<const Span *> open;
+    int quotes = 0;
+    qsizetype next = 0;
+    for (int i = 0; i <= text.size(); ++i) {
+        // close what ends here, innermost first
+        while (!open.isEmpty() && open.last()->to == i) {
+            out += open.last()->close;
+            quotes -= open.last()->quote ? 1 : 0;
+            open.removeLast();
+        }
+        while (next < spans.size() && spans.at(next).from == i) {
+            const Span &sp = spans.at(next++);
+            // one crossing the open one (not meant to happen): left out
+            if (!open.isEmpty() && sp.to > open.last()->to)
+                continue;
+            out += sp.open;
+            quotes += sp.quote ? 1 : 0;
+            open.append(&sp);
+        }
+        if (i == text.size())
+            break;
+        const QChar c = text.at(i);
+        if (c == u'\n')
+            out += quotes > 0 ? u"<br>\u258d "_s : u"<br>"_s;
+        else if (c == u'<')
+            out += "&lt;"_L1;
+        else if (c == u'>')
+            out += "&gt;"_L1;
+        else if (c == u'&')
+            out += "&amp;"_L1;
+        else
+            out += c;
+    }
+    return out;
+}
+
 void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
 {
     const qint64 chat = num(m, "chat_id"_L1);
@@ -131,6 +232,9 @@ void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
     const QJsonObject c = obj(m, "content"_L1);
     const QString t = type(c);
     const QString caption = str(obj(c, "caption"_L1), "text"_L1);
+    // a caption's formatting (the text's is set with it below)
+    if (!obj(c, "caption"_L1).isEmpty())
+        row->set_text_html(sd(entitiesHtml(obj(c, "caption"_L1))));
     row->set_fallback(sd(preview(c)));
     const QJsonObject mf = mainFile(c);
     if (!mf.isEmpty())
@@ -143,6 +247,7 @@ void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
 
     if (t == "messageText"_L1) {
         row->set_text(sd(str(obj(c, "text"_L1), "text"_L1)));
+        row->set_text_html(sd(entitiesHtml(obj(c, "text"_L1))));
         auto *tb = row->mutable_text_body();
         const QJsonObject lp = obj(c, "link_preview"_L1);
         if (!lp.isEmpty()) {

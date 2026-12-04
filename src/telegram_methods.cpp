@@ -31,12 +31,47 @@ QJsonValue TelegramClient::replyTo(const QString &id) const
     return QJsonValue(QJsonObject{{"@type"_L1, u"inputMessageReplyToMessage"_s}, {"message_id"_L1, m}});
 }
 
+// What the user typed as Telegram's formatted text. Telegram's own markup
+// (**bold**, __italic__, ~~strike~~, ||spoiler||, `code`, ```pre```,
+// [text](url)) through TDLib's parseMarkdown, and WhatsApp's (*bold*,
+// _italic_, ~strike~) too, as it is written in both services here; code
+// spans are left as they are.
+static QJsonObject formatted(const QString &text)
+{
+    static const QRegularExpression code(u"```[\\s\\S]*?```|`[^`\\n]*`"_s);
+    static const QRegularExpression bold(u"(^|[\\s(])\\*([^*\\n]+)\\*(?=$|[\\s.,!?:;)])"_s);
+    static const QRegularExpression italic(u"(^|[\\s(])_([^_\\n]+)_(?=$|[\\s.,!?:;)])"_s);
+    static const QRegularExpression strike(u"(^|[\\s(])~([^~\\n]+)~(?=$|[\\s.,!?:;)])"_s);
+    auto whatsapp = [](QString t) {
+        t.replace(bold, u"\\1**\\2**"_s);
+        t.replace(italic, u"\\1__\\2__"_s);
+        t.replace(strike, u"\\1~~\\2~~"_s);
+        return t;
+    };
+    QString md;
+    qsizetype at = 0;
+    for (auto it = code.globalMatch(text); it.hasNext();) {
+        const QRegularExpressionMatch m = it.next();
+        md += whatsapp(text.mid(at, m.capturedStart() - at)) + m.captured();
+        at = m.capturedEnd();
+    }
+    md += whatsapp(text.mid(at));
+
+    const QJsonObject plain{{"@type"_L1, u"formattedText"_s}, {"text"_L1, text}};
+    const QJsonObject req{{"@type"_L1, u"parseMarkdown"_s},
+                          {"text"_L1, QJsonObject{{"@type"_L1, u"formattedText"_s}, {"text"_L1, md}}}};
+    // td_execute: synchronous, any thread, no client needed
+    const char *r = td_execute(QJsonDocument(req).toJson(QJsonDocument::Compact).constData());
+    const QJsonObject parsed = r ? QJsonDocument::fromJson(QByteArray(r)).object() : QJsonObject();
+    return type(parsed) == "formattedText"_L1 ? parsed : plain;
+}
+
 void TelegramClient::sendMedia(qint64 chat, const QVariantMap &params, Reply reply)
 {
     const QString path = params.value(u"path"_s).toString();
     const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
     const QJsonObject inputFile{{"@type"_L1, u"inputFileLocal"_s}, {"path"_L1, path}};
-    const QJsonObject caption{{"@type"_L1, u"formattedText"_s}, {"text"_L1, params.value(u"caption"_s).toString()}};
+    const QJsonObject caption = formatted(params.value(u"caption"_s).toString());
 
     // kind: photo, video, document, animation, audio; newer TDLib wraps the
     // file in inputPhoto & co., older takes it in the message itself
@@ -165,8 +200,7 @@ void TelegramClient::callSendText(const Call &call)
     QJsonObject req{{"@type"_L1, u"sendMessage"_s}, {"chat_id"_L1, chat},
                     {"input_message_content"_L1,
                      QJsonObject{{"@type"_L1, u"inputMessageText"_s},
-                                 {"text"_L1, QJsonObject{{"@type"_L1, u"formattedText"_s},
-                                                         {"text"_L1, params.value(u"text"_s).toString()}}}}}};
+                                 {"text"_L1, formatted(params.value(u"text"_s).toString())}}}};
     const QJsonValue rt = replyTo(params.value(u"reply_to"_s).toString());
     if (!rt.isNull())
         req.insert("reply_to"_L1, rt);
@@ -271,8 +305,7 @@ void TelegramClient::callMessageEdit(const Call &call)
     send(QJsonObject{{"@type"_L1, u"editMessageText"_s}, {"chat_id"_L1, mchat}, {"message_id"_L1, mid},
                      {"input_message_content"_L1,
                       QJsonObject{{"@type"_L1, u"inputMessageText"_s},
-                                  {"text"_L1, QJsonObject{{"@type"_L1, u"formattedText"_s},
-                                                          {"text"_L1, params.value(u"text"_s).toString()}}}}}},
+                                  {"text"_L1, formatted(params.value(u"text"_s).toString())}}}},
          done);
 }
 

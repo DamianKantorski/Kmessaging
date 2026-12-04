@@ -26,6 +26,18 @@ function richText(s, linkColor) {
     return t.replace(/\n/g, "<br>");
 }
 
+// Telegram's formatted text (made in C++ from its entities), with its
+// spoilers hidden behind a clickable bar unless revealed (their numbers)
+function styledText(html, revealed, dimColor) {
+    return html.replace(/\u0005(\d+)\u0006([\s\S]*?)\u0007/g, function (m, n, inner) {
+        if (revealed.indexOf(parseInt(n)) >= 0)
+            return inner;
+        var len = inner.replace(/<[^>]*>/g, "").length;
+        return '<a href="spoiler:' + n + '"><font color="' + dimColor + '">'
+                + "\u2592".repeat(Math.max(3, Math.min(len, 24))) + "</font></a>";
+    });
+}
+
 // only emoji, at most three: drawn big without a bubble background
 function isJumbo(s) {
     try {

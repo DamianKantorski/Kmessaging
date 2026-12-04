@@ -24,6 +24,27 @@ Item {
 
     signal contextMenuRequested(var message, Item at)
     signal openMedia(var message)
+
+    // spoilers shown in this message (their numbers); a reused delegate
+    // drops them with the message they belonged to
+    property string revealedIn: ""
+    property var revealedList: []
+    readonly property var revealed: revealedIn === m.id ? revealedList : []
+    function openLink(link) {
+        if (link.startsWith("spoiler:")) {
+            const n = parseInt(link.slice(8));
+            revealedList = (revealedIn === m.id ? revealedList : []).concat([n]);
+            revealedIn = m.id;
+        } else if (link.startsWith("tg-user:")) {
+            // a mention of someone without a public name: their chat
+            Messenger.callOn("telegram", "chat_ensure_direct", {user_id: link.slice(8)}, (res, err) => {
+                if (res && res.chat_id)
+                    Workspace.openChat(res.chat_id);
+            });
+        } else {
+            Qt.openUrlExternally(link);
+        }
+    }
     signal replyRequested(var message)
 
     readonly property var m: item
@@ -385,14 +406,21 @@ Item {
                             visible: plain.length > 0 || del.m.revoked
                             Layout.maximumWidth: del.maxBubble - bubble.padX * 2
                             Layout.fillWidth: del.visual || del.kind === "document" || del.kind === "voice" || del.kind === "audio"
-                            text: del.m.revoked ? "<i>" + qsTranslate("MessageDelegate", "🚫 This message was deleted") + "</i>" : H.richText(plain, del.linkInk)
-                            textFormat: Text.StyledText
+                            readonly property string body: del.m.revoked ? "<i>" + qsTranslate("MessageDelegate", "🚫 This message was deleted") + "</i>"
+                                : del.m.text_html && plain === del.m.text ? H.styledText(del.m.text_html, del.revealed, del.ink)
+                                : H.richText(plain, del.linkInk)
+                            // StyledText has no monospace within a line: code
+                            // takes the heavier RichText, which colours its
+                            // links by a style sheet rather than linkColor
+                            readonly property bool code: body.indexOf("<tt>") >= 0
+                            text: code ? "<style>a{color:" + del.linkInk + "}</style>" + body : body
+                            textFormat: code ? Text.RichText : Text.StyledText
                             wrapMode: Text.Wrap
                             font: del.jumbo ? Qt.font({family: del.themeFamily, pixelSize: Settings.chatJumboPixelSize})
                                             : del.bodyFont
                             color: del.m.revoked ? del.dimInk : del.ink
                             linkColor: del.linkInk
-                            onLinkActivated: link => Qt.openUrlExternally(link)
+                            onLinkActivated: link => del.openLink(link)
                             HoverHandler {
                                 cursorShape: textLabel.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor
                             }
