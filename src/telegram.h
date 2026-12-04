@@ -201,6 +201,35 @@ private:
 
     // methods
     void runMethod(const QString &method, const QVariantMap &params, Reply reply);
+    // one call from QML, unpacked (telegram_methods.cpp)
+    struct Call {
+        QString method;
+        QVariantMap params;
+        qint64 chat = 0;  // chat_id
+        qint64 mchat = 0; // message_id's chat
+        qint64 mid = 0;   // message_id's message
+        Reply reply;
+        // answers TDLib's ok (or its error)
+        std::function<void(const QJsonObject &)> done;
+    };
+    void callSendText(const Call &call);
+    void callSendMedia(const Call &call);
+    void callChatMarkRead(const Call &call);
+    void callChatTyping(const Call &call);
+    void callMediaDownload(const Call &call);
+    void callMessageReact(const Call &call);
+    void callMessageEdit(const Call &call);
+    void callSendCancel(const Call &call);
+    void callMessageRevoke(const Call &call);
+    void callEmojiClick(const Call &call);
+    void callMessageMarkPlayed(const Call &call);
+    void callChatPin(const Call &call);
+    void callChatMute(const Call &call);
+    void callChatArchive(const Call &call);
+    void callContactsSearch(const Call &call);
+    void callChatEnsureDirect(const Call &call);
+    void callSearchChats(const Call &call);
+    void callNothing(const Call &call);
     void loadFolders();
     QVariantMap userResult(qint64 userId);
     void sendMedia(qint64 chat, const QVariantMap &params, Reply reply);

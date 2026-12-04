@@ -1,0 +1,139 @@
+#include "telegram_p.h"
+
+void TelegramClient::playEffect(const QString &messageId, const QJsonObject &sticker)
+{
+    const QJsonObject f = file(obj(sticker, "sticker"_L1));
+    if (f.isEmpty())
+        return;
+    if (obj(f, "local"_L1).value("is_downloading_completed"_L1).toBool()) {
+        Q_EMIT emojiEffect(messageId, str(obj(f, "local"_L1), "path"_L1));
+        return;
+    }
+    // played when it lands, if still fresh (putFile)
+    m_effectFiles.insert(f.value("id"_L1).toInt(), messageId);
+    m_wanted.remove(f.value("id"_L1).toInt());
+    want(f, 32);
+}
+
+void TelegramClient::putFile(const QJsonObject &f)
+{
+    const int id = f.value("id"_L1).toInt();
+    m_files.insert(id, f);
+    const bool done = obj(f, "local"_L1).value("is_downloading_completed"_L1).toBool();
+    if (done && m_effectFiles.contains(id))
+        Q_EMIT emojiEffect(m_effectFiles.take(id), str(obj(f, "local"_L1), "path"_L1));
+    const bool active = obj(f, "local"_L1).value("is_downloading_active"_L1).toBool();
+    // a file only matters to the rows at the end of a download, or as one starts
+    if (!done && !active && !m_fileMessages.contains(id))
+        return;
+    for (qint64 chat : m_fileChats.value(id))
+        chatChanged(chat);
+    for (qint64 user : m_fileUsers.value(id)) {
+        for (auto it = m_chats.cbegin(); it != m_chats.cend(); ++it) {
+            const QJsonObject ct = obj(*it, "type"_L1);
+            if (type(ct) == "chatTypePrivate"_L1 && num(ct, "user_id"_L1) == user)
+                chatChanged(it.key());
+        }
+        if (user == m_myId)
+            for (Sub &s : m_subs)
+                if (s.kind == "self"_L1)
+                    sendSelf(s);
+    }
+    const auto refs = m_fileMessages.value(id);
+    for (const auto &ref : refs)
+        refreshMessage(ref.first, ref.second);
+}
+
+QJsonObject TelegramClient::file(const QJsonObject &embedded) const
+{
+    const int id = embedded.value("id"_L1).toInt();
+    return m_files.value(id, embedded);
+}
+
+void TelegramClient::want(const QJsonObject &f, int priority)
+{
+    const int id = f.value("id"_L1).toInt();
+    if (!id || m_wanted.contains(id))
+        return;
+    const QJsonObject cur = file(f);
+    if (obj(cur, "local"_L1).value("is_downloading_completed"_L1).toBool())
+        return;
+    m_wanted.insert(id);
+    send(QJsonObject{{"@type"_L1, u"downloadFile"_s}, {"file_id"_L1, id}, {"priority"_L1, priority},
+                     {"offset"_L1, 0}, {"limit"_L1, 0}, {"synchronous"_L1, false}});
+}
+
+QString TelegramClient::avatarOfUser(qint64 userId)
+{
+    const QJsonObject user = m_users.value(userId);
+    const QJsonObject small = obj(obj(user, "profile_photo"_L1), "small"_L1);
+    if (small.isEmpty())
+        return {};
+    m_fileUsers[small.value("id"_L1).toInt()].insert(userId);
+    const QJsonObject f = file(small);
+    if (obj(f, "local"_L1).value("is_downloading_completed"_L1).toBool())
+        return str(obj(f, "local"_L1), "path"_L1);
+    want(small);
+    return {};
+}
+
+QString TelegramClient::avatarOfChat(const QJsonObject &chat)
+{
+    const QJsonObject small = obj(obj(chat, "photo"_L1), "small"_L1);
+    if (small.isEmpty())
+        return {};
+    m_fileChats[small.value("id"_L1).toInt()].insert(num(chat, "id"_L1));
+    const QJsonObject f = file(small);
+    if (obj(f, "local"_L1).value("is_downloading_completed"_L1).toBool())
+        return str(obj(f, "local"_L1), "path"_L1);
+    want(small);
+    return {};
+}
+
+QJsonObject TelegramClient::mainFile(const QJsonObject &c) const
+{
+    const QString t = type(c);
+    if (t == "messagePhoto"_L1) {
+        const QJsonArray sizes = obj(c, "photo"_L1).value("sizes"_L1).toArray();
+        return sizes.isEmpty() ? QJsonObject() : obj(sizes.last().toObject(), "photo"_L1);
+    }
+    if (t == "messageVideo"_L1)
+        return obj(obj(c, "video"_L1), "video"_L1);
+    if (t == "messageAnimation"_L1)
+        return obj(obj(c, "animation"_L1), "animation"_L1);
+    if (t == "messageVoiceNote"_L1)
+        return obj(obj(c, "voice_note"_L1), "voice"_L1);
+    if (t == "messageVideoNote"_L1)
+        return obj(obj(c, "video_note"_L1), "video"_L1);
+    if (t == "messageAudio"_L1)
+        return obj(obj(c, "audio"_L1), "audio"_L1);
+    if (t == "messageDocument"_L1)
+        return obj(obj(c, "document"_L1), "document"_L1);
+    if (t == "messageSticker"_L1)
+        return obj(obj(c, "sticker"_L1), "sticker"_L1);
+    if (t == "messageAnimatedEmoji"_L1)
+        return obj(obj(obj(c, "animated_emoji"_L1), "sticker"_L1), "sticker"_L1);
+    return {};
+}
+
+void TelegramClient::fillMedia(const QJsonObject &fileObj, v2::Media *media, const QString &mime, int w, int h,
+                               int durationSecs, const QJsonObject &thumbFile)
+{
+    const QJsonObject f = file(fileObj);
+    const QJsonObject local = obj(f, "local"_L1);
+    media->set_mime(sd(mime));
+    media->set_width(uint(std::max(0, w)));
+    media->set_height(uint(std::max(0, h)));
+    media->set_size_bytes(quint64(std::max<qint64>(num(f, "size"_L1), num(f, "expected_size"_L1))));
+    media->set_duration_ms(qint64(durationSecs) * 1000);
+    if (local.value("is_downloading_completed"_L1).toBool())
+        media->set_path(sd(str(local, "path"_L1)));
+    media->set_downloading(local.value("is_downloading_active"_L1).toBool());
+    if (!thumbFile.isEmpty()) {
+        const QJsonObject tf = file(thumbFile);
+        if (obj(tf, "local"_L1).value("is_downloading_completed"_L1).toBool())
+            media->set_thumbnail_path(sd(str(obj(tf, "local"_L1), "path"_L1)));
+        else
+            want(thumbFile, 2);
+    }
+}

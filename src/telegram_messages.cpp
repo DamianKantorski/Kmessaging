@@ -1,0 +1,425 @@
+#include "telegram_p.h"
+
+QString TelegramClient::preview(const QJsonObject &content) const
+{
+    const QString t = type(content);
+    const QString caption = str(obj(content, "caption"_L1), "text"_L1);
+    auto with = [&caption](const QString &label) { return caption.isEmpty() ? label : label + u' ' + caption; };
+    if (t == "messageText"_L1)
+        return str(obj(content, "text"_L1), "text"_L1);
+    if (t == "messagePhoto"_L1)
+        return with(tr("📷 Photo"));
+    if (t == "messageVideo"_L1)
+        return with(tr("🎥 Video"));
+    if (t == "messageAnimation"_L1)
+        return with(tr("GIF"));
+    if (t == "messageVoiceNote"_L1)
+        return with(tr("🎤 Voice message"));
+    if (t == "messageVideoNote"_L1)
+        return tr("📹 Video message");
+    if (t == "messageAudio"_L1)
+        return with(tr("🎵 %1").arg(str(obj(content, "audio"_L1), "title"_L1).isEmpty()
+                                         ? tr("Audio") : str(obj(content, "audio"_L1), "title"_L1)));
+    if (t == "messageDocument"_L1)
+        return with(u"📄 "_s + str(obj(content, "document"_L1), "file_name"_L1));
+    if (t == "messageSticker"_L1)
+        return str(obj(content, "sticker"_L1), "emoji"_L1) + u' ' + tr("Sticker");
+    if (t == "messageAnimatedEmoji"_L1)
+        return str(content, "emoji"_L1);
+    if (t == "messageLocation"_L1 || t == "messageVenue"_L1)
+        return tr("📍 Location");
+    if (t == "messageContact"_L1)
+        return tr("👤 Contact");
+    if (t == "messagePoll"_L1)
+        return tr("📊 %1").arg(str(obj(obj(content, "poll"_L1), "question"_L1), "text"_L1));
+    if (t == "messageCall"_L1)
+        return tr("📞 Call");
+    if (t == "messagePinMessage"_L1)
+        return tr("Pinned a message");
+    if (t == "messageChatAddMembers"_L1)
+        return tr("Added members");
+    if (t == "messageChatJoinByLink"_L1 || t == "messageChatJoinByRequest"_L1)
+        return tr("Joined the group");
+    if (t == "messageChatDeleteMember"_L1)
+        return tr("Left the group");
+    if (t == "messageChatChangeTitle"_L1)
+        return tr("Changed the name to “%1”").arg(str(content, "title"_L1));
+    if (t == "messageChatChangePhoto"_L1)
+        return tr("Changed the group picture");
+    if (t == "messageBasicGroupChatCreate"_L1 || t == "messageSupergroupChatCreate"_L1)
+        return tr("Created the group");
+    if (t == "messageContactRegistered"_L1)
+        return tr("Joined Telegram");
+    if (t == "messageScreenshotTaken"_L1)
+        return tr("Took a screenshot");
+    return tr("Message not supported yet");
+}
+
+void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
+{
+    const qint64 chat = num(m, "chat_id"_L1);
+    const qint64 id = num(m, "id"_L1);
+    const QJsonObject chatObj = m_chats.value(chat);
+    row->set_id(sd(messageKey(chat, id)));
+    row->set_chat_id(sd(chatKey(chat)));
+    row->set_chat_name(sd(str(chatObj, "title"_L1)));
+    fillPerson(obj(m, "sender_id"_L1), row->mutable_sender());
+    const bool out = m.value("is_outgoing"_L1).toBool();
+    row->set_from_me(out);
+    row->set_t_ms(num(m, "date"_L1) * 1000);
+    if (out) {
+        const QString st = type(obj(m, "sending_state"_L1));
+        if (st == "messageSendingStatePending"_L1)
+            row->set_status(v2::MESSAGE_STATUS_PENDING);
+        else if (st == "messageSendingStateFailed"_L1)
+            row->set_status(v2::MESSAGE_STATUS_FAILED);
+        else
+            row->set_status(id <= num(chatObj, "last_read_outbox_message_id"_L1) ? v2::MESSAGE_STATUS_READ
+                                                                                 : v2::MESSAGE_STATUS_SENT);
+        // Telegram takes edits for two days
+        if (row->status() != v2::MESSAGE_STATUS_PENDING)
+            row->set_edit_until_ms((num(m, "date"_L1) + 48 * 3600) * 1000);
+    }
+    row->set_edited(num(m, "edit_date"_L1) > 0);
+    row->set_forwarded(m.contains("forward_info"_L1) && !obj(m, "forward_info"_L1).isEmpty());
+    if (m.value("is_pinned"_L1).toBool())
+        row->set_pinned_until_ms(std::numeric_limits<qint64>::max());
+
+    // reactions
+    const QJsonArray reactions = obj(obj(m, "interaction_info"_L1), "reactions"_L1).value("reactions"_L1).toArray();
+    for (const QJsonValue &v : reactions) {
+        const QJsonObject r = v.toObject();
+        const QJsonObject rt = obj(r, "type"_L1);
+        if (type(rt) != "reactionTypeEmoji"_L1)
+            continue;
+        auto *rc = row->add_reaction_counts();
+        rc->set_emoji(sd(str(rt, "emoji"_L1)));
+        rc->set_count(uint(r.value("total_count"_L1).toInt()));
+        rc->set_mine(r.value("is_chosen"_L1).toBool());
+    }
+
+    // what it answers
+    const QJsonObject reply = obj(m, "reply_to"_L1);
+    if (type(reply) == "messageReplyToMessage"_L1) {
+        const qint64 rchat = num(reply, "chat_id"_L1) ? num(reply, "chat_id"_L1) : chat;
+        const qint64 rid = num(reply, "message_id"_L1);
+        auto *q = row->mutable_reply_to();
+        q->set_message_id(sd(messageKey(rchat, rid)));
+        QJsonObject quoted = findMessage(rchat, rid);
+        if (quoted.isEmpty() && rid) {
+            const auto key = qMakePair(rchat, rid);
+            quoted = m_quoted.value(key);
+            if (quoted.isEmpty() && !m_quoting.contains(key)) {
+                m_quoting.insert(key);
+                send(QJsonObject{{"@type"_L1, u"getMessage"_s}, {"chat_id"_L1, rchat}, {"message_id"_L1, rid}},
+                     [this, key, chat, id](const QJsonObject &r) {
+                         if (type(r) != "message"_L1)
+                             return;
+                         m_quoted.insert(key, r);
+                         refreshMessage(chat, id);
+                     });
+            }
+        }
+        if (!quoted.isEmpty()) {
+            fillPerson(obj(quoted, "sender_id"_L1), q->mutable_sender());
+            const QString quoteText = str(obj(reply, "quote"_L1).value("text"_L1).toObject(), "text"_L1);
+            q->set_text(sd((quoteText.isEmpty() ? preview(obj(quoted, "content"_L1)) : quoteText).left(300)));
+        }
+    }
+
+    // the body
+    const QJsonObject c = obj(m, "content"_L1);
+    const QString t = type(c);
+    const QString caption = str(obj(c, "caption"_L1), "text"_L1);
+    row->set_fallback(sd(preview(c)));
+    const QJsonObject mf = mainFile(c);
+    if (!mf.isEmpty())
+        m_fileMessages[mf.value("id"_L1).toInt()].insert({chat, id});
+    auto track = [this, chat, id](const QJsonObject &f) {
+        if (!f.isEmpty())
+            m_fileMessages[f.value("id"_L1).toInt()].insert({chat, id});
+        return f;
+    };
+
+    if (t == "messageText"_L1) {
+        row->set_text(sd(str(obj(c, "text"_L1), "text"_L1)));
+        auto *tb = row->mutable_text_body();
+        const QJsonObject lp = obj(c, "link_preview"_L1);
+        if (!lp.isEmpty()) {
+            auto *p = tb->mutable_link_preview();
+            p->set_url(sd(str(lp, "url"_L1)));
+            p->set_host(sd(str(lp, "site_name"_L1)));
+            p->set_title(sd(str(lp, "title"_L1)));
+            p->set_description(sd(str(obj(lp, "description"_L1), "text"_L1)));
+        }
+    } else if (t == "messagePhoto"_L1) {
+        row->set_text(sd(caption));
+        const QJsonArray sizes = obj(c, "photo"_L1).value("sizes"_L1).toArray();
+        if (!sizes.isEmpty()) {
+            const QJsonObject big = sizes.last().toObject();
+            // a size near what a bubble shows, fetched by itself
+            QJsonObject thumb = sizes.first().toObject();
+            for (const QJsonValue &v : sizes)
+                if (v.toObject().value("width"_L1).toInt() <= 1280)
+                    thumb = v.toObject();
+            fillMedia(obj(big, "photo"_L1), row->mutable_image()->mutable_media(), u"image/jpeg"_s,
+                      big.value("width"_L1).toInt(), big.value("height"_L1).toInt(), 0,
+                      track(obj(thumb, "photo"_L1)));
+        } else {
+            row->mutable_image();
+        }
+    } else if (t == "messageVideo"_L1 || t == "messageAnimation"_L1) {
+        row->set_text(sd(caption));
+        const bool anim = t == "messageAnimation"_L1;
+        const QJsonObject v = obj(c, anim ? "animation"_L1 : "video"_L1);
+        auto *media = anim ? row->mutable_gif()->mutable_media() : row->mutable_video()->mutable_media();
+        fillMedia(obj(v, anim ? "animation"_L1 : "video"_L1), media, str(v, "mime_type"_L1),
+                  v.value("width"_L1).toInt(), v.value("height"_L1).toInt(), v.value("duration"_L1).toInt(),
+                  track(obj(obj(v, "thumbnail"_L1), "file"_L1)));
+    } else if (t == "messageVideoNote"_L1) {
+        const QJsonObject v = obj(c, "video_note"_L1);
+        fillMedia(obj(v, "video"_L1), row->mutable_video_note()->mutable_media(), u"video/mp4"_s,
+                  v.value("length"_L1).toInt(), v.value("length"_L1).toInt(), v.value("duration"_L1).toInt(),
+                  track(obj(obj(v, "thumbnail"_L1), "file"_L1)));
+    } else if (t == "messageVoiceNote"_L1) {
+        row->set_text(sd(caption));
+        const QJsonObject v = obj(c, "voice_note"_L1);
+        auto *voice = row->mutable_voice();
+        fillMedia(obj(v, "voice"_L1), voice->mutable_media(), str(v, "mime_type"_L1), 0, 0,
+                  v.value("duration"_L1).toInt(), {});
+        const QByteArray w = waveform(str(v, "waveform"_L1));
+        voice->set_waveform(std::string(w.constData(), size_t(w.size())));
+        voice->set_played(c.value("is_listened"_L1).toBool() || out);
+    } else if (t == "messageAudio"_L1) {
+        row->set_text(sd(caption));
+        const QJsonObject a = obj(c, "audio"_L1);
+        fillMedia(obj(a, "audio"_L1), row->mutable_audio()->mutable_media(), str(a, "mime_type"_L1), 0, 0,
+                  a.value("duration"_L1).toInt(), track(obj(obj(a, "album_cover_thumbnail"_L1), "file"_L1)));
+    } else if (t == "messageDocument"_L1) {
+        row->set_text(sd(caption));
+        const QJsonObject d = obj(c, "document"_L1);
+        auto *doc = row->mutable_document();
+        fillMedia(obj(d, "document"_L1), doc->mutable_media(), str(d, "mime_type"_L1), 0, 0, 0,
+                  track(obj(obj(d, "thumbnail"_L1), "file"_L1)));
+        doc->set_filename(sd(str(d, "file_name"_L1)));
+    } else if (t == "messageAnimatedEmoji"_L1 && obj(obj(c, "animated_emoji"_L1), "sticker"_L1).isEmpty()) {
+        // an emoji without an animation of its own: a big emoji, as text
+        row->set_text(sd(str(c, "emoji"_L1)));
+        row->mutable_text_body();
+    } else if (t == "messageSticker"_L1 || t == "messageAnimatedEmoji"_L1) {
+        const bool emoji = t == "messageAnimatedEmoji"_L1;
+        const QJsonObject st = obj(emoji ? obj(c, "animated_emoji"_L1) : c, "sticker"_L1);
+        const QString fmt = type(obj(st, "format"_L1));
+        auto *sticker = row->mutable_sticker();
+        sticker->set_sticker_id(sd(QString::number(num(st, "id"_L1))));
+        if (fmt == "stickerFormatWebp"_L1) {
+            // small enough to fetch with the message
+            want(obj(st, "sticker"_L1), 3);
+            fillMedia(obj(st, "sticker"_L1), sticker->mutable_media(), u"image/webp"_s, st.value("width"_L1).toInt(),
+                      st.value("height"_L1).toInt(), 0, {});
+        } else {
+            // Lottie (TGS) and WebM stickers, small too: the file to play,
+            // and the still picture to show until it plays (or if it can't)
+            const bool lottie = fmt == "stickerFormatTgs"_L1;
+            want(obj(st, "sticker"_L1), 3);
+            fillMedia(obj(st, "sticker"_L1), sticker->mutable_media(),
+                      lottie ? u"application/x-tgsticker"_s : u"video/webm"_s, st.value("width"_L1).toInt(),
+                      st.value("height"_L1).toInt(), 0, track(obj(obj(st, "thumbnail"_L1), "file"_L1)));
+            sticker->set_animated(true);
+            sticker->set_lottie(lottie);
+        }
+        if (emoji)
+            sticker->set_animated_emoji(sd(str(c, "emoji"_L1)));
+    } else if (t.startsWith("messageChat"_L1) || t == "messagePinMessage"_L1 || t == "messageBasicGroupChatCreate"_L1
+               || t == "messageSupergroupChatCreate"_L1 || t == "messageContactRegistered"_L1
+               || t == "messageScreenshotTaken"_L1) {
+        QString who = personName(obj(m, "sender_id"_L1));
+        if (out)
+            who = tr("You");
+        row->mutable_system()->set_text(sd(who.isEmpty() ? preview(c) : who + u' ' + preview(c).left(1).toLower() + preview(c).mid(1)));
+    } else {
+        row->set_text(sd(caption));
+        row->mutable_unsupported();
+    }
+}
+
+// --- views
+
+void TelegramClient::fetchHistory(quint64 subId, qint64 fromId, int need)
+{
+    auto it = m_subs.find(subId);
+    if (it == m_subs.end())
+        return;
+    it->loading = true;
+    const QJsonObject req{{"@type"_L1, u"getChatHistory"_s}, {"chat_id"_L1, it->chatId},
+                          {"from_message_id"_L1, fromId},  {"offset"_L1, 0},
+                          {"limit"_L1, std::min(need, 100)}, {"only_local"_L1, false}};
+    send(req, [this, subId, need](const QJsonObject &r) {
+        auto it = m_subs.find(subId);
+        if (it == m_subs.end())
+            return;
+        Sub &s = *it;
+        v2::ViewUpdate u;
+        int got = 0;
+        if (type(r) == "messages"_L1) {
+            const QJsonArray msgs = r.value("messages"_L1).toArray();
+            // all of them in the window first: a reply finds what it quotes
+            // even when that came later in the same answer
+            QList<QJsonObject> batch;
+            for (const QJsonValue &v : msgs) {
+                const QJsonObject m = v.toObject();
+                if (m.isEmpty())
+                    continue;
+                if (!s.messages.contains(num(m, "id"_L1)))
+                    ++got;
+                s.messages.insert(num(m, "id"_L1), m);
+                batch << m;
+            }
+            for (const QJsonObject &m : std::as_const(batch))
+                upsertMessage(s, m, u);
+            // replies already shown whose quote just arrived
+            QSet<qint64> arrived;
+            for (const QJsonObject &m : std::as_const(batch))
+                arrived.insert(num(m, "id"_L1));
+            QList<QJsonObject> quoting;
+            for (auto m = s.messages.cbegin(); m != s.messages.cend(); ++m)
+                if (!arrived.contains(m.key()) && arrived.contains(num(obj(*m, "reply_to"_L1), "message_id"_L1)))
+                    quoting << m.value();
+            for (const QJsonObject &m : std::as_const(quoting))
+                upsertMessage(s, m, u);
+        }
+        if (got > 0 && got < need && !s.messages.isEmpty()) {
+            // TDLib answers from what it has first; ask on for the rest
+            if (u.changes_size())
+                emitUpdate(s, u);
+            fetchHistory(subId, s.messages.firstKey(), need - got);
+            return;
+        }
+        s.loading = false;
+        s.exhausted = got == 0;
+        u.mutable_ready()->set_exhausted(s.exhausted);
+        emitUpdate(s, u);
+    });
+}
+
+void TelegramClient::upsertMessage(Sub &sub, const QJsonObject &m, v2::ViewUpdate &u)
+{
+    const qint64 id = num(m, "id"_L1);
+    sub.messages.insert(id, m);
+    auto *up = u.add_changes()->mutable_upsert();
+    up->set_id(sd(messageKey(sub.chatId, id)));
+    up->set_sort(be64(quint64(id)));
+    fillMessage(m, up->mutable_message());
+}
+
+void TelegramClient::refreshMessage(qint64 chatId, qint64 messageId)
+{
+    for (Sub &s : m_subs) {
+        if (s.kind != "messages"_L1 || s.chatId != chatId)
+            continue;
+        auto it = s.messages.constFind(messageId);
+        if (it == s.messages.cend()) {
+            // a reply to it may sit in the window
+            QList<QJsonObject> replies;
+            for (auto m = s.messages.cbegin(); m != s.messages.cend(); ++m)
+                if (num(obj(*m, "reply_to"_L1), "message_id"_L1) == messageId)
+                    replies << m.value();
+            v2::ViewUpdate u;
+            for (const QJsonObject &m : std::as_const(replies))
+                upsertMessage(s, m, u);
+            if (u.changes_size())
+                emitUpdate(s, u);
+            continue;
+        }
+        const QJsonObject m = it.value();
+        v2::ViewUpdate u;
+        upsertMessage(s, m, u);
+        emitUpdate(s, u);
+    }
+}
+
+QJsonObject TelegramClient::findMessage(qint64 chat, qint64 msg) const
+{
+    for (const Sub &s : m_subs) {
+        if (s.kind == "messages"_L1 && s.chatId == chat) {
+            auto it = s.messages.constFind(msg);
+            if (it != s.messages.cend())
+                return it.value();
+        }
+    }
+    const QJsonObject last = obj(m_chats.value(chat), "last_message"_L1);
+    if (num(last, "id"_L1) == msg)
+        return last;
+    return m_quoted.value({chat, msg});
+}
+
+void TelegramClient::sendTyping(qint64 chatId)
+{
+    const auto who = m_typing.value(chatId);
+    for (Sub &sub : m_subs) {
+        if (sub.kind != "typing"_L1)
+            continue;
+        v2::ViewUpdate u;
+        if (who.isEmpty()) {
+            u.add_changes()->mutable_remove()->set_id(sd(chatKey(chatId)));
+        } else {
+            auto *up = u.add_changes()->mutable_upsert();
+            up->set_id(sd(chatKey(chatId)));
+            auto *row = up->mutable_typing();
+            row->set_chat_id(sd(chatKey(chatId)));
+            for (auto it = who.cbegin(); it != who.cend(); ++it) {
+                auto *t = row->add_typists();
+                fillPerson(QJsonDocument::fromJson(it.key().toUtf8()).object(), t->mutable_person());
+                t->set_recording(it.value().first);
+            }
+        }
+        emitUpdate(sub, u);
+    }
+    if (who.isEmpty())
+        m_typing.remove(chatId);
+}
+
+void TelegramClient::notifyMessage(const QJsonObject &m)
+{
+    const qint64 chat = num(m, "chat_id"_L1);
+    const QJsonObject c = m_chats.value(chat);
+    if (c.isEmpty() || !m_chatsLoaded)
+        return;
+    if (obj(c, "notification_settings"_L1).value("mute_for"_L1).toInt() > 0)
+        return;
+    m_notified.insert(chat, m);
+    for (Sub &sub : m_subs) {
+        if (sub.kind != "notifications"_L1)
+            continue;
+        v2::ViewUpdate u;
+        auto *up = u.add_changes()->mutable_upsert();
+        up->set_id(sd(chatKey(chat)));
+        auto *n = up->mutable_notification();
+        n->set_id(sd(chatKey(chat)));
+        n->set_chat_id(sd(chatKey(chat)));
+        n->set_message_id(sd(messageKey(chat, num(m, "id"_L1))));
+        n->set_title(sd(str(c, "title"_L1)));
+        n->set_body(sd(preview(obj(m, "content"_L1))));
+        fillPerson(obj(m, "sender_id"_L1), n->mutable_sender());
+        n->set_avatar_path(sd(avatarOfChat(c)));
+        n->set_count(uint(std::max(1, c.value("unread_count"_L1).toInt() + 1)));
+        n->set_t_ms(num(m, "date"_L1) * 1000);
+        n->set_sound(true);
+        emitUpdate(sub, u);
+    }
+}
+
+void TelegramClient::dropNotification(qint64 chatId)
+{
+    if (!m_notified.remove(chatId))
+        return;
+    for (Sub &sub : m_subs) {
+        if (sub.kind != "notifications"_L1)
+            continue;
+        v2::ViewUpdate u;
+        u.add_changes()->mutable_remove()->set_id(sd(chatKey(chatId)));
+        emitUpdate(sub, u);
+    }
+}
+
+// --- login

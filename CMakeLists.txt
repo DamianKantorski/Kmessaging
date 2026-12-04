@@ -91,7 +91,8 @@ qt_add_qml_module(kmessaging
         src/thumbnails.h src/thumbnails.cpp
         src/pbconvert.h src/pbconvert.cpp
         src/service.h src/service.cpp
-        src/telegram.h src/telegram.cpp
+        src/telegram.h src/telegram_p.h src/telegram.cpp src/telegram_auth.cpp src/telegram_chats.cpp
+        src/telegram_files.cpp src/telegram_messages.cpp src/telegram_views.cpp src/telegram_methods.cpp
         src/stickers.h src/stickers.cpp
     QML_FILES
         qml/Main.qml
