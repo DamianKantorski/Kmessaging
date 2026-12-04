@@ -33,11 +33,20 @@ Kmessaging grew out of [whatevr-kde](https://github.com/DamianKantorski/whatevr-
   your chat folders as a bar above the list, and search; private chats,
   groups and channels
 - new chat (+ or Ctrl+N): your contacts, or anyone by @username or phone number
-- history with scrolling back, text with link previews, photos, videos, GIFs,
-  voice notes (with their waveform), audio, files, stickers (animated ones play:
-  Lottie `.tgs` through Qt Lottie, `.webm` converted once by ffmpeg), replies, reactions, edits, read receipts, "typing…"
-- sending text and media (with the same Standard/HD/Original preparation as
-  WhatsApp), replying, reacting, editing, deleting, marking read
+- history with scrolling back, formatted text (bold, italic, underline,
+  strikethrough, code, links, mentions, quotes, spoilers that open on a click),
+  link previews, photos, videos, GIFs, voice notes (with their waveform),
+  audio, files, stickers (animated ones play: Lottie `.tgs` through Qt Lottie,
+  `.webm` converted once by ffmpeg), animated emoji with their effects,
+  replies, reactions, edits, read receipts, "typing…"
+- sending text with formatting (Telegram's `**bold**` `__italic__`
+  `~~strikethrough~~` `||spoiler||` `` `code` `` `[text](url)`, and WhatsApp's
+  `*bold*` `_italic_` `~strikethrough~`), media (with the same
+  Standard/HD/Original preparation as WhatsApp), stickers and saved GIFs from
+  a picker, voice messages (the microphone button in an empty field; Opus,
+  waveform through ffmpeg); replying, reacting, editing, forwarding,
+  deleting, marking read
+- search in a chat (Ctrl+F), stepping through the hits
 - notifications with an inline reply
 
 Telegram needs an app key: an `api_id` and `api_hash` from
@@ -79,6 +88,7 @@ reuses wherever the services allow.
 - photo and video quality when sending, as in the mobile app: **Standard** (photos up to 4 MP, videos 720p), **HD** (12 MP, 1080p) or **Original** (files as they are, videos only moved to MP4); the default in the settings, changeable for each send. Photos become JPEG; videos H.264 + AAC in MP4 through ffmpeg, with the first hardware encoder that works (NVIDIA NVENC, Intel Quick Sync, VA-API for Intel and AMD) and x264 otherwise; if one refuses a file, the next one takes it; files already within the limit go untouched. A progress bar with a cancel button shows while a video converts
 - voice notes and audio: playback with a waveform, "played" marker
 - reactions: quick reactions from the menu, chips under the bubble (clicking your own takes it back)
+- forwarding a message to one or more chats; search in a chat (Ctrl+F), stepping through the hits
 - message editing (menu, or the up arrow in an empty field), deleting for me and for everyone, stars
 - "typing…" both ways, read receipts (✓ / ✓✓ / blue ✓✓)
 - KNotification notifications with a reply straight from the notification; the daemon decides what deserves a notification (mutes, the open chat), and its own notifications are turned off meanwhile

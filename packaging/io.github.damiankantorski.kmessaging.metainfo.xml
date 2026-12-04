@@ -117,6 +117,8 @@
     <release version="0.1.20" date="2026-12-04">
       <description>
         <p>Start with the desktop session, in the tray (Settings → Startup). Rounder chat tabs, like a browser's.</p>
+        <p>Forwarding messages and searching in a chat, on both services.</p>
+        <p>Telegram: formatted text shown and sent, stickers and saved GIFs from a picker, voice messages recorded in the app.</p>
       </description>
     </release>
     <release version="0.1.19" date="2026-12-04">

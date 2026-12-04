@@ -165,6 +165,10 @@ Gniazdo: %1
         <translation>ostatnio: %1 %2</translation>
     </message>
     <message>
+        <source>This message is too far back in the history to show here</source>
+        <translation>Ta wiadomość jest zbyt daleko w historii, żeby ją tu pokazać</translation>
+    </message>
+    <message>
         <source>This message can no longer be edited</source>
         <translation>Tej wiadomości nie można już edytować</translation>
     </message>
@@ -183,6 +187,10 @@ Gniazdo: %1
     <message>
         <source>Copy text</source>
         <translation>Kopiuj tekst</translation>
+    </message>
+    <message>
+        <source>Forward…</source>
+        <translation>Przekaż dalej…</translation>
     </message>
     <message>
         <source>Download</source>
@@ -233,6 +241,18 @@ Gniazdo: %1
         <translation>Usuń dla wszystkich</translation>
     </message>
     <message>
+        <source>Forwarded to %1 chats</source>
+        <translation>Przekazano do %1 czatów</translation>
+    </message>
+    <message>
+        <source>Forwarded</source>
+        <translation>Przekazano</translation>
+    </message>
+    <message>
+        <source>Could not forward: %1</source>
+        <translation>Nie udało się przekazać: %1</translation>
+    </message>
+    <message>
         <source>Delete for everyone?</source>
         <translation>Usunąć dla wszystkich?</translation>
     </message>
@@ -247,6 +267,10 @@ Gniazdo: %1
     <message>
         <source>Could not save the file</source>
         <translation>Nie udało się zapisać pliku</translation>
+    </message>
+    <message>
+        <source>Search in this chat</source>
+        <translation>Szukaj w tym czacie</translation>
     </message>
     <message>
         <source>Open in its own tab</source>
@@ -287,6 +311,30 @@ Gniazdo: %1
     <message>
         <source>Close tab</source>
         <translation>Zamknij kartę</translation>
+    </message>
+    <message>
+        <source>Search in this chat…</source>
+        <translation>Szukaj w tym czacie…</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nic nie znaleziono</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 z %2</translation>
+    </message>
+    <message>
+        <source>Older</source>
+        <translation>Starsze</translation>
+    </message>
+    <message>
+        <source>Newer</source>
+        <translation>Nowsze</translation>
+    </message>
+    <message>
+        <source>Close search</source>
+        <translation>Zamknij wyszukiwanie</translation>
     </message>
     <message>
         <source>Find older messages by searching</source>
@@ -372,6 +420,18 @@ Gniazdo: %1
         <translation>Emotki</translation>
     </message>
     <message>
+        <source>Stickers and GIFs</source>
+        <translation>Naklejki i GIF-y</translation>
+    </message>
+    <message>
+        <source>Recording %1</source>
+        <translation>Nagrywanie %1</translation>
+    </message>
+    <message>
+        <source>Discard the recording</source>
+        <translation>Odrzuć nagranie</translation>
+    </message>
+    <message>
         <source>You can&apos;t send messages to this chat</source>
         <translation>Nie możesz pisać w tym czacie</translation>
     </message>
@@ -382,6 +442,14 @@ Gniazdo: %1
     <message>
         <source>Type a message…</source>
         <translation>Napisz wiadomość…</translation>
+    </message>
+    <message>
+        <source>Send the voice message</source>
+        <translation>Wyślij wiadomość głosową</translation>
+    </message>
+    <message>
+        <source>Record a voice message</source>
+        <translation>Nagraj wiadomość głosową</translation>
     </message>
     <message>
         <source>Save</source>
@@ -498,6 +566,25 @@ Gniazdo: %1
     <message>
         <source>Recently used emoji will appear here</source>
         <translation>Tu pojawią się ostatnio używane</translation>
+    </message>
+</context>
+<context>
+    <name>ForwardDialog</name>
+    <message>
+        <source>Forward to…</source>
+        <translation>Przekaż do…</translation>
+    </message>
+    <message>
+        <source>Forward to %1 chats</source>
+        <translation>Przekaż do %1 czatów</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Przekaż</translation>
+    </message>
+    <message>
+        <source>No chats</source>
+        <translation>Brak czatów</translation>
     </message>
 </context>
 <context>
@@ -1026,6 +1113,45 @@ Gniazdo: %1
     </message>
 </context>
 <context>
+    <name>StickerPicker</name>
+    <message>
+        <source>Stickers</source>
+        <translation>Naklejki</translation>
+    </message>
+    <message>
+        <source>GIFs</source>
+        <translation>GIF-y</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation>Ostatnie</translation>
+    </message>
+    <message>
+        <source>Favourites</source>
+        <translation>Ulubione</translation>
+    </message>
+    <message>
+        <source>No saved GIFs</source>
+        <translation>Brak zapisanych GIF-ów</translation>
+    </message>
+    <message>
+        <source>No recent stickers</source>
+        <translation>Brak ostatnio użytych naklejek</translation>
+    </message>
+    <message>
+        <source>No favourite stickers</source>
+        <translation>Brak ulubionych naklejek</translation>
+    </message>
+    <message>
+        <source>This set is empty</source>
+        <translation>Ten zestaw jest pusty</translation>
+    </message>
+    <message>
+        <source>GIFs you save in Telegram show up here.</source>
+        <translation>Tu pojawią się GIF-y zapisane w Telegramie.</translation>
+    </message>
+</context>
+<context>
     <name>TabItem</name>
     <message numerus="yes">
         <source>Group of %n chat(s)</source>
@@ -1191,6 +1317,10 @@ Gniazdo: %1
         <translation>Nie ma takiej osoby</translation>
     </message>
     <message>
+        <source>Nothing to forward</source>
+        <translation>Nie ma czego przekazać</translation>
+    </message>
+    <message>
         <source>Not available for Telegram yet: %1</source>
         <translation>Jeszcze niedostępne dla Telegrama: %1</translation>
     </message>
@@ -1314,6 +1444,13 @@ Gniazdo: %1
     <message>
         <source>Player: %1</source>
         <translation>Odtwarzacz: %1</translation>
+    </message>
+</context>
+<context>
+    <name>VoiceRecorder</name>
+    <message>
+        <source>No microphone found</source>
+        <translation>Nie znaleziono mikrofonu</translation>
     </message>
 </context>
 <context>
