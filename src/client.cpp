@@ -1,5 +1,7 @@
 #include "client.h"
 
+#include <QVersionNumber>
+
 #include "pbconvert.h"
 #include "view.h"
 
@@ -425,4 +427,10 @@ void Client::handleResponse(const v2::Response &resp)
     }
     if (p.reply)
         p.reply(result.toMap(), error.toMap());
+}
+
+bool Client::daemonAtLeast(const QString &version) const
+{
+    const QVersionNumber have = QVersionNumber::fromString(m_version);
+    return !have.isNull() && have >= QVersionNumber::fromString(version);
 }

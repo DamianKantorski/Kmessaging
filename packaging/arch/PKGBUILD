@@ -7,8 +7,8 @@ pkgname=kmessaging
 pkgver=0.1.20
 pkgrel=1
 # the upstream daemon release built along with the frontend
-_whatevrver=0.9.1.1
-_whatevrcommit=14eaa793f49d04373b1d480b5a1068226fc83c79
+_whatevrver=0.9.1.2
+_whatevrcommit=4fb3408cfa7ac45ef4965353c92972d94b68d8f5
 # TDLib for Telegram, linked statically (the same commit as docker/build-tdlib.sh)
 _tdcommit=d18edaa2992e9caf2968d44b5fb8bec52ebd1e66
 pkgdesc="WhatsApp and Telegram in one native KDE (Qt6/Kirigami) app, with the whatevrd daemon and TDLib"
@@ -32,7 +32,7 @@ conflicts=(whatevr whatevr-bin whatevr-git whatevr-kde)
 install=kmessaging.install
 source=("whatevr-$_whatevrver.tar.gz::https://github.com/DamianKantorski/whatevr/archive/$_whatevrcommit.tar.gz"
         "td::git+https://github.com/tdlib/td.git#commit=$_tdcommit")
-sha256sums=('17a013ef945ae57fb3b925cea4d4d803e075f657e65a57ec9dc495a616f635c9'
+sha256sums=('c2d4738d4dc21b791287dfd90b4d5872cbdf5475f4749d02aea9291c4e932949'
             'SKIP')
 
 build() {

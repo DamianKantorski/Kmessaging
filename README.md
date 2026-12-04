@@ -89,6 +89,7 @@ reuses wherever the services allow.
 - voice notes and audio: playback with a waveform, "played" marker
 - reactions: quick reactions from the menu, chips under the bubble (clicking your own takes it back)
 - forwarding a message to one or more chats; search in a chat (Ctrl+F), stepping through the hits
+- voice messages: the microphone button in an empty field records one (Opus) and sends it as a real voice message with its waveform (whatevrd 0.9.1.2 of the Kmessaging fork, which adds sending them)
 - message editing (menu, or the up arrow in an empty field), deleting for me and for everyone, stars
 - "typing…" both ways, read receipts (✓ / ✓✓ / blue ✓✓)
 - KNotification notifications with a reply straight from the notification; the daemon decides what deserves a notification (mutes, the open chat), and its own notifications are turned off meanwhile

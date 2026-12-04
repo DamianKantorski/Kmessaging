@@ -46,6 +46,8 @@ public:
 
     bool connected() const { return m_ready; }
     QString daemonVersion() const { return m_version; }
+    // the daemon is this version or newer (dotted numbers; false unknown)
+    Q_INVOKABLE bool daemonAtLeast(const QString &version) const;
     QStringList features() const { return m_features; }
     QString socketPath() const { return m_path; }
     QString lastError() const { return m_lastError; }

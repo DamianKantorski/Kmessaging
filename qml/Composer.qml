@@ -39,8 +39,11 @@ QQC2.Control {
         composer.replyTo = null;
         focusInput();
     }
-    // the microphone: a voice message, sent when stopped
-    readonly property bool voiceMode: telegram && !composer.readOnly && !composer.editing
+    // the microphone: a voice message, sent when stopped. WhatsApp's need a
+    // whatevrd that sends voice messages (0.9.1.2, the Kmessaging fork); an
+    // older one would send the recording as a file
+    readonly property bool voiceAvailable: telegram || (chatId !== "" && Client.daemonVersion !== "" && Client.daemonAtLeast("0.9.1.2"))
+    readonly property bool voiceMode: voiceAvailable && !composer.readOnly && !composer.editing
                                       && input.length === 0 && composer.attachments.length === 0
     VoiceRecorder {
         id: recorder
@@ -49,8 +52,12 @@ QQC2.Control {
             // a slip of the finger
             if (ms < 700)
                 return;
-            const p = {chat_id: composer.chatId, kind: "voice_note", path: path,
-                       duration: Math.round(ms / 1000), waveform: wave, key: Messenger.newKey()};
+            // Telegram's with its waveform from here; WhatsApp's daemon works
+            // out its own
+            const p = composer.telegram
+                ? {chat_id: composer.chatId, kind: "voice_note", path: path,
+                   duration: Math.round(ms / 1000), waveform: wave, key: Messenger.newKey()}
+                : {chat_id: composer.chatId, path: path, voice: true, key: Messenger.newKey()};
             if (composer.replyTo)
                 p.reply_to = composer.replyTo.id;
             Messenger.call("send_media", p);
