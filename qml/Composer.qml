@@ -133,6 +133,36 @@ QQC2.Control {
         }
     }
 
+    // The style's spell checker (an Instantiator inside the TextArea) guesses
+    // the language of every sentence, and to guess it loads the dictionary
+    // of each installed language, kept for the life of the program: 320 MB
+    // here. One language unless the user asks for the guessing.
+    Connections {
+        id: spellHook
+        target: null
+        ignoreUnknownSignals: true
+        function onObjectChanged() { composer.tameSpellcheck() }
+    }
+    function tameSpellcheck() {
+        const h = spellHook.target ? spellHook.target.object : null;
+        if (h && "autoDetectLanguageDisabled" in h)
+            h.autoDetectLanguageDisabled = !Settings.spellAutoLanguage;
+    }
+    Connections {
+        target: Settings
+        function onTypingChanged() { composer.tameSpellcheck() }
+    }
+    Component.onCompleted: {
+        for (let i = 0; i < input.data.length; ++i) {
+            const o = input.data[i];
+            if (o && "object" in o && "asynchronous" in o && "active" in o) {
+                spellHook.target = o;
+                break;
+            }
+        }
+        tameSpellcheck();
+    }
+
     contentItem: ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
 

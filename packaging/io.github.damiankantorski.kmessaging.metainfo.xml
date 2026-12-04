@@ -114,6 +114,12 @@
   </categories>
 
   <releases>
+    <release version="0.1.17" date="2026-12-04">
+      <description>
+        <p>Far less memory while typing: spell checking no longer guesses the language of each sentence, which loaded the dictionary of every installed language (over 300 MB with many installed). It can be turned back on in the settings.</p>
+        <p>The emoji chosen with the arrow keys is marked in the hints strip.</p>
+      </description>
+    </release>
     <release version="0.1.16" date="2026-12-04">
       <description>
         <p>Bubbles in the iMessage / BlueBubbles style: rounder, with a tail on the last bubble of a run, and a small gap between bubbles of one run.</p>

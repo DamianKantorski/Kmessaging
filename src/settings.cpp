@@ -81,6 +81,7 @@ Settings::Settings(QObject *parent)
     m_ownBubble = QColor(s.value(QStringLiteral("ownBubble")).toString());
     m_otherBubble = QColor(s.value(QStringLiteral("otherBubble")).toString());
     m_spellcheck = s.value(QStringLiteral("spellcheck"), true).toBool();
+    m_spellAutoLanguage = s.value(QStringLiteral("spellAutoLanguage"), false).toBool();
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
     m_bubbleAvatars = std::clamp(s.value(QStringLiteral("bubbleAvatars"), 0).toInt(), 0, 2);
@@ -114,6 +115,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("ownBubble"), m_ownBubble.isValid() ? m_ownBubble.name() : QString());
     s.setValue(QStringLiteral("otherBubble"), m_otherBubble.isValid() ? m_otherBubble.name() : QString());
     s.setValue(QStringLiteral("spellcheck"), m_spellcheck);
+    s.setValue(QStringLiteral("spellAutoLanguage"), m_spellAutoLanguage);
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
     s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
@@ -307,6 +309,15 @@ void Settings::setSpellcheck(bool on)
     if (m_spellcheck == on)
         return;
     m_spellcheck = on;
+    Q_EMIT typingChanged();
+    scheduleSave();
+}
+
+void Settings::setSpellAutoLanguage(bool on)
+{
+    if (m_spellAutoLanguage == on)
+        return;
+    m_spellAutoLanguage = on;
     Q_EMIT typingChanged();
     scheduleSave();
 }

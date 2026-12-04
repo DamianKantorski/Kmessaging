@@ -935,6 +935,14 @@ Gniazdo: %1
         <translation>Koder wideo: %1</translation>
     </message>
     <message>
+        <source>Detect the language of each sentence</source>
+        <translation>Rozpoznawaj język każdego zdania</translation>
+    </message>
+    <message>
+        <source>To guess the language, the dictionaries of all installed languages are loaded and stay in memory (with many installed, hundreds of MB). Off: the default language only.</source>
+        <translation>Żeby zgadnąć język, wczytywane są słowniki wszystkich zainstalowanych języków i zostają w pamięci (przy wielu słownikach to setki MB). Wyłączone: tylko język domyślny.</translation>
+    </message>
+    <message>
         <source>Telegram</source>
         <translation>Telegram</translation>
     </message>

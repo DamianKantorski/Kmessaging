@@ -49,6 +49,17 @@ QQC2.Control {
                 text: modelData.emoji
                 font.pixelSize: Math.round(Settings.chatPixelSize * 1.4)
                 highlighted: hints.lookup && index === hints.current
+                // Breeze draws nothing for a highlighted flat button: the
+                // choice made with the arrows gets its own frame
+                Rectangle {
+                    z: -0.5
+                    anchors.fill: parent
+                    visible: parent.highlighted
+                    radius: Kirigami.Units.cornerRadius
+                    color: Qt.alpha(Kirigami.Theme.highlightColor, 0.3)
+                    border.width: 1
+                    border.color: Kirigami.Theme.highlightColor
+                }
                 // the strip shows only while the message field has focus: a
                 // button taking it on press hid the strip, and itself, before
                 // the release, so a click never landed

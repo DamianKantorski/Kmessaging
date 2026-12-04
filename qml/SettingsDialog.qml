@@ -447,6 +447,19 @@ Kirigami.Dialog {
                 onToggled: Settings.spellcheck = checked
                 text: qsTr("Spell checking")
             }
+            QQC2.Switch {
+                enabled: Settings.spellcheck
+                checked: Settings.spellAutoLanguage
+                onToggled: Settings.spellAutoLanguage = checked
+                text: qsTr("Detect the language of each sentence")
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("To guess the language, the dictionaries of all installed languages are loaded and stay in memory (with many installed, hundreds of MB). Off: the default language only.")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                font: Kirigami.Theme.smallFont
+            }
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
