@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.1.14 LANGUAGES CXX)
+project(kmessaging VERSION 0.1.15 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +16,8 @@ find_package(Protobuf CONFIG REQUIRED)
 # packages link it statically (docker/build-tdlib.sh, packaging/arch/PKGBUILD)
 # (TDLib's version file takes only its exact version, so the minimum is checked here)
 find_package(Td REQUIRED)
+# .tgs stickers are gzipped JSON
+find_package(ZLIB REQUIRED)
 if(Td_VERSION VERSION_LESS 1.8.30)
     message(FATAL_ERROR "TDLib ${Td_VERSION} is too old, 1.8.30 or newer is needed")
 endif()
@@ -89,6 +91,7 @@ qt_add_qml_module(kmessaging
         src/pbconvert.h src/pbconvert.cpp
         src/service.h src/service.cpp
         src/telegram.h src/telegram.cpp
+        src/stickers.h src/stickers.cpp
     QML_FILES
         qml/Main.qml
         qml/LoginPage.qml
@@ -101,6 +104,7 @@ qt_add_qml_module(kmessaging
         qml/TabItem.qml
         qml/MessageDelegate.qml
         qml/MediaBox.qml
+        qml/LottieSticker.qml
         qml/ThinScrollBar.qml
         qml/ServiceRail.qml
         qml/TelegramLoginPage.qml
@@ -111,6 +115,7 @@ qt_add_qml_module(kmessaging
         qml/AudioPlayer.qml
         qml/Avatar.qml
         qml/NewChatDialog.qml
+        qml/TelegramNewChatDialog.qml
         qml/Helpers.js
 )
 
@@ -132,6 +137,7 @@ target_link_libraries(kmessaging PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
     Qt6::Network Qt6::DBus
     KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::DBusAddons
+    ZLIB::ZLIB
 )
 if(KMESSAGING_TDLIB_STATIC)
     target_link_libraries(kmessaging PRIVATE Td::TdJsonStatic)

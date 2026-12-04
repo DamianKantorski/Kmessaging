@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         qml6-module-org-kde-kirigami qml6-module-org-kde-prison qml6-module-org-kde-desktop \
         qml6-module-org-kde-sonnet qml6-module-qtquick qml6-module-qtquick-controls \
         qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window \
-        qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtmultimedia \
+        qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtmultimedia qml6-module-qt-labs-lottieqt \
         qml6-module-qt-labs-folderlistmodel qml6-module-qtquick-shapes qml6-module-qt5compat-graphicaleffects \
         sonnet6-plugins libjpeg-dev libturbojpeg0-dev zlib1g-dev gperf libssl-dev \
     && rm -rf /var/lib/apt/lists/*

@@ -18,6 +18,13 @@ Item {
     property bool collapsed: false
     property bool showArchived: false
     property string filter: "CHAT_FILTER_ALL"
+    // a Telegram chat folder (0: all chats)
+    property int folderId: 0
+    readonly property var folders: service === "telegram" ? Telegram.folders : []
+    onFoldersChanged: {
+        if (folderId > 0 && !folders.some(f => f.id === folderId))
+            folderId = 0;
+    }
     property var searchResults: []
     readonly property bool searching: !collapsed && searchField.text.length > 0
 
@@ -25,17 +32,25 @@ Item {
         id: filteredView
         service: page.service
         view: "chats"
-        params: ({filter: page.filter, archived: page.showArchived})
+        params: ({filter: page.filter, archived: page.showArchived, folder: page.folderId})
         limit: 500
-        enabled: page.showArchived || page.filter !== "CHAT_FILTER_ALL"
+        enabled: page.showArchived || page.filter !== "CHAT_FILTER_ALL" || page.folderId > 0
     }
 
     NewChatDialog { id: newChatDialog }
+    TelegramNewChatDialog { id: tgNewChatDialog }
+
+    function openNewChat() {
+        if (page.service === "telegram")
+            tgNewChatDialog.open();
+        else
+            newChatDialog.open();
+    }
 
     Shortcut {
         sequence: "Ctrl+N"
-        enabled: page.service === "whatsapp" && page.visible
-        onActivated: newChatDialog.open()
+        enabled: page.visible
+        onActivated: page.openNewChat()
     }
 
     QQC2.Menu {
@@ -97,15 +112,15 @@ Item {
                     Layout.leftMargin: Kirigami.Units.smallSpacing
                 }
                 QQC2.ToolButton {
-                    // new chats by phone number: WhatsApp's for now
-                    visible: page.service === "whatsapp"
+                    // a new chat: by phone number (WhatsApp), from the
+                    // contacts or by @username (Telegram)
                     icon.name: "list-add"
                     display: QQC2.AbstractButton.IconOnly
                     text: qsTr("New chat (Ctrl+N)")
                     Layout.alignment: Qt.AlignHCenter
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
-                    onClicked: newChatDialog.open()
+                    onClicked: page.openNewChat()
                 }
                 QQC2.ToolButton {
                     visible: !page.collapsed
@@ -153,6 +168,37 @@ Item {
                         if (res && searchField.text === text)
                             page.searchResults = res.chats;
                     });
+                }
+            }
+        }
+
+        // Telegram's chat folders, as in its own apps: all chats, then each folder
+        ListView {
+            id: folderBar
+            visible: !page.collapsed && page.folders.length > 0 && !page.searching
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? Kirigami.Units.gridUnit * 2 : 0
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            Layout.rightMargin: Kirigami.Units.smallSpacing
+            orientation: ListView.Horizontal
+            spacing: Kirigami.Units.smallSpacing
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: [{id: 0, name: qsTr("All chats")}].concat(page.folders)
+            WheelHandler {
+                onWheel: ev => folderBar.contentX = Math.max(0, Math.min(folderBar.contentWidth - folderBar.width,
+                                                                         folderBar.contentX - ev.angleDelta.y - ev.angleDelta.x))
+            }
+            delegate: QQC2.Button {
+                required property var modelData
+                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                flat: !checked
+                checkable: true
+                checked: page.folderId === modelData.id
+                text: modelData.name
+                onClicked: {
+                    page.folderId = modelData.id;
+                    page.showArchived = false;
                 }
             }
         }

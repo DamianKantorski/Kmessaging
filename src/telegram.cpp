@@ -21,7 +21,11 @@
 #include <QStandardPaths>
 #include <QSysInfo>
 
+#include <QRegularExpression>
+
+#include <algorithm>
 #include <atomic>
+#include <memory>
 #include <mutex>
 
 #include <algorithm>
@@ -99,9 +103,30 @@ QString messageKey(qint64 chat, qint64 msg)
     return u"tg:%1/%2"_s.arg(chat).arg(msg);
 }
 
+// a chat list by key: "chatListMain", "chatListArchive" or
+// "chatListFolder:<id>"
 QJsonObject listObject(const QString &list)
 {
+    if (list.startsWith("chatListFolder:"_L1))
+        return QJsonObject{{"@type"_L1, u"chatListFolder"_s}, {"chat_folder_id"_L1, list.mid(15).toInt()}};
     return QJsonObject{{"@type"_L1, list}};
+}
+
+QString listKey(const QJsonObject &list)
+{
+    const QString t = list.value("@type"_L1).toString();
+    if (t == "chatListFolder"_L1)
+        return t + u':' + QString::number(list.value("chat_folder_id"_L1).toInt());
+    return t;
+}
+
+// the list a chats view shows
+QString subList(const QVariantMap &params)
+{
+    if (params.value(u"archived"_s).toBool())
+        return u"chatListArchive"_s;
+    const int folder = params.value(u"folder"_s).toInt();
+    return folder > 0 ? u"chatListFolder:%1"_s.arg(folder) : u"chatListMain"_s;
 }
 
 QVariantMap errorMap(const QJsonObject &e)
@@ -421,6 +446,8 @@ void TelegramClient::onAuthState(const QJsonObject &state)
         });
         loadChats(u"chatListMain"_s);
         loadChats(u"chatListArchive"_s);
+        m_loadedLists.clear();
+        loadFolders();
         m_phoneLogin = false;
         setAuth(u"ready"_s);
     } else if (t == "authorizationStateLoggingOut"_L1 || t == "authorizationStateClosing"_L1) {
@@ -460,6 +487,18 @@ void TelegramClient::loadChats(const QString &list)
          });
 }
 
+// each folder's chats, once: their positions in it come with them
+void TelegramClient::loadFolders()
+{
+    for (const QVariant &v : std::as_const(m_folders)) {
+        const QString key = u"chatListFolder:%1"_s.arg(v.toMap().value(u"id"_s).toInt());
+        if (m_loadedLists.contains(key))
+            continue;
+        m_loadedLists.insert(key);
+        loadChats(key);
+    }
+}
+
 // --- the updates
 
 void TelegramClient::handleUpdate(const QJsonObject &u)
@@ -473,6 +512,20 @@ void TelegramClient::handleUpdate(const QJsonObject &u)
         putUser(obj(u, "user"_L1));
     } else if (t == "updateFile"_L1) {
         putFile(obj(u, "file"_L1));
+    } else if (t == "updateChatFolders"_L1) {
+        m_folders.clear();
+        const QJsonArray folders = u.value("chat_folders"_L1).toArray();
+        for (const QJsonValue &v : folders) {
+            const QJsonObject f = v.toObject();
+            // chatFolderName {text: formattedText} now; a plain title before
+            QString name = str(obj(obj(f, "name"_L1), "text"_L1), "text"_L1);
+            if (name.isEmpty())
+                name = str(f, "title"_L1);
+            m_folders << QVariantMap{{u"id"_s, f.value("id"_L1).toInt()}, {u"name"_s, name}};
+        }
+        Q_EMIT foldersChanged();
+        if (isConnected())
+            loadFolders();
     } else if (t == "updateChatPosition"_L1) {
         const qint64 id = num(u, "chat_id"_L1);
         auto it = m_chats.find(id);
@@ -721,7 +774,7 @@ bool TelegramClient::inList(const QJsonObject &chat, const QString &list, qint64
     const QJsonArray positions = chat.value("positions"_L1).toArray();
     for (const QJsonValue &v : positions) {
         const QJsonObject p = v.toObject();
-        if (type(obj(p, "list"_L1)) != list)
+        if (listKey(obj(p, "list"_L1)) != list)
             continue;
         const qint64 o = num(p, "order"_L1);
         if (o == 0)
@@ -733,6 +786,23 @@ bool TelegramClient::inList(const QJsonObject &chat, const QString &list, qint64
         return true;
     }
     return false;
+}
+
+// a person for the new-chat list
+QVariantMap TelegramClient::userResult(qint64 userId)
+{
+    const QJsonObject user = m_users.value(userId);
+    const QString name = (str(user, "first_name"_L1) + u' ' + str(user, "last_name"_L1)).trimmed();
+    const QJsonArray names = obj(user, "usernames"_L1).value("active_usernames"_L1).toArray();
+    const QString phone = str(user, "phone_number"_L1);
+    QString detail;
+    if (!names.isEmpty())
+        detail = u'@' + names.first().toString();
+    else if (!phone.isEmpty())
+        detail = u'+' + phone;
+    return {{u"kind"_s, u"user"_s}, {u"id"_s, QString::number(userId)}, {u"name"_s, name.isEmpty() ? detail : name},
+            {u"detail"_s, detail}, {u"avatar_path"_s, avatarOfUser(userId)},
+            {u"bot"_s, type(obj(user, "type"_L1)) == "userTypeBot"_L1}};
 }
 
 QString TelegramClient::avatarOfUser(qint64 userId)
@@ -1107,19 +1177,15 @@ void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
             fillMedia(obj(st, "sticker"_L1), sticker->mutable_media(), u"image/webp"_s, st.value("width"_L1).toInt(),
                       st.value("height"_L1).toInt(), 0, {});
         } else {
-            // Lottie (TGS) and WebM stickers: their still picture for now
-            const QJsonObject thumb = track(obj(obj(st, "thumbnail"_L1), "file"_L1));
-            auto *media = sticker->mutable_media();
-            media->set_mime("image/webp");
-            media->set_width(uint(st.value("width"_L1).toInt()));
-            media->set_height(uint(st.value("height"_L1).toInt()));
-            if (!thumb.isEmpty()) {
-                const QJsonObject tf = file(thumb);
-                if (obj(tf, "local"_L1).value("is_downloading_completed"_L1).toBool())
-                    media->set_path(sd(str(obj(tf, "local"_L1), "path"_L1)));
-                else
-                    want(thumb, 3);
-            }
+            // Lottie (TGS) and WebM stickers, small too: the file to play,
+            // and the still picture to show until it plays (or if it can't)
+            const bool lottie = fmt == "stickerFormatTgs"_L1;
+            want(obj(st, "sticker"_L1), 3);
+            fillMedia(obj(st, "sticker"_L1), sticker->mutable_media(),
+                      lottie ? u"application/x-tgsticker"_s : u"video/webm"_s, st.value("width"_L1).toInt(),
+                      st.value("height"_L1).toInt(), 0, track(obj(obj(st, "thumbnail"_L1), "file"_L1)));
+            sticker->set_animated(true);
+            sticker->set_lottie(lottie);
         }
     } else if (t.startsWith("messageChat"_L1) || t == "messagePinMessage"_L1 || t == "messageBasicGroupChatCreate"_L1
                || t == "messageSupergroupChatCreate"_L1 || t == "messageContactRegistered"_L1
@@ -1339,14 +1405,14 @@ QJsonObject TelegramClient::findMessage(qint64 chat, qint64 msg) const
 
 void TelegramClient::fullChats(Sub &sub)
 {
-    const bool archived = sub.params.value(u"archived"_s).toBool();
+    const QString list = subList(sub.params);
     const QString filter = sub.params.value(u"filter"_s).toString();
     v2::ViewUpdate u;
     u.set_reset(true);
     sub.shown.clear();
     for (auto it = m_chats.cbegin(); it != m_chats.cend(); ++it) {
         qint64 order = 0;
-        if (!inList(*it, archived ? u"chatListArchive"_s : u"chatListMain"_s, &order))
+        if (!inList(*it, list, &order))
             continue;
         auto *up = u.add_changes()->mutable_upsert();
         auto *row = up->mutable_chat();
@@ -1381,10 +1447,9 @@ void TelegramClient::refreshChats(qint64 chatId)
             u.mutable_ready();
             emitUpdate(sub, u);
         } else if (sub.kind == "chats"_L1) {
-            const bool archived = sub.params.value(u"archived"_s).toBool();
             const QString filter = sub.params.value(u"filter"_s).toString();
             qint64 order = 0;
-            bool in = inList(chat, archived ? u"chatListArchive"_s : u"chatListMain"_s, &order);
+            bool in = inList(chat, subList(sub.params), &order);
             v2::ViewUpdate u;
             if (in) {
                 auto *up = u.add_changes()->mutable_upsert();
@@ -1819,6 +1884,98 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
                          {"chat_list"_L1, listObject(params.value(u"archived"_s).toBool() ? u"chatListArchive"_s
                                                                                          : u"chatListMain"_s)}},
              done);
+    } else if (method == "contacts_search"_L1) {
+        // people to start a chat with: the contacts (all of them for an
+        // empty query), plus a public @username and a phone number, if the
+        // query looks like one
+        const QString q = params.value(u"query"_s).toString().trimmed();
+        auto out = std::make_shared<QVariantList>();
+        auto seen = std::make_shared<QSet<QString>>();
+        auto add = [out, seen](const QVariantMap &m) {
+            const QString key = m.value(u"kind"_s).toString() + m.value(u"id"_s).toString();
+            if (!seen->contains(key)) {
+                seen->insert(key);
+                out->append(m);
+            }
+        };
+        static const QRegularExpression userRe(u"^@?([A-Za-z][A-Za-z0-9_]{3,31})$"_s);
+        const QRegularExpressionMatch um = userRe.match(q);
+        const QString username = um.hasMatch() ? um.captured(1) : QString();
+        QString digits = q;
+        digits.remove(QRegularExpression(u"[\\s()+-]"_s));
+        const QString phone = digits.size() >= 7 && digits.size() <= 15 && digits.toLongLong() > 0 ? digits : QString();
+
+        auto finish = [out, reply] { reply({{u"results"_s, *out}}, {}); };
+        auto byPhone = [this, phone, add, finish] {
+            if (phone.isEmpty()) {
+                finish();
+                return;
+            }
+            send(QJsonObject{{"@type"_L1, u"searchUserByPhoneNumber"_s}, {"phone_number"_L1, phone}, {"only_local"_L1, false}},
+                 [this, add, finish](const QJsonObject &r) {
+                     if (type(r) == "user"_L1) {
+                         putUser(r);
+                         add(userResult(num(r, "id"_L1)));
+                     }
+                     finish();
+                 });
+        };
+        auto byUsername = [this, username, add, byPhone] {
+            if (username.isEmpty()) {
+                byPhone();
+                return;
+            }
+            send(QJsonObject{{"@type"_L1, u"searchPublicChat"_s}, {"username"_L1, username}},
+                 [this, add, byPhone](const QJsonObject &r) {
+                     if (type(r) == "chat"_L1) {
+                         putChat(r);
+                         const QString t = type(obj(r, "type"_L1));
+                         if (t == "chatTypePrivate"_L1) {
+                             add(userResult(num(obj(r, "type"_L1), "user_id"_L1)));
+                         } else {
+                             const QJsonArray names = obj(r, "usernames"_L1).value("active_usernames"_L1).toArray();
+                             add({{u"kind"_s, u"chat"_s}, {u"id"_s, chatKey(num(r, "id"_L1))},
+                                  {u"name"_s, str(r, "title"_L1)},
+                                  {u"detail"_s, names.isEmpty() ? QString() : u'@' + names.first().toString()},
+                                  {u"avatar_path"_s, avatarOfChat(r)}});
+                         }
+                     }
+                     byPhone();
+                 });
+        };
+        QJsonObject contacts = q.isEmpty() ? QJsonObject{{"@type"_L1, u"getContacts"_s}}
+                                           : QJsonObject{{"@type"_L1, u"searchContacts"_s}, {"query"_L1, q}, {"limit"_L1, 50}};
+        send(contacts, [this, add, byUsername](const QJsonObject &r) {
+            if (type(r) == "users"_L1) {
+                QList<QVariantMap> people;
+                const QJsonArray ids = r.value("user_ids"_L1).toArray();
+                for (const QJsonValue &v : ids)
+                    people << userResult(num(v));
+                std::sort(people.begin(), people.end(), [](const QVariantMap &a, const QVariantMap &b) {
+                    return QString::localeAwareCompare(a.value(u"name"_s).toString(), b.value(u"name"_s).toString()) < 0;
+                });
+                for (const QVariantMap &m : std::as_const(people))
+                    add(m);
+            }
+            byUsername();
+        });
+    } else if (method == "chat_ensure_direct"_L1) {
+        // the private chat with somebody (made if there is none; nothing
+        // is sent until you write)
+        const qint64 user = params.value(u"user_id"_s).toString().toLongLong();
+        if (!user) {
+            reply({}, errorMap(tr("No such person")));
+            return;
+        }
+        send(QJsonObject{{"@type"_L1, u"createPrivateChat"_s}, {"user_id"_L1, user}, {"force"_L1, false}},
+             [this, reply](const QJsonObject &r) {
+                 if (type(r) == "error"_L1) {
+                     reply({}, errorMap(r));
+                     return;
+                 }
+                 putChat(r);
+                 reply({{u"chat_id"_s, chatKey(num(r, "id"_L1))}}, {});
+             });
     } else if (method == "search_chats"_L1) {
         const int limit = std::max(1, params.value(u"limit"_s).toInt());
         send(QJsonObject{{"@type"_L1, u"searchChats"_s}, {"query"_L1, params.value(u"query"_s).toString()},

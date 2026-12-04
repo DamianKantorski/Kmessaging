@@ -4,7 +4,7 @@
 # whatevr fork (github.com/DamianKantorski/whatevr: upstream plus send_cancel),
 # plus this KDE frontend. Replaces whatevr-bin.
 pkgname=kmessaging
-pkgver=0.1.14
+pkgver=0.1.15
 pkgrel=1
 # the upstream daemon release built along with the frontend
 _whatevrver=0.9.1.1
@@ -17,12 +17,12 @@ url="https://github.com/DamianKantorski/Kmessaging"
 license=(BSD-3-Clause BSL-1.0)
 depends=(
   glibc libjpeg-turbo
-  qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg
+  qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie
   kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons
   prison qqc2-desktop-style sonnet protobuf openssl zlib
 )
 optdepends=(
-  'ffmpeg: przeliczanie wysyłanych filmów, miniatury filmów i fale wiadomości głosowych'
+  'ffmpeg: przeliczanie wysyłanych filmów, miniatury filmów, fale wiadomości głosowych i animowane naklejki WebM'
   'hunspell-pl: polski słownik do sprawdzania pisowni'
   'noto-fonts-emoji: kolorowe emotki'
 )

@@ -18,8 +18,29 @@ Item {
     readonly property bool isSticker: kind === "sticker"
     readonly property bool isVideo: H.isVideo(kind)
     readonly property bool hasFile: !!media.path
-    readonly property string shownPath: isVideo ? (media.thumbnail_path || "")
-                                                : (media.path || media.thumbnail_path || "")
+    // a sticker that is a Lottie or a WebM: its still picture under the animation
+    readonly property bool playable: isSticker && !!message.sticker && !!message.sticker.animated && hasFile
+    readonly property bool stillOnly: isVideo || (isSticker && !!media.mime && !media.mime.startsWith("image/"))
+    readonly property string shownPath: stillOnly ? (media.thumbnail_path || "")
+                                                  : (media.path || media.thumbnail_path || "")
+    // the frames, once something plays them: the still picture then goes,
+    // or it would show through a sticker's transparent parts
+    readonly property bool animating: (lottieLoader.item && lottieLoader.item.playing) || animated.status === Image.Ready
+    // what AnimatedImage plays: the file, or (WebM) its converted copy
+    readonly property string animUrl: stickerTick >= 0 && playable && !message.sticker.lottie && visibleNow
+                                      ? Stickers.animatedUrl(media.path) : ""
+    // bumped when a conversion finishes, to ask again
+    property int stickerTick: 0
+    readonly property bool visibleNow: visible && Qt.application.state === Qt.ApplicationActive
+
+    Connections {
+        target: Stickers
+        enabled: box.playable && !box.message.sticker.lottie && box.animUrl === ""
+        function onChanged(path) {
+            if (path === box.media.path)
+                ++box.stickerTick;
+        }
+    }
 
     signal openRequested(var message)
 
@@ -41,6 +62,7 @@ Item {
             id: img
             anchors.fill: parent
             source: Desktop.thumbUrl(box.shownPath)
+            visible: !box.animating
             fillMode: box.isSticker ? Image.PreserveAspectFit : Image.PreserveAspectCrop
             asynchronous: true
             smooth: true
@@ -52,9 +74,11 @@ Item {
         }
 
         AnimatedImage {
+            id: animated
             anchors.fill: parent
-            visible: box.isSticker && box.message.sticker && box.message.sticker.animated && !box.message.sticker.lottie && box.hasFile
-            source: visible ? Desktop.fileUrl(box.media.path) : ""
+            visible: source.toString() !== ""
+            // WhatsApp's animated WebP as it is; Telegram's WebM converted
+            source: box.animUrl
             fillMode: Image.PreserveAspectFit
             // no frame cache: with it every sticker keeps all its frames
             // decoded at full size (a 512 px, 60-frame one is ~60 MB), and
@@ -64,7 +88,17 @@ Item {
             sourceSize.width: Math.ceil(Math.min(width, height) * Screen.devicePixelRatio)
             sourceSize.height: Math.ceil(Math.min(width, height) * Screen.devicePixelRatio)
             // only animated while somebody can see it
-            playing: visible && Qt.application.state === Qt.ApplicationActive
+            playing: box.visibleNow
+        }
+
+        // Telegram's Lottie stickers (Qt Lottie); only while on screen. If the
+        // module is missing the loader fails and the still picture stays
+        Loader {
+            id: lottieLoader
+            anchors.fill: parent
+            active: box.playable && box.message.sticker.lottie && box.visibleNow
+            source: "LottieSticker.qml"
+            onLoaded: item.path = Qt.binding(() => box.media.path)
         }
     }
 

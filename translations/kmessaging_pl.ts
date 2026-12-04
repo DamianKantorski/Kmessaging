@@ -52,6 +52,10 @@
         <translation>Szukaj czatów…</translation>
     </message>
     <message>
+        <source>All chats</source>
+        <translation>Wszystkie czaty</translation>
+    </message>
+    <message>
         <source>Nothing found</source>
         <translation>Nic nie znaleziono</translation>
     </message>
@@ -1145,6 +1149,10 @@ Gniazdo: %1
         <translation>Wiadomość została już wysłana</translation>
     </message>
     <message>
+        <source>No such person</source>
+        <translation>Nie ma takiej osoby</translation>
+    </message>
+    <message>
         <source>Not available for Telegram yet: %1</source>
         <translation>Jeszcze niedostępne dla Telegrama: %1</translation>
     </message>
@@ -1230,6 +1238,37 @@ Gniazdo: %1
     <message>
         <source>Telegram wants an email address for this account. Set it up in the Telegram app on your phone, then log in here.</source>
         <translation>Telegram wymaga adresu e-mail dla tego konta. Ustaw go w aplikacji Telegram na telefonie, a potem zaloguj się tutaj.</translation>
+    </message>
+</context>
+<context>
+    <name>TelegramNewChatDialog</name>
+    <message>
+        <source>New Telegram chat</source>
+        <translation>Nowy czat w Telegramie</translation>
+    </message>
+    <message>
+        <source>Could not open the chat.</source>
+        <translation>Nie udało się otworzyć czatu.</translation>
+    </message>
+    <message>
+        <source>Name, @username or phone number</source>
+        <translation>Imię, @nazwa lub numer telefonu</translation>
+    </message>
+    <message>
+        <source>Nobody found</source>
+        <translation>Nikogo nie znaleziono</translation>
+    </message>
+    <message>
+        <source>No contacts</source>
+        <translation>Brak kontaktów</translation>
+    </message>
+    <message>
+        <source>Somebody who isn&apos;t in your contacts: their @username, or their phone number with the country code.</source>
+        <translation>Ktoś spoza kontaktów: jego @nazwa albo numer telefonu z kierunkowym kraju.</translation>
+    </message>
+    <message>
+        <source>bot</source>
+        <translation>bot</translation>
     </message>
 </context>
 <context>

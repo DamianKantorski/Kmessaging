@@ -74,6 +74,8 @@ class TelegramClient : public Service
     Q_PROPERTY(bool hasApiKey READ hasApiKey NOTIFY authStateChanged)
     // unread messages over unmuted chats in the main list
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
+    // the account's chat folders, in Telegram's order: [{id, name}]
+    Q_PROPERTY(QVariantList folders READ folders NOTIFY foldersChanged)
 
 public:
     // no default argument: QML would then build its own second copy
@@ -93,6 +95,7 @@ public:
     bool busy() const { return m_busy; }
     bool hasApiKey() const;
     int unread() const { return m_unread; }
+    QVariantList folders() const { return m_folders; }
 
     // starts TDLib (it starts by itself when an account is already there)
     Q_INVOKABLE void start();
@@ -123,6 +126,7 @@ Q_SIGNALS:
     void lastErrorChanged();
     void busyChanged();
     void unreadChanged();
+    void foldersChanged();
 
 private:
     using Callback = std::function<void(const QJsonObject &)>;
@@ -194,6 +198,8 @@ private:
 
     // methods
     void runMethod(const QString &method, const QVariantMap &params, Reply reply);
+    void loadFolders();
+    QVariantMap userResult(qint64 userId);
     void sendMedia(qint64 chat, const QVariantMap &params, Reply reply);
     QJsonValue replyTo(const QString &messageId) const;
     bool parseMessageId(const QString &id, qint64 *chat, qint64 *msg) const;
@@ -237,6 +243,9 @@ private:
     // TDLib before inputPhoto & co. took the InputFile right in the message
     bool m_flatMedia = false;
     bool m_chatsLoaded = false;
+    QVariantList m_folders;
+    // folder lists already asked for (loadChats), by key
+    QSet<QString> m_loadedLists;
     int m_unread = 0;
     QTimer m_unreadTimer;
 

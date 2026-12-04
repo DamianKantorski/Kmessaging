@@ -114,6 +114,12 @@
   </categories>
 
   <releases>
+    <release version="0.1.15" date="2026-12-04">
+      <description>
+        <p>Telegram: animated stickers play, chat folders appear as a bar above the chat list, and a new chat can be started with a contact or anyone by @username or phone number.</p>
+        <p>A single tab no longer shows scrolled out of the strip.</p>
+      </description>
+    </release>
     <release version="0.1.14" date="2026-12-04">
       <description>
         <p>Tabs that don't fit scroll like a browser's: with the wheel or the arrows at the ends of the strip, whose hidden edge fades out. Tabs are rounded.</p>

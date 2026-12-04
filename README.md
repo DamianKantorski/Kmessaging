@@ -29,11 +29,13 @@ Kmessaging grew out of [whatevr-kde](https://github.com/DamianKantorski/whatevr-
 
 - login by QR code (Telegram → Settings → Devices → Link Desktop Device) or by
   phone number, code and two-step password
-- chat list with unread counts, pinned, muted, archive, people/groups filter
-  and search; private chats, groups and channels
+- chat list with unread counts, pinned, muted, archive, people/groups filter,
+  your chat folders as a bar above the list, and search; private chats,
+  groups and channels
+- new chat (+ or Ctrl+N): your contacts, or anyone by @username or phone number
 - history with scrolling back, text with link previews, photos, videos, GIFs,
-  voice notes (with their waveform), audio, files, stickers (still picture for
-  animated ones), replies, reactions, edits, read receipts, "typing…"
+  voice notes (with their waveform), audio, files, stickers (animated ones play:
+  Lottie `.tgs` through Qt Lottie, `.webm` converted once by ffmpeg), replies, reactions, edits, read receipts, "typing…"
 - sending text and media (with the same Standard/HD/Original preparation as
   WhatsApp), replying, reacting, editing, deleting, marking read
 - notifications with an inline reply
@@ -141,7 +143,7 @@ TDLib (AUR `telegram-tdlib`, or built from source as in `docker/build-tdlib.sh`)
 and the KDE/Qt libraries:
 
 ```fish
-sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg \
+sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
     qqc2-desktop-style sonnet protobuf qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib

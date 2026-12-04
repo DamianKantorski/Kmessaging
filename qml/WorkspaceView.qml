@@ -79,7 +79,7 @@ Item {
                 QQC2.ToolButton {
                     id: scrollBack
                     visible: tabList.overflows
-                    enabled: tabList.contentX > 0.5
+                    enabled: tabList.contentX > tabList.minX + 0.5
                     icon.name: "arrow-left"
                     display: QQC2.AbstractButton.IconOnly
                     text: qsTr("Scroll the tabs left")
@@ -111,12 +111,24 @@ Item {
                         readonly property real tabWidth: Math.max(Kirigami.Units.gridUnit * 7,
                             Math.min(Kirigami.Units.gridUnit * 15, (width - spacing * (count - 1)) / Math.max(1, count)))
                         readonly property bool overflows: contentWidth > width + 1
-                        readonly property real maxX: Math.max(0, contentWidth - width)
+                        // a ListView's content need not start at 0 (originX
+                        // moves as tabs come and go): scroll between these
+                        readonly property real minX: originX
+                        readonly property real maxX: originX + Math.max(0, contentWidth - width)
+                    // fewer tabs or a wider strip: never left scrolled past the end
+                    onMaxXChanged: clampX()
+                    onMinXChanged: clampX()
+                    function clampX() {
+                        if (contentX > maxX || contentX < minX) {
+                            scrollAnim.stop();
+                            contentX = Math.max(minX, Math.min(maxX, contentX));
+                        }
+                    }
                         // where an animated scroll is heading
                         property real target: 0
 
                         function scrollTo(x) {
-                            target = Math.max(0, Math.min(maxX, x));
+                            target = Math.max(minX, Math.min(maxX, x));
                             scrollAnim.stop();
                             scrollAnim.from = contentX;
                             scrollAnim.to = target;
@@ -127,10 +139,14 @@ Item {
                         }
                         // the current tab whole in view, scrolled to smoothly
                         function showCurrent() {
-                            if (currentIndex < 0 || !overflows)
+                            const item = currentIndex >= 0 ? itemAtIndex(currentIndex) : null;
+                            // everything fits (or nothing is laid out yet): no scrolling
+                            if (!item || !overflows || width <= 0) {
+                                clampX();
                                 return;
-                            const left = currentIndex * (tabWidth + spacing);
-                            const right = left + tabWidth;
+                            }
+                            const left = item.x;
+                            const right = left + item.width;
                             if (left < contentX)
                                 scrollTo(left);
                             else if (right > contentX + width)
@@ -143,6 +159,8 @@ Item {
                             property: "contentX"
                             duration: Kirigami.Units.longDuration
                             easing.type: Easing.OutCubic
+                            // the strip may have changed while it ran
+                            onStopped: tabList.clampX()
                         }
 
                         WheelHandler {
@@ -154,7 +172,7 @@ Item {
                                     : -(ev.angleDelta.y + ev.angleDelta.x) / 120 * tabList.tabWidth * 0.6;
                                 if (ev.pixelDelta.x !== 0 || ev.pixelDelta.y !== 0) {
                                     scrollAnim.stop();
-                                    tabList.contentX = Math.max(0, Math.min(tabList.maxX, tabList.contentX + d));
+                                    tabList.contentX = Math.max(tabList.minX, Math.min(tabList.maxX, tabList.contentX + d));
                                 } else {
                                     tabList.scrollBy(d);
                                 }
@@ -181,7 +199,7 @@ Item {
                         anchors.bottom: parent.bottom
                         width: Kirigami.Units.gridUnit * 1.5
                         z: 5
-                        visible: tabList.contentX > 0.5
+                        visible: tabList.contentX > tabList.minX + 0.5
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0; color: Kirigami.Theme.backgroundColor }
