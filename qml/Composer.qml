@@ -300,8 +300,11 @@ QQC2.Control {
                     background: Item {}
                     font.pixelSize: Settings.chatPixelSize
                     // KDE's spell checking (Sonnet): misspellings underlined,
-                    // suggestions and the language in the context menu
+                    // suggestions and the language in the context menu. Only
+                    // in the field being written in: every field would load
+                    // the dictionaries (~20 MB) of its own
                     Kirigami.SpellCheck.enabled: Settings.spellcheck && !composer.readOnly
+                                                 && (activeFocus || length > 0)
                     onTextChanged: if (length > 0 && activeFocus) composer.typed()
                     Keys.onPressed: event => {
                         // the emoji hints get the keys they need first

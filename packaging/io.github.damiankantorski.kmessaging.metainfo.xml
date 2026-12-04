@@ -114,6 +114,12 @@
   </categories>
 
   <releases>
+    <release version="0.1.14" date="2026-12-04">
+      <description>
+        <p>Tabs that don't fit scroll like a browser's: with the wheel or the arrows at the ends of the strip, whose hidden edge fades out. Tabs are rounded.</p>
+        <p>Less memory: spell checking loads its dictionaries only in the field being written in, and a photo background is decoded once for all panes.</p>
+      </description>
+    </release>
     <release version="0.1.13" date="2026-12-04">
       <description>
         <p>The Arch package's whatevrd reports its own version, not the Kmessaging commit it was built next to.</p>

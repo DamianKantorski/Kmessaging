@@ -70,36 +70,151 @@ Item {
                 Workspace.moveTab(from, target);
             }
 
-            contentItem: ListView {
-                id: tabList
-                orientation: ListView.Horizontal
-                model: Workspace
-                implicitHeight: Kirigami.Units.gridUnit * 2.4
-                spacing: 2
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                currentIndex: Workspace.currentIndex
-                highlightFollowsCurrentItem: false
-                onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            // like a browser: tabs share the width down to a minimum, then the
+            // strip scrolls (wheel, or the arrows at its ends, which show
+            // there's more than fits); the edge that hides tabs fades out
+            contentItem: RowLayout {
+                spacing: 0
 
-                // like a browser: tabs share the width, down to a minimum,
-                // then the strip scrolls (wheel works too)
-                readonly property real tabWidth: Math.max(Kirigami.Units.gridUnit * 7,
-                    Math.min(Kirigami.Units.gridUnit * 15, (width - spacing * (count - 1)) / Math.max(1, count)))
-
-                WheelHandler {
-                    onWheel: ev => tabList.contentX = Math.max(0, Math.min(tabList.contentWidth - tabList.width,
-                                                                          tabList.contentX - ev.angleDelta.y - ev.angleDelta.x))
+                QQC2.ToolButton {
+                    id: scrollBack
+                    visible: tabList.overflows
+                    enabled: tabList.contentX > 0.5
+                    icon.name: "arrow-left"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Scroll the tabs left")
+                    autoRepeat: true
+                    autoRepeatDelay: 300
+                    autoRepeatInterval: 120
+                    onClicked: tabList.scrollBy(-tabList.tabWidth)
+                    Layout.fillHeight: true
                 }
 
-                delegate: TabItem {
-                    width: tabList.tabWidth
-                    height: tabList.height
-                    dropMode: strip.dropIndex === index ? strip.dropMode : ""
-                    dragging: strip.dragFrom === index
-                    onDragStarted: strip.dragFrom = index
-                    onDragMoved: p => strip.updateDrop(strip.mapFromItem(this, p.x, p.y))
-                    onDragFinished: strip.finishDrag()
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: tabList.implicitHeight
+
+                    ListView {
+                        id: tabList
+                        anchors.fill: parent
+                        orientation: ListView.Horizontal
+                        model: Workspace
+                        implicitHeight: Kirigami.Units.gridUnit * 2.4
+                        spacing: 2
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        currentIndex: Workspace.currentIndex
+                        highlightFollowsCurrentItem: false
+                        onCurrentIndexChanged: Qt.callLater(showCurrent)
+                        onWidthChanged: Qt.callLater(showCurrent)
+
+                        readonly property real tabWidth: Math.max(Kirigami.Units.gridUnit * 7,
+                            Math.min(Kirigami.Units.gridUnit * 15, (width - spacing * (count - 1)) / Math.max(1, count)))
+                        readonly property bool overflows: contentWidth > width + 1
+                        readonly property real maxX: Math.max(0, contentWidth - width)
+                        // where an animated scroll is heading
+                        property real target: 0
+
+                        function scrollTo(x) {
+                            target = Math.max(0, Math.min(maxX, x));
+                            scrollAnim.stop();
+                            scrollAnim.from = contentX;
+                            scrollAnim.to = target;
+                            scrollAnim.start();
+                        }
+                        function scrollBy(dx) {
+                            scrollTo((scrollAnim.running ? target : contentX) + dx);
+                        }
+                        // the current tab whole in view, scrolled to smoothly
+                        function showCurrent() {
+                            if (currentIndex < 0 || !overflows)
+                                return;
+                            const left = currentIndex * (tabWidth + spacing);
+                            const right = left + tabWidth;
+                            if (left < contentX)
+                                scrollTo(left);
+                            else if (right > contentX + width)
+                                scrollTo(right - width);
+                        }
+
+                        NumberAnimation {
+                            id: scrollAnim
+                            target: tabList
+                            property: "contentX"
+                            duration: Kirigami.Units.longDuration
+                            easing.type: Easing.OutCubic
+                        }
+
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: ev => {
+                                // a touchpad scrolls by pixels, a wheel by notches
+                                const d = ev.pixelDelta.x !== 0 || ev.pixelDelta.y !== 0
+                                    ? -(ev.pixelDelta.y + ev.pixelDelta.x)
+                                    : -(ev.angleDelta.y + ev.angleDelta.x) / 120 * tabList.tabWidth * 0.6;
+                                if (ev.pixelDelta.x !== 0 || ev.pixelDelta.y !== 0) {
+                                    scrollAnim.stop();
+                                    tabList.contentX = Math.max(0, Math.min(tabList.maxX, tabList.contentX + d));
+                                } else {
+                                    tabList.scrollBy(d);
+                                }
+                            }
+                        }
+
+                        delegate: TabItem {
+                            width: tabList.tabWidth
+                            // a little air above and below: the rounded tabs float
+                            y: Kirigami.Units.smallSpacing / 2
+                            height: tabList.height - Kirigami.Units.smallSpacing
+                            dropMode: strip.dropIndex === index ? strip.dropMode : ""
+                            dragging: strip.dragFrom === index
+                            onDragStarted: strip.dragFrom = index
+                            onDragMoved: p => strip.updateDrop(strip.mapFromItem(this, p.x, p.y))
+                            onDragFinished: strip.finishDrag()
+                        }
+                    }
+
+                    // fading edges where tabs go on out of sight
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: Kirigami.Units.gridUnit * 1.5
+                        z: 5
+                        visible: tabList.contentX > 0.5
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: Kirigami.Theme.backgroundColor }
+                            GradientStop { position: 1; color: Qt.alpha(Kirigami.Theme.backgroundColor, 0) }
+                        }
+                    }
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: Kirigami.Units.gridUnit * 1.5
+                        z: 5
+                        visible: tabList.contentX < tabList.maxX - 0.5
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: Qt.alpha(Kirigami.Theme.backgroundColor, 0) }
+                            GradientStop { position: 1; color: Kirigami.Theme.backgroundColor }
+                        }
+                    }
+                }
+
+                QQC2.ToolButton {
+                    id: scrollOn
+                    visible: tabList.overflows
+                    enabled: tabList.contentX < tabList.maxX - 0.5
+                    icon.name: "arrow-right"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Scroll the tabs right")
+                    autoRepeat: true
+                    autoRepeatDelay: 300
+                    autoRepeatInterval: 120
+                    onClicked: tabList.scrollBy(tabList.tabWidth)
+                    Layout.fillHeight: true
                 }
             }
 

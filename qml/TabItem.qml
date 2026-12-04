@@ -108,7 +108,8 @@ QQC2.AbstractButton {
     }
 
     background: Rectangle {
-        radius: Kirigami.Units.cornerRadius
+        // rounded like a browser's tabs
+        radius: Math.min(height / 2, Kirigami.Units.cornerRadius * 1.6)
         // tinted with the service's colour, so a WhatsApp and a Telegram
         // chat with the same person can't be mixed up
         color: tab.dropMode === "merge" ? Qt.alpha(Kirigami.Theme.highlightColor, 0.35)
@@ -117,31 +118,37 @@ QQC2.AbstractButton {
         border.color: tab.dropMode === "merge" ? Kirigami.Theme.highlightColor
                     : tab.isCurrent ? tab.tint : "transparent"
         border.width: tab.dropMode === "merge" ? 2 : 1
-        // the service stripe on the left, split for a group across services
+        // the service stripe on the left, split for a group across services;
+        // kept off the rounded corners
         Column {
             anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.margins: 1
+            anchors.leftMargin: 3
+            anchors.verticalCenter: parent.verticalCenter
+            height: parent.height - parent.radius * 2
             width: 3
+            spacing: 1
             Repeater {
                 model: tab.tints
                 delegate: Rectangle {
                     required property color modelData
                     width: 3
-                    height: parent ? parent.height / tab.tints.length : 0
+                    height: parent ? (parent.height - (tab.tints.length - 1)) / tab.tints.length : 0
+                    radius: 1.5
                     color: modelData
                 }
             }
         }
-        // the current tab's underline
+        // the current tab's underline, between the corners
         Rectangle {
             visible: tab.isCurrent
             anchors.bottom: parent.bottom
+            anchors.bottomMargin: 1
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.margins: 1
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
             height: 2
+            radius: 1
             color: tab.tint
         }
         // where a reordered tab would go

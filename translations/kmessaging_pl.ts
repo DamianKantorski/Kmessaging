@@ -1242,6 +1242,14 @@ Gniazdo: %1
 <context>
     <name>WorkspaceView</name>
     <message>
+        <source>Scroll the tabs left</source>
+        <translation>Przewiń karty w lewo</translation>
+    </message>
+    <message>
+        <source>Scroll the tabs right</source>
+        <translation>Przewiń karty w prawo</translation>
+    </message>
+    <message>
         <source>Group together</source>
         <translation>Połącz w grupę</translation>
     </message>

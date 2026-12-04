@@ -471,10 +471,12 @@ FocusScope {
                 source: Settings.backgroundSource
                 fillMode: Settings.backgroundTiled ? Image.Tile : Image.PreserveAspectCrop
                 // a tile at its own size (an own huge one capped at 2048 px);
-                // a filling photo decoded at the pane's size, not its own
+                // a filling photo at the window's size in steps of 512 px, the
+                // same for every pane: one decode for the whole group, and
+                // none again for each small change of a pane's size
                 sourceSize.width: Settings.backgroundTiled
                     ? (Settings.tileLogicalWidth > 0 ? Math.round(Settings.tileLogicalWidth * k) : Settings.tileDecodeWidth)
-                    : Math.ceil(Math.max(width, height) * Screen.devicePixelRatio)
+                    : Math.ceil(Math.max(Window.width, Window.height) * Screen.devicePixelRatio / 512) * 512
                 opacity: Settings.backgroundOpacity
                 asynchronous: true
                 cache: true
