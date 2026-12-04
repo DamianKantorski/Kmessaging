@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import Kmessaging
 import "Helpers.js" as H
@@ -13,6 +14,8 @@ Item {
     required property bool isGroup
     // the message just older than this one, for the day header and grouping
     property var older: ({})
+    // the message just newer, to know if this one closes a run (the tail)
+    property var newer: ({})
     // pictures for the Adium-style avatar beside the bubble: a direct chat's
     // peer (when the sender row has none) and the account's own
     property string peerAvatar: ""
@@ -33,15 +36,26 @@ Item {
     // strings here use qsTranslate with this file's context: qsTr has to work
     // the context out from the file name on every call, once per bubble
     readonly property bool showDay: !older.t_ms || !Desktop.sameDay(older.t_ms, m.t_ms)
-    // consecutive messages of one sender hug each other
-    readonly property bool continued: !showDay && older.sender && m.sender && older.sender.id === m.sender.id
-                                      && older.body_case !== "system" && (m.t_ms - older.t_ms) < 5 * 60 * 1000
+    // b follows a in one run: same sender, same day, within five minutes
+    function joins(a, b) {
+        return !!a.t_ms && !!b.t_ms && !!a.sender && !!b.sender && a.sender.id === b.sender.id
+               && a.body_case !== "system" && b.body_case !== "system"
+               && Desktop.sameDay(a.t_ms, b.t_ms) && (b.t_ms - a.t_ms) < 5 * 60 * 1000;
+    }
+    // consecutive messages of one sender sit close together
+    readonly property bool continued: joins(older, m)
+    // the last bubble of a run wears the tail (as in iMessage / BlueBubbles)
+    readonly property bool tailed: !system && !joins(m, newer)
     readonly property bool showSender: isGroup && !mine && !system && !continued
     // the sender's picture beside the bubble, on the first of a run
     readonly property bool withAvatar: !system && (mine ? Settings.bubbleAvatars === 2 : Settings.bubbleAvatars >= 1)
     readonly property real avatarSize: Math.round(Settings.chatPixelSize * 2.4)
     readonly property real avatarSlot: withAvatar ? avatarSize + Kirigami.Units.smallSpacing : 0
-    readonly property real maxBubble: Math.min(width * 0.75, Kirigami.Units.gridUnit * 32) - avatarSlot
+    // the tail: how far it reaches out of the bubble and the corner it replaces
+    readonly property real tailOut: Math.round(Settings.chatPixelSize * 0.6)
+    readonly property real tailR: Math.round(Settings.chatPixelSize * 1.25)
+    readonly property real edge: Kirigami.Units.largeSpacing + tailOut
+    readonly property real maxBubble: Math.min(width * 0.75, Kirigami.Units.gridUnit * 32) - avatarSlot - tailOut
 
     // the bubble's colour (Settings, or the colour scheme's) and the inks
     // that stay readable on it
@@ -114,7 +128,7 @@ Item {
         Item {
             visible: !del.system
             Layout.fillWidth: true
-            Layout.topMargin: del.continued ? -Kirigami.Units.smallSpacing / 2 : Kirigami.Units.smallSpacing
+            Layout.topMargin: del.continued ? Math.round(Kirigami.Units.smallSpacing * 0.75) : Kirigami.Units.largeSpacing
             implicitHeight: Math.max(bubbleColumn.implicitHeight, del.withAvatar && !del.continued ? del.avatarSize : 0)
 
             HoverHandler { id: rowHover }
@@ -164,20 +178,24 @@ Item {
             ColumnLayout {
                 id: bubbleColumn
                 spacing: 2
-                x: del.mine ? parent.width - width - Kirigami.Units.largeSpacing - del.avatarSlot
-                            : Kirigami.Units.largeSpacing + del.avatarSlot
+                x: del.mine ? parent.width - width - del.edge - del.avatarSlot
+                            : del.edge + del.avatarSlot
                 width: Math.max(bubble.fitWidth, reactionBar.visible ? reactionBar.implicitWidth + Kirigami.Units.smallSpacing * 4 : 0)
 
                 Rectangle {
                     id: bubble
                     readonly property bool bare: del.sticker || del.jumbo
                     readonly property real pad: Kirigami.Units.smallSpacing * 1.5
+                    // text gets the roomier sides of a chat bubble; pictures
+                    // keep a thin frame
+                    readonly property real padX: del.visual || bare ? pad : Math.round(Settings.chatPixelSize * 0.8)
+                    readonly property real padY: pad
                     // what the content asks for. Only through Layout.*: the
                     // column lays this out and would overwrite a plain
                     // width binding the first time, freezing the bubble at
                     // its first size (it then ignored a new font size)
-                    readonly property real fitWidth: Math.min(del.maxBubble, content.implicitWidth + pad * 2)
-                    readonly property real fitHeight: content.implicitHeight + pad * 2
+                    readonly property real fitWidth: Math.min(del.maxBubble, content.implicitWidth + padX * 2)
+                    readonly property real fitHeight: content.implicitHeight + padY * 2
 
                     Layout.alignment: del.mine ? Qt.AlignRight : Qt.AlignLeft
                     Layout.preferredWidth: fitWidth
@@ -186,10 +204,31 @@ Item {
                     Layout.preferredHeight: fitHeight
                     Layout.minimumHeight: fitHeight
                     Layout.maximumHeight: fitHeight
-                    radius: Kirigami.Units.cornerRadius * 2
+                    radius: bare ? 0 : del.visual ? Kirigami.Units.cornerRadius * 2 : Math.min(height / 2, del.tailR)
                     color: bare ? "transparent" : del.bubbleColor
-                    border.width: bare ? 0 : 1
-                    border.color: Qt.alpha(del.ink, 0.08)
+
+                    // the tail: fills the bottom corner on the sender's side
+                    // and sweeps out of it; drawn under the content
+                    Shape {
+                        id: tail
+                        visible: del.tailed && !bubble.bare
+                        readonly property real r: del.tailR
+                        readonly property real e: del.tailOut
+                        x: del.mine ? bubble.width - r : -e
+                        y: bubble.height - r
+                        width: r + e
+                        height: r + 1
+                        preferredRendererType: Shape.CurveRenderer
+                        transform: Scale { origin.x: tail.width / 2; xScale: del.mine ? 1 : -1 }
+                        ShapePath {
+                            strokeWidth: -1
+                            fillColor: del.bubbleColor
+                            startX: 0; startY: 0
+                            PathLine { x: tail.r; y: 0 }
+                            PathQuad { controlX: tail.r; controlY: tail.r * 0.75; x: tail.r + tail.e; y: tail.r }
+                            PathQuad { controlX: tail.r * 0.55; controlY: tail.r * 1.06; x: 0; y: tail.r }
+                        }
+                    }
 
                     TapHandler {
                         acceptedButtons: Qt.RightButton
@@ -202,9 +241,9 @@ Item {
 
                     ColumnLayout {
                         id: content
-                        x: bubble.pad
-                        y: bubble.pad
-                        width: bubble.width - bubble.pad * 2
+                        x: bubble.padX
+                        y: bubble.padY
+                        width: bubble.width - bubble.padX * 2
                         spacing: Kirigami.Units.smallSpacing
 
                         Text {
@@ -214,7 +253,7 @@ Item {
                             font.weight: Font.DemiBold
                             font.pixelSize: Settings.chatPixelSize
                             elide: Text.ElideRight
-                            Layout.maximumWidth: del.maxBubble - bubble.pad * 2
+                            Layout.maximumWidth: del.maxBubble - bubble.padX * 2
                             textFormat: Text.PlainText
                         }
 
@@ -230,7 +269,7 @@ Item {
                         Rectangle {
                             visible: !!del.m.reply_to
                             Layout.fillWidth: true
-                            Layout.minimumWidth: Math.min(quoteCol.implicitWidth + Kirigami.Units.largeSpacing * 2, del.maxBubble - bubble.pad * 2)
+                            Layout.minimumWidth: Math.min(quoteCol.implicitWidth + Kirigami.Units.largeSpacing * 2, del.maxBubble - bubble.padX * 2)
                             implicitHeight: quoteRow.implicitHeight + Kirigami.Units.smallSpacing * 2
                             radius: Kirigami.Units.cornerRadius
                             color: Qt.alpha(del.ink, 0.07)
@@ -288,7 +327,7 @@ Item {
                             visible: active
                             sourceComponent: MediaBox {
                                 message: del.m
-                                maxWidth: Math.min(del.maxBubble - bubble.pad * 2, Kirigami.Units.gridUnit * 18)
+                                maxWidth: Math.min(del.maxBubble - bubble.padX * 2, Kirigami.Units.gridUnit * 18)
                                 onOpenRequested: msg => del.openMedia(msg)
                             }
                         }
@@ -341,7 +380,7 @@ Item {
                                 return drawn.indexOf(del.kind) < 0 ? del.m.fallback : "";
                             }
                             visible: plain.length > 0 || del.m.revoked
-                            Layout.maximumWidth: del.maxBubble - bubble.pad * 2
+                            Layout.maximumWidth: del.maxBubble - bubble.padX * 2
                             Layout.fillWidth: del.visual || del.kind === "document" || del.kind === "voice" || del.kind === "audio"
                             text: del.m.revoked ? "<i>" + qsTranslate("MessageDelegate", "🚫 This message was deleted") + "</i>" : H.richText(plain, del.linkInk)
                             textFormat: Text.StyledText
@@ -366,7 +405,7 @@ Item {
                                 id: card
                                 readonly property var lp: del.m.text_body.link_preview
                                 implicitHeight: lpRow.implicitHeight + Kirigami.Units.smallSpacing * 2
-                                implicitWidth: Math.min(Kirigami.Units.gridUnit * 20, del.maxBubble - bubble.pad * 2)
+                                implicitWidth: Math.min(Kirigami.Units.gridUnit * 20, del.maxBubble - bubble.padX * 2)
                                 radius: Kirigami.Units.cornerRadius
                                 color: Qt.alpha(del.ink, 0.06)
                                 RowLayout {

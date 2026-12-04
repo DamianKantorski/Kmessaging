@@ -530,6 +530,7 @@ FocusScope {
                         selfName: page.selfRow.push_name || ""
                         // older is the next row down the model (descending)
                         older: index + 1 < messages.count ? messages.get(index + 1) : ({})
+                        newer: index > 0 ? messages.get(index - 1) : ({})
                         onContextMenuRequested: (message, at) => {
                             page.menuMessage = message;
                             messageMenu.popup();
@@ -553,7 +554,10 @@ FocusScope {
                     header: Item {
                         // BottomToTop: the header sits at the bottom, under the newest
                         width: ListView.view.width
-                        height: page.typingText ? typingBubble.height + Kirigami.Units.smallSpacing : 0
+                        // plus room under the newest bubble for the emoji hints,
+                        // which float there instead of pushing the transcript
+                        // up; part of the content, so "go to newest" shows it
+                        height: (page.typingText ? typingBubble.height + Kirigami.Units.smallSpacing : 0) + composer.hintRoom
                         Rectangle {
                             id: typingBubble
                             visible: !!page.typingText
