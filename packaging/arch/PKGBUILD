@@ -4,7 +4,7 @@
 # whatevr fork (github.com/DamianKantorski/whatevr: upstream plus send_cancel),
 # plus this KDE frontend. Replaces whatevr-bin.
 pkgname=kmessaging
-pkgver=0.1.12
+pkgver=0.1.13
 pkgrel=1
 # the upstream daemon release built along with the frontend
 _whatevrver=0.9.1.1
@@ -39,6 +39,9 @@ build() {
   # the daemon and whattui (Go; modules come from the Go proxy)
   cd "$srcdir/whatevr-$_whatevrcommit"
   export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
+  # the sources are no git checkout; without this git describe finds the
+  # Kmessaging repository around makepkg's folder and names the daemon after it
+  export GIT_CEILING_DIRECTORIES="$srcdir"
   just build-release
 
   # TDLib, static. With KMESSAGING_TDLIB_CACHE set (build-local.sh does it),

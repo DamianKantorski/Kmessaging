@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.13" date="2026-12-04">
+      <description>
+        <p>The Arch package's whatevrd reports its own version, not the Kmessaging commit it was built next to.</p>
+      </description>
+    </release>
     <release version="0.1.12" date="2026-12-04">
       <description>
         <p>Less memory: at most four malloc arenas instead of one per busy thread, and a smaller in-memory thumbnail cache.</p>
