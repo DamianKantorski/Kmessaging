@@ -593,6 +593,8 @@ FocusScope {
             position: QQC2.ToolBar.Header
             contentItem: RowLayout {
                 Kirigami.SearchField {
+                    // Ctrl+F is the chat's search (ChatPane)
+                    focusSequences: []
                     id: searchField
                     Layout.fillWidth: true
                     placeholderText: qsTr("Search in this chat…")

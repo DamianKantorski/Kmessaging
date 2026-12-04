@@ -40,6 +40,8 @@ QQC2.Popup {
         spacing: Kirigami.Units.smallSpacing
 
         Kirigami.SearchField {
+            // Ctrl+F is the chat's search (ChatPane)
+            focusSequences: []
             id: search
             Layout.fillWidth: true
             placeholderText: qsTr("Search emoji (e.g. heart, cat, smile)…")

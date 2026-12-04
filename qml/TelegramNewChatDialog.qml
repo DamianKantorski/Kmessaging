@@ -80,6 +80,8 @@ Kirigami.Dialog {
         spacing: Kirigami.Units.smallSpacing
 
         Kirigami.SearchField {
+            // Ctrl+F is the chat's search (ChatPane)
+            focusSequences: []
             id: field
             Layout.fillWidth: true
             placeholderText: qsTr("Name, @username or phone number")

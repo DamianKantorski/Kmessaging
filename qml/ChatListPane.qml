@@ -156,6 +156,8 @@ Item {
             visible: !page.collapsed
             Layout.fillWidth: true
             contentItem: Kirigami.SearchField {
+                // Ctrl+F: here while no chat is open; with one, it searches the chat
+                focusSequences: Workspace.focusChat ? [] : [StandardKey.Find]
                 id: searchField
                 placeholderText: qsTr("Search chats…")
                 delaySearch: true
