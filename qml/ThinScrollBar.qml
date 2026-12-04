@@ -17,7 +17,14 @@ T.ScrollBar {
     stepSize: 0.02
     minimumSize: vertical ? Kirigami.Units.gridUnit * 2 / Math.max(1, height)
                           : Kirigami.Units.gridUnit * 2 / Math.max(1, width)
-    visible: size > 0 && size < 1 && policy !== T.ScrollBar.AlwaysOff
+    // decided a moment after the size settles: showing the bar can relayout
+    // the view, which moves the size again (a binding loop while a window is
+    // built with its chats already open)
+    property bool needed: false
+    function updateNeeded() { needed = size > 0 && size < 1 }
+    onSizeChanged: Qt.callLater(updateNeeded)
+    Component.onCompleted: updateNeeded()
+    visible: needed && policy !== T.ScrollBar.AlwaysOff
 
     contentItem: Item {
         // a light edge around a dark handle (or the reverse in a dark

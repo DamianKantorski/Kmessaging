@@ -9,6 +9,7 @@
 #include <KWindowSystem>
 
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -40,6 +41,24 @@ Desktop::Desktop(QObject *parent)
     m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"), QString());
     m_tray->setStatus(KStatusNotifierItem::Active);
     connect(m_tray, &KStatusNotifierItem::quitRequested, this, &Desktop::quitRequested);
+    // with a window the icon shows and hides it by itself; without one it
+    // only asks
+    connect(m_tray, &KStatusNotifierItem::activateRequested, this, [this] {
+        if (!m_window)
+            raise();
+    });
+
+    m_windowLoaded = !QCoreApplication::arguments().contains(QStringLiteral("--hidden"));
+    // long enough to come back from a short look elsewhere without waiting;
+    // KMESSAGING_UNLOAD_SECS for testing
+    bool ok = false;
+    const int secs = qEnvironmentVariableIntValue("KMESSAGING_UNLOAD_SECS", &ok);
+    m_unloadTimer.setSingleShot(true);
+    m_unloadTimer.setInterval((ok && secs > 0 ? secs : 120) * 1000);
+    connect(&m_unloadTimer, &QTimer::timeout, this, [this] {
+        if (m_window && !m_window->isVisible())
+            setWindowLoaded(false);
+    });
 }
 
 Desktop::~Desktop()
@@ -53,10 +72,46 @@ void Desktop::setWindow(QWindow *w)
 {
     if (m_window == w)
         return;
+    if (m_window)
+        disconnect(m_window, nullptr, this, nullptr);
     m_window = w;
     if (m_tray)
         m_tray->setAssociatedWindow(w);
+    if (w) {
+        connect(w, &QWindow::visibleChanged, this, &Desktop::windowVisibilityChanged);
+        connect(w, &QObject::destroyed, this, [this] {
+            m_unloadTimer.stop();
+            if (m_tray)
+                m_tray->setAssociatedWindow(nullptr);
+            Q_EMIT windowChanged();
+        });
+        windowVisibilityChanged();
+        if (m_raisePending) {
+            m_raisePending = false;
+            // once it is on screen and can take the focus
+            QTimer::singleShot(0, this, &Desktop::raise);
+        }
+    }
     Q_EMIT windowChanged();
+}
+
+void Desktop::windowVisibilityChanged()
+{
+    // hidden to the tray: let it go after a while; back on screen: keep it
+    if (m_window && !m_window->isVisible() && m_tray)
+        m_unloadTimer.start();
+    else
+        m_unloadTimer.stop();
+}
+
+void Desktop::setWindowLoaded(bool on)
+{
+    if (m_windowLoaded == on)
+        return;
+    m_windowLoaded = on;
+    Q_EMIT windowLoadedChanged();
+    if (!on)
+        Q_EMIT windowUnloaded();
 }
 
 void Desktop::setUnread(int n)
@@ -172,8 +227,13 @@ void Desktop::closeNotification(const QString &id)
 
 void Desktop::raise()
 {
-    if (!m_window)
+    if (!m_window) {
+        // made first; raised when it registers itself (setWindow)
+        m_raisePending = true;
+        setWindowLoaded(true);
         return;
+    }
+    m_unloadTimer.stop();
     m_window->show();
     if (m_window->windowStates() & Qt::WindowMinimized)
         m_window->setWindowStates(m_window->windowStates() & ~Qt::WindowMinimized);

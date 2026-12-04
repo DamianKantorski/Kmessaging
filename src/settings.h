@@ -119,7 +119,7 @@ public:
     Q_INVOKABLE void useThemeBubble(bool own);
     // Ctrl+wheel anywhere in the window zooms (taken before any list or
     // scroll view under the pointer can scroll with it)
-    void attachZoom(QWindow *window);
+    Q_INVOKABLE void attachZoom(QWindow *window);
     Q_INVOKABLE void zoomIn();
     Q_INVOKABLE void zoomOut();
     Q_INVOKABLE void zoomReset();

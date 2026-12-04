@@ -2,6 +2,45 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="pl" sourcelanguage="en">
 <context>
+    <name>AppWindow</name>
+    <message numerus="yes">
+        <source>A tab holds at most %n chat(s)</source>
+        <translation>
+            <numerusform>W jednej karcie mieści się najwyżej %n czat</numerusform>
+            <numerusform>W jednej karcie mieszczą się najwyżej %n czaty</numerusform>
+            <numerusform>W jednej karcie mieści się najwyżej %n czatów</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Starting whatevrd…</source>
+        <translation>Uruchamianie whatevrd…</translation>
+    </message>
+    <message>
+        <source>Not connected to whatevrd</source>
+        <translation>Brak połączenia z whatevrd</translation>
+    </message>
+    <message>
+        <source>Start the daemon with:
+systemctl --user enable --now whatevrd.socket
+
+Socket: %1
+%2</source>
+        <translation>Uruchom demona poleceniem:
+systemctl --user enable --now whatevrd.socket
+
+Gniazdo: %1
+%2</translation>
+    </message>
+    <message>
+        <source>Not connected to WhatsApp</source>
+        <translation>Brak połączenia z WhatsApp</translation>
+    </message>
+    <message>
+        <source>Reconnect</source>
+        <translation>Połącz ponownie</translation>
+    </message>
+</context>
+<context>
     <name>ChatListPane</name>
     <message>
         <source>All</source>
@@ -514,45 +553,9 @@
 </context>
 <context>
     <name>Main</name>
-    <message numerus="yes">
-        <source>A tab holds at most %n chat(s)</source>
-        <translation>
-            <numerusform>W jednej karcie mieści się najwyżej %n czat</numerusform>
-            <numerusform>W jednej karcie mieszczą się najwyżej %n czaty</numerusform>
-            <numerusform>W jednej karcie mieści się najwyżej %n czatów</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Error (%1): %2</source>
         <translation>Błąd (%1): %2</translation>
-    </message>
-    <message>
-        <source>Starting whatevrd…</source>
-        <translation>Uruchamianie whatevrd…</translation>
-    </message>
-    <message>
-        <source>Not connected to whatevrd</source>
-        <translation>Brak połączenia z whatevrd</translation>
-    </message>
-    <message>
-        <source>Start the daemon with:
-systemctl --user enable --now whatevrd.socket
-
-Socket: %1
-%2</source>
-        <translation>Uruchom demona poleceniem:
-systemctl --user enable --now whatevrd.socket
-
-Gniazdo: %1
-%2</translation>
-    </message>
-    <message>
-        <source>Not connected to WhatsApp</source>
-        <translation>Brak połączenia z WhatsApp</translation>
-    </message>
-    <message>
-        <source>Reconnect</source>
-        <translation>Połącz ponownie</translation>
     </message>
 </context>
 <context>

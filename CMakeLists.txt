@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.1.17 LANGUAGES CXX)
+project(kmessaging VERSION 0.1.18 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -94,6 +94,7 @@ qt_add_qml_module(kmessaging
         src/stickers.h src/stickers.cpp
     QML_FILES
         qml/Main.qml
+        qml/AppWindow.qml
         qml/LoginPage.qml
         qml/ChatListPane.qml
         qml/ChatPane.qml

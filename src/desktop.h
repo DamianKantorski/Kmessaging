@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QObject>
 #include <QPointer>
+#include <QTimer>
 #include <QQmlEngine>
 #include <QUrl>
 #include <QWindow>
@@ -21,6 +22,11 @@ class Desktop : public QObject
     Q_PROPERTY(QWindow *window READ window WRITE setWindow NOTIFY windowChanged)
     Q_PROPERTY(int unread READ unread WRITE setUnread NOTIFY unreadChanged)
     Q_PROPERTY(bool trayAvailable READ trayAvailable CONSTANT)
+    // Whether the window should exist. It is let go after a while hidden in
+    // the tray (its tabs, lists and pictures are most of our memory) and
+    // made again by raise(), the tray icon or a notification. --hidden
+    // starts without one.
+    Q_PROPERTY(bool windowLoaded READ windowLoaded NOTIFY windowLoadedChanged)
     // the system's region as a two-letter code ("PL"), for local phone numbers
     Q_PROPERTY(QString territory READ territory CONSTANT)
 
@@ -33,6 +39,7 @@ public:
     int unread() const { return m_unread; }
     void setUnread(int n);
     bool trayAvailable() const { return m_tray != nullptr; }
+    bool windowLoaded() const { return m_windowLoaded; }
 
     // a NotificationRow from the daemon; same id replaces the popup
     Q_INVOKABLE void notify(const QVariantMap &row);
@@ -66,6 +73,9 @@ public:
 
 Q_SIGNALS:
     void windowChanged();
+    void windowLoadedChanged();
+    // the window has just been let go: a moment to give memory back
+    void windowUnloaded();
     void unreadChanged();
     void notificationActivated(const QString &chatId);
     void notificationReplied(const QString &chatId, const QString &messageId, const QString &text);
@@ -74,10 +84,16 @@ Q_SIGNALS:
 
 private:
     void updateTray();
+    void setWindowLoaded(bool on);
+    void windowVisibilityChanged();
 
     QPointer<QWindow> m_window;
     KStatusNotifierItem *m_tray = nullptr;
     int m_unread = 0;
+    bool m_windowLoaded = true;
+    // raise() came while there was no window: done once it is there
+    bool m_raisePending = false;
+    QTimer m_unloadTimer;
     QHash<QString, QPointer<KNotification>> m_notes;
     QStringList m_noteOrder; // oldest first, to cap how many we keep alive
 };

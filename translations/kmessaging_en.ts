@@ -2,6 +2,16 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="en">
 <context>
+    <name>AppWindow</name>
+    <message numerus="yes">
+        <source>A tab holds at most %n chat(s)</source>
+        <translation type="unfinished">
+            <numerusform>A tab holds at most %n chat</numerusform>
+            <numerusform>A tab holds at most %n chats</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>Desktop</name>
     <message numerus="yes">
         <source>%n unread message(s)</source>
@@ -15,16 +25,6 @@
         <translation>
             <numerusform>%n new message</numerusform>
             <numerusform>%n new messages</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>Main</name>
-    <message numerus="yes">
-        <source>A tab holds at most %n chat(s)</source>
-        <translation>
-            <numerusform>A tab holds at most %n chat</numerusform>
-            <numerusform>A tab holds at most %n chats</numerusform>
         </translation>
     </message>
 </context>

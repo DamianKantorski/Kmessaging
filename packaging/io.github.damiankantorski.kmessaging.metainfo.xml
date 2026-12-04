@@ -114,6 +114,11 @@
   </categories>
 
   <releases>
+    <release version="0.1.18" date="2026-12-04">
+      <description>
+        <p>Less memory in the tray: two minutes after the window is hidden, it is let go entirely (tabs, lists, pictures, its share of the GPU driver); connections, notifications and unread counts keep running. The tray icon, a notification or starting the app again bring it back with the same tabs. Started with --hidden, no window is made until asked for.</p>
+      </description>
+    </release>
     <release version="0.1.17" date="2026-12-04">
       <description>
         <p>Far less memory while typing: spell checking no longer guesses the language of each sentence, which loaded the dictionary of every installed language (over 300 MB with many installed). It can be turned back on in the settings.</p>

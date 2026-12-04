@@ -19,6 +19,7 @@
 #include <KDBusService>
 
 #include "client.h"
+#include "desktop.h"
 #include "settings.h"
 #include "telegram.h"
 #include "thumbnails.h"
@@ -88,7 +89,6 @@ int main(int argc, char *argv[])
     // both services before any View looks for them
     new Client(&app);
     new TelegramClient(&app);
-    engine.rootContext()->setContextProperty(QStringLiteral("startHidden"), parser.isSet(hidden));
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
     engine.loadFromModule("Kmessaging", "Main");
@@ -116,20 +116,26 @@ int main(int argc, char *argv[])
         malloc_trim(0);
 #endif
     });
-    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
-    engine.singletonInstance<Settings *>("Kmessaging", "Settings")->attachZoom(window);
+    // the window comes and goes (Desktop.windowLoaded); once it is gone,
+    // its memory: the JS heap, then free pages back to the system
+    auto *desktop = engine.singletonInstance<Desktop *>("Kmessaging", "Desktop");
+    QObject::connect(desktop, &Desktop::windowUnloaded, &engine, [&engine] {
+        QTimer::singleShot(2000, &engine, [&engine] {
+            engine.collectGarbage();
+            engine.trimComponentCache();
+#if defined(__GLIBC__)
+            malloc_trim(0);
+#endif
+        });
+    });
     auto handleArgs = [client](const QStringList &args, const QString &) {
         for (const QString &a : args) {
             if (a.startsWith(QLatin1String("whatevr://")) || a.startsWith(QLatin1String("whatevr-dev://")))
                 client->call(QStringLiteral("link_open"), {{QStringLiteral("url"), a}});
         }
     };
-    QObject::connect(&service, &KDBusService::activateRequested, &app, [window, handleArgs](const QStringList &args, const QString &cwd) {
-        if (window) {
-            window->show();
-            window->raise();
-            window->requestActivate();
-        }
+    QObject::connect(&service, &KDBusService::activateRequested, &app, [desktop, handleArgs](const QStringList &args, const QString &cwd) {
+        desktop->raise();
         handleArgs(args.mid(1), cwd);
     });
     if (!parser.positionalArguments().isEmpty()) {
