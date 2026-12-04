@@ -1,12 +1,14 @@
 # Local package: run `makepkg -si` in packaging/arch/.
 #
-# One package for everything: the whatevrd daemon (and whattui) built from the
-# upstream whatevr release, plus this KDE frontend. Replaces whatevr-bin.
+# One package for everything: the whatevrd daemon (and whattui) built from our
+# whatevr fork (github.com/DamianKantorski/whatevr: upstream plus send_cancel),
+# plus this KDE frontend. Replaces whatevr-bin.
 pkgname=kmessaging
-pkgver=0.1.10
+pkgver=0.1.11
 pkgrel=1
 # the upstream daemon release built along with the frontend
-_whatevrver=0.9.1
+_whatevrver=0.9.1.1
+_whatevrcommit=14eaa793f49d04373b1d480b5a1068226fc83c79
 # TDLib for Telegram, linked statically (the same commit as docker/build-tdlib.sh)
 _tdcommit=d18edaa2992e9caf2968d44b5fb8bec52ebd1e66
 pkgdesc="WhatsApp and Telegram in one native KDE (Qt6/Kirigami) app, with the whatevrd daemon and TDLib"
@@ -28,14 +30,14 @@ makedepends=(cmake extra-cmake-modules ninja qt6-tools go just python gcc git gp
 provides=("whatevr=$_whatevrver" whatevrd whattui)
 conflicts=(whatevr whatevr-bin whatevr-git whatevr-kde)
 install=kmessaging.install
-source=("whatevr-$_whatevrver.tar.gz::https://github.com/codelif/whatevr/releases/download/v$_whatevrver/whatevr-$_whatevrver.tar.gz"
+source=("whatevr-$_whatevrver.tar.gz::https://github.com/DamianKantorski/whatevr/archive/$_whatevrcommit.tar.gz"
         "td::git+https://github.com/tdlib/td.git#commit=$_tdcommit")
-sha256sums=('474c68807e30ea4fc72d832e13357124a69ac13d31f19cbccc075f9dfee737df'
+sha256sums=('17a013ef945ae57fb3b925cea4d4d803e075f657e65a57ec9dc495a616f635c9'
             'SKIP')
 
 build() {
   # the daemon and whattui (Go; modules come from the Go proxy)
-  cd "$srcdir/whatevr-$_whatevrver"
+  cd "$srcdir/whatevr-$_whatevrcommit"
   export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
   just build-release
 
@@ -78,7 +80,7 @@ build() {
 }
 
 package() {
-  cd "$srcdir/whatevr-$_whatevrver"
+  cd "$srcdir/whatevr-$_whatevrcommit"
   export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
   just install /usr "$pkgdir"
 

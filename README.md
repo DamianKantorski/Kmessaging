@@ -93,8 +93,9 @@ reuses wherever the services allow.
 ## Arch Linux package (recommended on Arch)
 
 One package holds everything: the `whatevrd` daemon (and `whattui`), built from
-the [whatevr](https://github.com/codelif/whatevr) release sources, and this
-frontend. It replaces `whatevr-bin`/`whatevr` from the AUR (pacman offers to
+our [whatevr fork](https://github.com/DamianKantorski/whatevr) (upstream
+whatevr plus `send_cancel`, which takes back a send that has not gone out), and
+this frontend. It replaces `whatevr-bin`/`whatevr` from the AUR (pacman offers to
 remove them).
 
 ```fish
@@ -107,8 +108,8 @@ TDLib takes long to compile. With `KMESSAGING_TDLIB_CACHE=~/.cache/kmessaging-td
 makepkg -siC` it is built once and then taken from that folder until
 `_tdcommit` changes. `./build-local.sh` does the same in `build-dist/cache/tdlib`.
 
-The daemon version is set by `_whatevrver` in the `PKGBUILD` (together with its
-`sha256sums`). The build needs network access (Go modules).
+The daemon is set by `_whatevrver` and `_whatevrcommit` (a commit of the fork)
+in the `PKGBUILD`, together with its `sha256sums`. The build needs network access (Go modules).
 
 ## Release packages
 

@@ -114,6 +114,12 @@
   </categories>
 
   <releases>
+    <release version="0.1.11" date="2026-12-04">
+      <description>
+        <p>A message still being sent, or one that failed, can be taken back: "Cancel sending" in its menu, on WhatsApp and Telegram.</p>
+        <p>The whatevrd daemon is built from the Kmessaging fork of whatevr (0.9.1.1), which adds this.</p>
+      </description>
+    </release>
     <release version="0.1.10" date="2026-12-04">
       <description>
         <p>The WhatsApp and Telegram connections were started twice; now once. This caused the Telegram crash and the empty Telegram chat list after a restart.</p>

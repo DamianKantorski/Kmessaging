@@ -601,6 +601,11 @@ void TelegramClient::handleUpdate(const QJsonObject &u)
             return;
         const qint64 chat = num(u, "chat_id"_L1);
         const QJsonArray ids = u.value("message_ids"_L1).toArray();
+        // a send taken back before it went: its caller may let go of the file
+        for (const QJsonValue &v : ids) {
+            if (Reply r = m_sending.take({chat, num(v)}))
+                r({}, errorMap(tr("The send was cancelled")));
+        }
         for (Sub &s : m_subs) {
             if (s.kind != "messages"_L1 || s.chatId != chat)
                 continue;
@@ -1777,6 +1782,19 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
                           QJsonObject{{"@type"_L1, u"inputMessageText"_s},
                                       {"text"_L1, QJsonObject{{"@type"_L1, u"formattedText"_s},
                                                               {"text"_L1, params.value(u"text"_s).toString()}}}}}},
+             done);
+    } else if (method == "send_cancel"_L1) {
+        // deleting a message still being sent stops the send (and its upload)
+        QJsonObject m;
+        for (const Sub &s : std::as_const(m_subs))
+            if (s.kind == "messages"_L1 && s.chatId == mchat && s.messages.contains(mid))
+                m = s.messages.value(mid);
+        if (!m.isEmpty() && !m.contains("sending_state"_L1)) {
+            reply({}, {{u"code"_s, u"ERROR_CODE_REJECTED"_s}, {u"message"_s, tr("The message has already gone out")}});
+            return;
+        }
+        send(QJsonObject{{"@type"_L1, u"deleteMessages"_s}, {"chat_id"_L1, mchat},
+                         {"message_ids"_L1, QJsonArray{mid}}, {"revoke"_L1, false}},
              done);
     } else if (method == "message_revoke"_L1 || method == "message_delete"_L1) {
         send(QJsonObject{{"@type"_L1, u"deleteMessages"_s}, {"chat_id"_L1, mchat},

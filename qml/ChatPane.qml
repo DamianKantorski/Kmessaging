@@ -205,6 +205,9 @@ FocusScope {
         id: messageMenu
         readonly property var m: page.menuMessage
         readonly property var media: H.mediaOf(m || {}) || ({})
+        // ours and not gone out (yet or ever): it can only be taken back
+        readonly property bool unsent: !!m && !!m.from_me
+            && (m.status === "MESSAGE_STATUS_PENDING" || m.status === "MESSAGE_STATUS_FAILED")
 
         QQC2.MenuItem {
             // quick reactions in one row
@@ -290,14 +293,30 @@ FocusScope {
         }
         QQC2.MenuSeparator {}
         QQC2.MenuItem {
+            text: messageMenu.m.status === "MESSAGE_STATUS_FAILED" ? qsTr("Remove unsent message") : qsTr("Cancel sending")
+            icon.name: "dialog-cancel"
+            visible: messageMenu.unsent
+            height: visible ? implicitHeight : 0
+            onTriggered: Messenger.call("send_cancel", {message_id: messageMenu.m.id}, (res, err) => {
+                if (err && err.code === "ERROR_CODE_UNKNOWN_METHOD")
+                    root.showError(qsTr("This whatevrd can't cancel a send; it needs 0.9.1.1 or newer"));
+                else if (err && err.code === "ERROR_CODE_REJECTED")
+                    root.showError(qsTr("The message has already gone out"));
+                else if (err)
+                    root.showError(qsTr("Could not cancel the send: %1").arg(err.message));
+            })
+        }
+        QQC2.MenuItem {
             text: qsTr("Delete for me")
             icon.name: "edit-delete"
+            visible: !messageMenu.unsent
+            height: visible ? implicitHeight : 0
             onTriggered: Messenger.call("message_delete", {message_id: messageMenu.m.id})
         }
         QQC2.MenuItem {
             text: qsTr("Delete for everyone")
             icon.name: "edit-delete-remove"
-            visible: !!messageMenu.m.from_me && !messageMenu.m.revoked
+            visible: !!messageMenu.m.from_me && !messageMenu.m.revoked && !messageMenu.unsent
             height: visible ? implicitHeight : 0
             onTriggered: deleteDialog.open()
         }

@@ -155,6 +155,26 @@
         <translation>Oznacz gwiazdką</translation>
     </message>
     <message>
+        <source>Remove unsent message</source>
+        <translation>Usuń niewysłaną wiadomość</translation>
+    </message>
+    <message>
+        <source>Cancel sending</source>
+        <translation>Anuluj wysyłanie</translation>
+    </message>
+    <message>
+        <source>This whatevrd can&apos;t cancel a send; it needs 0.9.1.1 or newer</source>
+        <translation>Ten whatevrd nie umie anulować wysyłania; potrzebna jest wersja 0.9.1.1 lub nowsza</translation>
+    </message>
+    <message>
+        <source>The message has already gone out</source>
+        <translation>Wiadomość została już wysłana</translation>
+    </message>
+    <message>
+        <source>Could not cancel the send: %1</source>
+        <translation>Nie udało się anulować wysyłania: %1</translation>
+    </message>
+    <message>
         <source>Delete for me</source>
         <translation>Usuń u mnie</translation>
     </message>
@@ -1017,6 +1037,10 @@ Gniazdo: %1
         <translation>w Telegramie</translation>
     </message>
     <message>
+        <source>The send was cancelled</source>
+        <translation>Wysyłanie anulowano</translation>
+    </message>
+    <message>
         <source>📷 Photo</source>
         <translation>📷 Zdjęcie</translation>
     </message>
@@ -1115,6 +1139,10 @@ Gniazdo: %1
     <message>
         <source>This message has no file</source>
         <translation>Ta wiadomość nie ma pliku</translation>
+    </message>
+    <message>
+        <source>The message has already gone out</source>
+        <translation>Wiadomość została już wysłana</translation>
     </message>
     <message>
         <source>Not available for Telegram yet: %1</source>

@@ -96,7 +96,9 @@ interfejsu wszędzie, gdzie usługi na to pozwalają.
 ## Pakiet Arch Linux (zalecane na Archu)
 
 Jeden pakiet zawiera wszystko: demona `whatevrd` (i `whattui`), zbudowanego ze
-źródeł wydania [whatevr](https://github.com/codelif/whatevr), oraz ten frontend.
+źródeł naszego [forka whatevr](https://github.com/DamianKantorski/whatevr)
+(whatevr z dodanym `send_cancel`, czyli cofaniem wysyłki, która jeszcze nie
+wyszła), oraz ten frontend.
 Zastępuje `whatevr-bin`/`whatevr` z AUR (pacman zaproponuje ich usunięcie).
 
 ```fish
@@ -109,7 +111,8 @@ TDLib kompiluje się długo. Z `KMESSAGING_TDLIB_CACHE=~/.cache/kmessaging-tdlib
 makepkg -siC` buduje się raz i potem jest brany z tego katalogu, dopóki nie
 zmieni się `_tdcommit`. `./build-local.sh` robi to samo w `build-dist/cache/tdlib`.
 
-Wersję demona ustawia `_whatevrver` w `PKGBUILD` (razem z sumą `sha256sums`).
+Demona wskazują `_whatevrver` i `_whatevrcommit` (commit forka) w `PKGBUILD`,
+razem z sumą `sha256sums`.
 Budowanie potrzebuje dostępu do sieci (moduły Go).
 
 ## Pakiety do wydania

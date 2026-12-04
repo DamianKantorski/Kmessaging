@@ -218,6 +218,9 @@ Kirigami.ApplicationWindow {
                 console.warn(method, error.message);
                 return;
             }
+            // these say it themselves, in words of their own
+            if (method === "send_cancel")
+                return;
             root.showError(qsTr("Error (%1): %2").arg(method).arg(error.message));
         }
     }
