@@ -16,6 +16,15 @@ Item {
     property var older: ({})
     // the message just newer, to know if this one closes a run (the tail)
     property var newer: ({})
+    // a search hit just gone to: the row lights up for a moment
+    property bool flashed: false
+    Rectangle {
+        anchors.fill: parent
+        z: -1
+        color: Kirigami.Theme.highlightColor
+        opacity: del.flashed ? 0.28 : 0
+        Behavior on opacity { NumberAnimation { duration: 400 } }
+    }
     // pictures for the Adium-style avatar beside the bubble: a direct chat's
     // peer (when the sender row has none) and the account's own
     property string peerAvatar: ""

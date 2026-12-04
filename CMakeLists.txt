@@ -105,6 +105,7 @@ qt_add_qml_module(kmessaging
         qml/SettingsDialog.qml
         qml/EmojiPicker.qml
         qml/StickerPicker.qml
+        qml/ForwardDialog.qml
         qml/EmojiHints.qml
         qml/TabItem.qml
         qml/MessageDelegate.qml

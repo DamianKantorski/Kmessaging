@@ -22,6 +22,8 @@ Item {
     // the effect playing over the chat (a Lottie file), "" when none
     property string effectPath: ""
     readonly property bool effectRunning: effectPath !== ""
+    // scrolled away or the window left: the effect goes with it
+    onVisibleNowChanged: if (!visibleNow) effectPath = ""
     readonly property bool isVideo: H.isVideo(kind)
     readonly property bool hasFile: !!media.path
     // a sticker that is a Lottie or a WebM: its still picture under the animation
@@ -143,7 +145,6 @@ Item {
             item.once = true;
             item.path = box.effectPath;
         }
-        onActiveChanged: if (!active) box.effectPath = ""
         Connections {
             target: effectLoader.item
             function onFinished() { box.effectPath = "" }

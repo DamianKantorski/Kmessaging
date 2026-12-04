@@ -222,6 +222,8 @@ private:
     void callStickerSets(const Call &call);
     void callStickers(const Call &call);
     void callAnimations(const Call &call);
+    void callMessageForward(const Call &call);
+    void callSearchMessages(const Call &call);
     void callChatMarkRead(const Call &call);
     void callChatTyping(const Call &call);
     void callMediaDownload(const Call &call);

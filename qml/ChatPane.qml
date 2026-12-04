@@ -65,6 +65,8 @@ FocusScope {
         onAboutToUpdate: list.wasAtNewest = list.newestVisible()
         onUpdated: {
             page.markRead();
+            if (page.pendingJump)
+                Qt.callLater(page.tryJump);
             if (viewerLoader.item && viewerLoader.item.message)
                 viewerLoader.item.refresh(byId(viewerLoader.item.message.id));
             // a new message or a reaction under the newest: keep the bottom in view
@@ -134,6 +136,115 @@ FocusScope {
         } else if (messages.exhausted && !chat.history_exhausted && !chat.loading_older) {
             Messenger.call("chat_request_older", {chat_id: chatId});
         }
+    }
+
+    // --- going to a message (a search hit): scrolled to and flashed; older
+    // history is loaded until it turns up, as far as the window can go
+    property string flashId: ""
+    property string pendingJump: ""
+    property int jumpTries: 0
+    Timer {
+        id: flashTimer
+        interval: 1600
+        onTriggered: page.flashId = ""
+    }
+    function jumpTo(id) {
+        pendingJump = id;
+        jumpTries = 0;
+        tryJump();
+    }
+    function tryJump() {
+        if (!pendingJump)
+            return;
+        const i = messages.indexOf(pendingJump);
+        if (i >= 0) {
+            list.positionViewAtIndex(i, ListView.Center);
+            flashId = pendingJump;
+            flashTimer.restart();
+            pendingJump = "";
+            return;
+        }
+        // Telegram's history reaches far back; the daemon's window stops at 256
+        const cap = chatId.startsWith("tg:") ? 3000 : 256;
+        if (jumpTries++ < 60 && !messages.exhausted && messages.windowSize < cap) {
+            if (!messages.extending)
+                messages.extendOlder(100);
+        } else {
+            pendingJump = "";
+            root.showError(qsTr("This message is too far back in the history to show here"));
+        }
+    }
+
+    // --- search in this chat: the hits newest first, stepped through with
+    // the arrows (or Enter / Shift+Enter)
+    property bool searching: false
+    property var hits: []
+    property int hitIndex: -1
+    property bool hitsMore: false
+    property bool hitsLoading: false
+    function openSearch() {
+        searching = true;
+        Qt.callLater(() => searchField.forceActiveFocus());
+    }
+    function closeSearch() {
+        searching = false;
+        hits = [];
+        hitIndex = -1;
+        searchField.text = "";
+        composer.focusInput();
+    }
+    function runSearch(more) {
+        const q = searchField.text.trim();
+        if (!q) {
+            hits = [];
+            hitIndex = -1;
+            return;
+        }
+        hitsLoading = true;
+        const before = more && hits.length ? hits[hits.length - 1].id : "";
+        Messenger.call("search_messages", {chat_id: chatId, query: q, limit: 50, before: before}, (res, err) => {
+            hitsLoading = false;
+            if (q !== searchField.text.trim())
+                return;
+            if (err) {
+                root.showError(err.message);
+                return;
+            }
+            const found = res.messages || [];
+            hits = more ? hits.concat(found) : found;
+            hitsMore = !!res.more;
+            if (!more && hits.length) {
+                hitIndex = 0;
+                jumpTo(hits[0].id);
+            } else if (!more) {
+                hitIndex = -1;
+            }
+        });
+    }
+    // older: further back (the hits are newest first)
+    function stepHit(older) {
+        if (!hits.length)
+            return;
+        const next = hitIndex + (older ? 1 : -1);
+        if (next >= hits.length) {
+            if (hitsMore && !hitsLoading)
+                runSearch(true);
+            return;
+        }
+        if (next < 0)
+            return;
+        hitIndex = next;
+        jumpTo(hits[next].id);
+    }
+    Timer {
+        id: searchDelay
+        interval: 350
+        onTriggered: page.runSearch(false)
+    }
+    Shortcut {
+        sequences: [StandardKey.Find]
+        enabled: page.focused
+        onActivated: page.openSearch()
     }
 
     // --- typing: composing while keys come, paused after five quiet seconds
@@ -262,6 +373,13 @@ FocusScope {
             onTriggered: Desktop.copyText(messageMenu.m.text)
         }
         QQC2.MenuItem {
+            text: qsTr("Forward…")
+            icon.name: "mail-forward"
+            visible: !messageMenu.m.revoked && !messageMenu.unsent
+            height: visible ? implicitHeight : 0
+            onTriggered: forwardDialog.forward(messageMenu.m)
+        }
+        QQC2.MenuItem {
             text: qsTr("Download")
             icon.name: "download"
             visible: !!H.mediaOf(messageMenu.m || {}) && !messageMenu.media.path && !messageMenu.media.downloading
@@ -320,6 +438,13 @@ FocusScope {
             height: visible ? implicitHeight : 0
             onTriggered: deleteDialog.open()
         }
+    }
+
+    ForwardDialog {
+        id: forwardDialog
+        chats: page.chatId.startsWith("tg:") ? root.app.tgChatsView : root.app.chatsView
+        onForwarded: n => root.showPassiveNotification(n > 1 ? qsTr("Forwarded to %1 chats").arg(n) : qsTr("Forwarded"))
+        onFailed: text => root.showError(qsTr("Could not forward: %1").arg(text))
     }
 
     // any emoji as a reaction, from the menu's "+"
@@ -394,6 +519,16 @@ FocusScope {
                     }
                 }
                 QQC2.ToolButton {
+                    icon.name: "edit-find"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Search in this chat")
+                    checkable: true
+                    checked: page.searching
+                    QQC2.ToolTip.text: text + " (Ctrl+F)"
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: page.searching ? page.closeSearch() : page.openSearch()
+                }
+                QQC2.ToolButton {
                     visible: page.inGroup
                     icon.name: "window-new"
                     display: QQC2.AbstractButton.IconOnly
@@ -447,6 +582,75 @@ FocusScope {
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: Workspace.closeChat(page.chatId)
+                }
+            }
+        }
+
+        // the search bar: the query, where we are among the hits, the arrows
+        QQC2.ToolBar {
+            visible: page.searching
+            Layout.fillWidth: true
+            position: QQC2.ToolBar.Header
+            contentItem: RowLayout {
+                Kirigami.SearchField {
+                    id: searchField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Search in this chat…")
+                    // no live search: on a pause in typing
+                    autoAccept: false
+                    onTextChanged: searchDelay.restart()
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Escape) {
+                            event.accepted = true;
+                            page.closeSearch();
+                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            event.accepted = true;
+                            if (searchDelay.running) {
+                                searchDelay.stop();
+                                page.runSearch(false);
+                            } else {
+                                page.stepHit(!(event.modifiers & Qt.ShiftModifier));
+                            }
+                        }
+                    }
+                }
+                QQC2.Label {
+                    visible: searchField.text.trim().length > 0 && !page.hitsLoading
+                    text: page.hits.length === 0 ? qsTr("Nothing found")
+                        : qsTr("%1 of %2").arg(page.hitIndex + 1).arg(page.hits.length + (page.hitsMore ? "+" : ""))
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                }
+                QQC2.BusyIndicator {
+                    visible: page.hitsLoading
+                    running: visible
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                }
+                QQC2.ToolButton {
+                    icon.name: "go-up"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Older")
+                    enabled: page.hits.length > 0 && (page.hitIndex < page.hits.length - 1 || page.hitsMore)
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: page.stepHit(true)
+                }
+                QQC2.ToolButton {
+                    icon.name: "go-down"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Newer")
+                    enabled: page.hitIndex > 0
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: page.stepHit(false)
+                }
+                QQC2.ToolButton {
+                    icon.name: "dialog-close"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Close search")
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: page.closeSearch()
                 }
             }
         }
@@ -531,6 +735,7 @@ FocusScope {
                         // older is the next row down the model (descending)
                         older: index + 1 < messages.count ? messages.get(index + 1) : ({})
                         newer: index > 0 ? messages.get(index - 1) : ({})
+                        flashed: page.flashId !== "" && page.flashId === model.id
                         onContextMenuRequested: (message, at) => {
                             page.menuMessage = message;
                             messageMenu.popup();

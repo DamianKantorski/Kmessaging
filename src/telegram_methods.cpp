@@ -173,6 +173,8 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
         {u"send_text"_s, &TelegramClient::callSendText},
         {u"send_media"_s, &TelegramClient::callSendMedia},
         {u"sticker_sets"_s, &TelegramClient::callStickerSets},
+        {u"message_forward"_s, &TelegramClient::callMessageForward},
+        {u"search_messages"_s, &TelegramClient::callSearchMessages},
         {u"stickers"_s, &TelegramClient::callStickers},
         {u"animations"_s, &TelegramClient::callAnimations},
         {u"chat_mark_read"_s, &TelegramClient::callChatMarkRead},
@@ -607,4 +609,74 @@ void TelegramClient::callAnimations(const Call &call)
             items << pickerItem(v.toObject());
         reply({{u"items"_s, items}}, {});
     });
+}
+
+// --- forwarding and search
+
+// message_forward {message_id, chat_ids}: the message into each chat (as
+// forwarded, with its origin); {message_ids} in chat_ids order
+void TelegramClient::callMessageForward(const Call &call)
+{
+    const QStringList targets = call.params.value(u"chat_ids"_s).toStringList();
+    if (!call.mid || targets.isEmpty()) {
+        call.reply({}, errorMap(tr("Nothing to forward")));
+        return;
+    }
+    auto ids = std::make_shared<QStringList>(QList<QString>(targets.size()));
+    auto left = std::make_shared<int>(int(targets.size()));
+    auto failed = std::make_shared<QVariantMap>();
+    const Reply reply = call.reply;
+    for (int i = 0; i < targets.size(); ++i) {
+        send(QJsonObject{{"@type"_L1, u"forwardMessages"_s}, {"chat_id"_L1, parseChatId(targets.at(i))},
+                         {"from_chat_id"_L1, call.mchat}, {"message_ids"_L1, QJsonArray{call.mid}},
+                         {"send_copy"_L1, false}, {"remove_caption"_L1, false}},
+             [ids, left, failed, reply, i](const QJsonObject &r) {
+                 if (type(r) == "error"_L1) {
+                     *failed = errorMap(r);
+                 } else {
+                     const QJsonArray msgs = r.value("messages"_L1).toArray();
+                     if (!msgs.isEmpty() && msgs.first().isObject()) {
+                         const QJsonObject m = msgs.first().toObject();
+                         (*ids)[i] = messageKey(num(m, "chat_id"_L1), num(m, "id"_L1));
+                     }
+                 }
+                 if (--*left == 0) {
+                     if (!failed->isEmpty() && ids->join(QString()).isEmpty())
+                         reply({}, *failed);
+                     else
+                         reply({{u"message_ids"_s, *ids}}, {});
+                 }
+             });
+    }
+}
+
+// search_messages {query, chat_id, limit, before}: in one chat, newest
+// first; {messages: [MessageRow], more}
+void TelegramClient::callSearchMessages(const Call &call)
+{
+    const QString query = call.params.value(u"query"_s).toString().trimmed();
+    if (!call.chat || query.isEmpty()) {
+        call.reply({{u"messages"_s, QVariantList()}, {u"more"_s, false}}, {});
+        return;
+    }
+    qint64 beforeChat = 0, before = 0;
+    parseMessageId(call.params.value(u"before"_s).toString(), &beforeChat, &before);
+    const int limit = std::clamp(call.params.value(u"limit"_s).toInt(), 1, 100);
+    const Reply reply = call.reply;
+    send(QJsonObject{{"@type"_L1, u"searchChatMessages"_s}, {"chat_id"_L1, call.chat}, {"query"_L1, query},
+                     {"from_message_id"_L1, before}, {"offset"_L1, 0}, {"limit"_L1, limit}},
+         [this, reply](const QJsonObject &r) {
+             if (type(r) == "error"_L1) {
+                 reply({}, errorMap(r));
+                 return;
+             }
+             QVariantList rows;
+             const QJsonArray msgs = r.value("messages"_L1).toArray();
+             for (const QJsonValue &v : msgs) {
+                 v2::MessageRow row;
+                 fillMessage(v.toObject(), &row);
+                 rows << pb::toVariant(row);
+             }
+             reply({{u"messages"_s, rows}, {u"more"_s, num(r, "next_from_message_id"_L1) != 0}}, {});
+         });
 }
