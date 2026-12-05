@@ -12,7 +12,7 @@ class EmojiModel : public QAbstractListModel
     QML_ELEMENT
     QML_SINGLETON
 
-    // -1: recently used; otherwise a group id from `groups`
+    // -1: recently used; -2: all; otherwise a group id from `groups`
     Q_PROPERTY(int group READ group WRITE setGroup NOTIFY filterChanged)
     // non-empty: search across all groups instead
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY filterChanged)
@@ -32,7 +32,7 @@ public:
     void setGroup(int g);
     QString query() const { return m_query; }
     void setQuery(const QString &q);
-    // [{id, name, icon}] with "Ostatnio używane" first
+    // [{id, name, icon (a Breeze icon name)}]: recently used, all, the groups
     QVariantList groups() const;
 
     // the best few for a word being typed ("serce", "kot", "smile"):

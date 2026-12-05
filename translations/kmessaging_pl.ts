@@ -552,9 +552,21 @@ Gniazdo: %1
         <source>Recently used</source>
         <translation>Ostatnio używane</translation>
     </message>
+    <message>
+        <source>All</source>
+        <translation>Wszystkie</translation>
+    </message>
 </context>
 <context>
     <name>EmojiPicker</name>
+    <message>
+        <source>Search results</source>
+        <translation>Wyniki wyszukiwania</translation>
+    </message>
+    <message>
+        <source>Search…</source>
+        <translation>Szukaj…</translation>
+    </message>
     <message>
         <source>Search emoji (e.g. heart, cat, smile)…</source>
         <translation>Szukaj emotek (np. serce, kot, smile)…</translation>

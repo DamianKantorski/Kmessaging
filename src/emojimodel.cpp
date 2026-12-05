@@ -27,11 +27,14 @@ const char *const kGroupNames[] = {
     QT_TRANSLATE_NOOP("EmojiModel", "Flags"),
 };
 
-// an icon per group for the picker's tabs
+// a Breeze icon per group for the picker's side bar, as Plasma's own picker
 QString groupIcon(int id)
 {
-    static const char *icons[] = {"😀", "👋", "", "🐻", "🍔", "✈️", "⚽", "💡", "❤️", "🏁"};
-    return (id >= 0 && id < int(std::size(icons))) ? QString::fromUtf8(icons[id]) : QString();
+    static const char *icons[] = {"preferences-desktop-emoticons-symbolic", "user-symbolic", "",
+                                  "animal-symbolic", "food-symbolic", "globe-symbolic",
+                                  "games-highscores-symbolic", "headphones-symbolic", "love-symbolic",
+                                  "flag-symbolic"};
+    return (id >= 0 && id < int(std::size(icons))) ? QString::fromLatin1(icons[id]) : QString();
 }
 } // namespace
 
@@ -39,9 +42,9 @@ EmojiModel::EmojiModel(QObject *parent)
     : QAbstractListModel(parent)
 {
     m_recent = store().value(QStringLiteral("recentEmoji")).toStringList();
-    // an empty "recent" isn't much of a first view
+    // an empty "recent" isn't much of a first view: all of them
     if (m_recent.isEmpty())
-        m_group = 0;
+        m_group = -2;
 }
 
 void EmojiModel::ensureLoaded() const
@@ -55,7 +58,10 @@ void EmojiModel::ensureLoaded() const
     const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
     m_groups.append(QVariantMap{{QStringLiteral("id"), -1},
                                 {QStringLiteral("name"), tr("Recently used")},
-                                {QStringLiteral("icon"), QStringLiteral("🕘")}});
+                                {QStringLiteral("icon"), QStringLiteral("document-open-recent-symbolic")}});
+    m_groups.append(QVariantMap{{QStringLiteral("id"), -2},
+                                {QStringLiteral("name"), tr("All")},
+                                {QStringLiteral("icon"), QStringLiteral("view-list-icons-symbolic")}});
     for (const auto &g : root.value(QStringLiteral("groups")).toArray()) {
         const QJsonObject o = g.toObject();
         const int id = o.value(QStringLiteral("id")).toInt();
@@ -159,8 +165,9 @@ void EmojiModel::computeRows()
                     break;
                 }
     } else {
+        // -2: all of them (but skin tone components, group 2)
         for (int i = 0; i < m_all.size(); ++i)
-            if (m_all.at(i).group == m_group)
+            if (m_group == -2 ? m_all.at(i).group != 2 : m_all.at(i).group == m_group)
                 m_rows.append(i);
     }
 }

@@ -4,7 +4,9 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kmessaging
 
-// A popup grid of emoji: search (Polish or English), groups, recently used.
+// A popup of emoji laid out as Plasma's own picker: the categories down a
+// side bar (recently used, all, then each group), the chosen one's name
+// over a grid of large emoji, search (Polish or English) beside it.
 // Stays open while you pick several; Esc or a click outside closes it.
 QQC2.Popup {
     id: picker
@@ -14,15 +16,19 @@ QQC2.Popup {
 
     signal picked(string emoji)
 
-    width: Kirigami.Units.gridUnit * 22
-    height: Kirigami.Units.gridUnit * 20
-    padding: Kirigami.Units.smallSpacing
+    width: Kirigami.Units.gridUnit * 30
+    height: Kirigami.Units.gridUnit * 24
+    padding: 0
     // kept inside the window: opened from a pane at the right edge it used
     // to run off it
     margins: Kirigami.Units.smallSpacing
     modal: false
     focus: true
     closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+
+    // the emoji as large as Plasma's picker draws them
+    readonly property real emojiSize: Kirigami.Units.gridUnit * 1.9
+    readonly property real cellSize: Kirigami.Units.gridUnit * 3.1
 
     onOpened: {
         search.text = "";
@@ -36,87 +42,158 @@ QQC2.Popup {
             close();
     }
 
-    contentItem: ColumnLayout {
-        spacing: Kirigami.Units.smallSpacing
+    function groupName(id) {
+        for (const g of EmojiModel.groups)
+            if (g.id === id)
+                return g.name;
+        return "";
+    }
 
-        Kirigami.SearchField {
-            // Ctrl+F is the chat's search (ChatPane)
-            focusSequences: []
-            id: search
-            Layout.fillWidth: true
-            placeholderText: qsTr("Search emoji (e.g. heart, cat, smile)…")
-            onTextChanged: EmojiModel.query = text
-            Keys.onReturnPressed: if (grid.count > 0) picker.pick(EmojiModel.data(EmojiModel.index(0, 0), Qt.UserRole + 1))
-            Keys.onDownPressed: grid.forceActiveFocus()
-        }
+    contentItem: RowLayout {
+        spacing: 0
 
-        // groups as a row of icon tabs
-        Row {
-            Layout.fillWidth: true
-            visible: search.text.length === 0
-            Repeater {
-                model: EmojiModel.groups
-                delegate: QQC2.ToolButton {
-                    required property var modelData
-                    width: (picker.availableWidth) / EmojiModel.groups.length
-                    text: modelData.icon
-                    checkable: true
-                    checked: EmojiModel.group === modelData.id && search.text.length === 0
-                    onClicked: {
-                        EmojiModel.group = modelData.id;
-                        grid.positionViewAtBeginning();
-                    }
-                    QQC2.ToolTip.text: modelData.name
-                    QQC2.ToolTip.visible: hovered
-                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        // the categories
+        ListView {
+            id: sidebar
+            Layout.fillHeight: true
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 2.6
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            Layout.bottomMargin: Kirigami.Units.smallSpacing
+            model: EmojiModel.groups
+            spacing: 0
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            delegate: QQC2.ToolButton {
+                required property var modelData
+                anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+                // all eleven fit the popup's height
+                width: Kirigami.Units.gridUnit * 2.1
+                height: Kirigami.Units.gridUnit * 1.85
+                icon.name: modelData.icon
+                icon.width: Kirigami.Units.iconSizes.smallMedium
+                icon.height: Kirigami.Units.iconSizes.smallMedium
+                display: QQC2.AbstractButton.IconOnly
+                text: modelData.name
+                checkable: true
+                checked: EmojiModel.group === modelData.id && search.text.length === 0
+                onClicked: {
+                    search.text = "";
+                    EmojiModel.group = modelData.id;
+                    grid.positionViewAtBeginning();
                 }
+                QQC2.ToolTip.text: modelData.name
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
         }
 
-        QQC2.ScrollView {
+        Kirigami.Separator {
+            Layout.fillHeight: true
+        }
+
+        ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+            spacing: 0
 
-            GridView {
-                id: grid
-                property string hoveredName: ""
-                model: EmojiModel
-                clip: true
-                cellWidth: Math.floor(width / Math.max(1, Math.floor(width / (Kirigami.Units.gridUnit * 2.2))))
-                cellHeight: Kirigami.Units.gridUnit * 2.2
-                keyNavigationEnabled: true
-                Keys.onReturnPressed: if (currentIndex >= 0) picker.pick(currentItem.emojiText)
-
-                delegate: QQC2.ToolButton {
-                    required property string emoji
-                    required property string name
-                    required property string shortcode
-                    readonly property string emojiText: emoji
-                    width: grid.cellWidth
-                    height: grid.cellHeight
-                    text: emoji
-                    font.pixelSize: Kirigami.Units.gridUnit * 1.3
-                    highlighted: GridView.isCurrentItem && grid.activeFocus
-                    onHoveredChanged: if (hovered) grid.hoveredName = name + (shortcode ? "  :" + shortcode + ":" : "")
-                    onClicked: picker.pick(emoji)
+            // the category's name, search beside it
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Kirigami.Units.smallSpacing
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.largeSpacing
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    level: 2
+                    elide: Text.ElideRight
+                    text: search.text.length > 0 ? qsTr("Search results") : picker.groupName(EmojiModel.group)
                 }
-
-                Kirigami.PlaceholderMessage {
-                    anchors.centerIn: parent
-                    width: parent.width - Kirigami.Units.gridUnit * 2
-                    visible: grid.count === 0
-                    text: search.text ? qsTr("Nothing found") : qsTr("Recently used emoji will appear here")
+                Kirigami.SearchField {
+                    id: search
+                    // Ctrl+F is the chat's search (ChatPane)
+                    focusSequences: []
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+                    placeholderText: qsTr("Search…")
+                    QQC2.ToolTip.text: qsTr("Search emoji (e.g. heart, cat, smile)…")
+                    QQC2.ToolTip.visible: hovered && text.length === 0
+                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    onTextChanged: EmojiModel.query = text
+                    Keys.onReturnPressed: if (grid.count > 0) picker.pick(EmojiModel.data(EmojiModel.index(0, 0), Qt.UserRole + 1))
+                    Keys.onDownPressed: grid.forceActiveFocus()
                 }
             }
-        }
 
-        QQC2.Label {
-            Layout.fillWidth: true
-            text: grid.hoveredName || " "
-            elide: Text.ElideRight
-            color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
-            font: Kirigami.Theme.smallFont
+            Kirigami.Separator {
+                Layout.fillWidth: true
+            }
+
+            QQC2.ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+
+                GridView {
+                    id: grid
+                    property string hoveredName: ""
+                    model: EmojiModel
+                    clip: true
+                    leftMargin: Kirigami.Units.smallSpacing
+                    topMargin: Kirigami.Units.smallSpacing
+                    // whole cells across: the leftover spread between them
+                    cellWidth: Math.floor((width - leftMargin) / Math.max(1, Math.floor((width - leftMargin) / picker.cellSize)))
+                    cellHeight: picker.cellSize
+                    keyNavigationEnabled: true
+                    Keys.onReturnPressed: if (currentIndex >= 0) picker.pick(currentItem.emojiText)
+
+                    delegate: QQC2.ItemDelegate {
+                        id: cell
+                        required property string emoji
+                        required property string name
+                        required property string shortcode
+                        readonly property string emojiText: emoji
+                        width: grid.cellWidth
+                        height: grid.cellHeight
+                        padding: 0
+                        highlighted: GridView.isCurrentItem && grid.activeFocus
+                        // drawn by the colour emoji font at full size, smoothly
+                        // scaled, not as a button's small label
+                        contentItem: Text {
+                            text: cell.emoji
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            font.family: "emoji"
+                            font.pixelSize: picker.emojiSize
+                            renderType: Text.QtRendering
+                            scale: cell.pressed ? 0.88 : cell.hovered ? 1.08 : 1
+                            Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                        }
+                        onHoveredChanged: if (hovered) grid.hoveredName = name + (shortcode ? "  :" + shortcode + ":" : "")
+                        onClicked: picker.pick(emoji)
+                    }
+
+                    Kirigami.PlaceholderMessage {
+                        anchors.centerIn: parent
+                        width: parent.width - Kirigami.Units.gridUnit * 2
+                        visible: grid.count === 0
+                        text: search.text ? qsTr("Nothing found") : qsTr("Recently used emoji will appear here")
+                    }
+                }
+            }
+
+            Kirigami.Separator {
+                Layout.fillWidth: true
+            }
+
+            // the emoji under the pointer: its name and shortcode
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.margins: Kirigami.Units.smallSpacing
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                text: grid.hoveredName || " "
+                elide: Text.ElideRight
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                font: Kirigami.Theme.smallFont
+            }
         }
     }
 }
