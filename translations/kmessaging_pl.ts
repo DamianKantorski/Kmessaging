@@ -817,6 +817,10 @@ Gniazdo: %1
         <translation>Grafitowe</translation>
     </message>
     <message>
+        <source>Mountains</source>
+        <translation>Górskie</translation>
+    </message>
+    <message>
         <source>Could not write %1</source>
         <translation>Nie udało się zapisać %1</translation>
     </message>

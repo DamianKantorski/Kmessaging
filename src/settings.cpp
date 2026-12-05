@@ -21,13 +21,14 @@ QSettings store()
 struct Builtin {
     const char *id;
     const char *name;
-    int tileWidth; // logical px one tile is drawn at; the file holds it at 2x
+    int tileWidth; // logical px one tile is drawn at; the file holds it at ~2x
 };
 // seamless tiles in assets/backgrounds, served from qrc:/backgrounds/<id>.jpg
 constexpr Builtin kBackgrounds[] = {
     {"blekitny", QT_TRANSLATE_NOOP("Settings", "Sky"), 1024},
     {"mietowy", QT_TRANSLATE_NOOP("Settings", "Mint"), 512},
     {"grafitowy", QT_TRANSLATE_NOOP("Settings", "Graphite"), 1024},
+    {"gory", QT_TRANSLATE_NOOP("Settings", "Mountains"), 627},
 };
 
 const Builtin *builtin(const QString &id)

@@ -130,7 +130,7 @@ qt_add_resources(kmessaging "backgrounds"
     PREFIX "/backgrounds"
     BASE assets/backgrounds
     FILES assets/backgrounds/blekitny.jpg assets/backgrounds/mietowy.jpg
-          assets/backgrounds/grafitowy.jpg
+          assets/backgrounds/grafitowy.jpg assets/backgrounds/gory.jpg
 )
 qt_add_resources(kmessaging "emoji"
     PREFIX "/emoji"
