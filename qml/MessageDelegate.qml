@@ -489,37 +489,52 @@ Item {
                             }
                         }
 
-                        // time, edited, ticks
-                        RowLayout {
+                        // time, edited, ticks; under a sticker or a big emoji,
+                        // with no bubble, on a dark pill so any wallpaper reads
+                        QQC2.Control {
+                            id: meta
+                            readonly property bool pill: bubble.bare
+                            readonly property color dim: pill ? Qt.rgba(1, 1, 1, 0.92) : del.dimInk
                             Layout.alignment: Qt.AlignRight
-                            spacing: Kirigami.Units.smallSpacing
-                            Text {
-                                visible: del.m.starred
-                                text: "★"
-                                font: del.smallFont
-                                color: del.themeNeutral
+                            leftPadding: pill ? Kirigami.Units.smallSpacing * 1.5 : 0
+                            rightPadding: leftPadding
+                            topPadding: pill ? 1 : 0
+                            bottomPadding: topPadding
+                            background: Rectangle {
+                                visible: meta.pill
+                                radius: height / 2
+                                color: Qt.rgba(0, 0, 0, 0.5)
                             }
-                            Text {
-                                visible: del.m.edited && !del.m.revoked
-                                text: "<i>" + qsTranslate("MessageDelegate", "edited") + "</i>"
-                                textFormat: Text.StyledText
-                                font: del.smallFont
-                                color: del.dimInk
-                            }
-                            Text {
-                                text: Desktop.formatTime(del.m.t_ms)
-                                font: del.smallFont
-                                color: del.dimInk
-                            }
-                            Text {
-                                visible: del.mine
-                                text: H.statusText(del.m.status)
-                                font: del.smallFont
-                                color: del.m.status === "MESSAGE_STATUS_FAILED" ? del.themeNegative
-                                     : H.isRead(del.m.status) ? del.linkInk : del.dimInk
-                                QQC2.ToolTip.visible: failHover.hovered && !!del.m.error
-                                QQC2.ToolTip.text: del.m.error || ""
-                                HoverHandler { id: failHover }
+                            contentItem: RowLayout {
+                                spacing: Kirigami.Units.smallSpacing
+                                Text {
+                                    visible: del.m.starred
+                                    text: "★"
+                                    font: del.smallFont
+                                    color: del.themeNeutral
+                                }
+                                Text {
+                                    visible: del.m.edited && !del.m.revoked
+                                    text: "<i>" + qsTranslate("MessageDelegate", "edited") + "</i>"
+                                    textFormat: Text.StyledText
+                                    font: del.smallFont
+                                    color: meta.dim
+                                }
+                                Text {
+                                    text: Desktop.formatTime(del.m.t_ms)
+                                    font: del.smallFont
+                                    color: meta.dim
+                                }
+                                Text {
+                                    visible: del.mine
+                                    text: H.statusText(del.m.status)
+                                    font: del.smallFont
+                                    color: del.m.status === "MESSAGE_STATUS_FAILED" ? del.themeNegative
+                                         : H.isRead(del.m.status) ? (meta.pill ? "#8fd3ff" : del.linkInk) : meta.dim
+                                    QQC2.ToolTip.visible: failHover.hovered && !!del.m.error
+                                    QQC2.ToolTip.text: del.m.error || ""
+                                    HoverHandler { id: failHover }
+                                }
                             }
                         }
                     }
