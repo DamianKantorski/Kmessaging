@@ -50,8 +50,11 @@ if has deb || has appimage; then
 fi
 
 if has arch; then
+    echo "== Arch: pobieram obraz archlinux:latest =="
     "$ENGINE" pull archlinux:latest >/dev/null
-    "$ENGINE" run --rm --network "$NET" -v "$PWD:/src" archlinux:latest bash /src/packaging/arch/build-arch.sh
+    mkdir -p build-dist/cache/pacman
+    "$ENGINE" run --rm --network "$NET" -v "$PWD:/src" \
+        -v "$PWD/build-dist/cache/pacman:/var/cache/pacman/pkg" archlinux:latest bash /src/packaging/arch/build-arch.sh
 fi
 
 echo
