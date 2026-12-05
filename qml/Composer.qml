@@ -437,9 +437,10 @@ QQC2.Control {
                     background: Item {}
                     font.pixelSize: Settings.chatPixelSize
                     // KDE's spell checking (Sonnet): misspellings underlined,
-                    // suggestions and the language in the context menu. Only
-                    // in the field being written in: every field would load
-                    // the dictionaries (~20 MB) of its own
+                    // suggestions and the language in the context menu. The
+                    // dictionary is loaded once per language and shared by
+                    // every field (Sonnet's speller cache); only the field
+                    // being written in runs the highlighter
                     Kirigami.SpellCheck.enabled: Settings.spellcheck && !composer.readOnly
                                                  && (activeFocus || length > 0)
                     onTextChanged: if (length > 0 && activeFocus) composer.typed()
