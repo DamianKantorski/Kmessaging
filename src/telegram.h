@@ -185,7 +185,6 @@ private:
     void fillMessage(const QJsonObject &m, whatevr::v2::MessageRow *row);
     void fillMedia(const QJsonObject &fileObj, whatevr::v2::Media *media, const QString &mime, int w, int h,
                    int durationSecs, const QJsonObject &thumbFile);
-    QString preview(const QJsonObject &content) const;
     QString personName(const QJsonObject &senderId) const;
     QString avatarOfChat(const QJsonObject &chat);
     QString avatarOfUser(qint64 userId);

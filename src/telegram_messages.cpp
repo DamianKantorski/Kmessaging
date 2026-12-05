@@ -1,58 +1,67 @@
 #include "telegram_p.h"
 
-QString TelegramClient::preview(const QJsonObject &content) const
+// A message's content as one line of text: the chat list, quotes,
+// notifications and system rows. A free function, since it needs nothing of
+// the client; its strings keep the TelegramClient context, so the
+// translations made while it was a member still apply.
+QString tg::preview(const QJsonObject &content)
 {
+    // types shown by a fixed label; captioned: the caption follows, if any
+    struct Label { const char *text; bool captioned; };
+    static const QHash<QString, Label> labels = {
+        {u"messagePhoto"_s,                {QT_TRANSLATE_NOOP("TelegramClient", "📷 Photo"), true}},
+        {u"messageVideo"_s,                {QT_TRANSLATE_NOOP("TelegramClient", "🎥 Video"), true}},
+        {u"messageAnimation"_s,            {QT_TRANSLATE_NOOP("TelegramClient", "GIF"), true}},
+        {u"messageVoiceNote"_s,            {QT_TRANSLATE_NOOP("TelegramClient", "🎤 Voice message"), true}},
+        {u"messageVideoNote"_s,            {QT_TRANSLATE_NOOP("TelegramClient", "📹 Video message"), false}},
+        {u"messageLocation"_s,             {QT_TRANSLATE_NOOP("TelegramClient", "📍 Location"), false}},
+        {u"messageVenue"_s,                {QT_TRANSLATE_NOOP("TelegramClient", "📍 Location"), false}},
+        {u"messageContact"_s,              {QT_TRANSLATE_NOOP("TelegramClient", "👤 Contact"), false}},
+        {u"messageCall"_s,                 {QT_TRANSLATE_NOOP("TelegramClient", "📞 Call"), false}},
+        {u"messagePinMessage"_s,           {QT_TRANSLATE_NOOP("TelegramClient", "Pinned a message"), false}},
+        {u"messageChatAddMembers"_s,       {QT_TRANSLATE_NOOP("TelegramClient", "Added members"), false}},
+        {u"messageChatJoinByLink"_s,       {QT_TRANSLATE_NOOP("TelegramClient", "Joined the group"), false}},
+        {u"messageChatJoinByRequest"_s,    {QT_TRANSLATE_NOOP("TelegramClient", "Joined the group"), false}},
+        {u"messageChatDeleteMember"_s,     {QT_TRANSLATE_NOOP("TelegramClient", "Left the group"), false}},
+        {u"messageChatChangePhoto"_s,      {QT_TRANSLATE_NOOP("TelegramClient", "Changed the group picture"), false}},
+        {u"messageBasicGroupChatCreate"_s, {QT_TRANSLATE_NOOP("TelegramClient", "Created the group"), false}},
+        {u"messageSupergroupChatCreate"_s, {QT_TRANSLATE_NOOP("TelegramClient", "Created the group"), false}},
+        {u"messageContactRegistered"_s,    {QT_TRANSLATE_NOOP("TelegramClient", "Joined Telegram"), false}},
+        {u"messageScreenshotTaken"_s,      {QT_TRANSLATE_NOOP("TelegramClient", "Took a screenshot"), false}},
+    };
+
     const QString t = type(content);
     const QString caption = str(obj(content, "caption"_L1), "text"_L1);
     auto with = [&caption](const QString &label) { return caption.isEmpty() ? label : label + u' ' + caption; };
+
+    if (const auto it = labels.constFind(t); it != labels.cend())
+    {
+        const QString label = QCoreApplication::translate("TelegramClient", it->text);
+        return it->captioned ? with(label) : label;
+    }
+
+    // text built from the content (explicit context: lupdate would file a
+    // tr() here under "tg")
     if (t == "messageText"_L1)
         return str(obj(content, "text"_L1), "text"_L1);
-    if (t == "messagePhoto"_L1)
-        return with(tr("📷 Photo"));
-    if (t == "messageVideo"_L1)
-        return with(tr("🎥 Video"));
-    if (t == "messageAnimation"_L1)
-        return with(tr("GIF"));
-    if (t == "messageVoiceNote"_L1)
-        return with(tr("🎤 Voice message"));
-    if (t == "messageVideoNote"_L1)
-        return tr("📹 Video message");
-    if (t == "messageAudio"_L1)
-        return with(tr("🎵 %1").arg(str(obj(content, "audio"_L1), "title"_L1).isEmpty()
-                                         ? tr("Audio") : str(obj(content, "audio"_L1), "title"_L1)));
+    if (t == "messageAudio"_L1) {
+        const QString title = str(obj(content, "audio"_L1), "title"_L1);
+        return with(QCoreApplication::translate("TelegramClient", "🎵 %1")
+                        .arg(title.isEmpty() ? QCoreApplication::translate("TelegramClient", "Audio") : title));
+    }
     if (t == "messageDocument"_L1)
         return with(u"📄 "_s + str(obj(content, "document"_L1), "file_name"_L1));
     if (t == "messageSticker"_L1)
-        return str(obj(content, "sticker"_L1), "emoji"_L1) + u' ' + tr("Sticker");
+        return str(obj(content, "sticker"_L1), "emoji"_L1) + u' '
+               + QCoreApplication::translate("TelegramClient", "Sticker");
     if (t == "messageAnimatedEmoji"_L1)
         return str(content, "emoji"_L1);
-    if (t == "messageLocation"_L1 || t == "messageVenue"_L1)
-        return tr("📍 Location");
-    if (t == "messageContact"_L1)
-        return tr("👤 Contact");
     if (t == "messagePoll"_L1)
-        return tr("📊 %1").arg(str(obj(obj(content, "poll"_L1), "question"_L1), "text"_L1));
-    if (t == "messageCall"_L1)
-        return tr("📞 Call");
-    if (t == "messagePinMessage"_L1)
-        return tr("Pinned a message");
-    if (t == "messageChatAddMembers"_L1)
-        return tr("Added members");
-    if (t == "messageChatJoinByLink"_L1 || t == "messageChatJoinByRequest"_L1)
-        return tr("Joined the group");
-    if (t == "messageChatDeleteMember"_L1)
-        return tr("Left the group");
+        return QCoreApplication::translate("TelegramClient", "📊 %1")
+            .arg(str(obj(obj(content, "poll"_L1), "question"_L1), "text"_L1));
     if (t == "messageChatChangeTitle"_L1)
-        return tr("Changed the name to “%1”").arg(str(content, "title"_L1));
-    if (t == "messageChatChangePhoto"_L1)
-        return tr("Changed the group picture");
-    if (t == "messageBasicGroupChatCreate"_L1 || t == "messageSupergroupChatCreate"_L1)
-        return tr("Created the group");
-    if (t == "messageContactRegistered"_L1)
-        return tr("Joined Telegram");
-    if (t == "messageScreenshotTaken"_L1)
-        return tr("Took a screenshot");
-    return tr("Message not supported yet");
+        return QCoreApplication::translate("TelegramClient", "Changed the name to “%1”").arg(str(content, "title"_L1));
+    return QCoreApplication::translate("TelegramClient", "Message not supported yet");
 }
 
 // Telegram's formatted text (text + entities, offsets in UTF-16 units like

@@ -169,6 +169,9 @@ inline QByteArray waveform(const QString &b64)
     return out;
 }
 
+// a message's content as one line (telegram_messages.cpp)
+QString preview(const QJsonObject &content);
+
 } // namespace tg
 
 using namespace tg;
