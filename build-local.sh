@@ -53,8 +53,17 @@ if has arch; then
     echo "== Arch: pobieram obraz archlinux:latest =="
     "$ENGINE" pull archlinux:latest >/dev/null
     mkdir -p build-dist/cache/pacman
-    "$ENGINE" run --rm --network "$NET" -v "$PWD:/src" \
-        -v "$PWD/build-dist/cache/pacman:/var/cache/pacman/pkg" archlinux:latest bash /src/packaging/arch/build-arch.sh
+    arch_opts=(-v "$PWD/build-dist/cache/pacman:/var/cache/pacman/pkg")
+    # terminal w kontenerze: pacman i makepkg pokazują postęp na bieżąco
+    [[ -t 1 ]] && arch_opts+=(-t)
+    # mirrory hosta (Arch/CachyOS, zwykle już posortowane po prędkości) zamiast
+    # domyślnej listy obrazu; własna: ARCH_MIRRORLIST=/ścieżka
+    mirrors="${ARCH_MIRRORLIST:-/etc/pacman.d/mirrorlist}"
+    if [[ -r "$mirrors" ]] && grep -q '^Server.*\$repo/os/\$arch' "$mirrors"; then
+        arch_opts+=(-v "$(realpath "$mirrors"):/etc/pacman.d/mirrorlist:ro")
+    fi
+    "$ENGINE" run --rm --network "$NET" -v "$PWD:/src" "${arch_opts[@]}" \
+        archlinux:latest bash /src/packaging/arch/build-arch.sh
 fi
 
 echo

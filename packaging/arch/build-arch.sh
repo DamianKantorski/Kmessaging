@@ -10,13 +10,13 @@ cd /src/packaging/arch
 # shellcheck disable=SC1091
 source PKGBUILD
 # pakiety z poprzednich budowań leżą w build-dist/cache/pacman (podpięte pod
-# /var/cache/pacman/pkg), więc ściąga się tylko to, co zmieniło się w repo;
-# postęp widać, bo przy wolnym mirrorze sama cisza wyglądała jak zawieszenie
+# /var/cache/pacman/pkg), więc ściąga się tylko to, co zmieniło się w repo.
+# Wyjście bez filtrowania: z terminalem (docker run -t) pacman pokazuje paski
+# z prędkością, więc wolny mirror widać od razu, a nie jako ciszę
 echo "== Arch: instaluję zależności (pacman -Syu) =="
-pacman -Syu --noconfirm --needed --noprogressbar base-devel git "${depends[@]}" "${makedepends[@]}" 2>&1 \
-    | tee /tmp/pacman.log \
-    | { grep --line-buffered -E '^::|^error|downloading|installing|upgrading' || true; } \
-    || { echo "BŁĄD [Arch]: pacman nie zainstalował zależności:" >&2; tail -20 /tmp/pacman.log >&2; exit 1; }
+grep -m3 '^Server' /etc/pacman.d/mirrorlist | sed 's/^/   mirror: /' || true
+pacman -Syu --noconfirm --needed base-devel git "${depends[@]}" "${makedepends[@]}" \
+    || { echo "BŁĄD [Arch]: pacman nie zainstalował zależności" >&2; exit 1; }
 pacman -Sc --noconfirm >/dev/null 2>&1 || true   # w cache tylko obecne wersje
 # makepkg nie działa jako root: osobny użytkownik, pakiet do /tmp/out,
 # skąd root kopiuje go do dist/ z właścicielem repozytorium
