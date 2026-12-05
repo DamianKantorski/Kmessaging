@@ -48,7 +48,7 @@ QQC2.Control {
                 required property int index
                 text: modelData.emoji
                 font.pixelSize: Math.round(Settings.chatPixelSize * 1.4)
-                highlighted: hints.lookup && index === hints.current
+                highlighted: index === hints.current
                 // Breeze draws nothing for a highlighted flat button: the
                 // choice made with the arrows gets its own frame
                 Rectangle {
@@ -70,14 +70,14 @@ QQC2.Control {
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
         }
+        // how to use the strip, in both modes: without ":" Enter still sends
         QQC2.Label {
             Layout.fillWidth: true
-            visible: hints.lookup
-            text: qsTr("Tab/Enter inserts, ←/→ selects, Esc closes")
+            text: hints.lookup ? qsTr("Tab/Enter inserts, ←/→ selects, Esc closes")
+                               : qsTr("Tab inserts, ←/→ selects, Esc closes")
             color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
             font: Kirigami.Theme.smallFont
             elide: Text.ElideRight
         }
-        Item { Layout.fillWidth: !hints.lookup }
     }
 }

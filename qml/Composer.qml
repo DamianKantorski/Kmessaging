@@ -444,16 +444,18 @@ QQC2.Control {
                                                  && (activeFocus || length > 0)
                     onTextChanged: if (length > 0 && activeFocus) composer.typed()
                     Keys.onPressed: event => {
-                        // the emoji hints get the keys they need first
+                        // the emoji hints get the keys they need first; ←/→
+                        // pick an emoji while the strip shows (Esc gives them
+                        // back to the cursor), Shift/Ctrl+arrows still edit
                         if (hints.visible) {
                             const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
                             if ((event.key === Qt.Key_Tab) || (enter && hints.lookup)) {
                                 event.accepted = hints.acceptCurrent();
                                 if (event.accepted)
                                     return;
-                            } else if (hints.lookup && event.key === Qt.Key_Right) {
+                            } else if (event.key === Qt.Key_Right && !(event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier))) {
                                 hints.move(1); event.accepted = true; return;
-                            } else if (hints.lookup && event.key === Qt.Key_Left) {
+                            } else if (event.key === Qt.Key_Left && !(event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier))) {
                                 hints.move(-1); event.accepted = true; return;
                             } else if (event.key === Qt.Key_Escape) {
                                 composer.dismissedHint = composer.hintWord; event.accepted = true; return;

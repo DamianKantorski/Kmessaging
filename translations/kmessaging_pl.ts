@@ -509,6 +509,10 @@ Gniazdo: %1
         <source>Tab/Enter inserts, ←/→ selects, Esc closes</source>
         <translation>Tab/Enter wstawia, ←/→ wybiera, Esc zamyka</translation>
     </message>
+    <message>
+        <source>Tab inserts, ←/→ selects, Esc closes</source>
+        <translation>Tab wstawia, ←/→ wybiera, Esc zamyka</translation>
+    </message>
 </context>
 <context>
     <name>EmojiModel</name>
