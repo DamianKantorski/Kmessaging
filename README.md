@@ -139,6 +139,7 @@ in the `PKGBUILD`, together with its `sha256sums`. The build needs network acces
 ./build-local.sh                 # everything (Docker, or DOCKER=podman)
 ./build-local.sh deb appimage    # a selection: deb, appimage, arch
 ./build-local.sh arch            # on Arch/CachyOS without Docker, incremental; ARCH_DOCKER=1 forces the container
+./build-local.sh arch-v3         # the same with -march=x86-64-v3: …-x86_64_v3.pkg.tar.zst for CachyOS v3 (native only)
 git push origin main v0.6.6
 ./release.sh v0.6.6              # needs gh (gh auth login); notes from docs/release-notes/v0.6.6.md
 ```

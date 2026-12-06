@@ -130,6 +130,7 @@ Budowanie potrzebuje dostępu do sieci (moduły Go).
 ./build-local.sh                 # wszystko (Docker albo DOCKER=podman)
 ./build-local.sh deb appimage    # wybrane: deb, appimage, arch
 ./build-local.sh arch            # na Archu/CachyOS bez Dockera, przyrostowo; ARCH_DOCKER=1 wymusza kontener
+./build-local.sh arch-v3         # to samo z -march=x86-64-v3: …-x86_64_v3.pkg.tar.zst dla CachyOS v3 (tylko natywnie)
 git push origin main v0.6.6
 ./release.sh v0.6.6              # wymaga gh (gh auth login); opis z docs/release-notes/v0.6.6.md
 ```

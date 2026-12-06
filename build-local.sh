@@ -3,10 +3,11 @@
 #   dist/kmessaging_<wersja>_amd64.deb             Debian 13+/Ubuntu 25.04+  (Docker: Debian 13, glibc 2.41)
 #   dist/Kmessaging-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.41 (Docker: Debian 13)
 #   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS              (na Archu/CachyOS natywnie, gdzie indziej Docker: archlinux:latest)
+#   dist/kmessaging-<wersja>-1-x86_64_v3.pkg.tar.zst  CachyOS v3, -march=x86-64-v3 (tylko natywnie; cel arch-v3, nie w „wszystko”)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
 # Użycie:  ./build-local.sh                  # wszystko
-#          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch
+#          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch, arch-v3
 #
 # Arch na hoście z pacmanem buduje się bez kontenera, z pakietami systemowymi
 # (packaging/arch/build-native.sh); ARCH_DOCKER=1 wymusza kontener.
@@ -19,7 +20,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 TARGETS="${*:-deb appimage arch}"
 for t in $TARGETS; do
-    [[ "$t" =~ ^(deb|appimage|arch)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch)" >&2; exit 1; }
+    [[ "$t" =~ ^(deb|appimage|arch|arch-v3)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, arch-v3)" >&2; exit 1; }
 done
 has() { [[ " $TARGETS " == *" $1 "* ]]; }
 
@@ -27,6 +28,11 @@ has() { [[ " $TARGETS " == *" $1 "* ]]; }
 ARCH_NATIVE=0
 if has arch && [[ -z "${ARCH_DOCKER:-}" ]] && command -v pacman >/dev/null && command -v makepkg >/dev/null; then
     ARCH_NATIVE=1
+fi
+
+if has arch-v3 && ! { command -v pacman >/dev/null && command -v makepkg >/dev/null; }; then
+    echo "BŁĄD: arch-v3 buduje się tylko natywnie, na Archu/CachyOS (pacman i makepkg)" >&2
+    exit 1
 fi
 
 ENGINE="${DOCKER:-docker}"
@@ -46,7 +52,8 @@ mkdir -p build-dist dist
 # dist/ zawiera tylko wynik bieżącego budowania danego celu (starsze wersje są na GitHub Releases)
 has deb      && rm -f dist/*.deb dist/*.deb.sha256
 has appimage && rm -f dist/*.AppImage dist/*.AppImage.sha256
-has arch     && rm -f dist/*.pkg.tar.zst dist/*.pkg.tar.zst.sha256
+has arch     && rm -f dist/*-x86_64.pkg.tar.zst dist/*-x86_64.pkg.tar.zst.sha256
+has arch-v3  && rm -f dist/*-x86_64_v3.pkg.tar.zst dist/*-x86_64_v3.pkg.tar.zst.sha256
 
 if has deb || has appimage; then
     IMAGE="kmessaging-build:trixie"
@@ -76,6 +83,10 @@ elif has arch; then
     fi
     "$ENGINE" run --rm --network "$NET" -v "$PWD:/src" "${arch_opts[@]}" \
         archlinux:latest bash /src/packaging/arch/build-arch.sh
+fi
+
+if has arch-v3; then
+    bash packaging/arch/build-native.sh v3
 fi
 
 echo

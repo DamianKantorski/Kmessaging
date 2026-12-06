@@ -10,6 +10,10 @@
 # Flagi kompilatora są ogólne (x86-64), a nie z /etc/makepkg.conf: CachyOS
 # ustawia tam -march=x86-64-v3 i pakiet nie ruszyłby na starszym procesorze.
 # Własne: KMESSAGING_NATIVE_FLAGS=1 zostawia flagi z makepkg.conf.
+#
+# Z argumentem v3 (./build-local.sh arch-v3): -march=x86-64-v3 (AVX2, Haswell+
+# / Zen+) i architektura pakietu x86_64_v3, jak w repozytoriach v3 CachyOS;
+# pacman na zwykłym Archu go nie zainstaluje. Osobne drzewo i osobny TDLib.
 # całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
 {
 set -euo pipefail
@@ -18,6 +22,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT/packaging/arch"
 # shellcheck disable=SC1091
 source PKGBUILD
+
+V3=0
+[[ "${1:-}" == v3 ]] && V3=1
 
 missing="$(pacman -T base-devel git "${depends[@]}" "${makedepends[@]}" || true)"
 if [[ -n "$missing" ]]; then
@@ -28,9 +35,14 @@ fi
 
 WORK="$ROOT/build-dist"
 A="$WORK/arch-native"
+TD="$WORK/cache/tdlib"
+if (( V3 )); then
+    A="$WORK/arch-native-v3"
+    TD="$WORK/cache/tdlib-v3"
+fi
 # build-dist/arch to brudnopis budowania w kontenerze (ścieżki /src/…), tu bezużyteczny
 rm -rf "$WORK/arch"
-mkdir -p "$A/out" "$WORK/cache/tdlib" "$WORK/cache/gomod" "$ROOT/dist"
+mkdir -p "$A/out" "$TD" "$WORK/cache/gomod" "$ROOT/dist"
 rm -f "$A"/out/*.pkg.tar.zst
 
 conf="$A/makepkg.conf"
@@ -38,22 +50,29 @@ conf="$A/makepkg.conf"
     echo 'source /etc/makepkg.conf'
     [[ -f "$HOME/.makepkg.conf" ]] && echo "source $HOME/.makepkg.conf"
     [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/pacman/makepkg.conf" ]] && echo "source ${XDG_CONFIG_HOME:-$HOME/.config}/pacman/makepkg.conf"
+    if (( V3 )); then
+        echo 'CARCH="x86_64_v3"'
+        echo 'export GOAMD64=v3'   # demon w Go też dla v3
+    else
+        echo 'CARCH="x86_64"'
+    fi
     if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
-        echo 'CFLAGS="-march=x86-64 -mtune=generic -O2 -pipe -fno-plt -fexceptions -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security -fstack-clash-protection -fcf-protection"'
+        if (( V3 )); then march="-march=x86-64-v3 -mtune=generic"; else march="-march=x86-64 -mtune=generic"; fi
+        echo "CFLAGS=\"$march -O2 -pipe -fno-plt -fexceptions -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security -fstack-clash-protection -fcf-protection\""
         echo 'CXXFLAGS="$CFLAGS -Wp,-D_GLIBCXX_ASSERTIONS"'
     fi
     # pakiet tylko do dist/, bez podpisu, bez źródłowego
     echo 'PKGEXT=".pkg.tar.zst"'
 } > "$conf"
 
-echo "== Arch (natywnie): makepkg z pakietami systemowymi =="
+echo "== Arch$( (( V3 )) && echo " x86-64-v3") (natywnie): makepkg z pakietami systemowymi =="
 BUILDDIR="$A/build" SRCDEST="$A/src" PKGDEST="$A/out" \
-GOMODCACHE="$WORK/cache/gomod" KMESSAGING_TDLIB_CACHE="$WORK/cache/tdlib" \
+GOMODCACHE="$WORK/cache/gomod" KMESSAGING_TDLIB_CACHE="$TD" \
     makepkg --config "$conf" -f --noconfirm --nocheck
-find "$WORK/cache/tdlib" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey" -exec rm -rf {} +
+find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey" -exec rm -rf {} +
 
 cd "$A/out"
-for f in kmessaging-"$pkgver"-*.pkg.tar.zst; do
+for f in kmessaging-"$pkgver"-*-"$( (( V3 )) && echo x86_64_v3 || echo x86_64)".pkg.tar.zst; do
     [[ "$f" == *-debug-* ]] && continue
     cp "$f" "$ROOT/dist/"
     (cd "$ROOT/dist" && sha256sum "$f" > "$f.sha256")

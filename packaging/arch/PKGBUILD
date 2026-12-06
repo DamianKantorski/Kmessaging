@@ -15,7 +15,8 @@ _tdcommit=d18edaa2992e9caf2968d44b5fb8bec52ebd1e66
 # cache built with debug info and LTO is dropped, not reused)
 _tdkey=$_tdcommit-plain
 pkgdesc="WhatsApp and Telegram in one native KDE (Qt6/Kirigami) app, with the whatevrd daemon and TDLib"
-arch=(x86_64 aarch64)
+# x86_64_v3: ./build-local.sh arch-v3 (CachyOS and others whose pacman accepts it)
+arch=(x86_64 x86_64_v3 aarch64)
 url="https://github.com/DamianKantorski/Kmessaging"
 license=(BSD-3-Clause BSL-1.0)
 depends=(
