@@ -124,14 +124,19 @@ Budowanie potrzebuje dostępu do sieci (moduły Go).
 |---|---|---|
 | `kmessaging_<wersja>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
 | `Kmessaging-<wersja>-x86_64.AppImage` | inne dystrybucje z glibc ≥ 2.41 | Docker, Debian 13; Qt, KF i QML w środku |
-| `kmessaging-<wersja>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | Docker, `archlinux:latest` + `packaging/arch/PKGBUILD` |
+| `kmessaging-<wersja>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | `packaging/arch/PKGBUILD`: na Archu/CachyOS natywnie z pakietów systemowych, gdzie indziej Docker `archlinux:latest` |
 
 ```fish
 ./build-local.sh                 # wszystko (Docker albo DOCKER=podman)
 ./build-local.sh deb appimage    # wybrane: deb, appimage, arch
+./build-local.sh arch            # na Archu/CachyOS bez Dockera, przyrostowo; ARCH_DOCKER=1 wymusza kontener
 git push origin main v0.6.6
 ./release.sh v0.6.6              # wymaga gh (gh auth login); opis z docs/release-notes/v0.6.6.md
 ```
+
+Natywny pakiet Arch powstaje z ogólnymi flagami `-march=x86-64` (nie z `-march=x86-64-v3`
+z `makepkg.conf` CachyOS), więc działa na każdym Archu; `KMESSAGING_NATIVE_FLAGS=1` zostawia
+flagi systemowe. Brakujące zależności skrypt wypisuje jako polecenie `pacman`, sam nic nie instaluje.
 
 Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging/arch/PKGBUILD`).
 Pakiety .deb i Arch włączają go jako usługę systemd użytkownika (`whatevrd.socket`);

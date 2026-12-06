@@ -2,12 +2,14 @@
 # Buduje lokalnie pakiety do wydania, do dist/:
 #   dist/kmessaging_<wersja>_amd64.deb             Debian 13+/Ubuntu 25.04+  (Docker: Debian 13, glibc 2.41)
 #   dist/Kmessaging-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.41 (Docker: Debian 13)
-#   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS              (Docker: archlinux:latest)
+#   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS              (na Archu/CachyOS natywnie, gdzie indziej Docker: archlinux:latest)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
 # Użycie:  ./build-local.sh                  # wszystko
 #          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch
 #
+# Arch na hoście z pacmanem buduje się bez kontenera, z pakietami systemowymi
+# (packaging/arch/build-native.sh); ARCH_DOCKER=1 wymusza kontener.
 # Silnik: docker lub podman (DOCKER=podman). Sieć: domyślnie hosta (DOCKER_NETWORK=bridge — mostek Dockera).
 # całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
 {
@@ -21,15 +23,23 @@ for t in $TARGETS; do
 done
 has() { [[ " $TARGETS " == *" $1 "* ]]; }
 
+# Arch natywnie, gdy host ma pacmana i makepkg (Arch, CachyOS, Manjaro…)
+ARCH_NATIVE=0
+if has arch && [[ -z "${ARCH_DOCKER:-}" ]] && command -v pacman >/dev/null && command -v makepkg >/dev/null; then
+    ARCH_NATIVE=1
+fi
+
 ENGINE="${DOCKER:-docker}"
 NET="${DOCKER_NETWORK:-host}"
-command -v "$ENGINE" >/dev/null || { echo "BŁĄD: brak polecenia $ENGINE" >&2; exit 1; }
-if ! "$ENGINE" info >/dev/null 2>&1; then
-    echo "BŁĄD: $ENGINE nie odpowiada (demon nie działa albo brak uprawnień)." >&2
-    echo "  Demon wyłączony:        sudo systemctl enable --now docker" >&2
-    echo "  Brak uprawnień (grupa): sudo usermod -aG docker \$USER  i ponowne zalogowanie" >&2
-    echo "  Alternatywa bez demona: DOCKER=podman ./build-local.sh" >&2
-    exit 1
+if has deb || has appimage || { has arch && (( ! ARCH_NATIVE )); }; then
+    command -v "$ENGINE" >/dev/null || { echo "BŁĄD: brak polecenia $ENGINE" >&2; exit 1; }
+    if ! "$ENGINE" info >/dev/null 2>&1; then
+        echo "BŁĄD: $ENGINE nie odpowiada (demon nie działa albo brak uprawnień)." >&2
+        echo "  Demon wyłączony:        sudo systemctl enable --now docker" >&2
+        echo "  Brak uprawnień (grupa): sudo usermod -aG docker \$USER  i ponowne zalogowanie" >&2
+        echo "  Alternatywa bez demona: DOCKER=podman ./build-local.sh" >&2
+        exit 1
+    fi
 fi
 
 mkdir -p build-dist dist
@@ -49,7 +59,9 @@ if has deb || has appimage; then
         -v "$PWD:/src" "$IMAGE" bash packaging/docker-entry.sh
 fi
 
-if has arch; then
+if has arch && (( ARCH_NATIVE )); then
+    bash packaging/arch/build-native.sh
+elif has arch; then
     echo "== Arch: pobieram obraz archlinux:latest =="
     "$ENGINE" pull archlinux:latest >/dev/null
     mkdir -p build-dist/cache/pacman

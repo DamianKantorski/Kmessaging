@@ -16,7 +16,7 @@ DIST="$ROOT/dist"
 [[ -x "$WORK/stage/usr/bin/kmessaging" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
 
 log "deb: składanie $VERSION"
-rm -rf "$PKG"
+rm -rf "$WORK/deb"   # also older versions' trees
 mkdir -p "$PKG/DEBIAN" "$DIST"
 cp -a "$WORK/stage/." "$PKG/"
 # Debian: licencje w /usr/share/doc/<pakiet>/copyright

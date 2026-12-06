@@ -133,14 +133,20 @@ in the `PKGBUILD`, together with its `sha256sums`. The build needs network acces
 |---|---|---|
 | `kmessaging_<version>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
 | `Kmessaging-<version>-x86_64.AppImage` | other distributions with glibc ≥ 2.41 | Docker, Debian 13; Qt, KF and QML inside |
-| `kmessaging-<version>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | Docker, `archlinux:latest` + `packaging/arch/PKGBUILD` |
+| `kmessaging-<version>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | `packaging/arch/PKGBUILD`: natively from system packages on Arch/CachyOS, elsewhere Docker `archlinux:latest` |
 
 ```fish
 ./build-local.sh                 # everything (Docker, or DOCKER=podman)
 ./build-local.sh deb appimage    # a selection: deb, appimage, arch
+./build-local.sh arch            # on Arch/CachyOS without Docker, incremental; ARCH_DOCKER=1 forces the container
 git push origin main v0.6.6
 ./release.sh v0.6.6              # needs gh (gh auth login); notes from docs/release-notes/v0.6.6.md
 ```
+
+The native Arch package is built with generic `-march=x86-64` flags (not CachyOS's
+`-march=x86-64-v3` from `makepkg.conf`), so it runs on any Arch; `KMESSAGING_NATIVE_FLAGS=1`
+keeps the system flags. Missing dependencies are printed as a `pacman` command; the script
+installs nothing itself.
 
 Every package also contains the `whatevrd` daemon (version: `_whatevrver` in
 `packaging/arch/PKGBUILD`). The .deb and Arch packages enable it as a systemd

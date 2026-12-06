@@ -25,7 +25,7 @@ log "whatevr $WVER: źródła"
 tarball="$CACHE/whatevr-$WVER.tar.gz"
 [[ -f "$tarball" ]] || curl -fsSL -o "$tarball" "https://github.com/DamianKantorski/whatevr/archive/$WCOMMIT.tar.gz"
 echo "$WSHA  $tarball" | sha256sum -c --quiet - || { rm -f "$tarball"; fail "zła suma kontrolna $tarball"; }
-rm -rf "$WORK/whatevr-$WVER" "$WORK/whatevr-$WCOMMIT"
+rm -rf "$WORK"/whatevr-[0-9]* "$WORK/whatevr-$WCOMMIT"   # also older versions
 tar -xzf "$tarball" -C "$WORK"
 mv "$WORK/whatevr-$WCOMMIT" "$WORK/whatevr-$WVER"
 

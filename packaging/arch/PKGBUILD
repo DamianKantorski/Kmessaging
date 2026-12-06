@@ -11,6 +11,9 @@ _whatevrver=0.9.1.2
 _whatevrcommit=4fb3408cfa7ac45ef4965353c92972d94b68d8f5
 # TDLib for Telegram, linked statically (the same commit as docker/build-tdlib.sh)
 _tdcommit=d18edaa2992e9caf2968d44b5fb8bec52ebd1e66
+# its folder in KMESSAGING_TDLIB_CACHE: the commit and how it was built (a
+# cache built with debug info and LTO is dropped, not reused)
+_tdkey=$_tdcommit-plain
 pkgdesc="WhatsApp and Telegram in one native KDE (Qt6/Kirigami) app, with the whatevrd daemon and TDLib"
 arch=(x86_64 aarch64)
 url="https://github.com/DamianKantorski/Kmessaging"
@@ -30,6 +33,9 @@ makedepends=(cmake extra-cmake-modules ninja qt6-tools go just python gcc git gp
 provides=("whatevr=$_whatevrver" whatevrd whattui)
 conflicts=(whatevr whatevr-bin whatevr-git whatevr-kde)
 install=kmessaging.install
+# no -g, no LTO: debug info and fat LTO objects made TDLib's static libraries
+# gigabytes (and slow to link), plus a -debug package nobody installs
+options=(!debug !lto)
 source=("whatevr-$_whatevrver.tar.gz::https://github.com/DamianKantorski/whatevr/archive/$_whatevrcommit.tar.gz"
         "td::git+https://github.com/tdlib/td.git#commit=$_tdcommit")
 sha256sums=('c2d4738d4dc21b791287dfd90b4d5872cbdf5475f4749d02aea9291c4e932949'
@@ -50,9 +56,9 @@ build() {
   # Without it, everything goes into the build tree.
   local td="$srcdir/tdlib" tdsrc="$srcdir/td" tdbuild="$srcdir/td-build"
   if [[ -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
-    td="$KMESSAGING_TDLIB_CACHE/td-$_tdcommit"
-    tdsrc="$KMESSAGING_TDLIB_CACHE/src-$_tdcommit"
-    tdbuild="$KMESSAGING_TDLIB_CACHE/build-$_tdcommit"
+    td="$KMESSAGING_TDLIB_CACHE/td-$_tdkey"
+    tdsrc="$KMESSAGING_TDLIB_CACHE/src-$_tdkey"
+    tdbuild="$KMESSAGING_TDLIB_CACHE/build-$_tdkey"
     mkdir -p "$KMESSAGING_TDLIB_CACHE"
   fi
   if [[ ! -f "$td/lib/cmake/Td/TdConfig.cmake" ]]; then
