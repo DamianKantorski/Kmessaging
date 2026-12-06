@@ -39,29 +39,6 @@ function styledText(html, revealed, dimColor) {
 }
 
 // only emoji, at most three: drawn big without a bubble background
-function isJumbo(s) {
-    try {
-        return isJumboImpl(s);
-    } catch (e) {
-        return false; // an engine without unicode property escapes
-    }
-}
-
-function isJumboImpl(s) {
-    if (!s || s.length > 24)
-        return false;
-    var stripped = s.replace(/[\s‍️⃣]/g, "");
-    if (!stripped.length)
-        return false;
-    var re = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator})+$/u;
-    if (!re.test(stripped))
-        return false;
-    var count = Array.from(stripped).filter(function (c) {
-        return /\p{Extended_Pictographic}/u.test(c);
-    }).length;
-    return count > 0 && count <= 3;
-}
-
 function statusText(status) {
     switch (status) {
     case "MESSAGE_STATUS_PENDING": return "🕓";

@@ -52,6 +52,12 @@ public:
     Q_INVOKABLE QUrl thumbUrl(const QString &path) const;
     // two message times on the same local day (the day separators)
     Q_INVOKABLE bool sameDay(double a, double b) const;
+    // a message of one to three emoji and nothing else (shown large, no
+    // bubble). In C++: QML's regular expressions have no \p{…} classes
+    Q_INVOKABLE bool isJumbo(const QString &text) const;
+    // up to two initials for an avatar: the first letter of the first two
+    // words that have letters (a phone number gives none)
+    Q_INVOKABLE QString initials(const QString &name) const;
     Q_INVOKABLE QString localPath(const QUrl &url) const;
     Q_INVOKABLE bool fileExists(const QString &path) const;
     Q_INVOKABLE void openFile(const QString &path) const;

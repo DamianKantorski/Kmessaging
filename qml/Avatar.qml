@@ -21,10 +21,7 @@ Item {
 
     readonly property bool hasPicture: picture.status === Image.Ready
     // the first letters of the first two words, digits and + skipped for phone numbers
-    readonly property string initials: {
-        const words = name.replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/).filter(w => w.length);
-        return words.slice(0, 2).map(w => Array.from(w)[0].toUpperCase()).join("");
-    }
+    readonly property string initials: Desktop.initials(name)
     readonly property color tint: {
         let h = 0;
         for (let i = 0; i < name.length; ++i)

@@ -62,7 +62,7 @@ Item {
     readonly property string kind: m.body_case
     readonly property bool visual: H.isVisual(kind)
     readonly property bool sticker: kind === "sticker"
-    readonly property bool jumbo: kind === "text_body" && !m.reply_to && H.isJumbo(m.text)
+    readonly property bool jumbo: kind === "text_body" && !m.reply_to && Desktop.isJumbo(m.text)
     // strings here use qsTranslate with this file's context: qsTr has to work
     // the context out from the file name on every call, once per bubble
     readonly property bool showDay: !older.t_ms || !Desktop.sameDay(older.t_ms, m.t_ms)

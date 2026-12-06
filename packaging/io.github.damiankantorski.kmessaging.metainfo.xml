@@ -69,16 +69,20 @@
 
   <screenshots>
     <screenshot type="default">
-      <caption>Two chats side by side in one tab</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.5.1/docs/screenshot.png</image>
+      <caption>Two chats side by side in one tab, WhatsApp and Telegram in one window</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.1.20/docs/screenshot.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A chat with emoji suggestions while typing</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.1.20/docs/screenshot-chat.png</image>
     </screenshot>
     <screenshot>
       <caption>Settings: chat background, text size, interface scale, bubble colours</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.5.1/docs/screenshot-settings.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.1.20/docs/screenshot-settings.png</image>
     </screenshot>
     <screenshot>
-      <caption>Emoji picker</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.5.1/docs/screenshot-emoji.png</image>
+      <caption>Emoji picker with categories</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.1.20/docs/screenshot-emoji.png</image>
     </screenshot>
   </screenshots>
 
