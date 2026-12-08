@@ -85,6 +85,12 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.typing(ctx, raw)
 	case "media":
 		return s.media(ctx, raw)
+	case "people":
+		return s.people(ctx, raw)
+	case "search_people":
+		return s.searchPeople(ctx, raw)
+	case "start_chat":
+		return s.startChat(ctx, raw)
 	}
 	return nil, errf("no_method", "no method %q", method)
 }

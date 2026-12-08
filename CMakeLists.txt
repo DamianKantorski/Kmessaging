@@ -134,6 +134,8 @@ qt_add_qml_module(kmessaging
         qml/TelegramLoginPage.qml
         qml/BridgeLoginPage.qml
         qml/BridgeAccountsDialog.qml
+        qml/BridgeNewChatDialog.qml
+        qml/SearchingIndicator.qml
         qml/ReactionBar.qml
         qml/Composer.qml
         qml/MediaViewer.qml

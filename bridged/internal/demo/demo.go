@@ -112,7 +112,8 @@ type person struct {
 	id, name string
 }
 
-var people = []person{{"anna", "Anna Lee"}, {"marco", "Marco Rossi"}, {"yuki", "Yuki Tanaka"}}
+var people = []person{{"anna", "Anna Lee"}, {"marco", "Marco Rossi"}, {"yuki", "Yuki Tanaka"},
+	{"sofia", "Sofia Novak"}}
 
 type chat struct {
 	id, name string
@@ -150,6 +151,10 @@ func chatByID(id networkid.PortalID) *chat {
 			return &chats[i]
 		}
 	}
+	// a new chat with someone (no history)
+	if nameOf(string(id)) != string(id) {
+		return &chat{id: string(id), dm: string(id), members: []string{string(id)}}
+	}
 	return nil
 }
 
@@ -179,7 +184,46 @@ var (
 	_ bridgev2.EditHandlingNetworkAPI        = (*client)(nil)
 	_ bridgev2.RedactionHandlingNetworkAPI   = (*client)(nil)
 	_ bridgev2.TypingHandlingNetworkAPI      = (*client)(nil)
+	_ bridgev2.UserSearchingNetworkAPI       = (*client)(nil)
 )
+
+// ResolveIdentifier: a person by id, and with createChat the direct chat with them
+func (cl *client) ResolveIdentifier(ctx context.Context, identifier string, createChat bool) (*bridgev2.ResolveIdentifierResponse, error) {
+	name := nameOf(identifier)
+	if name == identifier {
+		return nil, fmt.Errorf("no one called %q", identifier)
+	}
+	ghost, err := cl.c.br.GetGhostByID(ctx, networkid.UserID(identifier))
+	if err != nil {
+		return nil, err
+	}
+	resp := &bridgev2.ResolveIdentifierResponse{Ghost: ghost, UserID: networkid.UserID(identifier),
+		UserInfo: &bridgev2.UserInfo{Name: ptr.Ptr(name)}}
+	if createChat {
+		resp.Chat = &bridgev2.CreateChatResponse{PortalKey: cl.portalKey(identifier),
+			PortalInfo: cl.chatInfo(chatByID(networkid.PortalID(identifier)))}
+	}
+	return resp, nil
+}
+
+// SearchUsers: the demo people whose name contains the query, after a pause like a real network's
+func (cl *client) SearchUsers(ctx context.Context, query string) ([]*bridgev2.ResolveIdentifierResponse, error) {
+	select {
+	case <-time.After(1500 * time.Millisecond):
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	var out []*bridgev2.ResolveIdentifierResponse
+	for _, p := range people {
+		if strings.Contains(strings.ToLower(p.name), strings.ToLower(query)) {
+			r, err := cl.ResolveIdentifier(ctx, p.id, false)
+			if err == nil {
+				out = append(out, r)
+			}
+		}
+	}
+	return out, nil
+}
 
 func (cl *client) me() networkid.UserID { return networkid.UserID("me-" + string(cl.login.ID)) }
 

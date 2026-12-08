@@ -187,6 +187,45 @@ systemctl --user enable --now kmessaging-bridged</translation>
     </message>
 </context>
 <context>
+    <name>BridgeNewChatDialog</name>
+    <message>
+        <source>New %1 chat</source>
+        <translation>Nowy czat — %1</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Imię i nazwisko</translation>
+    </message>
+    <message>
+        <source>Opening the chat…</source>
+        <translation>Otwieram czat…</translation>
+    </message>
+    <message>
+        <source>Searching %1…</source>
+        <translation>Szukam (%1)…</translation>
+    </message>
+    <message>
+        <source>Nobody found</source>
+        <translation>Nikogo nie znaleziono</translation>
+    </message>
+    <message>
+        <source>Type a name</source>
+        <translation>Wpisz imię lub nazwisko</translation>
+    </message>
+    <message>
+        <source>People from your chats show up at once; others after a moment, from the network&apos;s search.</source>
+        <translation>Osoby z Twoich czatów pojawiają się od razu, pozostałe po chwili, z wyszukiwarki serwisu.</translation>
+    </message>
+    <message>
+        <source>Open the chat</source>
+        <translation>Otwórz czat</translation>
+    </message>
+    <message>
+        <source>New chat</source>
+        <translation>Nowy czat</translation>
+    </message>
+</context>
+<context>
     <name>BridgeText</name>
     <message>
         <source>{service} rejected that captcha solution</source>
@@ -905,6 +944,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Search chats…</source>
         <translation>Szukaj czatów…</translation>
+    </message>
+    <message>
+        <source>Searching…</source>
+        <translation>Szukam…</translation>
     </message>
     <message>
         <source>All chats</source>

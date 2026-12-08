@@ -192,6 +192,9 @@ BridgeClient::BridgeClient(const QString &network, const QString &display, const
     connect(conn, &BridgedConnection::upChanged, this, &BridgeClient::onUpConnectionChanged);
     connect(conn, &BridgedConnection::hello, this, &BridgeClient::onHello);
     connect(conn, &BridgedConnection::update, this, &BridgeClient::onUpdate);
+    m_peopleTimer.setSingleShot(true);
+    m_peopleTimer.setInterval(450);
+    connect(&m_peopleTimer, &QTimer::timeout, this, &BridgeClient::searchPeopleRemote);
     m_reloadTimer.setSingleShot(true);
     m_reloadTimer.setInterval(1500);
     connect(&m_reloadTimer, &QTimer::timeout, this, &BridgeClient::loadChats);
@@ -1260,6 +1263,100 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         if (reply)
             reply({}, errorMap(tr("%1 can't do that yet").arg(m_display), u"ERROR_CODE_UNIMPLEMENTED"_s));
     }
+}
+
+// ---------------------------------------------------------------- new chat
+
+QVariantMap BridgeClient::personRow(const QJsonObject &p) const
+{
+    const QString room = str(p, "room"_L1);
+    return {{u"id"_s, str(p, "id"_L1)},
+            {u"name"_s, str(p, "name"_L1)},
+            {u"avatar_path"_s, str(p, "avatar_path"_L1)},
+            {u"chat_id"_s, room.isEmpty() ? QString() : chatKey(room)}};
+}
+
+void BridgeClient::findPeople(const QString &query)
+{
+    const quint64 gen = ++m_peopleGen;
+    const QString q = query.trimmed();
+    m_peopleError.clear();
+    // the network's search only for a real query: two letters or more
+    m_peopleSearching = q.size() >= 2;
+    Q_EMIT peopleChanged();
+    auto *conn = BridgedConnection::instance();
+    conn->request(u"people"_s, {{"network"_L1, m_network}, {"query"_L1, q}, {"limit"_L1, 300}},
+                  [this, gen](const QJsonObject &r, const QJsonObject &err) {
+        if (gen != m_peopleGen)
+            return;
+        QVariantList known;
+        if (err.isEmpty())
+            for (const QJsonValue &v : r.value("people"_L1).toArray())
+                known << personRow(v.toObject());
+        // the network's results come after (its search waits for a typing pause)
+        m_people = known;
+        Q_EMIT peopleChanged();
+    });
+    m_peopleQuery = q;
+    if (m_peopleSearching)
+        m_peopleTimer.start();
+    else
+        m_peopleTimer.stop();
+}
+
+void BridgeClient::searchPeopleRemote()
+{
+    const quint64 gen = m_peopleGen;
+    BridgedConnection::instance()->request(u"search_people"_s, {{"network"_L1, m_network}, {"query"_L1, m_peopleQuery}},
+                  [this, gen](const QJsonObject &r, const QJsonObject &err) {
+        if (gen != m_peopleGen)
+            return;
+        m_peopleSearching = false;
+        if (!err.isEmpty()) {
+            m_peopleError = str(err, "message"_L1);
+        } else {
+            QSet<QString> ids;
+            for (const QVariant &v : std::as_const(m_people))
+                ids.insert(v.toMap().value(u"id"_s).toString());
+            for (const QJsonValue &v : r.value("people"_L1).toArray()) {
+                QVariantMap row = personRow(v.toObject());
+                if (ids.contains(row.value(u"id"_s).toString()))
+                    continue;
+                row.insert(u"remote"_s, true);
+                m_people << row;
+            }
+        }
+        Q_EMIT peopleChanged();
+    });
+}
+
+void BridgeClient::startChat(const QString &userId)
+{
+    auto *conn = BridgedConnection::instance();
+    conn->request(u"start_chat"_s, {{"network"_L1, m_network}, {"user"_L1, userId}},
+                  [this, conn](const QJsonObject &r, const QJsonObject &err) {
+        if (!err.isEmpty()) {
+            Q_EMIT chatStartFailed(str(err, "message"_L1));
+            return;
+        }
+        const QString room = str(r, "room"_L1);
+        if (m_rooms.contains(room)) {
+            Q_EMIT chatStarted(chatKey(room));
+            return;
+        }
+        // a new room: into the list first, so the chat view finds it
+        conn->request(u"chat"_s, {{"network"_L1, m_network}, {"room"_L1, room}},
+                      [this, room](const QJsonObject &r, const QJsonObject &err) {
+            if (!err.isEmpty()) {
+                Q_EMIT chatStartFailed(str(err, "message"_L1));
+                return;
+            }
+            const QJsonObject row = r.value("chat"_L1).isObject() ? r.value("chat"_L1).toObject() : r;
+            m_rooms.insert(room, row);
+            roomChanged(room);
+            Q_EMIT chatStarted(chatKey(room));
+        });
+    });
 }
 
 // lower case without accents, so "lukasz" finds "Łukasz"

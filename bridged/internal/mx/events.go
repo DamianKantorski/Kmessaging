@@ -133,6 +133,9 @@ type RoomRow struct {
 	AvatarPath  string `json:"avatar_path,omitempty"`
 }
 
+// LocalPath: the file of an mxc:// URI in the media store ("" if unknown)
+func (c *Connector) LocalPath(ctx context.Context, uri string) string { return c.localPath(ctx, uri) }
+
 // localPath: the file of an mxc:// URI in the media store ("" if unknown)
 func (c *Connector) localPath(ctx context.Context, uri string) string {
 	if uri == "" {

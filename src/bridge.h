@@ -80,6 +80,11 @@ class BridgeClient : public Service
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
+    // the new chat dialog: people matching the last findPeople(), and whether
+    // the network's own search for more is still running
+    Q_PROPERTY(QVariantList people READ people NOTIFY peopleChanged)
+    Q_PROPERTY(bool peopleSearching READ peopleSearching NOTIFY peopleChanged)
+    Q_PROPERTY(QString peopleError READ peopleError NOTIFY peopleChanged)
 
 public:
     BridgeClient(const QString &network, const QString &display, const QString &prefix, QObject *parent = nullptr);
@@ -94,6 +99,9 @@ public:
     bool busy() const { return m_busy; }
     QString lastError() const { return m_lastError; }
     int unread() const { return m_unread; }
+    QVariantList people() const { return m_people; }
+    bool peopleSearching() const { return m_peopleSearching; }
+    QString peopleError() const { return m_peopleError; }
     void setEngine(QJSEngine *e) { m_engine = e; }
 
     Q_INVOKABLE void startLogin(const QString &flow);
@@ -104,6 +112,11 @@ public:
     Q_INVOKABLE void logout(const QString &loginId);
     // cookie name -> value from what the user pasted
     Q_INVOKABLE static QVariantMap parseCookies(const QString &pasted);
+
+    // people known from the chats at once, then the network's search results
+    Q_INVOKABLE void findPeople(const QString &query);
+    // the direct chat with a person (made if needed): chatStarted or chatStartFailed
+    Q_INVOKABLE void startChat(const QString &userId);
 
     // Service
     QString serviceName() const override { return m_network; }
@@ -126,6 +139,9 @@ Q_SIGNALS:
     void busyChanged();
     void lastErrorChanged();
     void unreadChanged();
+    void peopleChanged();
+    void chatStarted(const QString &chatId);
+    void chatStartFailed(const QString &message);
 
 private:
     struct Sub {
@@ -187,6 +203,15 @@ private:
     // profile and state updates come in bursts during a sync: one reload after them
     QTimer m_reloadTimer;
     bool m_loading = false, m_reloadAgain = false;
+    QVariantList m_people;
+    bool m_peopleSearching = false;
+    QString m_peopleError;
+    quint64 m_peopleGen = 0;
+    // the network's search waits for the typing to pause
+    QTimer m_peopleTimer;
+    QString m_peopleQuery;
+    void searchPeopleRemote();
+    QVariantMap personRow(const QJsonObject &p) const;
     QSet<QString> m_seen; // event ids already shown, so only new ones notify
     QSet<QString> m_notified;
 };

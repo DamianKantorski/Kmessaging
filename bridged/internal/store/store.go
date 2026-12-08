@@ -568,3 +568,47 @@ func b2i(b bool) int {
 	}
 	return 0
 }
+
+// Person: a profile from the profile table
+type Person struct {
+	UserID string
+	Name   string
+	Avatar string
+}
+
+// People: every profile with a name whose user id starts with prefix
+func (s *Store) People(ctx context.Context, prefix string) ([]*Person, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT user_id, name, avatar FROM profile
+		WHERE name != '' AND substr(user_id, 1, ?) = ?`, len(prefix), prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Person
+	for rows.Next() {
+		var p Person
+		if err := rows.Scan(&p.UserID, &p.Name, &p.Avatar); err != nil {
+			return nil, err
+		}
+		out = append(out, &p)
+	}
+	return out, rows.Err()
+}
+
+// DMRooms: user id -> the id of the direct chat with them
+func (s *Store) DMRooms(ctx context.Context) (map[string]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT dm_user, id FROM room WHERE is_dm = 1 AND deleted = 0 AND dm_user != ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var user, room string
+		if err := rows.Scan(&user, &room); err != nil {
+			return nil, err
+		}
+		out[user] = room
+	}
+	return out, rows.Err()
+}
