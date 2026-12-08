@@ -42,6 +42,8 @@ build() {
   cd "$startdir/../../bridged"
   export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
   export CGO_ENABLED=1 CGO_CFLAGS="$CFLAGS" CGO_LDFLAGS="$LDFLAGS"
+  # mautrix uses encoding/json/v2: an experiment in Go 1.26, built in later
+  go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
   go build -trimpath -buildmode=pie -ldflags "-s -w -X main.version=$pkgver" \
     -o "$srcdir/kmessaging-bridged" ./cmd/kmessaging-bridged
 

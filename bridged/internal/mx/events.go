@@ -3,6 +3,7 @@ package mx
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"maunium.net/go/mautrix/event"
@@ -148,15 +149,23 @@ func (c *Connector) RoomRow(ctx context.Context, r *store.Room) *RoomRow {
 	members, _ := c.Store.Members(ctx, r.ID)
 	me, bot := string(c.MeMXID()), "@bridgebot:"+c.Server
 	others := 0
+	var names []string
 	for _, m := range members {
 		if m.UserID != me && m.UserID != bot && m.Membership == "join" {
 			others++
+			if m.Name != "" {
+				names = append(names, firstName(m.Name))
+			}
 			if r.IsDM && r.DMUser == "" {
 				r.DMUser = m.UserID
 			}
 		}
 	}
 	row.Members = others
+	if !r.IsDM && r.Name == "" && len(names) > 0 {
+		// an unnamed group is called after its members, as Messenger does
+		r.Name = groupName(names, others)
+	}
 	if r.IsDM && r.DMUser != "" {
 		name, avatar := c.Store.Profile(ctx, r.DMUser)
 		if r.Name == "" {
@@ -179,6 +188,26 @@ func (c *Connector) RoomRow(ctx context.Context, r *store.Room) *RoomRow {
 	}
 	row.AvatarPath = c.localPath(ctx, r.Avatar)
 	return row
+}
+
+func firstName(name string) string {
+	if i := strings.IndexByte(name, ' '); i > 0 {
+		return name[:i]
+	}
+	return name
+}
+
+// groupName: "Anna, Marek, Ola" or "Anna, Marek, Ola +4"
+func groupName(names []string, total int) string {
+	const shown = 3
+	if len(names) > shown {
+		names = names[:shown]
+	}
+	out := strings.Join(names, ", ")
+	if rest := total - len(names); rest > 0 {
+		out += fmt.Sprintf(" +%d", rest)
+	}
+	return out
 }
 
 func previewOf(e *store.Event) string {

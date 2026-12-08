@@ -7,6 +7,7 @@ package demo
 import (
 	"context"
 	"fmt"
+	"go.mau.fi/util/l10n"
 	"strings"
 	"sync"
 	"time"
@@ -43,7 +44,7 @@ func (c *Connector) GetName() bridgev2.BridgeName {
 }
 
 func (c *Connector) GetLoginFlows() []bridgev2.LoginFlow {
-	return []bridgev2.LoginFlow{{Name: "Demo account", Description: "Log in with any name", ID: "name"}}
+	return []bridgev2.LoginFlow{{Name: l10n.Unlocalized("Demo account"), Description: l10n.Unlocalized("Log in with any name"), ID: "name"}}
 }
 
 func (c *Connector) CreateLogin(ctx context.Context, user *bridgev2.User, flowID string) (bridgev2.LoginProcess, error) {
@@ -71,9 +72,9 @@ func (l *login) Start(ctx context.Context) (*bridgev2.LoginStep, error) {
 	return &bridgev2.LoginStep{
 		Type:         bridgev2.LoginStepTypeUserInput,
 		StepID:       "demo.name",
-		Instructions: "Pick a name for the demo account.",
+		Instructions: l10n.Unlocalized("Pick a name for the demo account."),
 		UserInputParams: &bridgev2.LoginUserInputParams{Fields: []bridgev2.LoginInputDataField{
-			{Type: bridgev2.LoginInputFieldTypeUsername, ID: "name", Name: "Name"},
+			{Type: bridgev2.LoginInputFieldTypeUsername, ID: "name", Name: l10n.Unlocalized("Name")},
 		}},
 	}, nil
 }
@@ -94,7 +95,7 @@ func (l *login) SubmitUserInput(ctx context.Context, input map[string]string) (*
 	return &bridgev2.LoginStep{
 		Type:           bridgev2.LoginStepTypeComplete,
 		StepID:         "demo.complete",
-		Instructions:   "Logged in as " + name,
+		Instructions:   l10n.Unlocalized("Logged in as " + name),
 		CompleteParams: &bridgev2.LoginCompleteParams{UserLoginID: ul.ID, UserLogin: ul},
 	}, nil
 }
