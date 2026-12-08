@@ -78,7 +78,7 @@ Item {
                     delegate: QQC2.ItemDelegate {
                         required property var modelData
                         Layout.fillWidth: true
-                        enabled: !page.client.busy
+                        enabled: !!page.client && !page.client.busy
                         onClicked: page.client.startLogin(modelData.id)
                         contentItem: RowLayout {
                             spacing: Kirigami.Units.largeSpacing
@@ -183,7 +183,7 @@ Item {
                     QQC2.Button {
                         text: qsTr("Continue")
                         icon.name: "go-next"
-                        enabled: !page.client.busy
+                        enabled: !!page.client && !page.client.busy
                         onClicked: page.submitForm()
                     }
                 }
@@ -240,7 +240,7 @@ Item {
                     QQC2.Button {
                         text: qsTr("Log in")
                         icon.name: "go-next"
-                        enabled: !page.client.busy && cookies.text.trim().length > 0
+                        enabled: !!page.client && !page.client.busy && cookies.text.trim().length > 0
                         onClicked: page.client.submitCookies(cookies.text)
                     }
                 }

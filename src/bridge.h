@@ -164,6 +164,8 @@ private:
     std::string sortKey(const QJsonObject &ev) const;
 
     void runMethod(const QString &method, const QVariantMap &params, Reply reply);
+    void scheduleReload();
+    QVariantList searchChats(const QString &query, int limit) const;
 
     QString m_network, m_display, m_prefix;
     QJSEngine *m_engine = nullptr;
@@ -181,6 +183,9 @@ private:
     // room -> user -> until (ms)
     QHash<QString, QHash<QString, qint64>> m_typing;
     QTimer m_typingTimer;
+    // profile and state updates come in bursts during a sync: one reload after them
+    QTimer m_reloadTimer;
+    bool m_loading = false, m_reloadAgain = false;
     QSet<QString> m_seen; // event ids already shown, so only new ones notify
     QSet<QString> m_notified;
 };
@@ -193,7 +198,8 @@ class Bridges : public QObject
     Q_PROPERTY(QStringList names READ names CONSTANT)
 
 public:
-    explicit Bridges(QObject *parent = nullptr);
+    // no default argument: QML has to come through create() and share this instance
+    explicit Bridges(QObject *parent);
     static Bridges *create(QQmlEngine *engine, QJSEngine *);
     static Bridges *instance();
 

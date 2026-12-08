@@ -192,6 +192,9 @@ BridgeClient::BridgeClient(const QString &network, const QString &display, const
     connect(conn, &BridgedConnection::upChanged, this, &BridgeClient::onUpConnectionChanged);
     connect(conn, &BridgedConnection::hello, this, &BridgeClient::onHello);
     connect(conn, &BridgedConnection::update, this, &BridgeClient::onUpdate);
+    m_reloadTimer.setSingleShot(true);
+    m_reloadTimer.setInterval(1500);
+    connect(&m_reloadTimer, &QTimer::timeout, this, &BridgeClient::loadChats);
     m_typingTimer.setInterval(1000);
     connect(&m_typingTimer, &QTimer::timeout, this, [this] {
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -259,28 +262,72 @@ void BridgeClient::onHello(const QJsonObject &info)
         m_logins = n.value("logins"_L1).toArray().toVariantList();
     }
     Q_EMIT stateChanged();
-    if (isConnected() != was || isConnected())
+    // only a real change: views resubscribe on it, which resets the list
+    if (isConnected() != was)
         Q_EMIT serviceConnectedChanged();
     if (isConnected())
-        loadChats();
+        m_chatsLoaded ? scheduleReload() : loadChats();
+}
+
+void BridgeClient::scheduleReload()
+{
+    if (!m_reloadTimer.isActive())
+        m_reloadTimer.start();
 }
 
 void BridgeClient::loadChats()
 {
+    if (m_loading) {
+        m_reloadAgain = true;
+        return;
+    }
+    m_loading = true;
     BridgedConnection::instance()->request(u"chats"_s, {{"network"_L1, m_network}},
                                            [this](const QJsonObject &r, const QJsonObject &err) {
-        if (!err.isEmpty())
-            return;
-        m_rooms.clear();
-        for (const QJsonValue &v : r.value("chats"_L1).toArray()) {
-            const QJsonObject room = v.toObject();
-            m_rooms.insert(str(room, "id"_L1), room);
+        m_loading = false;
+        if (err.isEmpty()) {
+            QHash<QString, QJsonObject> rooms;
+            for (const QJsonValue &v : r.value("chats"_L1).toArray()) {
+                const QJsonObject room = v.toObject();
+                rooms.insert(str(room, "id"_L1), room);
+            }
+            if (!m_chatsLoaded) {
+                // the first list: the views get it whole
+                m_rooms = rooms;
+                m_chatsLoaded = true;
+                recountUnread();
+                for (Sub &s : m_subs)
+                    if (s.kind == "chats"_L1)
+                        fullChats(s);
+            } else {
+                // a reload: only the rows that changed, so the list keeps its place
+                QStringList gone;
+                for (auto it = m_rooms.cbegin(); it != m_rooms.cend(); ++it)
+                    if (!rooms.contains(it.key()))
+                        gone << it.key();
+                QStringList changed;
+                for (auto it = rooms.cbegin(); it != rooms.cend(); ++it)
+                    if (m_rooms.value(it.key()) != it.value())
+                        changed << it.key();
+                m_rooms = rooms;
+                recountUnread();
+                for (const QString &room : std::as_const(changed))
+                    roomChanged(room);
+                for (const QString &room : std::as_const(gone)) {
+                    for (Sub &s : m_subs) {
+                        if (s.kind != "chats"_L1)
+                            continue;
+                        v2::ViewUpdate vu;
+                        vu.add_changes()->mutable_remove()->set_id(sd(chatKey(room)));
+                        emitUpdate(s, vu);
+                    }
+                }
+            }
         }
-        m_chatsLoaded = true;
-        recountUnread();
-        for (Sub &s : m_subs)
-            if (s.kind == "chats"_L1)
-                fullChats(s);
+        if (m_reloadAgain) {
+            m_reloadAgain = false;
+            scheduleReload();
+        }
     });
 }
 
@@ -365,7 +412,7 @@ void BridgeClient::onUpdate(const QJsonObject &u)
     } else if (kind == "profile"_L1) {
         // names and pictures in the list (DMs show their person)
         if (m_chatsLoaded)
-            loadChats();
+            scheduleReload();
     }
 }
 
@@ -976,7 +1023,7 @@ double BridgeClient::call(const QString &method, const QVariantMap &params, cons
     runMethod(method, params, [self, cb](const QVariantMap &result, const QVariantMap &error) mutable {
         if (!self)
             return;
-        QJSEngine *e = self->m_engine;
+        QJSEngine *e = self->m_engine ? self->m_engine : qjsEngine(self);
         if (!error.isEmpty())
             qCWarning(lcBridge) << "method failed:" << error.value(u"message"_s).toString();
         if (!cb.isCallable() || !e)
@@ -1074,6 +1121,11 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
     } else if (method == "message_revoke"_L1 || method == "message_delete"_L1 || method == "send_cancel"_L1) {
         p.insert("event"_L1, event);
         conn->request(u"redact"_s, p, done);
+    } else if (method == "search_chats"_L1) {
+        if (reply)
+            reply({{u"chats"_s, searchChats(params.value(u"query"_s).toString(),
+                                            std::clamp(params.value(u"limit"_s).toInt(), 1, 500))}},
+                  {});
     } else if (method == "search_messages"_L1) {
         p.insert("text"_L1, params.value(u"query"_s).toString());
         p.insert("limit"_L1, std::clamp(params.value(u"limit"_s).toInt(), 1, 200));
@@ -1102,6 +1154,49 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         if (reply)
             reply({}, errorMap(tr("%1 can't do that yet").arg(m_display), u"ERROR_CODE_UNIMPLEMENTED"_s));
     }
+}
+
+// lower case without accents, so "lukasz" finds "Łukasz"
+static QString foldForSearch(const QString &s)
+{
+    QString out;
+    const QString d = s.normalized(QString::NormalizationForm_KD);
+    out.reserve(d.size());
+    for (const QChar c : d) {
+        if (c.category() == QChar::Mark_NonSpacing)
+            continue;
+        if (c == u'ł' || c == u'Ł')
+            out += u'l';
+        else
+            out += c.toCaseFolded();
+    }
+    return out;
+}
+
+QVariantList BridgeClient::searchChats(const QString &query, int limit) const
+{
+    const QStringList words = foldForSearch(query).split(u' ', Qt::SkipEmptyParts);
+    QList<QJsonObject> hits;
+    for (const QJsonObject &room : std::as_const(m_rooms)) {
+        const QString name = foldForSearch(str(room, "name"_L1));
+        bool all = !words.isEmpty();
+        for (const QString &w : words)
+            all = all && name.contains(w);
+        if (all)
+            hits << room;
+    }
+    std::sort(hits.begin(), hits.end(), [](const QJsonObject &a, const QJsonObject &b) {
+        return num(a, "last_ts"_L1) > num(b, "last_ts"_L1);
+    });
+    QVariantList out;
+    for (const QJsonObject &room : std::as_const(hits)) {
+        if (out.size() >= limit)
+            break;
+        v2::ChatRow row;
+        fillChat(room, &row);
+        out << pb::toVariant(row); // the same shape a View row has
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------- the list
