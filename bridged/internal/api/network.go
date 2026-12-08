@@ -27,6 +27,8 @@ type Network struct {
 	Name    string
 	Display string
 	Conn    bridgev2.NetworkConnector
+	// changes to the network's default config, after it is loaded
+	Configure func(cfg any)
 
 	Bridge *bridgev2.Bridge
 	MX     *mx.Connector
@@ -63,6 +65,9 @@ func (n *Network) Start(ctx context.Context, dataDir string, notifier mx.Notifie
 	if data != nil && example != "" {
 		if err = yaml.Unmarshal([]byte(example), data); err != nil {
 			return fmt.Errorf("network config: %w", err)
+		}
+		if n.Configure != nil {
+			n.Configure(data)
 		}
 	}
 

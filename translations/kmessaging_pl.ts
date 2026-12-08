@@ -48,6 +48,57 @@ Gniazdo: %1
     </message>
 </context>
 <context>
+    <name>BridgeAccountsDialog</name>
+    <message>
+        <source>%1 accounts</source>
+        <translation>Konta: %1</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Połączono</translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation>Łączenie…</translation>
+    </message>
+    <message>
+        <source>Fetching history…</source>
+        <translation>Pobieranie historii…</translation>
+    </message>
+    <message>
+        <source>Reconnecting…</source>
+        <translation>Ponowne łączenie…</translation>
+    </message>
+    <message>
+        <source>Needs a new login</source>
+        <translation>Trzeba zalogować się ponownie</translation>
+    </message>
+    <message>
+        <source>Logged out</source>
+        <translation>Wylogowano</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Błąd</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation>Uruchamianie…</translation>
+    </message>
+    <message>
+        <source>Log out</source>
+        <translation>Wyloguj</translation>
+    </message>
+    <message>
+        <source>Logging in again with the same account keeps its chats; Messenger then asks for the secure storage PIN to bring the history of encrypted chats.</source>
+        <translation>Ponowne zalogowanie tym samym kontem zachowuje jego czaty; Messenger zapyta wtedy o PIN bezpiecznego przechowywania, żeby pobrać historię zaszyfrowanych czatów.</translation>
+    </message>
+    <message>
+        <source>Log in again or add an account…</source>
+        <translation>Zaloguj ponownie lub dodaj konto…</translation>
+    </message>
+</context>
+<context>
     <name>BridgeClient</name>
     <message>
         <source>No cookies found in what was pasted</source>
@@ -175,6 +226,10 @@ systemctl --user enable --now kmessaging-bridged</translation>
     <message>
         <source>New chat (Ctrl+N)</source>
         <translation>Nowy czat (Ctrl+N)</translation>
+    </message>
+    <message>
+        <source>Accounts</source>
+        <translation>Konta</translation>
     </message>
     <message>
         <source>Show</source>

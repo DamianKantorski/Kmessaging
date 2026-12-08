@@ -10,6 +10,12 @@ import "Helpers.js" as H
 //   Ctrl+click or middle click: open it beside the chats of the current tab
 Item {
     id: page
+    // a network of kmessaging-bridged (Messenger, ...), or null
+    readonly property var bridge: Bridges.client(service)
+    BridgeAccountsDialog {
+        id: accountsDialog
+        client: page.bridge
+    }
 
     required property View chats
     // whose chats these are: "whatsapp" or "telegram"
@@ -41,6 +47,8 @@ Item {
     TelegramNewChatDialog { id: tgNewChatDialog }
 
     function openNewChat() {
+        if (page.bridge)
+            return;
         if (page.service === "telegram")
             tgNewChatDialog.open();
         else
@@ -115,12 +123,24 @@ Item {
                     // a new chat: by phone number (WhatsApp), from the
                     // contacts or by @username (Telegram)
                     icon.name: "list-add"
+                    visible: !page.bridge
                     display: QQC2.AbstractButton.IconOnly
                     text: qsTr("New chat (Ctrl+N)")
                     Layout.alignment: Qt.AlignHCenter
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     onClicked: page.openNewChat()
+                }
+                QQC2.ToolButton {
+                    // a bridged network's accounts: log out, log in again
+                    visible: !!page.bridge
+                    icon.name: "system-users"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Accounts")
+                    Layout.alignment: Qt.AlignHCenter
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: accountsDialog.open()
                 }
                 QQC2.ToolButton {
                     visible: !page.collapsed

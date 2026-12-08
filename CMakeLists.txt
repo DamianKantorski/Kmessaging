@@ -133,6 +133,7 @@ qt_add_qml_module(kmessaging
         qml/ServiceRail.qml
         qml/TelegramLoginPage.qml
         qml/BridgeLoginPage.qml
+        qml/BridgeAccountsDialog.qml
         qml/ReactionBar.qml
         qml/Composer.qml
         qml/MediaViewer.qml

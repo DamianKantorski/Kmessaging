@@ -66,13 +66,17 @@ func main() {
 	}
 
 	srv := &api.Server{Version: version, Networks: map[string]*api.Network{}, Log: log}
-	add := func(name, display string, conn bridgev2.NetworkConnector) {
-		srv.Networks[name] = &api.Network{Name: name, Display: display, Conn: conn}
+	add := func(name, display string, conn bridgev2.NetworkConnector, configure func(any)) {
+		srv.Networks[name] = &api.Network{Name: name, Display: display, Conn: conn, Configure: configure}
 		srv.Order = append(srv.Order, name)
 	}
-	add("messenger", "Messenger", &connector.MetaConnector{})
+	add("messenger", "Messenger", &connector.MetaConnector{}, func(cfg any) {
+		// chats end-to-end encrypted with a PIN-protected history (Messenger's
+		// secure storage): the login asks for the PIN, then their history comes
+		cfg.(*connector.Config).E2EEBackfill = true
+	})
 	if *withDemo {
-		add("demo", "Demo", &demo.Connector{})
+		add("demo", "Demo", &demo.Connector{}, nil)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
