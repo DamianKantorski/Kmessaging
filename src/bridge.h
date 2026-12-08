@@ -165,6 +165,7 @@ private:
 
     void runMethod(const QString &method, const QVariantMap &params, Reply reply);
     void scheduleReload();
+    static QVariant localized(const QVariant &v);
     QVariantList searchChats(const QString &query, int limit) const;
 
     QString m_network, m_display, m_prefix;

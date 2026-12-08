@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"go.mau.fi/util/l10n"
 	"strconv"
 
 	"maunium.net/go/mautrix/bridgev2"
@@ -89,9 +90,9 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 }
 
 type flowInfo struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ID          string       `json:"id"`
+	Name        l10n.Message `json:"name"`
+	Description l10n.Message `json:"description"`
 }
 
 type networkInfo struct {
@@ -108,7 +109,7 @@ func (s *Server) hello() any {
 		n := s.Networks[name]
 		ni := networkInfo{Name: n.Name, Display: n.Display, Logins: n.Logins(), Me: string(n.MX.MeMXID())}
 		for _, f := range n.Conn.GetLoginFlows() {
-			ni.Flows = append(ni.Flows, flowInfo{ID: f.ID, Name: f.Name.String(), Description: f.Description.String()})
+			ni.Flows = append(ni.Flows, flowInfo{ID: f.ID, Name: f.Name, Description: f.Description})
 		}
 		if ni.Logins == nil {
 			ni.Logins = []LoginInfo{}
@@ -120,49 +121,11 @@ func (s *Server) hello() any {
 
 // ---- login ----
 
+// the step as the connector made it: its texts are l10n.Message objects
+// ({key, text, params}), which the app translates
 type loginReply struct {
-	Process string `json:"process"`
-	Step    any    `json:"step"`
-}
-
-// plainStep: the step as JSON with every l10n.Message ({"key","text","params"})
-// turned into its English text, the plain strings the app shows
-func plainStep(step *bridgev2.LoginStep) any {
-	raw, err := json.Marshal(step)
-	if err != nil {
-		return step
-	}
-	var v any
-	if json.Unmarshal(raw, &v) != nil {
-		return step
-	}
-	return flattenMessages(v)
-}
-
-func flattenMessages(v any) any {
-	switch t := v.(type) {
-	case map[string]any:
-		if text, ok := t["text"].(string); ok {
-			plain := true
-			for k := range t {
-				if k != "text" && k != "key" && k != "params" {
-					plain = false
-					break
-				}
-			}
-			if plain {
-				return text
-			}
-		}
-		for k, x := range t {
-			t[k] = flattenMessages(x)
-		}
-	case []any:
-		for i, x := range t {
-			t[i] = flattenMessages(x)
-		}
-	}
-	return v
+	Process string              `json:"process"`
+	Step    *bridgev2.LoginStep `json:"step"`
 }
 
 func (s *Server) putLogin(run *loginRun) string {
@@ -202,7 +165,7 @@ func (s *Server) stepDone(ctx context.Context, key string, run *loginRun, step *
 		s.dropLogin(key)
 		s.Notify(mx.Update{"update": "logins", "network": run.net.Name, "logins": run.net.Logins()})
 	}
-	return loginReply{Process: key, Step: plainStep(step)}, nil
+	return loginReply{Process: key, Step: step}, nil
 }
 
 func (s *Server) loginStart(ctx context.Context, raw json.RawMessage) (any, error) {

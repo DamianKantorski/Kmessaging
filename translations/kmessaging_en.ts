@@ -12,6 +12,25 @@
     </message>
 </context>
 <context>
+    <name>BridgeText</name>
+    <message numerus="yes">
+        <source>Couldn&apos;t verify your PIN. Messenger reports {attempts} attempts remaining.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Wait {seconds} seconds before requesting another code. You can still enter a code you&apos;ve already received.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>Desktop</name>
     <message numerus="yes">
         <source>%n unread message(s)</source>

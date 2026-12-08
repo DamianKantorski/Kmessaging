@@ -258,7 +258,7 @@ void BridgeClient::onHello(const QJsonObject &info)
         const QJsonObject n = v.toObject();
         if (str(n, "name"_L1) != m_network)
             continue;
-        m_flows = n.value("flows"_L1).toArray().toVariantList();
+        m_flows = localized(n.value("flows"_L1).toArray().toVariantList()).toList();
         m_logins = n.value("logins"_L1).toArray().toVariantList();
     }
     Q_EMIT stateChanged();
@@ -418,8 +418,90 @@ void BridgeClient::onUpdate(const QJsonObject &u)
 
 // ---------------------------------------------------------------- login
 
-void BridgeClient::setStep(const QVariantMap &step)
+// ---------------------------------------------------------------- connector texts
+
+namespace
 {
+struct L10nText {
+    const char *key;
+    const char *text; // English template, {param} placeholders
+    const char *one; // English singular of a plural, or null
+    const char *plural; // the count parameter of a plural, or null
+};
+
+const L10nText kL10nTexts[] = {
+#include "bridge_l10n.inc"
+};
+
+const L10nText *l10nText(const QString &key)
+{
+    static const QHash<QString, const L10nText *> byKey = [] {
+        QHash<QString, const L10nText *> h;
+        for (const L10nText &t : kL10nTexts)
+            h.insert(QString::fromLatin1(t.key), &t);
+        return h;
+    }();
+    return byKey.value(key);
+}
+
+bool isL10nMessage(const QVariantMap &m)
+{
+    if (m.value(u"text"_s).typeId() != QMetaType::QString)
+        return false;
+    for (auto it = m.cbegin(); it != m.cend(); ++it)
+        if (it.key() != "text"_L1 && it.key() != "key"_L1 && it.key() != "params"_L1)
+            return false;
+    return true;
+}
+
+// a connector's l10n.Message ({key, text, params}) in the app's language
+QString l10nString(const QVariantMap &m)
+{
+    const L10nText *t = l10nText(m.value(u"key"_s).toString());
+    if (!t)
+        return m.value(u"text"_s).toString(); // unknown or not localizable: the English text
+    const QVariantMap params = m.value(u"params"_s).toMap();
+    QString out;
+    if (t->plural) {
+        const int n = params.value(QString::fromLatin1(t->plural)).toInt();
+        out = QCoreApplication::translate("BridgeText", t->text, nullptr, n);
+        if (out == QString::fromUtf8(t->text) && n == 1)
+            out = QString::fromUtf8(t->one);
+    } else {
+        out = QCoreApplication::translate("BridgeText", t->text);
+    }
+    for (auto it = params.cbegin(); it != params.cend(); ++it) {
+        const QVariant &v = it.value();
+        const QString value = v.typeId() == QMetaType::QVariantMap ? l10nString(v.toMap()) : v.toString();
+        out.replace(u'{' + it.key() + u'}', value);
+    }
+    return out;
+}
+}
+
+// every l10n.Message in a step or a flow list turned into translated text
+QVariant BridgeClient::localized(const QVariant &v)
+{
+    if (v.typeId() == QMetaType::QVariantMap) {
+        QVariantMap m = v.toMap();
+        if (isL10nMessage(m))
+            return l10nString(m);
+        for (auto it = m.begin(); it != m.end(); ++it)
+            it.value() = localized(it.value());
+        return m;
+    }
+    if (v.typeId() == QMetaType::QVariantList) {
+        QVariantList l = v.toList();
+        for (QVariant &x : l)
+            x = localized(x);
+        return l;
+    }
+    return v;
+}
+
+void BridgeClient::setStep(const QVariantMap &stepIn)
+{
+    const QVariantMap step = localized(stepIn).toMap();
     // select options are {value, label} now and were bare strings before:
     // always objects for the page
     m_step = step;

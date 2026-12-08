@@ -187,6 +187,661 @@ systemctl --user enable --now kmessaging-bridged</translation>
     </message>
 </context>
 <context>
+    <name>BridgeText</name>
+    <message>
+        <source>{service} rejected that captcha solution</source>
+        <translation>{service} odrzucił to rozwiązanie captcha</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t offer another way to confirm it&apos;s you</source>
+        <translation>Instagram nie zaproponował innego sposobu potwierdzenia tożsamości</translation>
+    </message>
+    <message>
+        <source>That code was not sent to {service}; please try again</source>
+        <translation>Kod nie został wysłany do serwisu {service}; spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>{service} rejected that code</source>
+        <translation>{service} odrzucił ten kod</translation>
+    </message>
+    <message>
+        <source>Instagram is sending a new code</source>
+        <translation>Instagram wysyła nowy kod</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t confirm that it sent a new code. Check for a message before requesting another</source>
+        <translation>Instagram nie potwierdził wysłania nowego kodu. Sprawdź wiadomości, zanim poprosisz o kolejny</translation>
+    </message>
+    <message>
+        <source>That email address is not connected to a {service} account</source>
+        <translation>Ten adres e-mail nie jest powiązany z kontem {service}</translation>
+    </message>
+    <message>
+        <source>Google verification was cancelled</source>
+        <translation>Weryfikacja Google została anulowana</translation>
+    </message>
+    <message>
+        <source>Google verification failed</source>
+        <translation>Weryfikacja Google nie powiodła się</translation>
+    </message>
+    <message>
+        <source>The password you entered is incorrect</source>
+        <translation>Wpisane hasło jest nieprawidłowe</translation>
+    </message>
+    <message>
+        <source>Invalid username or password</source>
+        <translation>Nieprawidłowa nazwa użytkownika lub hasło</translation>
+    </message>
+    <message>
+        <source>Invalid email address</source>
+        <translation>Nieprawidłowy adres e-mail</translation>
+    </message>
+    <message>
+        <source>{service} rejected that login</source>
+        <translation>{service} odrzucił to logowanie</translation>
+    </message>
+    <message>
+        <source>{service} rejected that method</source>
+        <translation>{service} odrzucił ten sposób</translation>
+    </message>
+    <message>
+        <source>Instagram did not advance to another verification method</source>
+        <translation>Instagram nie przeszedł do innego sposobu weryfikacji</translation>
+    </message>
+    <message>
+        <source>That username is not connected to a {service} account</source>
+        <translation>Ta nazwa użytkownika nie jest powiązana z kontem {service}</translation>
+    </message>
+    <message>
+        <source>Instagram account</source>
+        <translation>Konto Instagram</translation>
+    </message>
+    <message>
+        <source>Backup code</source>
+        <translation>Kod zapasowy</translation>
+    </message>
+    <message>
+        <source>Captcha code</source>
+        <translation>Kod captcha</translation>
+    </message>
+    <message>
+        <source>Verification code</source>
+        <translation>Kod weryfikacyjny</translation>
+    </message>
+    <message>
+        <source>Enter code</source>
+        <translation>Wpisz kod</translation>
+    </message>
+    <message>
+        <source>Get a new code</source>
+        <translation>Wyślij nowy kod</translation>
+    </message>
+    <message>
+        <source>Try another way</source>
+        <translation>Spróbuj inaczej</translation>
+    </message>
+    <message>
+        <source>Verification method</source>
+        <translation>Sposób weryfikacji</translation>
+    </message>
+    <message>
+        <source>Phone number or email</source>
+        <translation>Numer telefonu lub e-mail</translation>
+    </message>
+    <message>
+        <source>Continue login</source>
+        <translation>Kontynuuj logowanie</translation>
+    </message>
+    <message>
+        <source>One-time code sent to you</source>
+        <translation>Wysłany do Ciebie kod jednorazowy</translation>
+    </message>
+    <message>
+        <source>Encrypted chat history</source>
+        <translation>Historia czatów szyfrowanych</translation>
+    </message>
+    <message>
+        <source>Restore encrypted chat history</source>
+        <translation>Przywróć historię czatów szyfrowanych</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Pomiń</translation>
+    </message>
+    <message>
+        <source>Instagram profile</source>
+        <translation>Profil na Instagramie</translation>
+    </message>
+    <message>
+        <source>Resend code</source>
+        <translation>Wyślij kod ponownie</translation>
+    </message>
+    <message>
+        <source>Try another method</source>
+        <translation>Wybierz inny sposób</translation>
+    </message>
+    <message>
+        <source>Instagram verification code</source>
+        <translation>Kod weryfikacyjny Instagrama</translation>
+    </message>
+    <message>
+        <source>Your Instagram password.</source>
+        <translation>Twoje hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Hasło</translation>
+    </message>
+    <message>
+        <source>Finish signing in</source>
+        <translation>Dokończ logowanie</translation>
+    </message>
+    <message>
+        <source>Retry loading inbox</source>
+        <translation>Wczytaj skrzynkę ponownie</translation>
+    </message>
+    <message>
+        <source>The email address or username for your Instagram account.</source>
+        <translation>Adres e-mail lub nazwa użytkownika Twojego konta na Instagramie.</translation>
+    </message>
+    <message>
+        <source>Email or username</source>
+        <translation>E-mail lub nazwa użytkownika</translation>
+    </message>
+    <message>
+        <source>The verification code for your Instagram account.</source>
+        <translation>Kod weryfikacyjny Twojego konta na Instagramie.</translation>
+    </message>
+    <message>
+        <source>Login method</source>
+        <translation>Sposób logowania</translation>
+    </message>
+    <message>
+        <source>Secure storage PIN</source>
+        <translation>PIN bezpiecznego przechowywania</translation>
+    </message>
+    <message>
+        <source>Six-digit code</source>
+        <translation>Sześciocyfrowy kod</translation>
+    </message>
+    <message>
+        <source>Username or email address</source>
+        <translation>Nazwa użytkownika lub adres e-mail</translation>
+    </message>
+    <message>
+        <source>Log in with your username and password using the Instagram Android API</source>
+        <translation>Logowanie nazwą użytkownika i hasłem przez API Instagrama na Androida</translation>
+    </message>
+    <message>
+        <source>Native Android</source>
+        <translation>Android</translation>
+    </message>
+    <message>
+        <source>Login using cookies from facebook.com</source>
+        <translation>Logowanie ciasteczkami z facebook.com</translation>
+    </message>
+    <message>
+        <source>facebook.com</source>
+        <translation>facebook.com</translation>
+    </message>
+    <message>
+        <source>Log in with your username and password using the Instagram web API</source>
+        <translation>Logowanie nazwą użytkownika i hasłem przez webowe API Instagrama</translation>
+    </message>
+    <message>
+        <source>Native Web</source>
+        <translation>Przeglądarka (bez ciasteczek)</translation>
+    </message>
+    <message>
+        <source>Login using cookies from instagram.com</source>
+        <translation>Logowanie ciasteczkami z instagram.com</translation>
+    </message>
+    <message>
+        <source>Cookies</source>
+        <translation>Ciasteczka</translation>
+    </message>
+    <message>
+        <source>Login with username/password using Messenger Android API</source>
+        <translation>Logowanie nazwą użytkownika i hasłem przez API Messengera na Androida</translation>
+    </message>
+    <message>
+        <source>Messenger Android</source>
+        <translation>Messenger Android</translation>
+    </message>
+    <message>
+        <source>Login with username/password using Messenger iOS API</source>
+        <translation>Logowanie nazwą użytkownika i hasłem przez API Messengera na iOS</translation>
+    </message>
+    <message>
+        <source>Messenger iOS</source>
+        <translation>Messenger iOS</translation>
+    </message>
+    <message>
+        <source>Login using cookies from messenger.com</source>
+        <translation>Logowanie ciasteczkami z messenger.com</translation>
+    </message>
+    <message>
+        <source>messenger.com</source>
+        <translation>messenger.com</translation>
+    </message>
+    <message>
+        <source>Enter one of your two-factor backup codes.</source>
+        <translation>Wpisz jeden z kodów zapasowych weryfikacji dwuetapowej.</translation>
+    </message>
+    <message>
+        <source>{error}. Enter one of your two-factor backup codes.</source>
+        <translation>{error}. Wpisz jeden z kodów zapasowych weryfikacji dwuetapowej.</translation>
+    </message>
+    <message>
+        <source>Logged in as {name} ({id})</source>
+        <translation>Zalogowano jako {name} ({id})</translation>
+    </message>
+    <message>
+        <source>Enter a JSON object with your cookies, or a cURL command copied from browser devtools.</source>
+        <translation>Wklej obiekt JSON z ciasteczkami albo polecenie cURL skopiowane z narzędzi deweloperskich przeglądarki.</translation>
+    </message>
+    <message>
+        <source>Choose the Facebook account to connect</source>
+        <translation>Wybierz konto Facebook do połączenia</translation>
+    </message>
+    <message>
+        <source>Facebook requires solving a captcha</source>
+        <translation>Facebook wymaga rozwiązania captcha</translation>
+    </message>
+    <message>
+        <source>Facebook requires a confirmation.</source>
+        <translation>Facebook wymaga potwierdzenia.</translation>
+    </message>
+    <message>
+        <source>Enter your Facebook credentials. The Messenger network will only work with Facebook accounts.</source>
+        <translation>Podaj dane logowania do Facebooka. Messenger działa tylko z kontami Facebooka.</translation>
+    </message>
+    <message>
+        <source>{error}. Enter your Facebook credentials. The Messenger network will only work with Facebook accounts.</source>
+        <translation>{error}. Podaj dane logowania do Facebooka. Messenger działa tylko z kontami Facebooka.</translation>
+    </message>
+    <message>
+        <source>Re-enter your Facebook password.</source>
+        <translation>Wpisz ponownie hasło do Facebooka.</translation>
+    </message>
+    <message>
+        <source>{error}. Re-enter your Facebook password.</source>
+        <translation>{error}. Wpisz ponownie hasło do Facebooka.</translation>
+    </message>
+    <message>
+        <source>Sign in with your Google account.</source>
+        <translation>Zaloguj się kontem Google.</translation>
+    </message>
+    <message>
+        <source>{error}. Sign in with your Google account.</source>
+        <translation>{error}. Zaloguj się kontem Google.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t check your saved history. Try again, or skip to finish signing in.</source>
+        <translation>Nie udało się sprawdzić zapisanej historii. Spróbuj ponownie albo pomiń, żeby dokończyć logowanie.</translation>
+    </message>
+    <message>
+        <source>Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message>
+        <source>Enter your six-digit PIN, or leave it empty to continue without restoring history.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Wpisz sześciocyfrowy PIN albo zostaw puste, żeby kontynuować bez historii.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t queue your saved history. Leave the PIN empty to try again.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Nie udało się zaplanować pobrania zapisanej historii. Zostaw PIN pusty, żeby spróbować ponownie.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t restore encrypted history. You can leave the PIN empty to finish signing in.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Nie udało się przywrócić historii szyfrowanej. Możesz zostawić PIN pusty, żeby dokończyć logowanie.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t save history setup. Leave the PIN empty to retry saving it.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Nie udało się zapisać ustawień historii. Zostaw PIN pusty, żeby spróbować zapisać ponownie.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Couldn&apos;t verify your PIN. Messenger reports {attempts} attempts remaining.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>
+            <numerusform>Nie udało się zweryfikować PIN-u. Messenger podaje, że została {attempts} próba.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</numerusform>
+            <numerusform>Nie udało się zweryfikować PIN-u. Messenger podaje, że zostały {attempts} próby.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</numerusform>
+            <numerusform>Nie udało się zweryfikować PIN-u. Messenger podaje, że zostało {attempts} prób.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Restore your encrypted Messenger chat history? You&apos;ll need your Messenger secure storage PIN.</source>
+        <translation>Przywrócić historię czatów szyfrowanych z Messengera? Potrzebny będzie PIN bezpiecznego przechowywania.</translation>
+    </message>
+    <message>
+        <source>Signed in, but Messenger didn&apos;t start restoring history for this sign-in. Sign in again to restore encrypted chat history.</source>
+        <translation>Zalogowano, ale Messenger nie zaczął przywracać historii przy tym logowaniu. Zaloguj się ponownie, żeby przywrócić historię czatów szyfrowanych.</translation>
+    </message>
+    <message>
+        <source>Messenger hasn&apos;t confirmed history setup yet. Try again, or skip to finish signing in.</source>
+        <translation>Messenger nie potwierdził jeszcze ustawień historii. Spróbuj ponownie albo pomiń, żeby dokończyć logowanie.</translation>
+    </message>
+    <message>
+        <source>Facebook couldn&apos;t load your messages. Sign in to Messenger in the browser to continue.</source>
+        <translation>Facebook nie wczytał Twoich wiadomości. Zaloguj się do Messengera w przeglądarce, żeby kontynuować.</translation>
+    </message>
+    <message>
+        <source>Choose the Instagram profile to connect</source>
+        <translation>Wybierz profil na Instagramie do połączenia</translation>
+    </message>
+    <message>
+        <source>Choose the Instagram account to connect</source>
+        <translation>Wybierz konto na Instagramie do połączenia</translation>
+    </message>
+    <message>
+        <source>Instagram requires a verification code via {channel}. Choose an action below.</source>
+        <translation>Instagram wymaga kodu weryfikacyjnego przez {channel}. Wybierz, co zrobić.</translation>
+    </message>
+    <message>
+        <source>Approve this login in the Instagram app on another device where you&apos;re signed in.</source>
+        <translation>Zatwierdź to logowanie w aplikacji Instagram na innym urządzeniu, na którym jesteś zalogowany.</translation>
+    </message>
+    <message>
+        <source>Open the Instagram notification on your other device, then tap {code} to approve this login.</source>
+        <translation>Otwórz powiadomienie Instagrama na drugim urządzeniu i stuknij {code}, żeby zatwierdzić to logowanie.</translation>
+    </message>
+    <message>
+        <source>Instagram sent a notification to your {device}. Approve this login in the Instagram app on that device.</source>
+        <translation>Instagram wysłał powiadomienie na urządzenie {device}. Zatwierdź to logowanie w aplikacji Instagram na tym urządzeniu.</translation>
+    </message>
+    <message>
+        <source>Instagram sent a notification to your {device}. Open it on that device, then tap {code} to approve this login.</source>
+        <translation>Instagram wysłał powiadomienie na urządzenie {device}. Otwórz je tam i stuknij {code}, żeby zatwierdzić to logowanie.</translation>
+    </message>
+    <message>
+        <source>Enter your Instagram verification code from {channel}.</source>
+        <translation>Wpisz kod weryfikacyjny Instagrama z {channel}.</translation>
+    </message>
+    <message>
+        <source>Enter your Instagram verification code from {channel}. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Wpisz kod weryfikacyjny Instagrama z {channel}. Jeśli nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Instagram did not accept that code. Check the latest code and try again, or go back to choose another method.</source>
+        <translation>Instagram nie przyjął tego kodu. Sprawdź najnowszy kod i spróbuj ponownie albo wróć i wybierz inny sposób.</translation>
+    </message>
+    <message>
+        <source>Instagram did not accept that code. Check the latest code and try again, or go back to choose another method. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Instagram nie przyjął tego kodu. Sprawdź najnowszy kod i spróbuj ponownie albo wróć i wybierz inny sposób. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Choose one of the verification methods Instagram offered.</source>
+        <translation>Wybierz jeden ze sposobów weryfikacji zaproponowanych przez Instagram.</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t continue with that method. Choose it again or pick another one.</source>
+        <translation>Instagram nie kontynuował tym sposobem. Wybierz go ponownie albo inny.</translation>
+    </message>
+    <message>
+        <source>Instagram reported a problem with verification. Check the code or choose another available method.</source>
+        <translation>Instagram zgłosił problem z weryfikacją. Sprawdź kod albo wybierz inny dostępny sposób.</translation>
+    </message>
+    <message>
+        <source>Instagram reported a problem with verification. Check the code or choose another available method. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Instagram zgłosił problem z weryfikacją. Sprawdź kod albo wybierz inny dostępny sposób. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Instagram is limiting code requests. You can still enter a code you&apos;ve received or use another available method.</source>
+        <translation>Instagram ogranicza prośby o kody. Możesz wpisać kod, który już masz, albo użyć innego dostępnego sposobu.</translation>
+    </message>
+    <message>
+        <source>The verification request did not complete on this device. Enter the code again to retry.</source>
+        <translation>Weryfikacja nie zakończyła się na tym urządzeniu. Wpisz kod ponownie, żeby spróbować jeszcze raz.</translation>
+    </message>
+    <message>
+        <source>The verification request did not complete on this device. Enter the code again to retry. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Weryfikacja nie zakończyła się na tym urządzeniu. Wpisz kod ponownie, żeby spróbować jeszcze raz. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Instagram accepted the request for another code via {channel}. Enter the latest code when it arrives.</source>
+        <translation>Instagram przyjął prośbę o kolejny kod przez {channel}. Wpisz najnowszy kod, gdy dotrze.</translation>
+    </message>
+    <message>
+        <source>Instagram accepted the request for another code via {channel}. Enter the latest code when it arrives. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Instagram przyjął prośbę o kolejny kod przez {channel}. Wpisz najnowszy kod, gdy dotrze. Jeśli nie dotrze, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Instagram couldn&apos;t send another code. Wait before trying again, or use another available method.</source>
+        <translation>Instagram nie mógł wysłać kolejnego kodu. Odczekaj chwilę albo użyj innego dostępnego sposobu.</translation>
+    </message>
+    <message>
+        <source>Instagram couldn&apos;t send another code. Wait before trying again, or use another available method. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Instagram nie mógł wysłać kolejnego kodu. Odczekaj chwilę albo użyj innego dostępnego sposobu. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t confirm whether Instagram sent another code. Check for a message before requesting another.</source>
+        <translation>Nie wiadomo, czy Instagram wysłał kolejny kod. Sprawdź wiadomości, zanim poprosisz o następny.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t confirm whether Instagram sent another code. Check for a message before requesting another. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Nie wiadomo, czy Instagram wysłał kolejny kod. Sprawdź wiadomości, zanim poprosisz o następny. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Wait {seconds} seconds before requesting another code. You can still enter a code you&apos;ve already received.</source>
+        <translation>
+            <numerusform>Odczekaj {seconds} sekundę, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.</numerusform>
+            <numerusform>Odczekaj {seconds} sekundy, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.</numerusform>
+            <numerusform>Odczekaj {seconds} sekund, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Instagram requires solving a captcha</source>
+        <translation>Instagram wymaga rozwiązania captcha</translation>
+    </message>
+    <message>
+        <source>Choose where to receive an MFA code</source>
+        <translation>Wybierz, gdzie wysłać kod weryfikacyjny</translation>
+    </message>
+    <message>
+        <source>Instagram sent a sign-in link by SMS. To use a different verification method, choose Try another way.</source>
+        <translation>Instagram wysłał link do logowania SMS-em. Żeby użyć innego sposobu weryfikacji, wybierz „Spróbuj inaczej”.</translation>
+    </message>
+    <message>
+        <source>{error}. Instagram sent a sign-in link by SMS. To use a different verification method, choose Try another way.</source>
+        <translation>{error}. Instagram wysłał link do logowania SMS-em. Żeby użyć innego sposobu weryfikacji, wybierz „Spróbuj inaczej”.</translation>
+    </message>
+    <message>
+        <source>Enter your Instagram email or username and password.</source>
+        <translation>Podaj e-mail lub nazwę użytkownika i hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Instagram did not return the security state needed to continue. Please try again.</source>
+        <translation>Instagram nie zwrócił danych zabezpieczeń potrzebnych do kontynuacji. Spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>This Instagram login session expired. Start the login again.</source>
+        <translation>Ta sesja logowania do Instagrama wygasła. Zacznij logowanie od nowa.</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t accept that username or password. Check your credentials and try again.</source>
+        <translation>Instagram nie przyjął tej nazwy użytkownika lub hasła. Sprawdź dane i spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Instagram couldn&apos;t sign you in. Check your account in Instagram before trying again.</source>
+        <translation>Instagram nie mógł Cię zalogować. Sprawdź konto w aplikacji Instagram, zanim spróbujesz ponownie.</translation>
+    </message>
+    <message>
+        <source>Enter both your Instagram email or username and password.</source>
+        <translation>Podaj zarówno e-mail lub nazwę użytkownika, jak i hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Instagram offered to create a new account for those details instead of signing in. Check that you&apos;re using the username or email of your Instagram account.</source>
+        <translation>Instagram zaproponował założenie nowego konta zamiast logowania. Sprawdź, czy podajesz nazwę użytkownika lub e-mail swojego konta na Instagramie.</translation>
+    </message>
+    <message>
+        <source>The request did not complete on this device. Please try again.</source>
+        <translation>Żądanie nie zakończyło się na tym urządzeniu. Spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t let Beeper switch to that profile. Log in with its own username and password to continue.</source>
+        <translation>Instagram nie pozwolił przełączyć się na ten profil. Zaloguj się jego własną nazwą użytkownika i hasłem.</translation>
+    </message>
+    <message>
+        <source>That profile uses two-factor authentication. Log in with its own username and password to continue.</source>
+        <translation>Ten profil ma weryfikację dwuetapową. Zaloguj się jego własną nazwą użytkownika i hasłem.</translation>
+    </message>
+    <message>
+        <source>Instagram requires a confirmation.</source>
+        <translation>Instagram wymaga potwierdzenia.</translation>
+    </message>
+    <message>
+        <source>{error}. Enter your Instagram email or username and password.</source>
+        <translation>{error}. Podaj e-mail lub nazwę użytkownika i hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Your device couldn&apos;t load the Instagram inbox. Check your connection and retry to finish signing in.</source>
+        <translation>Nie udało się wczytać skrzynki Instagrama. Sprawdź połączenie i spróbuj ponownie, żeby dokończyć logowanie.</translation>
+    </message>
+    <message>
+        <source>Enter the security code Instagram sent you</source>
+        <translation>Wpisz kod bezpieczeństwa wysłany przez Instagram</translation>
+    </message>
+    <message>
+        <source>{error}. Enter the security code Instagram sent you</source>
+        <translation>{error}. Wpisz kod bezpieczeństwa wysłany przez Instagram</translation>
+    </message>
+    <message>
+        <source>Re-enter your Instagram password.</source>
+        <translation>Wpisz ponownie hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>{error}. Re-enter your Instagram password.</source>
+        <translation>{error}. Wpisz ponownie hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Enter the SMS code sent to your phone number</source>
+        <translation>Wpisz kod z SMS-a wysłanego na Twój numer telefonu</translation>
+    </message>
+    <message>
+        <source>{error}. Enter the SMS code sent to your phone number</source>
+        <translation>{error}. Wpisz kod z SMS-a wysłanego na Twój numer telefonu</translation>
+    </message>
+    <message>
+        <source>Complete Instagram&apos;s CAPTCHA in the embedded browser. Your login will continue here afterwards.</source>
+        <translation>Rozwiąż CAPTCHA Instagrama we wbudowanej przeglądarce. Potem logowanie będzie kontynuowane tutaj.</translation>
+    </message>
+    <message>
+        <source>Complete a fresh CAPTCHA to continue this login.</source>
+        <translation>Rozwiąż nową CAPTCHA, żeby kontynuować logowanie.</translation>
+    </message>
+    <message>
+        <source>Instagram rejected or expired that CAPTCHA. Complete a fresh challenge.</source>
+        <translation>Instagram odrzucił tę CAPTCHA albo wygasła. Rozwiąż nową.</translation>
+    </message>
+    <message>
+        <source>Instagram needs you to finish a verification step. Complete it in the browser (you may need to sign in again), then your login will continue here.</source>
+        <translation>Instagram wymaga dokończenia weryfikacji. Zrób to w przeglądarce (być może trzeba będzie zalogować się ponownie), a potem logowanie będzie kontynuowane tutaj.</translation>
+    </message>
+    <message>
+        <source>Instagram couldn&apos;t sign you in here. Sign in on Instagram&apos;s page instead, then your login will continue here.</source>
+        <translation>Instagram nie mógł Cię tu zalogować. Zaloguj się na stronie Instagrama, a potem logowanie będzie kontynuowane tutaj.</translation>
+    </message>
+    <message>
+        <source>Enter your Instagram verification code.</source>
+        <translation>Wpisz kod weryfikacyjny Instagrama.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code Instagram sent to your email.</source>
+        <translation>Wpisz kod weryfikacyjny wysłany przez Instagram na Twój e-mail.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code to continue creating the Instagram messaging session.</source>
+        <translation>Wpisz kod weryfikacyjny, żeby dokończyć tworzenie sesji wiadomości Instagrama.</translation>
+    </message>
+    <message>
+        <source>Instagram did not accept that code. Check that it is the latest code from Instagram, then try again.</source>
+        <translation>Instagram nie przyjął tego kodu. Sprawdź, czy to najnowszy kod od Instagrama, i spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Instagram rejected that code. A fresh SMS code was requested. Enter it when it arrives.</source>
+        <translation>Instagram odrzucił ten kod. Wysłano prośbę o nowy kod SMS. Wpisz go, gdy dotrze.</translation>
+    </message>
+    <message>
+        <source>The request did not complete on this device. Enter a fresh verification code and try again.</source>
+        <translation>Żądanie nie zakończyło się na tym urządzeniu. Wpisz nowy kod weryfikacyjny i spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code Instagram sent to your phone by SMS.</source>
+        <translation>Wpisz kod weryfikacyjny wysłany przez Instagram SMS-em na Twój telefon.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code Instagram sent to your phone by WhatsApp or SMS.</source>
+        <translation>Wpisz kod weryfikacyjny wysłany przez Instagram na Twój telefon przez WhatsApp lub SMS.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code from your authenticator app.</source>
+        <translation>Wpisz kod weryfikacyjny z aplikacji uwierzytelniającej.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code Instagram sent to your WhatsApp.</source>
+        <translation>Wpisz kod weryfikacyjny wysłany przez Instagram na WhatsApp.</translation>
+    </message>
+    <message>
+        <source>Enter the code sent to you on WhatsApp</source>
+        <translation>Wpisz kod wysłany do Ciebie na WhatsApp</translation>
+    </message>
+    <message>
+        <source>{error}. Enter the code sent to you on WhatsApp</source>
+        <translation>{error}. Wpisz kod wysłany do Ciebie na WhatsApp</translation>
+    </message>
+    <message>
+        <source>Choose how to finish signing in</source>
+        <translation>Wybierz, jak dokończyć logowanie</translation>
+    </message>
+    <message>
+        <source>{error}. Choose how to finish signing in</source>
+        <translation>{error}. Wybierz, jak dokończyć logowanie</translation>
+    </message>
+    <message>
+        <source>Sign in to Facebook in the browser to continue with your phone number.</source>
+        <translation>Zaloguj się do Facebooka w przeglądarce, żeby kontynuować z numerem telefonu.</translation>
+    </message>
+    <message>
+        <source>Complete the Google reCAPTCHA challenge.</source>
+        <translation>Rozwiąż zadanie Google reCAPTCHA.</translation>
+    </message>
+    <message>
+        <source>Here is a test captcha</source>
+        <translation>Oto testowa captcha</translation>
+    </message>
+    <message>
+        <source>Enter a six-digit code from your authenticator app</source>
+        <translation>Wpisz sześciocyfrowy kod z aplikacji uwierzytelniającej</translation>
+    </message>
+    <message>
+        <source>{error}. Enter a six-digit code from your authenticator app</source>
+        <translation>{error}. Wpisz sześciocyfrowy kod z aplikacji uwierzytelniającej</translation>
+    </message>
+</context>
+<context>
     <name>BridgedConnection</name>
     <message>
         <source>The bridge daemon went away</source>
