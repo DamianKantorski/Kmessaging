@@ -75,12 +75,18 @@ func (l *login) Start(ctx context.Context) (*bridgev2.LoginStep, error) {
 		Instructions: l10n.Unlocalized("Pick a name for the demo account."),
 		UserInputParams: &bridgev2.LoginUserInputParams{Fields: []bridgev2.LoginInputDataField{
 			{Type: bridgev2.LoginInputFieldTypeUsername, ID: "name", Name: l10n.Unlocalized("Name")},
+			// a select, as Messenger's "Choose how to finish signing in" has
+			{Type: bridgev2.LoginInputFieldTypeSelect, ID: "style", Name: l10n.Unlocalized("Account style"),
+				Options: bridgev2.UnlocalizedOptions("Classic", "Modern")},
 		}},
 	}, nil
 }
 
 func (l *login) SubmitUserInput(ctx context.Context, input map[string]string) (*bridgev2.LoginStep, error) {
 	name := strings.TrimSpace(input["name"])
+	if style := input["style"]; style != "" && style != "Classic" && style != "Modern" {
+		return nil, fmt.Errorf("unknown style %q", style)
+	}
 	if name == "" {
 		return nil, fmt.Errorf("a name is needed")
 	}

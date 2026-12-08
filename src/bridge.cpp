@@ -420,7 +420,25 @@ void BridgeClient::onUpdate(const QJsonObject &u)
 
 void BridgeClient::setStep(const QVariantMap &step)
 {
+    // select options are {value, label} now and were bare strings before:
+    // always objects for the page
     m_step = step;
+    QVariantMap input = m_step.value(u"user_input"_s).toMap();
+    QVariantList fields = input.value(u"fields"_s).toList();
+    for (QVariant &f : fields) {
+        QVariantMap field = f.toMap();
+        QVariantList options = field.value(u"options"_s).toList();
+        for (QVariant &o : options) {
+            if (o.typeId() == QMetaType::QString)
+                o = QVariantMap{{u"value"_s, o}, {u"label"_s, o}};
+        }
+        field.insert(u"options"_s, options);
+        f = field;
+    }
+    if (!fields.isEmpty()) {
+        input.insert(u"fields"_s, fields);
+        m_step.insert(u"user_input"_s, input);
+    }
     Q_EMIT stepChanged();
 }
 
@@ -483,8 +501,14 @@ void BridgeClient::submitLogin(const QVariantMap &input)
     if (m_process.isEmpty())
         return;
     setBusy(true);
+    // the daemon takes strings only: an option object gives its value
+    QJsonObject in;
+    for (auto it = input.cbegin(); it != input.cend(); ++it) {
+        const QVariant &v = it.value();
+        in.insert(it.key(), v.typeId() == QMetaType::QVariantMap ? v.toMap().value(u"value"_s).toString() : v.toString());
+    }
     BridgedConnection::instance()->request(u"login_submit"_s,
-                                           {{"process"_L1, m_process}, {"input"_L1, QJsonObject::fromVariantMap(input)}},
+                                           {{"process"_L1, m_process}, {"input"_L1, in}},
                                            [this](const QJsonObject &r, const QJsonObject &e) { stepReply(r, e); });
 }
 

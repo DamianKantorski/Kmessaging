@@ -27,7 +27,7 @@ Item {
         const input = {};
         for (const f of page.fields)
             input[f.id] = page.answers[f.id] !== undefined ? page.answers[f.id]
-                        : (f.type === "select" && f.options && f.options.length ? f.options[0] : (f.default_value || ""));
+                        : (f.type === "select" && f.options && f.options.length ? f.options[0].value : (f.default_value || ""));
         page.client.submitLogin(input);
     }
 
@@ -168,7 +168,9 @@ Item {
                             Layout.fillWidth: true
                             visible: fieldBox.modelData.type === "select"
                             model: fieldBox.modelData.options || []
-                            onCurrentTextChanged: page.answers[fieldBox.modelData.id] = currentText
+                            textRole: "label"
+                            valueRole: "value"
+                            onCurrentValueChanged: page.answers[fieldBox.modelData.id] = currentValue
                         }
                     }
                 }
