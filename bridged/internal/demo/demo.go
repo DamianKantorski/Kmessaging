@@ -1,0 +1,378 @@
+// Package demo: a made-up network for testing the daemon and the app without
+// an account anywhere. Logging in asks for a name; three chats appear with
+// some history; whatever you send gets an answer, gets read, and reactions
+// and receipts flow back. Only with --demo (KMESSAGING_BRIDGED_DEMO=1).
+package demo
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"go.mau.fi/util/configupgrade"
+	"go.mau.fi/util/ptr"
+
+	"maunium.net/go/mautrix/bridgev2"
+	"maunium.net/go/mautrix/bridgev2/database"
+	"maunium.net/go/mautrix/bridgev2/networkid"
+	"maunium.net/go/mautrix/bridgev2/simplevent"
+	"maunium.net/go/mautrix/bridgev2/status"
+	"maunium.net/go/mautrix/event"
+)
+
+type Connector struct {
+	br *bridgev2.Bridge
+}
+
+var _ bridgev2.NetworkConnector = (*Connector)(nil)
+
+func (c *Connector) Init(br *bridgev2.Bridge)            { c.br = br }
+func (c *Connector) Start(ctx context.Context) error     { return nil }
+func (c *Connector) GetDBMetaTypes() database.MetaTypes  { return database.MetaTypes{} }
+func (c *Connector) GetBridgeInfoVersion() (int, int)    { return 1, 1 }
+func (c *Connector) GetCapabilities() *bridgev2.NetworkGeneralCapabilities {
+	return &bridgev2.NetworkGeneralCapabilities{}
+}
+func (c *Connector) GetConfig() (string, any, configupgrade.Upgrader) { return "", nil, nil }
+
+func (c *Connector) GetName() bridgev2.BridgeName {
+	return bridgev2.BridgeName{DisplayName: "Demo", NetworkURL: "https://example.org", NetworkID: "demo",
+		BeeperBridgeType: "kmessaging-demo"}
+}
+
+func (c *Connector) GetLoginFlows() []bridgev2.LoginFlow {
+	return []bridgev2.LoginFlow{{Name: "Demo account", Description: "Log in with any name", ID: "name"}}
+}
+
+func (c *Connector) CreateLogin(ctx context.Context, user *bridgev2.User, flowID string) (bridgev2.LoginProcess, error) {
+	if flowID != "name" {
+		return nil, bridgev2.ErrInvalidLoginFlowID
+	}
+	return &login{c: c, user: user}, nil
+}
+
+func (c *Connector) LoadUserLogin(ctx context.Context, l *bridgev2.UserLogin) error {
+	l.Client = &client{c: c, login: l, sent: map[networkid.MessageID]bool{}}
+	return nil
+}
+
+// ---- login: one step, a name ----
+
+type login struct {
+	c    *Connector
+	user *bridgev2.User
+}
+
+func (l *login) Cancel() {}
+
+func (l *login) Start(ctx context.Context) (*bridgev2.LoginStep, error) {
+	return &bridgev2.LoginStep{
+		Type:         bridgev2.LoginStepTypeUserInput,
+		StepID:       "demo.name",
+		Instructions: "Pick a name for the demo account.",
+		UserInputParams: &bridgev2.LoginUserInputParams{Fields: []bridgev2.LoginInputDataField{
+			{Type: bridgev2.LoginInputFieldTypeUsername, ID: "name", Name: "Name"},
+		}},
+	}, nil
+}
+
+func (l *login) SubmitUserInput(ctx context.Context, input map[string]string) (*bridgev2.LoginStep, error) {
+	name := strings.TrimSpace(input["name"])
+	if name == "" {
+		return nil, fmt.Errorf("a name is needed")
+	}
+	ul, err := l.user.NewLogin(ctx, &database.UserLogin{
+		ID:         networkid.UserLoginID("demo-" + strings.ToLower(name)),
+		RemoteName: name,
+	}, &bridgev2.NewLoginParams{DeleteOnConflict: true})
+	if err != nil {
+		return nil, err
+	}
+	go ul.Client.Connect(ul.Log.WithContext(context.Background()))
+	return &bridgev2.LoginStep{
+		Type:           bridgev2.LoginStepTypeComplete,
+		StepID:         "demo.complete",
+		Instructions:   "Logged in as " + name,
+		CompleteParams: &bridgev2.LoginCompleteParams{UserLoginID: ul.ID, UserLogin: ul},
+	}, nil
+}
+
+// ---- the made-up world ----
+
+type person struct {
+	id, name string
+}
+
+var people = []person{{"anna", "Anna Lee"}, {"marco", "Marco Rossi"}, {"yuki", "Yuki Tanaka"}}
+
+type chat struct {
+	id, name string
+	dm       string // the other person of a DM
+	members  []string
+	history  []line
+}
+
+type line struct {
+	from string // "" = me
+	text string
+}
+
+var chats = []chat{
+	{id: "anna", dm: "anna", members: []string{"anna"}, history: []line{
+		{"anna", "Are we still on for the hike on Saturday?"},
+		{"", "Yes! The forecast looks perfect ☀️"},
+		{"anna", "Great, I'll bring the thermos ☕"},
+	}},
+	{id: "hike", name: "Weekend Hike 🏔️", members: []string{"anna", "marco", "yuki"}, history: []line{
+		{"marco", "Who's driving on Saturday?"},
+		{"yuki", "I can take three people 🚗"},
+		{"", "Count me in!"},
+		{"anna", "Me too, snacks are on me 🍫"},
+	}},
+	{id: "marco", dm: "marco", members: []string{"marco"}, history: []line{
+		{"", "Sending you the photos from Saturday"},
+		{"marco", "Thanks, they look great!"},
+	}},
+}
+
+func chatByID(id networkid.PortalID) *chat {
+	for i := range chats {
+		if networkid.PortalID(chats[i].id) == id {
+			return &chats[i]
+		}
+	}
+	return nil
+}
+
+func nameOf(id string) string {
+	for _, p := range people {
+		if p.id == id {
+			return p.name
+		}
+	}
+	return id
+}
+
+type client struct {
+	c     *Connector
+	login *bridgev2.UserLogin
+
+	mu   sync.Mutex
+	sent map[networkid.MessageID]bool
+	seq  int
+}
+
+var (
+	_ bridgev2.NetworkAPI                   = (*client)(nil)
+	_ bridgev2.BackfillingNetworkAPI        = (*client)(nil)
+	_ bridgev2.ReactionHandlingNetworkAPI   = (*client)(nil)
+	_ bridgev2.ReadReceiptHandlingNetworkAPI = (*client)(nil)
+	_ bridgev2.EditHandlingNetworkAPI       = (*client)(nil)
+	_ bridgev2.RedactionHandlingNetworkAPI  = (*client)(nil)
+	_ bridgev2.TypingHandlingNetworkAPI     = (*client)(nil)
+)
+
+func (cl *client) me() networkid.UserID { return networkid.UserID("me-" + string(cl.login.ID)) }
+
+func (cl *client) portalKey(id string) networkid.PortalKey {
+	return networkid.PortalKey{ID: networkid.PortalID(id), Receiver: cl.login.ID}
+}
+
+func (cl *client) sender(from string) bridgev2.EventSender {
+	if from == "" {
+		return bridgev2.EventSender{IsFromMe: true, SenderLogin: cl.login.ID, Sender: cl.me()}
+	}
+	return bridgev2.EventSender{Sender: networkid.UserID(from)}
+}
+
+func (cl *client) Connect(ctx context.Context) {
+	cl.login.BridgeState.Send(status.BridgeState{StateEvent: status.StateConnected})
+	start := time.Now().Add(-2 * time.Hour)
+	for i := range chats {
+		ch := &chats[i]
+		cl.login.QueueRemoteEvent(&simplevent.ChatResync{
+			EventMeta: simplevent.EventMeta{
+				Type:         bridgev2.RemoteEventChatResync,
+				PortalKey:    cl.portalKey(ch.id),
+				CreatePortal: true,
+			},
+			ChatInfo:        cl.chatInfo(ch),
+			LatestMessageTS: start.Add(time.Duration(i+len(ch.history)) * time.Minute),
+		})
+	}
+	// someone writes now and then
+	go func() {
+		t := time.NewTicker(90 * time.Second)
+		defer t.Stop()
+		n := 0
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				n++
+				cl.incoming("hike", "yuki", fmt.Sprintf("Weather check #%d: still clear skies", n), "")
+			}
+		}
+	}()
+}
+
+func (cl *client) chatInfo(ch *chat) *bridgev2.ChatInfo {
+	members := &bridgev2.ChatMemberList{IsFull: true, MemberMap: bridgev2.ChatMemberMap{}}
+	members.MemberMap.Set(bridgev2.ChatMember{EventSender: cl.sender(""), Membership: event.MembershipJoin})
+	for _, m := range ch.members {
+		members.MemberMap.Set(bridgev2.ChatMember{EventSender: cl.sender(m), Membership: event.MembershipJoin,
+			UserInfo: &bridgev2.UserInfo{Name: ptr.Ptr(nameOf(m))}})
+	}
+	info := &bridgev2.ChatInfo{Members: members, CanBackfill: true}
+	if ch.dm != "" {
+		info.Type = ptr.Ptr(database.RoomTypeDM)
+		members.OtherUserID = networkid.UserID(ch.dm)
+	} else {
+		info.Name = ptr.Ptr(ch.name)
+		info.Type = ptr.Ptr(database.RoomTypeDefault)
+	}
+	return info
+}
+
+func (cl *client) Disconnect()         {}
+func (cl *client) IsLoggedIn() bool    { return true }
+func (cl *client) LogoutRemote(ctx context.Context) {}
+
+func (cl *client) IsThisUser(ctx context.Context, userID networkid.UserID) bool { return userID == cl.me() }
+
+func (cl *client) GetChatInfo(ctx context.Context, portal *bridgev2.Portal) (*bridgev2.ChatInfo, error) {
+	ch := chatByID(portal.ID)
+	if ch == nil {
+		return nil, fmt.Errorf("no chat %s", portal.ID)
+	}
+	return cl.chatInfo(ch), nil
+}
+
+func (cl *client) GetUserInfo(ctx context.Context, ghost *bridgev2.Ghost) (*bridgev2.UserInfo, error) {
+	return &bridgev2.UserInfo{Name: ptr.Ptr(nameOf(string(ghost.ID)))}, nil
+}
+
+func (cl *client) GetCapabilities(ctx context.Context, portal *bridgev2.Portal) *event.RoomFeatures {
+	return &event.RoomFeatures{
+		Reply:               event.CapLevelFullySupported,
+		Edit:                event.CapLevelFullySupported,
+		Delete:              event.CapLevelFullySupported,
+		Reaction:            event.CapLevelFullySupported,
+		ReactionCount:       1,
+		ReadReceipts:        true,
+		TypingNotifications: true,
+		File: event.FileFeatureMap{
+			event.MsgImage: {MimeTypes: map[string]event.CapabilitySupportLevel{"image/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
+			event.MsgFile:  {MimeTypes: map[string]event.CapabilitySupportLevel{"*/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
+		},
+	}
+}
+
+func text(body string) *bridgev2.ConvertedMessage {
+	return &bridgev2.ConvertedMessage{Parts: []*bridgev2.ConvertedMessagePart{{
+		Type: event.EventMessage, Content: &event.MessageEventContent{MsgType: event.MsgText, Body: body},
+	}}}
+}
+
+func (cl *client) FetchMessages(ctx context.Context, p bridgev2.FetchMessagesParams) (*bridgev2.FetchMessagesResponse, error) {
+	ch := chatByID(p.Portal.ID)
+	if ch == nil || p.AnchorMessage != nil {
+		return &bridgev2.FetchMessagesResponse{HasMore: false, Forward: p.Forward}, nil
+	}
+	start := time.Now().Add(-2 * time.Hour)
+	var msgs []*bridgev2.BackfillMessage
+	for i, l := range ch.history {
+		msgs = append(msgs, &bridgev2.BackfillMessage{
+			ConvertedMessage: text(l.text),
+			Sender:           cl.sender(l.from),
+			ID:               networkid.MessageID(fmt.Sprintf("%s-h%d", ch.id, i)),
+			Timestamp:        start.Add(time.Duration(i) * time.Minute),
+		})
+	}
+	return &bridgev2.FetchMessagesResponse{Messages: msgs, HasMore: false, Forward: p.Forward, MarkRead: true}, nil
+}
+
+func (cl *client) nextID() networkid.MessageID {
+	cl.mu.Lock()
+	defer cl.mu.Unlock()
+	cl.seq++
+	return networkid.MessageID(fmt.Sprintf("m%d-%d", time.Now().UnixNano(), cl.seq))
+}
+
+func (cl *client) incoming(chatID, from, body string, replyTo networkid.MessageID) {
+	msg := text(body)
+	if replyTo != "" {
+		msg.ReplyTo = &networkid.MessageOptionalPartID{MessageID: replyTo}
+	}
+	cl.login.QueueRemoteEvent(&simplevent.PreConvertedMessage{
+		EventMeta: simplevent.EventMeta{
+			Type:      bridgev2.RemoteEventMessage,
+			PortalKey: cl.portalKey(chatID),
+			Sender:    cl.sender(from),
+			Timestamp: time.Now(),
+		},
+		Data: msg,
+		ID:   cl.nextID(),
+	})
+}
+
+func (cl *client) HandleMatrixMessage(ctx context.Context, msg *bridgev2.MatrixMessage) (*bridgev2.MatrixMessageResponse, error) {
+	id := cl.nextID()
+	ch := chatByID(msg.Portal.ID)
+	body := msg.Content.Body
+	if strings.Contains(strings.ToLower(body), "fail") {
+		return nil, fmt.Errorf("the demo network refuses messages with “fail” in them")
+	}
+	go func() {
+		if ch == nil {
+			return
+		}
+		other := ch.dm
+		if other == "" && len(ch.members) > 0 {
+			other = ch.members[0]
+		}
+		time.Sleep(1500 * time.Millisecond)
+		// read by the other side, then a typing pause, then an answer
+		cl.login.QueueRemoteEvent(&simplevent.Receipt{
+			EventMeta: simplevent.EventMeta{Type: bridgev2.RemoteEventReadReceipt, PortalKey: cl.portalKey(ch.id),
+				Sender: cl.sender(other), Timestamp: time.Now()},
+			LastTarget: id,
+			Targets:    []networkid.MessageID{id},
+		})
+		cl.login.QueueRemoteEvent(&simplevent.Typing{
+			EventMeta: simplevent.EventMeta{Type: bridgev2.RemoteEventTyping, PortalKey: cl.portalKey(ch.id),
+				Sender: cl.sender(other), Timestamp: time.Now()},
+			Timeout: 3 * time.Second,
+		})
+		time.Sleep(2 * time.Second)
+		cl.incoming(ch.id, other, "You said: "+body, id)
+	}()
+	return &bridgev2.MatrixMessageResponse{DB: &database.Message{ID: id, SenderID: cl.me(), Timestamp: time.Now()}}, nil
+}
+
+func (cl *client) HandleMatrixEdit(ctx context.Context, msg *bridgev2.MatrixEdit) error { return nil }
+
+func (cl *client) HandleMatrixMessageRemove(ctx context.Context, msg *bridgev2.MatrixMessageRemove) error {
+	return nil
+}
+
+func (cl *client) PreHandleMatrixReaction(ctx context.Context, msg *bridgev2.MatrixReaction) (bridgev2.MatrixReactionPreResponse, error) {
+	return bridgev2.MatrixReactionPreResponse{SenderID: cl.me(), EmojiID: "", Emoji: msg.Content.RelatesTo.Key, MaxReactions: 1}, nil
+}
+
+func (cl *client) HandleMatrixReaction(ctx context.Context, msg *bridgev2.MatrixReaction) (*database.Reaction, error) {
+	return &database.Reaction{}, nil
+}
+
+func (cl *client) HandleMatrixReactionRemove(ctx context.Context, msg *bridgev2.MatrixReactionRemove) error {
+	return nil
+}
+
+func (cl *client) HandleMatrixReadReceipt(ctx context.Context, msg *bridgev2.MatrixReadReceipt) error {
+	return nil
+}
+
+func (cl *client) HandleMatrixTyping(ctx context.Context, msg *bridgev2.MatrixTyping) error { return nil }

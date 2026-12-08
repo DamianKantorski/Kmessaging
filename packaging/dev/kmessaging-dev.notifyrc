@@ -1,0 +1,15 @@
+[Global]
+IconName=io.github.damiankantorski.kmessaging-dev
+Name=Kmessaging dev
+Comment=WhatsApp client
+Comment[pl]=Klient WhatsApp
+DesktopEntry=io.github.damiankantorski.kmessaging-dev
+
+[Event/message]
+Name=New message
+Name[pl]=Nowa wiadomość
+Comment=A new message arrived
+Comment[pl]=Przyszła nowa wiadomość
+Action=Popup|Sound
+Sound=message-new-instant
+ShowInHistory=true

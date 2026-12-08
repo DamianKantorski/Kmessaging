@@ -29,7 +29,7 @@
 #include <QWindow>
 
 namespace {
-const QString kIcon = QStringLiteral("io.github.damiankantorski.kmessaging");
+const QString kIcon = QStringLiteral(KMESSAGING_APPID);
 }
 
 Desktop::Desktop(QObject *parent)
@@ -137,7 +137,7 @@ void Desktop::updateTray()
         return;
     if (m_unread > 0) {
         m_tray->setStatus(KStatusNotifierItem::NeedsAttention);
-        m_tray->setAttentionIconByName(QStringLiteral("io.github.damiankantorski.kmessaging-unread"));
+        m_tray->setAttentionIconByName(QStringLiteral(KMESSAGING_APPID "-unread"));
         m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"),
                            tr("%n unread message(s)", "", m_unread));
     } else {
@@ -155,7 +155,7 @@ void Desktop::notify(const QVariantMap &row)
         old->close();
 
     auto *n = new KNotification(QStringLiteral("message"), KNotification::CloseOnTimeout);
-    n->setComponentName(QStringLiteral("kmessaging"));
+    n->setComponentName(QStringLiteral(KMESSAGING_EXE));   // its .notifyrc
     n->setTitle(row.value(QStringLiteral("title")).toString().toHtmlEscaped());
     QString body = row.value(QStringLiteral("body")).toString();
     const int count = row.value(QStringLiteral("count")).toInt();

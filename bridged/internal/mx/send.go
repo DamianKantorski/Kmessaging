@@ -1,0 +1,204 @@
+package mx
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"maunium.net/go/mautrix/bridgev2"
+	"maunium.net/go/mautrix/event"
+	"maunium.net/go/mautrix/id"
+)
+
+// What the app does, as the Matrix events a client would send. Each one is
+// stored first, as a homeserver echoes it, then queued to the bridge, which
+// hands it to the network connector; the outcome comes back through
+// SendMessageStatus.
+
+func (c *Connector) queue(ctx context.Context, roomID id.RoomID, evtType event.Type, content any, store bool) (id.EventID, error) {
+	r, err := c.Store.Room(ctx, string(roomID))
+	if err != nil {
+		return "", err
+	} else if r == nil {
+		return "", fmt.Errorf("no such room %s", roomID)
+	}
+	raw, err := json.Marshal(content)
+	if err != nil {
+		return "", err
+	}
+	evt := &event.Event{
+		ID:        newEventID(c.Server),
+		RoomID:    roomID,
+		Sender:    c.MeMXID(),
+		Type:      evtType,
+		Timestamp: time.Now().UnixMilli(),
+	}
+	evt.Content.VeryRaw = raw
+	if err = evt.Content.ParseRaw(evtType); err != nil {
+		return "", err
+	}
+	if store {
+		ec := event.Content{VeryRaw: raw}
+		_ = ec.ParseRaw(evtType)
+		if err = c.storeEvent(ctx, evt.ID, roomID, evt.Sender, evtType, &ec, evt.Timestamp, true); err != nil {
+			return "", err
+		}
+		_ = c.Store.SetStatus(ctx, string(evt.ID), "sending", "")
+		c.notifyEvent(ctx, string(evt.ID))
+	}
+	go func() {
+		qctx := c.Log.WithContext(context.Background())
+		res := c.Bridge.QueueMatrixEvent(qctx, evt)
+		if !res.Success && !res.Queued && res.Error != nil && store {
+			st := bridgev2.WrapErrorInStatus(res.Error)
+			c.SendMessageStatus(qctx, &st, bridgev2.StatusEventInfoFromEvent(evt))
+		}
+	}()
+	return evt.ID, nil
+}
+
+func replyRelation(content *event.MessageEventContent, replyTo string) {
+	if replyTo != "" {
+		content.RelatesTo = (&event.RelatesTo{}).SetReplyTo(id.EventID(replyTo))
+	}
+}
+
+func (c *Connector) SendText(ctx context.Context, roomID, text, html, replyTo string) (id.EventID, error) {
+	content := &event.MessageEventContent{MsgType: event.MsgText, Body: text}
+	if html != "" {
+		content.Format = event.FormatHTML
+		content.FormattedBody = html
+	}
+	replyRelation(content, replyTo)
+	return c.queue(ctx, id.RoomID(roomID), event.EventMessage, content, true)
+}
+
+type MediaInfo struct {
+	Path     string
+	Mime     string
+	Kind     string // image, video, audio, voice, file, sticker
+	Caption  string
+	Width    int
+	Height   int
+	Duration int // ms
+	Waveform []int
+	ReplyTo  string
+}
+
+func (c *Connector) SendMedia(ctx context.Context, roomID string, m MediaInfo) (id.EventID, error) {
+	uri, size, err := c.SaveLocalFile(ctx, m.Path, m.Mime)
+	if err != nil {
+		return "", err
+	}
+	name := baseName(m.Path)
+	content := &event.MessageEventContent{
+		Body: name,
+		URL:  uri,
+		Info: &event.FileInfo{MimeType: m.Mime, Size: int(size), Width: m.Width, Height: m.Height, Duration: m.Duration},
+	}
+	if m.Caption != "" {
+		content.Body = m.Caption
+		content.FileName = name
+	}
+	evtType := event.EventMessage
+	switch m.Kind {
+	case "image":
+		content.MsgType = event.MsgImage
+	case "video":
+		content.MsgType = event.MsgVideo
+	case "audio":
+		content.MsgType = event.MsgAudio
+	case "voice":
+		content.MsgType = event.MsgAudio
+		content.MSC3245Voice = &event.MSC3245Voice{}
+		content.MSC1767Audio = &event.MSC1767Audio{Duration: m.Duration, Waveform: m.Waveform}
+	case "sticker":
+		evtType = event.EventSticker
+	default:
+		content.MsgType = event.MsgFile
+	}
+	replyRelation(content, m.ReplyTo)
+	return c.queue(ctx, id.RoomID(roomID), evtType, content, true)
+}
+
+func (c *Connector) Edit(ctx context.Context, roomID, target, text string) (id.EventID, error) {
+	content := &event.MessageEventContent{MsgType: event.MsgText, Body: " * " + text,
+		NewContent: &event.MessageEventContent{MsgType: event.MsgText, Body: text}}
+	content.RelatesTo = (&event.RelatesTo{}).SetReplace(id.EventID(target))
+	return c.queue(ctx, id.RoomID(roomID), event.EventMessage, content, true)
+}
+
+func (c *Connector) React(ctx context.Context, roomID, target, key string) (id.EventID, error) {
+	content := &event.ReactionEventContent{RelatesTo: event.RelatesTo{
+		Type: event.RelAnnotation, EventID: id.EventID(target), Key: key}}
+	return c.queue(ctx, id.RoomID(roomID), event.EventReaction, content, true)
+}
+
+// Unreact takes back the local user's reaction key on target
+func (c *Connector) Unreact(ctx context.Context, roomID, target, key string) error {
+	ev, err := c.Store.MyReaction(ctx, target, string(c.MeMXID()), key)
+	if err != nil {
+		return err
+	} else if ev == "" {
+		return nil
+	}
+	return c.Redact(ctx, roomID, ev)
+}
+
+func (c *Connector) Redact(ctx context.Context, roomID, target string) error {
+	content := &event.RedactionEventContent{Redacts: id.EventID(target)}
+	if _, err := c.queue(ctx, id.RoomID(roomID), event.EventRedaction, content, false); err != nil {
+		return err
+	}
+	c.redact(ctx, id.EventID(target))
+	return nil
+}
+
+func (c *Connector) MarkReadUpTo(ctx context.Context, roomID, eventID string) error {
+	e, err := c.Store.Event(ctx, eventID)
+	if err != nil {
+		return err
+	}
+	ts := time.Now().UnixMilli()
+	if e != nil {
+		ts = e.TS
+	}
+	if err = c.Store.MarkRead(ctx, roomID, ts, string(c.MeMXID())); err != nil {
+		return err
+	}
+	c.notifyRoom(ctx, roomID)
+	evt := &event.Event{
+		RoomID: id.RoomID(roomID),
+		Type:   event.EphemeralEventReceipt,
+		Content: event.Content{Parsed: &event.ReceiptEventContent{
+			id.EventID(eventID): {event.ReceiptTypeRead: {c.MeMXID(): {Timestamp: time.Now()}}},
+		}},
+	}
+	evt.Mautrix.EventSource = event.SourceEphemeral
+	go c.Bridge.QueueMatrixEvent(c.Log.WithContext(context.Background()), evt)
+	return nil
+}
+
+func (c *Connector) Typing(ctx context.Context, roomID string, typing bool) {
+	var users []id.UserID
+	if typing {
+		users = []id.UserID{c.MeMXID()}
+	}
+	evt := &event.Event{
+		RoomID:  id.RoomID(roomID),
+		Type:    event.EphemeralEventTyping,
+		Content: event.Content{Parsed: &event.TypingEventContent{UserIDs: users}},
+	}
+	evt.Mautrix.EventSource = event.SourceEphemeral
+	go c.Bridge.QueueMatrixEvent(c.Log.WithContext(context.Background()), evt)
+}
+
+func baseName(path string) string {
+	for i := len(path) - 1; i >= 0; i-- {
+		if path[i] == '/' {
+			return path[i+1:]
+		}
+	}
+	return path
+}

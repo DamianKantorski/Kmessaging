@@ -1,5 +1,20 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.1.20 LANGUAGES CXX)
+project(kmessaging VERSION 0.2.0 LANGUAGES CXX)
+
+# The development line (branch dev) installs beside the stable app: its own
+# binary, desktop entry, icon and notifications (kmessaging-dev), but the same
+# data, settings and D-Bus name, so the two never run at once: starting one
+# while the other runs raises the running one.
+option(KMESSAGING_DEV "Build the development flavour (kmessaging-dev)" ON)
+if(KMESSAGING_DEV)
+    set(KM_EXE kmessaging-dev)
+    set(KM_APPID io.github.damiankantorski.kmessaging-dev)
+    set(KM_DISPLAY "Kmessaging dev")
+else()
+    set(KM_EXE kmessaging)
+    set(KM_APPID io.github.damiankantorski.kmessaging)
+    set(KM_DISPLAY "Kmessaging")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -73,7 +88,9 @@ set_target_properties(whatevr_proto PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # --- the app
 qt_add_executable(kmessaging src/main.cpp)
-target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}")
+set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
+target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
+    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}")
 target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 qt_add_qml_module(kmessaging
@@ -166,8 +183,15 @@ qt_add_translations(TARGETS kmessaging
     LUPDATE_OPTIONS -no-obsolete -locations none)
 
 install(TARGETS kmessaging ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
-install(FILES packaging/io.github.damiankantorski.kmessaging.desktop DESTINATION ${KDE_INSTALL_APPDIR})
-install(FILES packaging/io.github.damiankantorski.kmessaging.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
-install(FILES packaging/kmessaging.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
-install(FILES packaging/io.github.damiankantorski.kmessaging.svg packaging/io.github.damiankantorski.kmessaging-unread.svg
-        DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps)
+if(KMESSAGING_DEV)
+    install(FILES packaging/dev/${KM_APPID}.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+    install(FILES packaging/dev/kmessaging-dev.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
+    install(FILES packaging/dev/${KM_APPID}.svg packaging/dev/${KM_APPID}-unread.svg
+            DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps)
+else()
+    install(FILES packaging/io.github.damiankantorski.kmessaging.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+    install(FILES packaging/io.github.damiankantorski.kmessaging.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
+    install(FILES packaging/kmessaging.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
+    install(FILES packaging/io.github.damiankantorski.kmessaging.svg packaging/io.github.damiankantorski.kmessaging-unread.svg
+            DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps)
+endif()
