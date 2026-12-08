@@ -1,5 +1,7 @@
 #include "view.h"
 
+#include "bridge.h"
+
 #include "client.h"
 #include "service.h"
 #include "pbconvert.h"
@@ -39,7 +41,10 @@ View::~View()
 void View::componentComplete()
 {
     m_complete = true;
-    for (const QString &name : {QString(Service::whatsapp), QString(Service::telegram)}) {
+    QStringList names{QString(Service::whatsapp), QString(Service::telegram)};
+    if (Bridges *b = Bridges::instance())
+        names += b->names();
+    for (const QString &name : std::as_const(names)) {
         if (Service *s = Service::byName(name))
             connect(s, &Service::serviceConnectedChanged, this, [this, s] {
                 if (source() == s)

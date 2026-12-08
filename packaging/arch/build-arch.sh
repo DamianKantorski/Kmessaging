@@ -34,7 +34,7 @@ rm -rf /src/build-dist/arch/build
 chown -R "$owner" /src/build-dist/arch /src/build-dist/cache/gomod /src/build-dist/cache/tdlib
 find /src/build-dist/cache/tdlib -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey" -exec rm -rf {} +
 cd /tmp/out
-for f in kmessaging-"$pkgver"-*.pkg.tar.zst; do
+for f in "$pkgname-$pkgver"-*.pkg.tar.zst; do
     [[ "$f" == *-debug-* ]] && continue
     install -m644 -o "${owner%:*}" -g "${owner#*:}" "$f" /src/dist/
     (cd /src/dist && sha256sum "$f" > "$f.sha256" && chown "$owner" "$f.sha256")

@@ -124,11 +124,23 @@ func (c *Connector) applyState(ctx context.Context, roomID string, evtType event
 
 type RoomRow struct {
 	*store.Room
-	Preview      string        `json:"preview,omitempty"`
-	PreviewFrom  string        `json:"preview_from,omitempty"`
-	PreviewMine  bool          `json:"preview_mine,omitempty"`
-	Members      int           `json:"members"`
-	DMAvatar     string        `json:"dm_avatar,omitempty"`
+	Preview     string `json:"preview,omitempty"`
+	PreviewFrom string `json:"preview_from,omitempty"`
+	PreviewMine bool   `json:"preview_mine,omitempty"`
+	Members     int    `json:"members"`
+	DMAvatar    string `json:"dm_avatar,omitempty"`
+	AvatarPath  string `json:"avatar_path,omitempty"`
+}
+
+// localPath: the file of an mxc:// URI in the media store ("" if unknown)
+func (c *Connector) localPath(ctx context.Context, uri string) string {
+	if uri == "" {
+		return ""
+	}
+	if m, _ := c.Store.Media(ctx, uri); m != nil {
+		return m.Path
+	}
+	return ""
 }
 
 func (c *Connector) RoomRow(ctx context.Context, r *store.Room) *RoomRow {
@@ -165,6 +177,7 @@ func (c *Connector) RoomRow(ctx context.Context, r *store.Room) *RoomRow {
 			r.LastTS = last.TS
 		}
 	}
+	row.AvatarPath = c.localPath(ctx, r.Avatar)
 	return row
 }
 
@@ -214,12 +227,15 @@ type ReplyRow struct {
 
 type EventRow struct {
 	*store.Event
-	SenderName   string            `json:"sender_name"`
-	SenderAvatar string            `json:"sender_avatar,omitempty"`
-	FromMe       bool              `json:"from_me"`
-	Reactions    []*store.Reaction `json:"reactions,omitempty"`
-	ReplyTo      *ReplyRow         `json:"reply_to,omitempty"`
-	ReadByAll    bool              `json:"read,omitempty"`
+	SenderName       string            `json:"sender_name"`
+	SenderAvatar     string            `json:"sender_avatar,omitempty"`
+	FromMe           bool              `json:"from_me"`
+	Reactions        []*store.Reaction `json:"reactions,omitempty"`
+	ReplyTo          *ReplyRow         `json:"reply_to,omitempty"`
+	ReadByAll        bool              `json:"read,omitempty"`
+	SenderAvatarPath string            `json:"sender_avatar_path,omitempty"`
+	MediaPath        string            `json:"media_path,omitempty"`
+	ThumbPath        string            `json:"thumb_path,omitempty"`
 }
 
 func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
@@ -231,6 +247,16 @@ func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
 	if row.SenderName == "" {
 		row.SenderName, row.SenderAvatar = c.Store.Profile(ctx, e.Sender)
 	}
+	row.SenderAvatarPath = c.localPath(ctx, row.SenderAvatar)
+	var media struct {
+		URL  string `json:"url"`
+		Info struct {
+			ThumbnailURL string `json:"thumbnail_url"`
+		} `json:"info"`
+	}
+	_ = json.Unmarshal(e.Content, &media)
+	row.MediaPath = c.localPath(ctx, media.URL)
+	row.ThumbPath = c.localPath(ctx, media.Info.ThumbnailURL)
 	row.Reactions, _ = c.Store.Reactions(ctx, e.ID, me)
 	var rel relation
 	_ = json.Unmarshal(e.Content, &rel)
@@ -264,6 +290,14 @@ func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
 func (c *Connector) notifyEvent(ctx context.Context, eventID string) {
 	e, err := c.Store.Event(ctx, eventID)
 	if err != nil || e == nil {
+		return
+	}
+	// a reaction or an edit shows on the message it belongs to
+	if (e.Type == "m.reaction" || e.RelType == "m.replace") && e.Relates != "" {
+		if e, err = c.Store.Event(ctx, e.Relates); err != nil || e == nil {
+			return
+		}
+	} else if e.Type != "m.room.message" && e.Type != "m.sticker" {
 		return
 	}
 	c.Notifier.Notify(Update{"update": "event", "network": c.Network, "room": e.RoomID, "event": c.EventRow(ctx, e)})

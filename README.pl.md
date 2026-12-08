@@ -143,6 +143,20 @@ Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging
 Pakiety .deb i Arch włączają go jako usługę systemd użytkownika (`whatevrd.socket`);
 AppImage uruchamia go z aplikacji.
 
+## Wersja rozwojowa (gałąź `dev`)
+
+Gałąź `dev` (0.2.x) buduje pakiet **kmessaging-dev**, który instaluje się obok
+stabilnego `kmessaging` (te same dane i konta; obie wersje nie działają naraz)
+i dodaje Messengera przez demona `kmessaging-bridged` (konektory mautrix
+bridgev2 bez serwera Matrix, kod w `bridged/`, licencja AGPL-3.0):
+
+```
+git checkout dev
+./build-local.sh            # na Archu/CachyOS: dist/kmessaging-dev-<wersja>-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/kmessaging-dev-*.pkg.tar.zst
+systemctl --user enable --now kmessaging-bridged
+```
+
 ## Budowanie ręczne
 
 Demon `whatevrd` z osobnego pakietu (AUR `whatevr-bin` albo `whatevr`), TDLib

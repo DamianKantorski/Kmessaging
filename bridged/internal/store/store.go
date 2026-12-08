@@ -101,20 +101,20 @@ func (s *Store) Close() error { return s.db.Close() }
 // ---- rooms ----
 
 type Room struct {
-	ID          string `json:"id"`
-	PortalID    string `json:"-"`
-	Receiver    string `json:"-"`
-	Name        string `json:"name"`
-	Topic       string `json:"topic,omitempty"`
-	Avatar      string `json:"avatar,omitempty"`
-	IsDM        bool   `json:"is_dm"`
-	DMUser      string `json:"dm_user,omitempty"`
-	LastTS      int64  `json:"last_ts"`
-	ReadUpto    int64  `json:"read_upto"`
-	Unread      int    `json:"unread"`
-	MarkedUnread bool  `json:"marked_unread"`
-	MutedUntil  int64  `json:"muted_until"`
-	Tags        string `json:"tags,omitempty"`
+	ID           string `json:"id"`
+	PortalID     string `json:"-"`
+	Receiver     string `json:"-"`
+	Name         string `json:"name"`
+	Topic        string `json:"topic,omitempty"`
+	Avatar       string `json:"avatar,omitempty"`
+	IsDM         bool   `json:"is_dm"`
+	DMUser       string `json:"dm_user,omitempty"`
+	LastTS       int64  `json:"last_ts"`
+	ReadUpto     int64  `json:"read_upto"`
+	Unread       int    `json:"unread"`
+	MarkedUnread bool   `json:"marked_unread"`
+	MutedUntil   int64  `json:"muted_until"`
+	Tags         string `json:"tags,omitempty"`
 }
 
 const roomCols = `id, portal_id, receiver, name, topic, avatar, is_dm, dm_user, last_ts, read_upto, unread, marked_unread, muted_until, tags`
@@ -423,9 +423,9 @@ func (s *Store) LastMessage(ctx context.Context, roomID string) (*Event, error) 
 }
 
 type Reaction struct {
-	Key    string   `json:"key"`
-	Count  int      `json:"count"`
-	Me     bool     `json:"me"`
+	Key     string   `json:"key"`
+	Count   int      `json:"count"`
+	Me      bool     `json:"me"`
 	Senders []string `json:"senders,omitempty"`
 }
 

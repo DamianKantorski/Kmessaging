@@ -1,5 +1,6 @@
 #include "service.h"
 
+#include "bridge.h"
 #include "client.h"
 #include "telegram.h"
 
@@ -12,12 +13,19 @@ Service *Service::byName(const QString &name)
         return TelegramClient::instance();
     if (name == whatsapp)
         return Client::instance();
+    if (Bridges *b = Bridges::instance())
+        return b->client(name);
     return nullptr;
 }
 
 QString Service::nameForId(const QString &id)
 {
-    return id.startsWith(QLatin1String("tg:")) ? QString(telegram) : QString(whatsapp);
+    if (id.startsWith(QLatin1String("tg:")))
+        return QString(telegram);
+    if (Bridges *b = Bridges::instance())
+        if (BridgeClient *c = b->forId(id))
+            return c->network();
+    return QString(whatsapp);
 }
 
 QString Service::nameForParams(const QVariantMap &params)
@@ -61,5 +69,9 @@ QColor Messenger::colorOf(const QString &service)
 {
     if (service == QLatin1String("telegram"))
         return QColor(0x2a, 0x8f, 0xd6);
+    if (service == QLatin1String("messenger"))
+        return QColor(0x8a, 0x3f, 0xfc);
+    if (service == QLatin1String("demo"))
+        return QColor(0x7f, 0x8c, 0x8d);
     return QColor(0x25, 0xa3, 0x5a);
 }

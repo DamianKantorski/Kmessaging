@@ -618,4 +618,3 @@ func (s *Server) typing(ctx context.Context, raw json.RawMessage) (any, error) {
 	n.MX.Typing(ctx, p.Room, p.Typing)
 	return nil, nil
 }
-

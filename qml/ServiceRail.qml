@@ -97,6 +97,11 @@ Rectangle {
                 Layout.maximumWidth: button.width - Kirigami.Units.smallSpacing
                 text: button.label
                 elide: Text.ElideRight
+                // "Messenger" fits by getting a little smaller
+                fontSizeMode: Text.HorizontalFit
+                minimumPointSize: Kirigami.Theme.smallFont.pointSize * 0.8
+                Layout.preferredWidth: button.width - Kirigami.Units.smallSpacing
+                horizontalAlignment: Text.AlignHCenter
                 color: Kirigami.Theme.textColor
                 opacity: button.current ? 1 : 0.75
                 font: Kirigami.Theme.smallFont
@@ -123,6 +128,19 @@ Rectangle {
             unread: rail.telegramUnread
             ready: rail.telegramReady
         }
+        // through kmessaging-bridged: Messenger, ...
+        Repeater {
+            model: Bridges.names
+            delegate: ServiceButton {
+                required property string modelData
+                readonly property var client: Bridges.client(modelData)
+                service: modelData
+                label: client ? client.display : modelData
+                tint: Messenger.colorOf(modelData)
+                unread: client ? client.unread : 0
+                ready: client ? client.ready : false
+            }
+        }
         Item { Layout.fillHeight: true }
     }
 
@@ -133,5 +151,10 @@ Rectangle {
     Shortcut {
         sequence: "Ctrl+Shift+2"
         onActivated: Settings.currentService = "telegram"
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+3"
+        enabled: Bridges.names.length > 0
+        onActivated: Settings.currentService = Bridges.names[0]
     }
 }

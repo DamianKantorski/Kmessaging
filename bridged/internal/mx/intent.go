@@ -311,8 +311,8 @@ func (in *Intent) CreateRoom(ctx context.Context, req *mautrix.ReqCreateRoom) (i
 		_, _ = rand.Read(b)
 		roomID = id.RoomID("!" + base64.RawURLEncoding.EncodeToString(b) + ":" + in.c.Server)
 	}
-	r := &store.Room{ID: string(roomID), Name: req.Name, Topic: req.Topic, IsDM: req.IsDirect,
-		LastTS: time.Now().UnixMilli()}
+	// the chat list's time is its newest message's; a new empty room sorts last
+	r := &store.Room{ID: string(roomID), Name: req.Name, Topic: req.Topic, IsDM: req.IsDirect}
 	if req.MeowCreateTS > 0 {
 		r.LastTS = req.MeowCreateTS
 	}

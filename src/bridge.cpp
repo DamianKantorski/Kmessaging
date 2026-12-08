@@ -1,0 +1,1159 @@
+#include "bridge.h"
+
+#include "pbconvert.h"
+#include "view.h"
+#include "whatevr/v2/frame.pb.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QFileInfo>
+#include <QJSEngine>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLoggingCategory>
+#include <QMimeDatabase>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QStandardPaths>
+
+#include <algorithm>
+
+Q_LOGGING_CATEGORY(lcBridge, "kmessaging.bridge", QtInfoMsg)
+
+namespace v2 = whatevr::v2;
+using namespace Qt::StringLiterals;
+
+namespace {
+
+std::string sd(const QString &q)
+{
+    return q.toStdString();
+}
+
+// bytes that compare (memcmp) in the order of v
+std::string be64(quint64 v)
+{
+    std::string b(8, '\0');
+    for (int i = 0; i < 8; ++i)
+        b[size_t(i)] = char((v >> (56 - 8 * i)) & 0xff);
+    return b;
+}
+
+QString str(const QJsonObject &o, QLatin1StringView key)
+{
+    return o.value(key).toString();
+}
+
+QJsonObject obj(const QJsonObject &o, QLatin1StringView key)
+{
+    return o.value(key).toObject();
+}
+
+qint64 num(const QJsonObject &o, QLatin1StringView key)
+{
+    return qint64(o.value(key).toDouble());
+}
+
+QVariantMap errorMap(const QString &message, const QString &code = u"ERROR_CODE_INTERNAL"_s)
+{
+    return {{u"code"_s, code}, {u"message"_s, message}};
+}
+
+QVariantMap errorMap(const QJsonObject &e)
+{
+    return errorMap(str(e, "message"_L1), u"ERROR_CODE_"_s + str(e, "code"_L1).toUpper());
+}
+
+BridgedConnection *s_connection = nullptr;
+Bridges *s_bridges = nullptr;
+
+} // namespace
+
+// ---------------------------------------------------------------- the socket
+
+BridgedConnection::BridgedConnection(QObject *parent)
+    : QObject(parent)
+{
+    s_connection = this;
+    m_retry.setInterval(2000);
+    connect(&m_retry, &QTimer::timeout, this, &BridgedConnection::tryConnect);
+    connect(&m_socket, &QLocalSocket::connected, this, [this] {
+        m_retry.stop();
+        m_up = true;
+        Q_EMIT upChanged();
+        request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) { Q_EMIT hello(r); });
+    });
+    connect(&m_socket, &QLocalSocket::disconnected, this, [this] {
+        const bool was = m_up;
+        m_up = false;
+        m_buffer.clear();
+        const auto pending = std::exchange(m_pending, {});
+        for (const Callback &cb : pending)
+            if (cb)
+                cb({}, QJsonObject{{"code"_L1, u"unavailable"_s}, {"message"_L1, tr("The bridge daemon went away")}});
+        if (was)
+            Q_EMIT upChanged();
+        m_retry.start();
+    });
+    connect(&m_socket, &QLocalSocket::errorOccurred, this, [this](QLocalSocket::LocalSocketError) {
+        if (!m_triedStart)
+            startDaemon();
+        if (!m_retry.isActive())
+            m_retry.start();
+    });
+    connect(&m_socket, &QLocalSocket::readyRead, this, &BridgedConnection::onReadyRead);
+    QTimer::singleShot(0, this, &BridgedConnection::tryConnect);
+}
+
+BridgedConnection *BridgedConnection::instance()
+{
+    return s_connection;
+}
+
+QString BridgedConnection::socketPath() const
+{
+    const QString env = qEnvironmentVariable("KMESSAGING_BRIDGED_SOCKET");
+    if (!env.isEmpty())
+        return env;
+    return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + u"/kmessaging-bridged.sock"_s;
+}
+
+void BridgedConnection::tryConnect()
+{
+    if (m_socket.state() != QLocalSocket::UnconnectedState)
+        return;
+    m_socket.connectToServer(socketPath());
+}
+
+// not running: its user service first, else the program itself
+void BridgedConnection::startDaemon()
+{
+    m_triedStart = true;
+    if (qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_NOSTART") == 1)
+        return;
+    if (!QStandardPaths::findExecutable(u"systemctl"_s).isEmpty()) {
+        auto *p = new QProcess(this);
+        connect(p, &QProcess::finished, this, [this, p](int code) {
+            p->deleteLater();
+            if (code != 0 && !QStandardPaths::findExecutable(u"kmessaging-bridged"_s).isEmpty()) {
+                qCInfo(lcBridge) << "starting kmessaging-bridged directly";
+                QProcess::startDetached(u"kmessaging-bridged"_s, {});
+            }
+        });
+        p->start(u"systemctl"_s, {u"--user"_s, u"start"_s, u"kmessaging-bridged.service"_s});
+        return;
+    }
+    if (!QStandardPaths::findExecutable(u"kmessaging-bridged"_s).isEmpty())
+        QProcess::startDetached(u"kmessaging-bridged"_s, {});
+}
+
+void BridgedConnection::request(const QString &method, const QJsonObject &params, Callback cb)
+{
+    if (!m_up) {
+        if (cb)
+            cb({}, QJsonObject{{"code"_L1, u"unavailable"_s}, {"message"_L1, tr("The bridge daemon is not running")}});
+        return;
+    }
+    const qint64 id = m_nextId++;
+    if (cb)
+        m_pending.insert(id, std::move(cb));
+    QJsonObject req{{"id"_L1, id}, {"method"_L1, method}, {"params"_L1, params}};
+    m_socket.write(QJsonDocument(req).toJson(QJsonDocument::Compact) + '\n');
+}
+
+void BridgedConnection::onReadyRead()
+{
+    m_buffer += m_socket.readAll();
+    qsizetype nl;
+    while ((nl = m_buffer.indexOf('\n')) >= 0) {
+        const QByteArray line = m_buffer.left(nl);
+        m_buffer.remove(0, nl + 1);
+        const QJsonObject m = QJsonDocument::fromJson(line).object();
+        if (m.contains("update"_L1)) {
+            Q_EMIT update(m);
+            continue;
+        }
+        const qint64 id = num(m, "id"_L1);
+        const Callback cb = m_pending.take(id);
+        if (cb)
+            cb(obj(m, "result"_L1), obj(m, "error"_L1));
+    }
+}
+
+// ---------------------------------------------------------------- a network
+
+BridgeClient::BridgeClient(const QString &network, const QString &display, const QString &prefix, QObject *parent)
+    : Service(parent)
+    , m_network(network)
+    , m_display(display)
+    , m_prefix(prefix)
+{
+    auto *conn = BridgedConnection::instance();
+    connect(conn, &BridgedConnection::upChanged, this, &BridgeClient::onUpConnectionChanged);
+    connect(conn, &BridgedConnection::hello, this, &BridgeClient::onHello);
+    connect(conn, &BridgedConnection::update, this, &BridgeClient::onUpdate);
+    m_typingTimer.setInterval(1000);
+    connect(&m_typingTimer, &QTimer::timeout, this, [this] {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const QStringList rooms = m_typing.keys();
+        for (const QString &room : rooms) {
+            auto &who = m_typing[room];
+            bool changed = false;
+            for (auto it = who.begin(); it != who.end();) {
+                if (it.value() < now) {
+                    it = who.erase(it);
+                    changed = true;
+                } else {
+                    ++it;
+                }
+            }
+            if (changed)
+                sendTyping(room);
+        }
+        if (m_typing.isEmpty())
+            m_typingTimer.stop();
+    });
+}
+
+bool BridgeClient::daemonUp() const
+{
+    return BridgedConnection::instance() && BridgedConnection::instance()->isUp();
+}
+
+bool BridgeClient::isConnected() const
+{
+    return daemonUp() && !m_logins.isEmpty();
+}
+
+QString BridgeClient::roomOf(const QString &id) const
+{
+    if (!id.startsWith(m_prefix + u':'))
+        return {};
+    const QString rest = id.mid(m_prefix.size() + 1);
+    return rest.section(u'/', 0, 0);
+}
+
+QString BridgeClient::eventOf(const QString &id) const
+{
+    const qsizetype bar = id.indexOf(u'/');
+    return bar < 0 ? QString() : id.mid(bar + 1);
+}
+
+void BridgeClient::onUpConnectionChanged()
+{
+    if (!daemonUp()) {
+        m_chatsLoaded = false;
+        Q_EMIT stateChanged();
+        Q_EMIT serviceConnectedChanged();
+    }
+}
+
+void BridgeClient::onHello(const QJsonObject &info)
+{
+    const bool was = isConnected();
+    for (const QJsonValue &v : info.value("networks"_L1).toArray()) {
+        const QJsonObject n = v.toObject();
+        if (str(n, "name"_L1) != m_network)
+            continue;
+        m_flows = n.value("flows"_L1).toArray().toVariantList();
+        m_logins = n.value("logins"_L1).toArray().toVariantList();
+    }
+    Q_EMIT stateChanged();
+    if (isConnected() != was || isConnected())
+        Q_EMIT serviceConnectedChanged();
+    if (isConnected())
+        loadChats();
+}
+
+void BridgeClient::loadChats()
+{
+    BridgedConnection::instance()->request(u"chats"_s, {{"network"_L1, m_network}},
+                                           [this](const QJsonObject &r, const QJsonObject &err) {
+        if (!err.isEmpty())
+            return;
+        m_rooms.clear();
+        for (const QJsonValue &v : r.value("chats"_L1).toArray()) {
+            const QJsonObject room = v.toObject();
+            m_rooms.insert(str(room, "id"_L1), room);
+        }
+        m_chatsLoaded = true;
+        recountUnread();
+        for (Sub &s : m_subs)
+            if (s.kind == "chats"_L1)
+                fullChats(s);
+    });
+}
+
+void BridgeClient::recountUnread()
+{
+    int n = 0;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (const QJsonObject &r : std::as_const(m_rooms)) {
+        if (num(r, "muted_until"_L1) > now)
+            continue;
+        const int u = r.value("unread"_L1).toInt();
+        n += u > 0 ? u : (r.value("marked_unread"_L1).toBool() ? 1 : 0);
+    }
+    if (n != m_unread) {
+        m_unread = n;
+        Q_EMIT unreadChanged();
+    }
+}
+
+void BridgeClient::onUpdate(const QJsonObject &u)
+{
+    if (str(u, "network"_L1) != m_network)
+        return;
+    const QString kind = str(u, "update"_L1);
+    if (kind == "room"_L1) {
+        const QJsonObject room = obj(u, "room"_L1);
+        m_rooms.insert(str(room, "id"_L1), room);
+        recountUnread();
+        roomChanged(str(room, "id"_L1));
+    } else if (kind == "room_deleted"_L1) {
+        const QString room = str(u, "room"_L1);
+        m_rooms.remove(room);
+        recountUnread();
+        for (Sub &s : m_subs) {
+            if (s.kind != "chats"_L1)
+                continue;
+            v2::ViewUpdate vu;
+            vu.add_changes()->mutable_remove()->set_id(sd(chatKey(room)));
+            emitUpdate(s, vu);
+        }
+    } else if (kind == "event"_L1) {
+        eventChanged(obj(u, "event"_L1), true);
+    } else if (kind == "history"_L1) {
+        // older messages arrived (backfill): the windows of that room again
+        const QString room = str(u, "room"_L1);
+        for (auto it = m_subs.begin(); it != m_subs.end(); ++it)
+            if (it->kind == "messages"_L1 && it->room == room)
+                fetchHistory(it->id, int(std::max<qsizetype>(it->limit, it->events.size())));
+    } else if (kind == "typing"_L1) {
+        const QString room = str(u, "room"_L1);
+        const QString user = str(u, "user"_L1);
+        if (u.value("typing"_L1).toBool()) {
+            const qint64 timeout = std::max<qint64>(num(u, "timeout_ms"_L1), 1000);
+            m_typing[room].insert(user, QDateTime::currentMSecsSinceEpoch() + timeout);
+            m_typingTimer.start();
+        } else {
+            m_typing[room].remove(user);
+        }
+        sendTyping(room);
+    } else if (kind == "receipt"_L1) {
+        // the read ticks of our messages in that room
+        const QString room = str(u, "room"_L1);
+        for (Sub &s : m_subs) {
+            if (s.kind != "messages"_L1 || s.room != room)
+                continue;
+            QStringList ids;
+            for (auto it = s.events.cbegin(); it != s.events.cend(); ++it)
+                if (it->value("from_me"_L1).toBool() && !it->value("read"_L1).toBool())
+                    ids << it.key();
+            for (const QString &id : std::as_const(ids)) {
+                BridgedConnection::instance()->request(u"event"_s, {{"network"_L1, m_network}, {"event"_L1, id}},
+                                                       [this](const QJsonObject &r, const QJsonObject &err) {
+                    if (err.isEmpty())
+                        eventChanged(obj(r, "event"_L1), false);
+                });
+            }
+        }
+    } else if (kind == "state"_L1 || kind == "logins"_L1) {
+        BridgedConnection::instance()->request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) {
+            onHello(r);
+        });
+    } else if (kind == "profile"_L1) {
+        // names and pictures in the list (DMs show their person)
+        if (m_chatsLoaded)
+            loadChats();
+    }
+}
+
+// ---------------------------------------------------------------- login
+
+void BridgeClient::setStep(const QVariantMap &step)
+{
+    m_step = step;
+    Q_EMIT stepChanged();
+}
+
+void BridgeClient::setBusy(bool b)
+{
+    if (m_busy != b) {
+        m_busy = b;
+        Q_EMIT busyChanged();
+    }
+}
+
+void BridgeClient::setError(const QString &e)
+{
+    m_lastError = e;
+    Q_EMIT lastErrorChanged();
+}
+
+void BridgeClient::stepReply(const QJsonObject &result, const QJsonObject &error)
+{
+    setBusy(false);
+    if (!error.isEmpty()) {
+        setError(str(error, "message"_L1));
+        return;
+    }
+    setError({});
+    m_process = str(result, "process"_L1);
+    const QJsonObject step = obj(result, "step"_L1);
+    if (str(step, "type"_L1) == "complete"_L1) {
+        m_process.clear();
+        setStep({});
+        BridgedConnection::instance()->request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) {
+            onHello(r);
+        });
+        return;
+    }
+    setStep(step.toVariantMap());
+    if (str(step, "type"_L1) == "display_and_wait"_L1) {
+        // the code or link shows; the daemon answers when it was used
+        const QString process = m_process;
+        BridgedConnection::instance()->request(u"login_wait"_s, {{"process"_L1, process}},
+                                               [this, process](const QJsonObject &r, const QJsonObject &e) {
+            if (process == m_process)
+                stepReply(r, e);
+        });
+    }
+}
+
+void BridgeClient::startLogin(const QString &flow)
+{
+    if (!m_process.isEmpty())
+        cancelLogin();
+    setBusy(true);
+    setError({});
+    BridgedConnection::instance()->request(u"login_start"_s, {{"network"_L1, m_network}, {"flow"_L1, flow}},
+                                           [this](const QJsonObject &r, const QJsonObject &e) { stepReply(r, e); });
+}
+
+void BridgeClient::submitLogin(const QVariantMap &input)
+{
+    if (m_process.isEmpty())
+        return;
+    setBusy(true);
+    BridgedConnection::instance()->request(u"login_submit"_s,
+                                           {{"process"_L1, m_process}, {"input"_L1, QJsonObject::fromVariantMap(input)}},
+                                           [this](const QJsonObject &r, const QJsonObject &e) { stepReply(r, e); });
+}
+
+QVariantMap BridgeClient::parseCookies(const QString &pasted)
+{
+    QVariantMap out;
+    const QString t = pasted.trimmed();
+    // a JSON object of name: value
+    if (t.startsWith(u'{')) {
+        const QJsonObject o = QJsonDocument::fromJson(t.toUtf8()).object();
+        for (auto it = o.begin(); it != o.end(); ++it)
+            out.insert(it.key(), it.value().toString());
+        return out;
+    }
+    // a cURL command (-b '...' or -H 'cookie: ...'), or the Cookie header
+    // itself, or name=value; pairs
+    QString header = t;
+    static const QRegularExpression curlB(u"(?:-b|--cookie)\\s+(?:\\$)?'([^']*)'|(?:-b|--cookie)\\s+\"([^\"]*)\""_s);
+    static const QRegularExpression curlH(u"-H\\s+(?:\\$)?'[Cc]ookie:\\s*([^']*)'|-H\\s+\"[Cc]ookie:\\s*([^\"]*)\""_s);
+    auto m = curlB.match(t);
+    if (!m.hasMatch())
+        m = curlH.match(t);
+    if (m.hasMatch())
+        header = m.captured(1).isEmpty() ? m.captured(2) : m.captured(1);
+    else if (header.startsWith(u"cookie:"_s, Qt::CaseInsensitive))
+        header = header.mid(7);
+    for (const QString &part : header.split(u';', Qt::SkipEmptyParts)) {
+        const qsizetype eq = part.indexOf(u'=');
+        if (eq <= 0)
+            continue;
+        out.insert(part.left(eq).trimmed(), part.mid(eq + 1).trimmed());
+    }
+    return out;
+}
+
+void BridgeClient::submitCookies(const QString &pasted)
+{
+    const QVariantMap cookies = parseCookies(pasted);
+    if (cookies.isEmpty()) {
+        setError(tr("No cookies found in what was pasted"));
+        return;
+    }
+    submitLogin(cookies);
+}
+
+void BridgeClient::cancelLogin()
+{
+    if (!m_process.isEmpty())
+        BridgedConnection::instance()->request(u"login_cancel"_s, {{"process"_L1, m_process}});
+    m_process.clear();
+    setBusy(false);
+    setStep({});
+}
+
+void BridgeClient::logout(const QString &loginId)
+{
+    BridgedConnection::instance()->request(u"logout"_s, {{"network"_L1, m_network}, {"login"_L1, loginId}},
+                                           [this](const QJsonObject &, const QJsonObject &e) {
+        if (!e.isEmpty())
+            setError(str(e, "message"_L1));
+    });
+}
+
+// ---------------------------------------------------------------- rows
+
+QString BridgeClient::previewText(const QString &preview) const
+{
+    const qsizetype colon = preview.indexOf(u':');
+    const QString kind = colon > 0 ? preview.left(colon) : QString();
+    const QString rest = colon > 0 ? preview.mid(colon + 1) : preview;
+    if (preview == u"🚫"_s)
+        return tr("This message was deleted");
+    if (kind == "m.image"_L1)
+        return tr("📷 Photo");
+    if (kind == "m.video"_L1)
+        return tr("🎥 Video");
+    if (kind == "m.audio"_L1)
+        return tr("🎤 Voice message");
+    if (kind == "m.file"_L1)
+        return u"📄 "_s + rest;
+    if (kind == "m.location"_L1)
+        return tr("📍 Location");
+    if (kind == "sticker"_L1)
+        return tr("Sticker");
+    return preview;
+}
+
+void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
+{
+    const QString id = str(room, "id"_L1);
+    row->set_id(sd(chatKey(id)));
+    row->set_name(sd(str(room, "name"_L1)));
+    const bool dm = room.value("is_dm"_L1).toBool();
+    row->set_type(dm ? v2::CHAT_TYPE_DIRECT : v2::CHAT_TYPE_GROUP);
+    row->set_avatar_path(sd(str(room, "avatar_path"_L1)));
+    const QString preview = str(room, "preview"_L1);
+    if (!preview.isEmpty()) {
+        auto *p = row->mutable_preview();
+        QString text = previewText(preview);
+        const QString from = str(room, "preview_from"_L1);
+        if (!from.isEmpty() && !dm)
+            text = from.section(u' ', 0, 0) + u": "_s + text;
+        p->set_text(sd(text.left(200)));
+        p->set_from_me(room.value("preview_mine"_L1).toBool());
+        if (p->from_me())
+            p->set_status(v2::MESSAGE_STATUS_SENT);
+    }
+    row->set_last_ms(num(room, "last_ts"_L1));
+    row->set_unread(uint(std::max(0, room.value("unread"_L1).toInt())));
+    row->set_marked_unread(room.value("marked_unread"_L1).toBool());
+    row->set_history_exhausted(true);
+    const qint64 muted = num(room, "muted_until"_L1);
+    row->set_muted(muted > QDateTime::currentMSecsSinceEpoch());
+    if (row->muted())
+        row->set_mute_end_ms(muted);
+    row->set_pinned(str(room, "tags"_L1).contains("m.favourite"_L1));
+}
+
+std::string BridgeClient::sortKey(const QJsonObject &ev) const
+{
+    // time first, then the id for a stable order within a millisecond
+    const quint64 ts = quint64(num(ev, "ts"_L1));
+    return be64(ts) + sd(str(ev, "id"_L1));
+}
+
+static void fillMediaRow(const QJsonObject &ev, v2::Media *media)
+{
+    const QJsonObject c = obj(ev, "content"_L1);
+    const QJsonObject info = obj(c, "info"_L1);
+    media->set_mime(sd(str(info, "mimetype"_L1)));
+    media->set_width(uint(std::max(0, info.value("w"_L1).toInt())));
+    media->set_height(uint(std::max(0, info.value("h"_L1).toInt())));
+    media->set_size_bytes(quint64(std::max<qint64>(0, num(info, "size"_L1))));
+    media->set_duration_ms(num(info, "duration"_L1));
+    media->set_path(sd(str(ev, "media_path"_L1)));
+    media->set_thumbnail_path(sd(str(ev, "thumb_path"_L1)));
+}
+
+// Matrix's HTML, as StyledText takes it: no reply fallback, no Matrix tags
+static QString cleanHtml(QString html)
+{
+    static const QRegularExpression reply(u"<mx-reply>[\\s\\S]*?</mx-reply>"_s);
+    html.remove(reply);
+    return html;
+}
+
+void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
+{
+    const QString room = str(ev, "room"_L1);
+    const QString id = str(ev, "id"_L1);
+    row->set_id(sd(messageKey(room, id)));
+    row->set_chat_id(sd(chatKey(room)));
+    row->set_chat_name(sd(str(m_rooms.value(room), "name"_L1)));
+    const bool mine = ev.value("from_me"_L1).toBool();
+    auto *sender = row->mutable_sender();
+    sender->set_id(sd(m_prefix + u':' + str(ev, "sender"_L1)));
+    sender->set_name(sd(mine ? tr("You") : str(ev, "sender_name"_L1)));
+    sender->set_avatar_path(sd(str(ev, "sender_avatar_path"_L1)));
+    sender->set_self(mine);
+    row->set_from_me(mine);
+    const qint64 ts = num(ev, "ts"_L1);
+    row->set_t_ms(ts);
+    if (mine) {
+        const QString st = str(ev, "status"_L1);
+        if (st == "sending"_L1)
+            row->set_status(v2::MESSAGE_STATUS_PENDING);
+        else if (st == "failed"_L1)
+            row->set_status(v2::MESSAGE_STATUS_FAILED);
+        else
+            row->set_status(ev.value("read"_L1).toBool() ? v2::MESSAGE_STATUS_READ : v2::MESSAGE_STATUS_SENT);
+        row->set_error(sd(str(ev, "error"_L1)));
+        // Messenger takes edits for 15 minutes
+        if (row->status() != v2::MESSAGE_STATUS_PENDING)
+            row->set_edit_until_ms(ts + 15 * 60 * 1000);
+    }
+    if (ev.value("redacted"_L1).toBool()) {
+        row->set_revoked(true);
+        row->mutable_text_body();
+        return;
+    }
+    for (const QJsonValue &v : ev.value("reactions"_L1).toArray()) {
+        const QJsonObject r = v.toObject();
+        auto *rc = row->add_reaction_counts();
+        rc->set_emoji(sd(str(r, "key"_L1)));
+        rc->set_count(uint(r.value("count"_L1).toInt()));
+        rc->set_mine(r.value("me"_L1).toBool());
+    }
+    const QJsonObject reply = obj(ev, "reply_to"_L1);
+    if (!reply.isEmpty()) {
+        auto *q = row->mutable_reply_to();
+        q->set_message_id(sd(messageKey(room, str(reply, "id"_L1))));
+        auto *qs = q->mutable_sender();
+        qs->set_id(sd(m_prefix + u':' + str(reply, "sender"_L1)));
+        qs->set_name(sd(reply.value("from_me"_L1).toBool() ? tr("You") : str(reply, "sender_name"_L1)));
+        qs->set_self(reply.value("from_me"_L1).toBool());
+        q->set_text(sd(previewText(str(reply, "preview"_L1)).left(300)));
+    }
+
+    // the newest text of an edited message
+    QJsonObject c = obj(ev, "content"_L1);
+    const QJsonObject edited = obj(ev, "edited"_L1);
+    if (!edited.isEmpty()) {
+        row->set_edited(true);
+        c = edited;
+    }
+    const QString type = str(ev, "type"_L1);
+    const QString msgtype = str(c, "msgtype"_L1);
+    const QString body = str(c, "body"_L1);
+    // a file's body is its name, unless a caption came with it
+    const bool captioned = !str(c, "filename"_L1).isEmpty() && str(c, "filename"_L1) != body;
+    const QString caption = captioned ? body : QString();
+    row->set_fallback(sd(previewText(type == "m.sticker"_L1 ? u"sticker:"_s : msgtype + u':' + body)));
+    if (type == "m.sticker"_L1) {
+        auto *st = row->mutable_sticker();
+        fillMediaRow(ev, st->mutable_media());
+        if (st->media().mime().empty())
+            st->mutable_media()->set_mime("image/webp");
+        return;
+    }
+    if (msgtype == "m.image"_L1) {
+        row->set_text(sd(caption));
+        if (str(obj(c, "info"_L1), "mimetype"_L1) == "image/gif"_L1)
+            fillMediaRow(ev, row->mutable_gif()->mutable_media());
+        else
+            fillMediaRow(ev, row->mutable_image()->mutable_media());
+    } else if (msgtype == "m.video"_L1) {
+        row->set_text(sd(caption));
+        fillMediaRow(ev, row->mutable_video()->mutable_media());
+    } else if (msgtype == "m.audio"_L1) {
+        row->set_text(sd(caption));
+        if (c.contains("org.matrix.msc3245.voice"_L1)) {
+            auto *voice = row->mutable_voice();
+            fillMediaRow(ev, voice->mutable_media());
+            // Matrix's waveform is 0..1024; the bars here take 0..100
+            const QJsonArray w = obj(c, "org.matrix.msc1767.audio"_L1).value("waveform"_L1).toArray();
+            std::string bytes;
+            for (const QJsonValue &v : w)
+                bytes.push_back(char(std::clamp(v.toInt() * 100 / 1024, 0, 100)));
+            voice->set_waveform(bytes);
+            voice->set_played(true);
+            if (voice->media().duration_ms() == 0)
+                voice->mutable_media()->set_duration_ms(num(obj(c, "org.matrix.msc1767.audio"_L1), "duration"_L1));
+        } else {
+            fillMediaRow(ev, row->mutable_audio()->mutable_media());
+        }
+    } else if (msgtype == "m.file"_L1) {
+        row->set_text(sd(caption));
+        auto *doc = row->mutable_document();
+        fillMediaRow(ev, doc->mutable_media());
+        doc->set_filename(sd(str(c, "filename"_L1).isEmpty() ? body : str(c, "filename"_L1)));
+    } else if (msgtype == "m.location"_L1) {
+        row->set_text(sd(body));
+        row->mutable_text_body();
+    } else {
+        // m.text, m.notice, m.emote
+        QString text = body;
+        if (msgtype == "m.emote"_L1)
+            text = u"* "_s + str(ev, "sender_name"_L1) + u' ' + body;
+        row->set_text(sd(text));
+        if (str(c, "format"_L1) == "org.matrix.custom.html"_L1)
+            row->set_text_html(sd(cleanHtml(str(c, "formatted_body"_L1))));
+        row->mutable_text_body();
+    }
+}
+
+// ---------------------------------------------------------------- views
+
+void BridgeClient::emitUpdate(Sub &sub, v2::ViewUpdate &u)
+{
+    if (!sub.view)
+        return;
+    u.set_sub(sub.id);
+    sub.view->applyUpdate(u);
+}
+
+quint64 BridgeClient::subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit)
+{
+    const quint64 id = m_nextSub++;
+    Sub sub;
+    sub.id = id;
+    sub.view = view;
+    sub.kind = viewName;
+    sub.params = params;
+    sub.limit = limit ? limit : 60;
+    sub.room = roomOf(params.value(u"chat_id"_s).toString());
+    m_subs.insert(id, sub);
+    view->subscribed(id, {});
+    QTimer::singleShot(0, this, [this, id] {
+        auto it = m_subs.find(id);
+        if (it == m_subs.end())
+            return;
+        Sub &s = *it;
+        if (s.kind == "chats"_L1) {
+            if (m_chatsLoaded)
+                fullChats(s);
+        } else if (s.kind == "chat"_L1) {
+            if (m_rooms.contains(s.room)) {
+                roomChanged(s.room);
+            } else if (s.view) {
+                s.view->subscribeFailed(u"ERROR_CODE_NOT_FOUND"_s, tr("No such chat"));
+            }
+        } else if (s.kind == "messages"_L1) {
+            fetchHistory(id, int(s.limit));
+        } else {
+            // self, typing, notifications, presence: nothing to start with
+            v2::ViewUpdate u;
+            u.set_reset(true);
+            u.mutable_ready();
+            emitUpdate(s, u);
+            if (s.kind == "typing"_L1)
+                for (auto t = m_typing.cbegin(); t != m_typing.cend(); ++t)
+                    sendTyping(t.key());
+        }
+    });
+    return id;
+}
+
+void BridgeClient::unsubscribe(quint64 sub)
+{
+    m_subs.remove(sub);
+}
+
+void BridgeClient::extend(quint64 sub, uint count, bool older)
+{
+    auto it = m_subs.find(sub);
+    if (it == m_subs.end())
+        return;
+    if (it->kind != "messages"_L1 || !older || it->exhausted) {
+        v2::ViewUpdate u;
+        u.mutable_ready()->set_exhausted(true);
+        emitUpdate(*it, u);
+        return;
+    }
+    const quint64 subId = sub;
+    const QString before = it->oldest;
+    BridgedConnection::instance()->request(u"history"_s,
+                                           {{"network"_L1, m_network}, {"room"_L1, it->room},
+                                            {"before"_L1, before}, {"limit"_L1, int(count)}},
+                                           [this, subId](const QJsonObject &r, const QJsonObject &err) {
+        auto it = m_subs.find(subId);
+        if (it == m_subs.end())
+            return;
+        v2::ViewUpdate u;
+        const QJsonArray events = r.value("events"_L1).toArray();
+        for (const QJsonValue &v : events) {
+            const QJsonObject ev = v.toObject();
+            const QString id = str(ev, "id"_L1);
+            it->events.insert(id, ev);
+            it->oldest = id;
+            m_seen.insert(id);
+            auto *up = u.add_changes()->mutable_upsert();
+            up->set_id(sd(messageKey(it->room, id)));
+            up->set_sort(sortKey(ev));
+            fillMessage(ev, up->mutable_message());
+        }
+        it->exhausted = !err.isEmpty() || !r.value("more"_L1).toBool();
+        u.mutable_ready()->set_exhausted(it->exhausted);
+        emitUpdate(*it, u);
+    });
+}
+
+void BridgeClient::fullChats(Sub &sub)
+{
+    const QString filter = sub.params.value(u"filter"_s).toString();
+    v2::ViewUpdate u;
+    u.set_reset(true);
+    for (auto it = m_rooms.cbegin(); it != m_rooms.cend(); ++it) {
+        auto *up = u.add_changes()->mutable_upsert();
+        auto *row = up->mutable_chat();
+        fillChat(*it, row);
+        if ((filter == "CHAT_FILTER_DIRECT"_L1 && row->type() != v2::CHAT_TYPE_DIRECT)
+            || (filter == "CHAT_FILTER_GROUPS"_L1 && row->type() == v2::CHAT_TYPE_DIRECT)) {
+            u.mutable_changes()->RemoveLast();
+            continue;
+        }
+        up->set_id(row->id());
+        up->set_sort(be64(~quint64(row->last_ms())));
+    }
+    u.mutable_ready()->set_exhausted(true);
+    emitUpdate(sub, u);
+}
+
+void BridgeClient::roomChanged(const QString &room)
+{
+    const auto it = m_rooms.constFind(room);
+    if (it == m_rooms.cend())
+        return;
+    for (Sub &sub : m_subs) {
+        if (sub.kind == "chat"_L1 && sub.room == room) {
+            v2::ViewUpdate u;
+            auto *up = u.add_changes()->mutable_upsert();
+            up->set_id(sd(chatKey(room)));
+            fillChat(*it, up->mutable_chat());
+            u.mutable_ready();
+            emitUpdate(sub, u);
+        } else if (sub.kind == "chats"_L1 && m_chatsLoaded) {
+            const QString filter = sub.params.value(u"filter"_s).toString();
+            v2::ViewUpdate u;
+            auto *up = u.add_changes()->mutable_upsert();
+            auto *row = up->mutable_chat();
+            fillChat(*it, row);
+            if ((filter == "CHAT_FILTER_DIRECT"_L1 && row->type() != v2::CHAT_TYPE_DIRECT)
+                || (filter == "CHAT_FILTER_GROUPS"_L1 && row->type() == v2::CHAT_TYPE_DIRECT))
+                continue;
+            up->set_id(row->id());
+            up->set_sort(be64(~quint64(row->last_ms())));
+            emitUpdate(sub, u);
+        }
+    }
+}
+
+void BridgeClient::fetchHistory(quint64 subId, int limit)
+{
+    auto it = m_subs.find(subId);
+    if (it == m_subs.end())
+        return;
+    BridgedConnection::instance()->request(u"history"_s,
+                                           {{"network"_L1, m_network}, {"room"_L1, it->room}, {"limit"_L1, limit}},
+                                           [this, subId](const QJsonObject &r, const QJsonObject &err) {
+        auto it = m_subs.find(subId);
+        if (it == m_subs.end())
+            return;
+        Sub &s = *it;
+        if (!err.isEmpty()) {
+            if (s.view)
+                s.view->subscribeFailed(u"ERROR_CODE_UNAVAILABLE"_s, str(err, "message"_L1));
+            return;
+        }
+        v2::ViewUpdate u;
+        u.set_reset(true);
+        s.events.clear();
+        const QJsonArray events = r.value("events"_L1).toArray();
+        for (const QJsonValue &v : events) {
+            const QJsonObject ev = v.toObject();
+            const QString id = str(ev, "id"_L1);
+            s.events.insert(id, ev);
+            s.oldest = id;
+            m_seen.insert(id);
+            auto *up = u.add_changes()->mutable_upsert();
+            up->set_id(sd(messageKey(s.room, id)));
+            up->set_sort(sortKey(ev));
+            fillMessage(ev, up->mutable_message());
+        }
+        s.exhausted = !r.value("more"_L1).toBool();
+        u.mutable_ready()->set_exhausted(s.exhausted);
+        emitUpdate(s, u);
+    });
+}
+
+void BridgeClient::eventChanged(const QJsonObject &ev, bool live)
+{
+    const QString room = str(ev, "room"_L1);
+    const QString id = str(ev, "id"_L1);
+    const bool isNew = !m_seen.contains(id);
+    m_seen.insert(id);
+    for (Sub &s : m_subs) {
+        if (s.kind != "messages"_L1 || s.room != room)
+            continue;
+        s.events.insert(id, ev);
+        v2::ViewUpdate u;
+        auto *up = u.add_changes()->mutable_upsert();
+        up->set_id(sd(messageKey(room, id)));
+        up->set_sort(sortKey(ev));
+        fillMessage(ev, up->mutable_message());
+        emitUpdate(s, u);
+    }
+    if (live && isNew && !ev.value("from_me"_L1).toBool()
+        && num(ev, "ts"_L1) > QDateTime::currentMSecsSinceEpoch() - 5 * 60 * 1000)
+        notify(ev);
+}
+
+void BridgeClient::sendTyping(const QString &room)
+{
+    const auto who = m_typing.value(room);
+    for (Sub &sub : m_subs) {
+        if (sub.kind != "typing"_L1)
+            continue;
+        v2::ViewUpdate u;
+        if (who.isEmpty()) {
+            u.add_changes()->mutable_remove()->set_id(sd(chatKey(room)));
+        } else {
+            auto *up = u.add_changes()->mutable_upsert();
+            up->set_id(sd(chatKey(room)));
+            auto *row = up->mutable_typing();
+            row->set_chat_id(sd(chatKey(room)));
+            for (auto it = who.cbegin(); it != who.cend(); ++it) {
+                auto *t = row->add_typists();
+                t->mutable_person()->set_id(sd(m_prefix + u':' + it.key()));
+                // the room's members know the names; the DM's is the room's
+                const QJsonObject r = m_rooms.value(room);
+                t->mutable_person()->set_name(sd(r.value("is_dm"_L1).toBool() ? str(r, "name"_L1) : QString()));
+            }
+        }
+        emitUpdate(sub, u);
+    }
+    if (who.isEmpty())
+        m_typing.remove(room);
+}
+
+void BridgeClient::notify(const QJsonObject &ev)
+{
+    const QString room = str(ev, "room"_L1);
+    const QJsonObject r = m_rooms.value(room);
+    if (num(r, "muted_until"_L1) > QDateTime::currentMSecsSinceEpoch())
+        return;
+    m_notified.insert(room);
+    for (Sub &sub : m_subs) {
+        if (sub.kind != "notifications"_L1)
+            continue;
+        v2::ViewUpdate u;
+        auto *up = u.add_changes()->mutable_upsert();
+        up->set_id(sd(chatKey(room)));
+        auto *n = up->mutable_notification();
+        n->set_id(sd(chatKey(room)));
+        n->set_chat_id(sd(chatKey(room)));
+        n->set_message_id(sd(messageKey(room, str(ev, "id"_L1))));
+        n->set_title(sd(str(r, "name"_L1)));
+        v2::MessageRow row;
+        fillMessage(ev, &row);
+        n->set_body(row.text().empty() ? std::string(row.fallback()) : std::string(row.text()));
+        *n->mutable_sender() = row.sender();
+        n->set_avatar_path(sd(str(r, "avatar_path"_L1)));
+        n->set_count(uint(std::max(1, r.value("unread"_L1).toInt())));
+        n->set_t_ms(num(ev, "ts"_L1));
+        n->set_sound(true);
+        emitUpdate(sub, u);
+    }
+}
+
+// ---------------------------------------------------------------- methods
+
+double BridgeClient::call(const QString &method, const QVariantMap &params, const QJSValue &callback)
+{
+    QPointer<BridgeClient> self(this);
+    QJSValue cb = callback;
+    runMethod(method, params, [self, cb](const QVariantMap &result, const QVariantMap &error) mutable {
+        if (!self)
+            return;
+        QJSEngine *e = self->m_engine;
+        if (!error.isEmpty())
+            qCWarning(lcBridge) << "method failed:" << error.value(u"message"_s).toString();
+        if (!cb.isCallable() || !e)
+            return;
+        cb.call({error.isEmpty() ? e->toScriptValue(result) : QJSValue(QJSValue::NullValue),
+                 error.isEmpty() ? QJSValue(QJSValue::NullValue) : e->toScriptValue(error)});
+    });
+    return 0;
+}
+
+void BridgeClient::call(const QString &method, const QVariantMap &params, Reply reply)
+{
+    runMethod(method, params, std::move(reply));
+}
+
+void BridgeClient::runMethod(const QString &method, const QVariantMap &params, Reply reply)
+{
+    auto *conn = BridgedConnection::instance();
+    const QString chatId = params.value(u"chat_id"_s).toString();
+    const QString messageId = params.value(u"message_id"_s).toString();
+    const QString room = !chatId.isEmpty() ? roomOf(chatId) : roomOf(messageId);
+    const QString event = eventOf(messageId);
+    auto done = [reply](const QJsonObject &, const QJsonObject &err) {
+        if (reply)
+            reply({}, err.isEmpty() ? QVariantMap() : errorMap(err));
+    };
+    QJsonObject p{{"network"_L1, m_network}, {"room"_L1, room}};
+
+    if (method == "send_text"_L1) {
+        p.insert("text"_L1, params.value(u"text"_s).toString());
+        p.insert("reply_to"_L1, eventOf(params.value(u"reply_to"_s).toString()));
+        conn->request(u"send"_s, p, [this, reply, room](const QJsonObject &r, const QJsonObject &err) {
+            if (reply)
+                reply(err.isEmpty() ? QVariantMap{{u"message_id"_s, messageKey(room, str(r, "event"_L1))}} : QVariantMap(),
+                      err.isEmpty() ? QVariantMap() : errorMap(err));
+        });
+    } else if (method == "send_media"_L1) {
+        const QString path = params.value(u"path"_s).toString();
+        const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
+        QString kind = u"file"_s;
+        if (params.value(u"voice"_s).toBool() || params.value(u"kind"_s).toString() == "voice_note"_L1)
+            kind = u"voice"_s;
+        else if (params.value(u"as_document"_s).toBool())
+            kind = u"file"_s;
+        else if (mime.startsWith("image/"_L1))
+            kind = u"image"_s;
+        else if (mime.startsWith("video/"_L1))
+            kind = u"video"_s;
+        else if (mime.startsWith("audio/"_L1))
+            kind = u"audio"_s;
+        p.insert("path"_L1, path);
+        p.insert("mime"_L1, mime);
+        p.insert("kind"_L1, kind);
+        p.insert("caption"_L1, params.value(u"caption"_s).toString());
+        p.insert("width"_L1, params.value(u"width"_s).toInt());
+        p.insert("height"_L1, params.value(u"height"_s).toInt());
+        p.insert("duration_ms"_L1, params.value(u"duration"_s).toInt() * 1000);
+        p.insert("reply_to"_L1, eventOf(params.value(u"reply_to"_s).toString()));
+        conn->request(u"send_media"_s, p, [this, reply, room](const QJsonObject &r, const QJsonObject &err) {
+            if (reply)
+                reply(err.isEmpty() ? QVariantMap{{u"message_id"_s, messageKey(room, str(r, "event"_L1))}} : QVariantMap(),
+                      err.isEmpty() ? QVariantMap() : errorMap(err));
+        });
+    } else if (method == "chat_mark_read"_L1) {
+        p.insert("event"_L1, eventOf(params.value(u"up_to_message_id"_s).toString()));
+        conn->request(u"read"_s, p, done);
+    } else if (method == "chat_typing"_L1) {
+        p.insert("typing"_L1, params.value(u"composing"_s).toBool() || params.value(u"recording"_s).toBool());
+        conn->request(u"typing"_s, p, done);
+    } else if (method == "message_react"_L1) {
+        const QString emoji = params.value(u"emoji"_s).toString();
+        p.insert("event"_L1, event);
+        if (emoji.isEmpty()) {
+            // taking back: the one of ours on it
+            QString mineKey;
+            for (const Sub &s : std::as_const(m_subs))
+                for (const QJsonValue &v : s.events.value(event).value("reactions"_L1).toArray())
+                    if (v.toObject().value("me"_L1).toBool())
+                        mineKey = str(v.toObject(), "key"_L1);
+            if (mineKey.isEmpty()) {
+                if (reply)
+                    reply({}, {});
+                return;
+            }
+            p.insert("key"_L1, mineKey);
+            p.insert("remove"_L1, true);
+        } else {
+            p.insert("key"_L1, emoji);
+        }
+        conn->request(u"react"_s, p, done);
+    } else if (method == "message_edit"_L1) {
+        p.insert("event"_L1, event);
+        p.insert("text"_L1, params.value(u"text"_s).toString());
+        conn->request(u"edit"_s, p, done);
+    } else if (method == "message_revoke"_L1 || method == "message_delete"_L1 || method == "send_cancel"_L1) {
+        p.insert("event"_L1, event);
+        conn->request(u"redact"_s, p, done);
+    } else if (method == "search_messages"_L1) {
+        p.insert("text"_L1, params.value(u"query"_s).toString());
+        p.insert("limit"_L1, std::clamp(params.value(u"limit"_s).toInt(), 1, 200));
+        conn->request(u"search"_s, p, [this, reply](const QJsonObject &r, const QJsonObject &err) {
+            if (!reply)
+                return;
+            if (!err.isEmpty()) {
+                reply({}, errorMap(err));
+                return;
+            }
+            QVariantList rows;
+            for (const QJsonValue &v : r.value("events"_L1).toArray()) {
+                v2::MessageRow row;
+                fillMessage(v.toObject(), &row);
+                rows << pb::toVariant(row);
+            }
+            reply({{u"messages"_s, rows}, {u"more"_s, false}}, {});
+        });
+    } else if (method == "media_download"_L1 || method == "media_stream"_L1 || method == "session_update"_L1
+               || method == "chat_request_older"_L1 || method == "daemon_reconnect"_L1
+               || method == "message_mark_played"_L1) {
+        // the daemon keeps every file local already
+        if (reply)
+            reply({}, {});
+    } else {
+        if (reply)
+            reply({}, errorMap(tr("%1 can't do that yet").arg(m_display), u"ERROR_CODE_UNIMPLEMENTED"_s));
+    }
+}
+
+// ---------------------------------------------------------------- the list
+
+Bridges::Bridges(QObject *parent)
+    : QObject(parent)
+{
+    s_bridges = this;
+    if (!BridgedConnection::instance())
+        new BridgedConnection(this);
+    m_clients << new BridgeClient(u"messenger"_s, u"Messenger"_s, u"fb"_s, this);
+    // the made-up network of the daemon's --demo, for tests and screenshots
+    if (qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_DEMO") == 1)
+        m_clients << new BridgeClient(u"demo"_s, u"Demo"_s, u"demo"_s, this);
+}
+
+Bridges *Bridges::create(QQmlEngine *engine, QJSEngine *)
+{
+    auto *b = s_bridges ? s_bridges : new Bridges(nullptr);
+    QQmlEngine::setObjectOwnership(b, QQmlEngine::CppOwnership);
+    for (BridgeClient *c : std::as_const(b->m_clients)) {
+        c->setEngine(engine);
+        QQmlEngine::setObjectOwnership(c, QQmlEngine::CppOwnership);
+    }
+    return b;
+}
+
+Bridges *Bridges::instance()
+{
+    return s_bridges;
+}
+
+QStringList Bridges::names() const
+{
+    QStringList out;
+    for (BridgeClient *c : m_clients)
+        out << c->network();
+    return out;
+}
+
+BridgeClient *Bridges::client(const QString &network) const
+{
+    for (BridgeClient *c : m_clients)
+        if (c->network() == network)
+            return c;
+    return nullptr;
+}
+
+BridgeClient *Bridges::forId(const QString &id) const
+{
+    for (BridgeClient *c : m_clients)
+        if (id.startsWith(c->prefix() + u':'))
+            return c;
+    return nullptr;
+}

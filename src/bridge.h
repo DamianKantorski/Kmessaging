@@ -1,0 +1,208 @@
+// Networks through kmessaging-bridged (Messenger, ...): the daemon runs
+// mautrix bridgev2 network connectors with a local store in place of Matrix
+// and talks JSON lines over a socket. BridgedConnection is that socket, one
+// for all networks; a BridgeClient per network turns the daemon's rooms and
+// events into the rows whatevrd sends (ChatRow, MessageRow, ...), so the same
+// QML draws them, and runs the same methods (send_text, chat_mark_read, ...).
+//
+// Ids: chat "<prefix>:<room id>", message "<prefix>:<room id>/<event id>",
+// person "<prefix>:<user id>"; Messenger's prefix is "fb".
+//
+// QML: the singleton Bridges, for each network's login (Bridges.client(name)).
+#pragma once
+
+#include "service.h"
+
+#include <QHash>
+#include <QJsonObject>
+#include <QLocalSocket>
+#include <QMap>
+#include <QPointer>
+#include <QSet>
+#include <QTimer>
+
+#include <functional>
+
+namespace whatevr::v2 {
+class ChatRow;
+class MessageRow;
+class ViewUpdate;
+}
+
+class BridgedConnection : public QObject
+{
+    Q_OBJECT
+
+public:
+    using Callback = std::function<void(const QJsonObject &result, const QJsonObject &error)>;
+
+    explicit BridgedConnection(QObject *parent = nullptr);
+    static BridgedConnection *instance();
+
+    bool isUp() const { return m_up; }
+    void request(const QString &method, const QJsonObject &params, Callback cb = {});
+    QString socketPath() const;
+
+Q_SIGNALS:
+    void upChanged();
+    void hello(const QJsonObject &info);
+    void update(const QJsonObject &u);
+
+private:
+    void tryConnect();
+    void onReadyRead();
+    void startDaemon();
+
+    QLocalSocket m_socket;
+    QTimer m_retry;
+    QByteArray m_buffer;
+    QHash<qint64, Callback> m_pending;
+    qint64 m_nextId = 1;
+    bool m_up = false;
+    bool m_triedStart = false;
+};
+
+class BridgeClient : public Service
+{
+    Q_OBJECT
+    Q_PROPERTY(QString network READ network CONSTANT)
+    Q_PROPERTY(QString display READ display CONSTANT)
+    // the daemon answers
+    Q_PROPERTY(bool daemonUp READ daemonUp NOTIFY stateChanged)
+    // logged in: the chats can be shown
+    Q_PROPERTY(bool ready READ isConnected NOTIFY stateChanged)
+    // [{id, name, description}]
+    Q_PROPERTY(QVariantList flows READ flows NOTIFY stateChanged)
+    // [{id, name, state, error, message}]
+    Q_PROPERTY(QVariantList logins READ logins NOTIFY stateChanged)
+    // the login step on show (bridgev2's LoginStep as a map), empty when none
+    Q_PROPERTY(QVariantMap step READ step NOTIFY stepChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
+
+public:
+    BridgeClient(const QString &network, const QString &display, const QString &prefix, QObject *parent = nullptr);
+
+    QString network() const { return m_network; }
+    QString display() const { return m_display; }
+    QString prefix() const { return m_prefix; }
+    bool daemonUp() const;
+    QVariantList flows() const { return m_flows; }
+    QVariantList logins() const { return m_logins; }
+    QVariantMap step() const { return m_step; }
+    bool busy() const { return m_busy; }
+    QString lastError() const { return m_lastError; }
+    int unread() const { return m_unread; }
+    void setEngine(QJSEngine *e) { m_engine = e; }
+
+    Q_INVOKABLE void startLogin(const QString &flow);
+    Q_INVOKABLE void submitLogin(const QVariantMap &input);
+    // the cookies step: a pasted cURL command, Cookie header or JSON object
+    Q_INVOKABLE void submitCookies(const QString &pasted);
+    Q_INVOKABLE void cancelLogin();
+    Q_INVOKABLE void logout(const QString &loginId);
+    // cookie name -> value from what the user pasted
+    Q_INVOKABLE static QVariantMap parseCookies(const QString &pasted);
+
+    // Service
+    QString serviceName() const override { return m_network; }
+    bool isConnected() const override;
+    quint64 subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit) override;
+    void unsubscribe(quint64 sub) override;
+    void extend(quint64 sub, uint count, bool older) override;
+    double call(const QString &method, const QVariantMap &params, const QJSValue &callback) override;
+    void call(const QString &method, const QVariantMap &params, Reply reply) override;
+
+    // ids
+    QString chatKey(const QString &room) const { return m_prefix + u':' + room; }
+    QString messageKey(const QString &room, const QString &event) const { return m_prefix + u':' + room + u'/' + event; }
+    QString roomOf(const QString &id) const;
+    QString eventOf(const QString &id) const;
+
+Q_SIGNALS:
+    void stateChanged();
+    void stepChanged();
+    void busyChanged();
+    void lastErrorChanged();
+    void unreadChanged();
+
+private:
+    struct Sub {
+        quint64 id = 0;
+        QPointer<View> view;
+        QString kind; // chats, chat, messages, self, typing, notifications
+        QVariantMap params;
+        QString room;
+        uint limit = 0;
+        QMap<QString, QJsonObject> events; // id -> row, the window
+        QString oldest;                    // event id of the oldest in the window
+        bool exhausted = false;
+    };
+
+    void onHello(const QJsonObject &info);
+    void onUpdate(const QJsonObject &u);
+    void onUpConnectionChanged();
+    void setStep(const QVariantMap &step);
+    void setBusy(bool b);
+    void setError(const QString &e);
+    void stepReply(const QJsonObject &result, const QJsonObject &error);
+    void loadChats();
+    void recountUnread();
+
+    void emitUpdate(Sub &sub, whatevr::v2::ViewUpdate &u);
+    void fullChats(Sub &sub);
+    void roomChanged(const QString &room);
+    void fetchHistory(quint64 subId, int limit);
+    void eventChanged(const QJsonObject &ev, bool live);
+    void sendTyping(const QString &room);
+    void notify(const QJsonObject &ev);
+
+    void fillChat(const QJsonObject &room, whatevr::v2::ChatRow *row) const;
+    void fillMessage(const QJsonObject &ev, whatevr::v2::MessageRow *row) const;
+    QString previewText(const QString &preview) const;
+    std::string sortKey(const QJsonObject &ev) const;
+
+    void runMethod(const QString &method, const QVariantMap &params, Reply reply);
+
+    QString m_network, m_display, m_prefix;
+    QJSEngine *m_engine = nullptr;
+    QVariantList m_flows, m_logins;
+    QVariantMap m_step;
+    QString m_process;
+    bool m_busy = false;
+    QString m_lastError;
+    int m_unread = 0;
+    bool m_chatsLoaded = false;
+
+    QHash<QString, QJsonObject> m_rooms;
+    QHash<quint64, Sub> m_subs;
+    quint64 m_nextSub = 1;
+    // room -> user -> until (ms)
+    QHash<QString, QHash<QString, qint64>> m_typing;
+    QTimer m_typingTimer;
+    QSet<QString> m_seen; // event ids already shown, so only new ones notify
+    QSet<QString> m_notified;
+};
+
+class Bridges : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(QStringList names READ names CONSTANT)
+
+public:
+    explicit Bridges(QObject *parent = nullptr);
+    static Bridges *create(QQmlEngine *engine, QJSEngine *);
+    static Bridges *instance();
+
+    QStringList names() const;
+    Q_INVOKABLE BridgeClient *client(const QString &network) const;
+    // the client an id ("fb:...") belongs to, or none
+    BridgeClient *forId(const QString &id) const;
+    QList<BridgeClient *> clients() const { return m_clients; }
+
+private:
+    QList<BridgeClient *> m_clients;
+};

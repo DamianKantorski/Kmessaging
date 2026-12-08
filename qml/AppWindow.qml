@@ -22,8 +22,10 @@ Kirigami.ApplicationWindow {
     // chat id -> TypingRow, for the list and the chat header, both services
     readonly property var typing: app.typing
     readonly property bool onTelegram: Settings.currentService === "telegram"
+    // a network through kmessaging-bridged (Messenger, ...), or null
+    readonly property var bridge: Bridges.client(Settings.currentService)
     // the service on show needs a login (or isn't there at all)
-    readonly property bool needsLogin: onTelegram ? !Telegram.ready : !root.loggedIn
+    readonly property bool needsLogin: bridge ? !bridge.ready : onTelegram ? !Telegram.ready : !root.loggedIn
 
     title: "Kmessaging"
     minimumWidth: Kirigami.Units.gridUnit * 20
@@ -73,7 +75,8 @@ Kirigami.ApplicationWindow {
                     spacing: 0
 
                     StackLayout {
-                        currentIndex: root.onTelegram ? 1 : 0
+                        currentIndex: root.bridge ? 2 + Bridges.names.indexOf(Settings.currentService)
+                                                  : root.onTelegram ? 1 : 0
                         Layout.fillHeight: true
                         Layout.fillWidth: false
                         Layout.preferredWidth: root.sidebarFolded
@@ -94,6 +97,17 @@ Kirigami.ApplicationWindow {
                             chats: app.tgChatsView
                             collapsed: root.sidebarFolded
                         }
+                        Repeater {
+                            model: Bridges.names
+                            delegate: ChatListPane {
+                                required property string modelData
+                                required property int index
+                                service: modelData
+                                title: Bridges.client(modelData).display
+                                chats: app.bridgeChats[index] || null
+                                collapsed: root.sidebarFolded
+                            }
+                        }
                     }
                     Kirigami.Separator {
                         Layout.fillHeight: true
@@ -109,7 +123,7 @@ Kirigami.ApplicationWindow {
                     anchors.fill: parent
                     z: 1000
                     active: root.needsLogin
-                    sourceComponent: root.onTelegram ? telegramLogin : whatsappLogin
+                    sourceComponent: root.bridge ? bridgeLogin : root.onTelegram ? telegramLogin : whatsappLogin
                 }
             }
         }
@@ -227,6 +241,16 @@ Kirigami.ApplicationWindow {
             Kirigami.Theme.inherit: false
             TelegramLoginPage {
                 anchors.fill: parent
+            }
+        }
+    }
+    Component {
+        id: bridgeLogin
+        Rectangle {
+            color: Kirigami.Theme.backgroundColor
+            BridgeLoginPage {
+                anchors.fill: parent
+                client: root.bridge
             }
         }
     }

@@ -104,6 +104,7 @@ qt_add_qml_module(kmessaging
         src/emojimodel.h src/emojimodel.cpp
         src/outbox.h src/outbox.cpp
         src/desktop.h src/desktop.cpp
+        src/bridge.h src/bridge.cpp
         src/autostart.h src/autostart.cpp
         src/voicerecorder.h src/voicerecorder.cpp
         src/thumbnails.h src/thumbnails.cpp
@@ -131,6 +132,7 @@ qt_add_qml_module(kmessaging
         qml/ThinScrollBar.qml
         qml/ServiceRail.qml
         qml/TelegramLoginPage.qml
+        qml/BridgeLoginPage.qml
         qml/ReactionBar.qml
         qml/Composer.qml
         qml/MediaViewer.qml

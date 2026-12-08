@@ -55,7 +55,7 @@ type Connector struct {
 }
 
 var (
-	_ bridgev2.MatrixConnector                  = (*Connector)(nil)
+	_ bridgev2.MatrixConnector                       = (*Connector)(nil)
 	_ bridgev2.MatrixConnectorWithArbitraryRoomState = (*Connector)(nil)
 )
 
@@ -73,8 +73,8 @@ func (c *Connector) Init(br *bridgev2.Bridge) {
 func (c *Connector) BotIntent() bridgev2.MatrixAPI { return c.bot }
 
 func (c *Connector) Start(ctx context.Context) error { return nil }
-func (c *Connector) PreStop()                         {}
-func (c *Connector) Stop()                            {}
+func (c *Connector) PreStop()                        {}
+func (c *Connector) Stop()                           {}
 
 func (c *Connector) GetCapabilities() *bridgev2.MatrixCapabilities {
 	return &bridgev2.MatrixCapabilities{

@@ -28,10 +28,10 @@ type Connector struct {
 
 var _ bridgev2.NetworkConnector = (*Connector)(nil)
 
-func (c *Connector) Init(br *bridgev2.Bridge)            { c.br = br }
-func (c *Connector) Start(ctx context.Context) error     { return nil }
-func (c *Connector) GetDBMetaTypes() database.MetaTypes  { return database.MetaTypes{} }
-func (c *Connector) GetBridgeInfoVersion() (int, int)    { return 1, 1 }
+func (c *Connector) Init(br *bridgev2.Bridge)           { c.br = br }
+func (c *Connector) Start(ctx context.Context) error    { return nil }
+func (c *Connector) GetDBMetaTypes() database.MetaTypes { return database.MetaTypes{} }
+func (c *Connector) GetBridgeInfoVersion() (int, int)   { return 1, 1 }
 func (c *Connector) GetCapabilities() *bridgev2.NetworkGeneralCapabilities {
 	return &bridgev2.NetworkGeneralCapabilities{}
 }
@@ -165,13 +165,13 @@ type client struct {
 }
 
 var (
-	_ bridgev2.NetworkAPI                   = (*client)(nil)
-	_ bridgev2.BackfillingNetworkAPI        = (*client)(nil)
-	_ bridgev2.ReactionHandlingNetworkAPI   = (*client)(nil)
+	_ bridgev2.NetworkAPI                    = (*client)(nil)
+	_ bridgev2.BackfillingNetworkAPI         = (*client)(nil)
+	_ bridgev2.ReactionHandlingNetworkAPI    = (*client)(nil)
 	_ bridgev2.ReadReceiptHandlingNetworkAPI = (*client)(nil)
-	_ bridgev2.EditHandlingNetworkAPI       = (*client)(nil)
-	_ bridgev2.RedactionHandlingNetworkAPI  = (*client)(nil)
-	_ bridgev2.TypingHandlingNetworkAPI     = (*client)(nil)
+	_ bridgev2.EditHandlingNetworkAPI        = (*client)(nil)
+	_ bridgev2.RedactionHandlingNetworkAPI   = (*client)(nil)
+	_ bridgev2.TypingHandlingNetworkAPI      = (*client)(nil)
 )
 
 func (cl *client) me() networkid.UserID { return networkid.UserID("me-" + string(cl.login.ID)) }
@@ -237,11 +237,13 @@ func (cl *client) chatInfo(ch *chat) *bridgev2.ChatInfo {
 	return info
 }
 
-func (cl *client) Disconnect()         {}
-func (cl *client) IsLoggedIn() bool    { return true }
+func (cl *client) Disconnect()                      {}
+func (cl *client) IsLoggedIn() bool                 { return true }
 func (cl *client) LogoutRemote(ctx context.Context) {}
 
-func (cl *client) IsThisUser(ctx context.Context, userID networkid.UserID) bool { return userID == cl.me() }
+func (cl *client) IsThisUser(ctx context.Context, userID networkid.UserID) bool {
+	return userID == cl.me()
+}
 
 func (cl *client) GetChatInfo(ctx context.Context, portal *bridgev2.Portal) (*bridgev2.ChatInfo, error) {
 	ch := chatByID(portal.ID)
@@ -375,4 +377,6 @@ func (cl *client) HandleMatrixReadReceipt(ctx context.Context, msg *bridgev2.Mat
 	return nil
 }
 
-func (cl *client) HandleMatrixTyping(ctx context.Context, msg *bridgev2.MatrixTyping) error { return nil }
+func (cl *client) HandleMatrixTyping(ctx context.Context, msg *bridgev2.MatrixTyping) error {
+	return nil
+}

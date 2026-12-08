@@ -22,6 +22,7 @@
 #include "desktop.h"
 #include "settings.h"
 #include "telegram.h"
+#include "bridge.h"
 #include "thumbnails.h"
 
 int main(int argc, char *argv[])
@@ -92,6 +93,8 @@ int main(int argc, char *argv[])
     // both services before any View looks for them
     new Client(&app);
     new TelegramClient(&app);
+    // networks through kmessaging-bridged (Messenger, ...)
+    new Bridges(&app);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
     engine.loadFromModule("Kmessaging", "Main");

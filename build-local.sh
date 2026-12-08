@@ -18,11 +18,18 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
-TARGETS="${*:-deb appimage arch}"
+# the dev branch: the Arch package (kmessaging-dev) only, for now; the .deb
+# and AppImage stay with the stable line (branch main)
+TARGETS="${*:-arch}"
 for t in $TARGETS; do
     [[ "$t" =~ ^(deb|appimage|arch|arch-v3)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, arch-v3)" >&2; exit 1; }
 done
 has() { [[ " $TARGETS " == *" $1 "* ]]; }
+if has deb || has appimage; then
+    echo "BŁĄD: na gałęzi dev powstaje tylko pakiet Arch (kmessaging-dev): ./build-local.sh arch" >&2
+    echo "      .deb i AppImage budują się z gałęzi main" >&2
+    exit 1
+fi
 
 # Arch natywnie, gdy host ma pacmana i makepkg (Arch, CachyOS, Manjaro…)
 ARCH_NATIVE=0

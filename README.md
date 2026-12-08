@@ -154,6 +154,21 @@ Every package also contains the `whatevrd` daemon (version: `_whatevrver` in
 user service (`whatevrd.socket`); the AppImage starts it from the
 app.
 
+## Development version (branch `dev`)
+
+The `dev` branch (0.2.x) builds the **kmessaging-dev** package, which installs
+beside the stable `kmessaging` (same data and accounts; the two don't run at
+once) and adds Messenger through the `kmessaging-bridged` daemon (mautrix
+bridgev2 network connectors without a Matrix server, code in `bridged/`,
+AGPL-3.0):
+
+```
+git checkout dev
+./build-local.sh            # on Arch/CachyOS: dist/kmessaging-dev-<version>-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/kmessaging-dev-*.pkg.tar.zst
+systemctl --user enable --now kmessaging-bridged
+```
+
 ## Building by hand
 
 The `whatevrd` daemon from a separate package (AUR `whatevr-bin` or `whatevr`),

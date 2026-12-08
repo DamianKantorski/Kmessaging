@@ -48,6 +48,105 @@ Gniazdo: %1
     </message>
 </context>
 <context>
+    <name>BridgeClient</name>
+    <message>
+        <source>No cookies found in what was pasted</source>
+        <translation>Nie znaleziono ciasteczek we wklejonym tekście</translation>
+    </message>
+    <message>
+        <source>This message was deleted</source>
+        <translation>Ta wiadomość została usunięta</translation>
+    </message>
+    <message>
+        <source>📷 Photo</source>
+        <translation>📷 Zdjęcie</translation>
+    </message>
+    <message>
+        <source>🎥 Video</source>
+        <translation>🎥 Film</translation>
+    </message>
+    <message>
+        <source>🎤 Voice message</source>
+        <translation>🎤 Wiadomość głosowa</translation>
+    </message>
+    <message>
+        <source>📍 Location</source>
+        <translation>📍 Lokalizacja</translation>
+    </message>
+    <message>
+        <source>Sticker</source>
+        <translation>Naklejka</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Ty</translation>
+    </message>
+    <message>
+        <source>No such chat</source>
+        <translation>Nie ma takiego czatu</translation>
+    </message>
+    <message>
+        <source>%1 can&apos;t do that yet</source>
+        <translation>%1 jeszcze tego nie potrafi</translation>
+    </message>
+</context>
+<context>
+    <name>BridgeLoginPage</name>
+    <message>
+        <source>The bridge daemon is not running</source>
+        <translation>Demon mostków nie działa</translation>
+    </message>
+    <message>
+        <source>%1 goes through kmessaging-bridged. Start it with:
+systemctl --user enable --now kmessaging-bridged</source>
+        <translation>%1 działa przez kmessaging-bridged. Uruchom go poleceniem:
+systemctl --user enable --now kmessaging-bridged</translation>
+    </message>
+    <message>
+        <source>Log in to see your %1 chats here, beside the others. Choose how:</source>
+        <translation>Zaloguj się, żeby widzieć tu czaty %1 obok pozostałych. Wybierz sposób:</translation>
+    </message>
+    <message>
+        <source>This is not an official client. The network may ask you to confirm the login, or in rare cases limit the account.</source>
+        <translation>To nie jest oficjalny klient. Serwis może poprosić o potwierdzenie logowania, a w rzadkich przypadkach ograniczyć konto.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Wstecz</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Dalej</translation>
+    </message>
+    <message>
+        <source>1. Open &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt; in a private browser window and log in.&lt;br&gt;2. Open the developer tools (F12), the Network tab, reload the page.&lt;br&gt;3. Right-click the first request, &lt;i&gt;Copy → Copy as cURL&lt;/i&gt;, and paste it below.</source>
+        <translation>1. Otwórz &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt; w prywatnym oknie przeglądarki i zaloguj się.&lt;br&gt;2. Otwórz narzędzia deweloperskie (F12), kartę Sieć i odśwież stronę.&lt;br&gt;3. Kliknij prawym pierwsze żądanie, &lt;i&gt;Kopiuj → Kopiuj jako cURL&lt;/i&gt; i wklej poniżej.</translation>
+    </message>
+    <message>
+        <source>Needed: %1. The Cookie header or a JSON object of them works too.</source>
+        <translation>Potrzebne: %1. Nagłówek Cookie albo obiekt JSON z nimi też zadziała.</translation>
+    </message>
+    <message>
+        <source>Log in</source>
+        <translation>Zaloguj</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+</context>
+<context>
+    <name>BridgedConnection</name>
+    <message>
+        <source>The bridge daemon went away</source>
+        <translation>Demon mostków przestał odpowiadać</translation>
+    </message>
+    <message>
+        <source>The bridge daemon is not running</source>
+        <translation>Demon mostków nie działa</translation>
+    </message>
+</context>
+<context>
     <name>ChatListPane</name>
     <message>
         <source>All</source>

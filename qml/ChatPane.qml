@@ -12,6 +12,9 @@ FocusScope {
     id: page
 
     required property string chatId
+    // a network through kmessaging-bridged (Messenger, ...): no forwarding,
+    // stars or deleting for oneself there (yet)
+    readonly property bool bridged: Bridges.client(Messenger.serviceOf(chatId)) !== null
     required property bool focused
     property bool inGroup: false
     readonly property var chat: chatView.object
@@ -375,7 +378,7 @@ FocusScope {
         QQC2.MenuItem {
             text: qsTr("Forward…")
             icon.name: "mail-forward"
-            visible: !messageMenu.m.revoked && !messageMenu.unsent
+            visible: !messageMenu.m.revoked && !messageMenu.unsent && !page.bridged
             height: visible ? implicitHeight : 0
             onTriggered: forwardDialog.forward(messageMenu.m)
         }
@@ -407,6 +410,8 @@ FocusScope {
         QQC2.MenuItem {
             text: messageMenu.m.starred ? qsTr("Unstar") : qsTr("Star")
             icon.name: "starred-symbolic"
+            visible: !page.bridged
+            height: visible ? implicitHeight : 0
             onTriggered: Messenger.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
         }
         QQC2.MenuSeparator {}
@@ -427,7 +432,7 @@ FocusScope {
         QQC2.MenuItem {
             text: qsTr("Delete for me")
             icon.name: "edit-delete"
-            visible: !messageMenu.unsent
+            visible: !messageMenu.unsent && !page.bridged
             height: visible ? implicitHeight : 0
             onTriggered: Messenger.call("message_delete", {message_id: messageMenu.m.id})
         }
