@@ -65,7 +65,7 @@ FocusScope {
         params: ({chat_id: page.chatId, latest: {}})
         limit: 60
         descending: true
-        onAboutToUpdate: list.wasAtNewest = list.newestVisible()
+        onAboutToUpdate: list.wasAtNewest = list.atNewestEdge()
         onUpdated: {
             page.markRead();
             if (page.pendingJump)
@@ -711,12 +711,16 @@ FocusScope {
                     clip: true
                     property bool wantOlder: false
                     property bool wasAtNewest: true
-                    // is the newest message (row 0, at the bottom) on screen?
-                    function newestVisible() {
+                    // scrolled all the way down (the newest at the bottom, give
+                    // or take a few pixels)? Only then does an update keep the
+                    // view at the bottom: with the newest merely still in sight,
+                    // scrolling up a little got pulled back down by the next
+                    // update, e.g. the older rows the scroll itself asked for
+                    function atNewestEdge() {
                         if (count === 0)
                             return true;
-                        const it = itemAtIndex(0);
-                        return !!it && it.y < contentY + height && it.y + it.height > contentY;
+                        const bottom = originY + contentHeight + bottomMargin;
+                        return bottom - (contentY + height) < Kirigami.Units.smallSpacing * 2;
                     }
                     model: messages
                     verticalLayoutDirection: ListView.BottomToTop
