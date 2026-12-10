@@ -121,7 +121,7 @@ qt_add_qml_module(kmessaging
         qml/ChatListPane.qml
         qml/ChatPane.qml
         qml/WorkspaceView.qml
-        qml/SettingsDialog.qml
+        qml/SettingsWindow.qml
         qml/EmojiPicker.qml
         qml/StickerPicker.qml
         qml/ForwardDialog.qml

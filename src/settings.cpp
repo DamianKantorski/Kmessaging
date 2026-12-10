@@ -1,4 +1,6 @@
 #include "settings.h"
+
+#include <QUrl>
 #include "autostart.h"
 
 #include <QFileInfo>
@@ -6,6 +8,7 @@
 #include <QGuiApplication>
 #include <QImageReader>
 #include <QSettings>
+#include <QUrl>
 #include <QWheelEvent>
 #include <QWindow>
 
@@ -88,6 +91,9 @@ Settings::Settings(QObject *parent)
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
     m_linkPreviews = std::clamp(s.value(QStringLiteral("linkPreviews"), 1).toInt(), 0, 2);
+    m_linkPreviewSites = s.value(QStringLiteral("linkPreviewSites")).toStringList();
+    m_bubbleStyle = std::clamp(s.value(QStringLiteral("bubbleStyle"), 0).toInt(), 0, 1);
+    m_bubbleTilt = std::clamp(s.value(QStringLiteral("bubbleTilt"), 0).toInt(), 0, 30);
     m_bubbleAvatars = std::clamp(s.value(QStringLiteral("bubbleAvatars"), 0).toInt(), 0, 2);
 
     m_saveTimer.setSingleShot(true);
@@ -124,6 +130,9 @@ void Settings::save() const
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
     s.setValue(QStringLiteral("linkPreviews"), m_linkPreviews);
+    s.setValue(QStringLiteral("linkPreviewSites"), m_linkPreviewSites);
+    s.setValue(QStringLiteral("bubbleStyle"), m_bubbleStyle);
+    s.setValue(QStringLiteral("bubbleTilt"), m_bubbleTilt);
     s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
 }
 
@@ -373,6 +382,64 @@ void Settings::setLinkPreviews(int mode)
     m_linkPreviews = mode;
     Q_EMIT linkPreviewsChanged();
     scheduleSave();
+}
+
+bool Settings::addLinkPreviewSite(const QString &typed)
+{
+    QString t = typed.trimmed().toLower();
+    if (t.isEmpty())
+        return false;
+    if (!t.contains(QStringLiteral("://")))
+        t.prepend(QStringLiteral("https://"));
+    QString host = QUrl(t).host();
+    if (host.startsWith(QStringLiteral("www.")))
+        host = host.mid(4);
+    if (host.isEmpty() || !host.contains(u'.'))
+        return false;
+    if (!m_linkPreviewSites.contains(host)) {
+        m_linkPreviewSites << host;
+        m_linkPreviewSites.sort();
+        Q_EMIT linkPreviewsChanged();
+        scheduleSave();
+    }
+    return true;
+}
+
+void Settings::removeLinkPreviewSite(const QString &site)
+{
+    if (m_linkPreviewSites.removeAll(site) > 0) {
+        Q_EMIT linkPreviewsChanged();
+        scheduleSave();
+    }
+}
+
+void Settings::setBubbleStyle(int style)
+{
+    style = std::clamp(style, 0, 1);
+    if (m_bubbleStyle == style)
+        return;
+    m_bubbleStyle = style;
+    Q_EMIT bubblesChanged();
+    scheduleSave();
+}
+
+void Settings::setBubbleTilt(int degrees)
+{
+    degrees = std::clamp(degrees, 0, 30);
+    if (m_bubbleTilt == degrees)
+        return;
+    m_bubbleTilt = degrees;
+    Q_EMIT bubblesChanged();
+    scheduleSave();
+}
+
+double Settings::tiltFor(const QString &id) const
+{
+    if (m_bubbleTilt <= 0 || id.isEmpty())
+        return 0;
+    // a hash of the id, spread evenly over -tilt..+tilt
+    const quint32 h = qHash(id, 0x5eed);
+    return (double(h % 20001) / 10000.0 - 1.0) * m_bubbleTilt;
 }
 
 void Settings::setBubbleAvatars(int mode)

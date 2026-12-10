@@ -152,7 +152,7 @@ Kirigami.ApplicationWindow {
     Loader {
         id: settingsLoader
         active: false
-        sourceComponent: SettingsDialog {}
+        sourceComponent: SettingsWindow {}
     }
     Instantiator {
         model: 9

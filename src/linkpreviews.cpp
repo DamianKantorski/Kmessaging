@@ -97,7 +97,7 @@ QString LinkPreviews::firstUrl(const QString &text)
     return url;
 }
 
-bool LinkPreviews::knownSite(const QString &hostIn)
+bool LinkPreviews::knownSite(const QString &hostIn, const QStringList &own)
 {
     static const QStringList sites = {
         u"youtube.com"_s, u"youtu.be"_s, u"facebook.com"_s, u"fb.watch"_s, u"instagram.com"_s,
@@ -105,13 +105,14 @@ bool LinkPreviews::knownSite(const QString &hostIn)
         u"spotify.com"_s, u"wikipedia.org"_s, u"github.com"_s,
     };
     const QString host = hostIn.toLower();
-    for (const QString &s : sites)
-        if (host == s || host.endsWith(u'.' + s))
-            return true;
+    for (const QStringList *list : {&sites, &own})
+        for (const QString &s : *list)
+            if (host == s || host.endsWith(u'.' + s))
+                return true;
     return false;
 }
 
-QVariantMap LinkPreviews::forText(const QString &text, int mode)
+QVariantMap LinkPreviews::forText(const QString &text, int mode, const QStringList &sites)
 {
     if (mode <= 0)
         return {};
@@ -119,7 +120,7 @@ QVariantMap LinkPreviews::forText(const QString &text, int mode)
     if (url.isEmpty())
         return {};
     const QUrl u(url);
-    if (!u.isValid() || u.host().isEmpty() || (mode == 1 && !knownSite(u.host())))
+    if (!u.isValid() || u.host().isEmpty() || (mode == 1 && !knownSite(u.host(), sites)))
         return {};
     const auto it = m_cache.constFind(url);
     if (it != m_cache.cend())

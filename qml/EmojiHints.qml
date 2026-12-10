@@ -74,7 +74,7 @@ QQC2.Control {
         QQC2.Label {
             Layout.fillWidth: true
             text: hints.lookup ? qsTr("Tab/Enter inserts, ←/→ selects, Esc closes")
-                               : qsTr("Tab inserts, ←/→ selects, Esc closes")
+                               : qsTr("Tab replaces the word, ←/→ selects, Esc closes")
             color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
             font: Kirigami.Theme.smallFont
             elide: Text.ElideRight

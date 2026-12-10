@@ -63,7 +63,7 @@ Item {
     readonly property var netPreview: kind === "text_body" && !!m.text_body && !!m.text_body.link_preview
                                       && !!m.text_body.link_preview.title ? m.text_body.link_preview : null
     readonly property var fetchedPreview: !netPreview && !m.revoked && kind === "text_body" && Settings.linkPreviews > 0
-                                          ? (LinkPreviews.revision, LinkPreviews.forText(m.text || "", Settings.linkPreviews)) : ({})
+                                          ? (LinkPreviews.revision, LinkPreviews.forText(m.text || "", Settings.linkPreviews, Settings.linkPreviewSites)) : ({})
     readonly property var preview: netPreview ? netPreview : (fetchedPreview && fetchedPreview.title ? fetchedPreview : null)
     readonly property bool system: m.body_case === "system"
     readonly property string kind: m.body_case
@@ -243,6 +243,37 @@ Item {
                     Layout.maximumHeight: fitHeight
                     radius: bare ? 0 : del.visual ? Kirigami.Units.cornerRadius * 2 : Math.min(height / 2, del.tailR)
                     color: bare ? "transparent" : del.bubbleColor
+                    // 3D bubbles (Settings.bubbleStyle): lit from above, a shine
+                    // on top and a soft shadow under them
+                    readonly property bool raised: Settings.bubbleStyle === 1 && !bare
+                    readonly property color lowColor: raised ? Qt.tint(del.bubbleColor, Qt.rgba(0, 0, 0, 0.2)) : del.bubbleColor
+                    gradient: raised ? shading : null
+                    property Gradient shading: Gradient {
+                        GradientStop { position: 0; color: Qt.tint(del.bubbleColor, Qt.rgba(1, 1, 1, 0.16)) }
+                        GradientStop { position: 0.5; color: del.bubbleColor }
+                        GradientStop { position: 1; color: bubble.lowColor }
+                    }
+                    // scattered bubbles (Settings.bubbleTilt): each at its own
+                    // angle, the same every time it's drawn
+                    rotation: bare ? 0 : Settings.tiltFor(del.m.id || "")
+                    antialiasing: rotation !== 0
+
+                    // the shadow: layers under the bubble (a child with z < 0
+                    // is drawn below its parent), wider and fainter outwards
+                    Repeater {
+                        model: bubble.raised ? 3 : 0
+                        delegate: Rectangle {
+                            required property int index
+                            z: -1
+                            x: -index
+                            y: 2 + index
+                            width: bubble.width + index * 2
+                            height: bubble.height + index
+                            radius: bubble.radius + index
+                            color: Qt.rgba(0, 0, 0, 0.16 - index * 0.04)
+                            antialiasing: true
+                        }
+                    }
 
                     // the tail: fills the bottom corner on the sender's side
                     // and sweeps out of it; drawn under the content
@@ -259,11 +290,25 @@ Item {
                         transform: Scale { origin.x: tail.width / 2; xScale: del.mine ? 1 : -1 }
                         ShapePath {
                             strokeWidth: -1
-                            fillColor: del.bubbleColor
+                            fillColor: bubble.lowColor
                             startX: 0; startY: 0
                             PathLine { x: tail.r; y: 0 }
                             PathQuad { controlX: tail.r; controlY: tail.r * 0.75; x: tail.r + tail.e; y: tail.r }
                             PathQuad { controlX: tail.r * 0.55; controlY: tail.r * 1.06; x: 0; y: tail.r }
+                        }
+                    }
+
+                    // the shine of a 3D bubble, over its top
+                    Rectangle {
+                        visible: bubble.raised
+                        x: Math.min(bubble.radius * 0.5, bubble.width * 0.1)
+                        y: 2
+                        width: bubble.width - x * 2
+                        height: Math.min(bubble.height * 0.45, Kirigami.Units.gridUnit * 1.6)
+                        radius: Math.min(bubble.radius, height / 2)
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.3) }
+                            GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
                         }
                     }
 

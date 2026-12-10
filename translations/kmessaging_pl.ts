@@ -1390,8 +1390,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Tab/Enter wstawia, ←/→ wybiera, Esc zamyka</translation>
     </message>
     <message>
-        <source>Tab inserts, ←/→ selects, Esc closes</source>
-        <translation>Tab wstawia, ←/→ wybiera, Esc zamyka</translation>
+        <source>Tab replaces the word, ←/→ selects, Esc closes</source>
+        <translation>Tab zamienia słowo, ←/→ wybiera, Esc zamyka</translation>
     </message>
 </context>
 <context>
@@ -1762,7 +1762,7 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
-    <name>SettingsDialog</name>
+    <name>SettingsWindow</name>
     <message>
         <source>Settings</source>
         <translation>Ustawienia</translation>
@@ -1802,6 +1802,26 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Looks great, thanks 👍</source>
         <translation>Wygląda świetnie, dzięki 👍</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Wygląd</translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation>Wiadomości</translation>
+    </message>
+    <message>
+        <source>Typing</source>
+        <translation>Pisanie</translation>
+    </message>
+    <message>
+        <source>Startup</source>
+        <translation>Uruchamianie</translation>
+    </message>
+    <message>
+        <source>Accounts</source>
+        <translation>Konta</translation>
     </message>
     <message>
         <source>Preview:</source>
@@ -1904,6 +1924,34 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Rozmówców i moje</translation>
     </message>
     <message>
+        <source>Bubble look:</source>
+        <translation>Wygląd dymków:</translation>
+    </message>
+    <message>
+        <source>Flat</source>
+        <translation>Płaskie</translation>
+    </message>
+    <message>
+        <source>3D</source>
+        <translation>3D</translation>
+    </message>
+    <message>
+        <source>Scattered bubbles</source>
+        <translation>Porozrzucane dymki</translation>
+    </message>
+    <message>
+        <source>up to %1°</source>
+        <translation>do %1°</translation>
+    </message>
+    <message>
+        <source>Each bubble leans its own random way, by an angle up to the one set here; a message keeps its angle.</source>
+        <translation>Każdy dymek przechyla się w swoją losową stronę, o kąt nie większy niż ustawiony; wiadomość zachowuje swój kąt.</translation>
+    </message>
+    <message>
+        <source>Link previews</source>
+        <translation>Podglądy linków</translation>
+    </message>
+    <message>
         <source>Link previews:</source>
         <translation>Podglądy linków:</translation>
     </message>
@@ -1912,16 +1960,32 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Tylko od nadawcy</translation>
     </message>
     <message>
-        <source>Also fetched from known sites</source>
-        <translation>Też pobierane ze znanych serwisów</translation>
+        <source>Fetched from known sites</source>
+        <translation>Pobierane ze znanych serwisów</translation>
     </message>
     <message>
-        <source>Also fetched from any site</source>
-        <translation>Też pobierane z każdej strony</translation>
+        <source>Fetched from any site</source>
+        <translation>Pobierane z każdej strony</translation>
     </message>
     <message>
-        <source>A link without a preview from the sender&apos;s app can get one fetched by Kmessaging: a picture and a title from the site. The site then sees your IP address when the message shows up, even if you don&apos;t open the link. Known sites: YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Spotify, Wikipedia, GitHub.</source>
-        <translation>Link, do którego aplikacja nadawcy nie dołączyła podglądu, może dostać podgląd pobrany przez Kmessaging: obrazek i tytuł ze strony. Strona widzi wtedy Twój adres IP, gdy wiadomość się pojawi, nawet jeśli nie otworzysz linku. Znane serwisy: YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Spotify, Wikipedia, GitHub.</translation>
+        <source>A link without a preview from the sender&apos;s app can get one fetched by Kmessaging: a picture and a title from the site. The site then sees your IP address when the message shows up, even if you don&apos;t open the link. Known sites: YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Spotify, Wikipedia, GitHub, and your own below.</source>
+        <translation>Link, do którego aplikacja nadawcy nie dołączyła podglądu, może dostać podgląd pobrany przez Kmessaging: obrazek i tytuł ze strony. Strona widzi wtedy Twój adres IP, gdy wiadomość się pojawi, nawet jeśli nie otworzysz linku. Znane serwisy: YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Spotify, Wikipedia, GitHub oraz Twoje własne poniżej.</translation>
+    </message>
+    <message>
+        <source>Your own known sites:</source>
+        <translation>Twoje własne znane serwisy:</translation>
+    </message>
+    <message>
+        <source>A site or a link from it, e.g. news.ycombinator.com</source>
+        <translation>Serwis albo link z niego, np. news.ycombinator.com</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Dodaj</translation>
+    </message>
+    <message>
+        <source>That isn&apos;t a site&apos;s address.</source>
+        <translation>To nie jest adres serwisu.</translation>
     </message>
     <message>
         <source>Sending photos and videos</source>
@@ -1948,6 +2012,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Standardowa: zdjęcia do 4 MP, filmy 720p. HD: zdjęcia do 12 MP, filmy 1080p. Oryginał: pliki bez zmian, filmy tylko przepakowane do MP4. Zdjęcia i filmy, które mieszczą się w limicie, idą bez zmian. Jakość można też zmienić przy wysyłaniu.</translation>
     </message>
     <message>
+        <source>x264 (software)</source>
+        <translation>x264 (programowy)</translation>
+    </message>
+    <message>
         <source>Video encoder: checking…</source>
         <translation>Koder wideo: sprawdzanie…</translation>
     </message>
@@ -1960,16 +2028,12 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Koder wideo: %1</translation>
     </message>
     <message>
-        <source>Startup</source>
-        <translation>Uruchamianie</translation>
+        <source>Video encoder: %1, then %2</source>
+        <translation>Koder wideo: %1, a gdy zawiedzie: %2</translation>
     </message>
     <message>
-        <source>Start with the desktop, in the tray</source>
-        <translation>Uruchamiaj razem z pulpitem, w zasobniku</translation>
-    </message>
-    <message>
-        <source>Notifications and the unread count work from the start; the window opens from the tray icon.</source>
-        <translation>Powiadomienia i licznik nieprzeczytanych działają od razu; okno otwiera się z ikony w zasobniku.</translation>
+        <source>Spell checking</source>
+        <translation>Sprawdzanie pisowni</translation>
     </message>
     <message>
         <source>Detect the language of each sentence</source>
@@ -1978,6 +2042,26 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>To guess the language, the dictionaries of all installed languages are loaded and stay in memory (with many installed, hundreds of MB). Off: the default language only.</source>
         <translation>Żeby zgadnąć język, wczytywane są słowniki wszystkich zainstalowanych języków i zostają w pamięci (przy wielu słownikach to setki MB). Wyłączone: tylko język domyślny.</translation>
+    </message>
+    <message>
+        <source>Suggestions and the language are in the right-click menu of the message field. Set the default language in System Settings → Spell Check. Dictionaries come from hunspell packages (e.g. hunspell-en_gb).</source>
+        <translation>Podpowiedzi poprawek i wybór języka są w menu pod prawym przyciskiem myszy w polu wiadomości. Domyślny język ustawisz w Ustawieniach systemowych → Sprawdzanie pisowni. Polski słownik: pakiet hunspell-pl.</translation>
+    </message>
+    <message>
+        <source>Suggest emoji while typing</source>
+        <translation>Podpowiadanie emotek podczas pisania</translation>
+    </message>
+    <message>
+        <source>Emoji matching the word you type (e.g. “love”, “cat”) show above the message field. Type a colon to look one up: “:heart”, “:joy”. Tab puts the chosen one in place of the word.</source>
+        <translation>Nad polem wiadomości pojawiają się emotki pasujące do pisanego słowa (np. „kocham”, „kot”). Wpisz dwukropek, żeby wyszukać emotkę: „:serce”, „:joy”. Tab wstawia wybraną w miejsce słowa.</translation>
+    </message>
+    <message>
+        <source>Start with the desktop, in the tray</source>
+        <translation>Uruchamiaj razem z pulpitem, w zasobniku</translation>
+    </message>
+    <message>
+        <source>Notifications and the unread count work from the start; the window opens from the tray icon.</source>
+        <translation>Powiadomienia i licznik nieprzeczytanych działają od razu; okno otwiera się z ikony w zasobniku.</translation>
     </message>
     <message>
         <source>Telegram</source>
@@ -2002,34 +2086,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>This computer stops receiving your Telegram messages; its chats and files are deleted here.</source>
         <translation>Ten komputer przestanie odbierać Twoje wiadomości z Telegrama; czaty i pliki zostaną tu usunięte.</translation>
-    </message>
-    <message>
-        <source>x264 (software)</source>
-        <translation>x264 (programowy)</translation>
-    </message>
-    <message>
-        <source>Video encoder: %1, then %2</source>
-        <translation>Koder wideo: %1, a gdy zawiedzie: %2</translation>
-    </message>
-    <message>
-        <source>Typing</source>
-        <translation>Pisanie</translation>
-    </message>
-    <message>
-        <source>Spell checking</source>
-        <translation>Sprawdzanie pisowni</translation>
-    </message>
-    <message>
-        <source>Suggestions and the language are in the right-click menu of the message field. Set the default language in System Settings → Spell Check. Dictionaries come from hunspell packages (e.g. hunspell-en_gb).</source>
-        <translation>Podpowiedzi poprawek i wybór języka są w menu pod prawym przyciskiem myszy w polu wiadomości. Domyślny język ustawisz w Ustawieniach systemowych → Sprawdzanie pisowni. Polski słownik: pakiet hunspell-pl.</translation>
-    </message>
-    <message>
-        <source>Suggest emoji while typing</source>
-        <translation>Podpowiadanie emotek podczas pisania</translation>
-    </message>
-    <message>
-        <source>Emoji matching the word you type (e.g. “love”, “cat”) show above the message field. Type a colon to look one up: “:heart”, “:joy”. Tab inserts the first.</source>
-        <translation>Nad polem wiadomości pojawiają się emotki pasujące do pisanego słowa (np. „kocham”, „kot”). Wpisz dwukropek, żeby wyszukać emotkę: „:serce”, „:joy”. Tab wstawia pierwszą.</translation>
     </message>
 </context>
 <context>

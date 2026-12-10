@@ -65,6 +65,12 @@ class Settings : public QObject
     // previews of links that came without one: 0 never, 1 known sites (YouTube,
     // Facebook, ...), 2 every link. Fetching tells the site your IP address.
     Q_PROPERTY(int linkPreviews READ linkPreviews WRITE setLinkPreviews NOTIFY linkPreviewsChanged)
+    // sites of your own added to the known ones (host names, e.g. "news.ycombinator.com")
+    Q_PROPERTY(QStringList linkPreviewSites READ linkPreviewSites NOTIFY linkPreviewsChanged)
+    // bubbles: 0 flat, 1 3D (shaded, with a shine and a shadow)
+    Q_PROPERTY(int bubbleStyle READ bubbleStyle WRITE setBubbleStyle NOTIFY bubblesChanged)
+    // scattered bubbles: each tilted by up to this many degrees either way (0: level)
+    Q_PROPERTY(int bubbleTilt READ bubbleTilt WRITE setBubbleTilt NOTIFY bubblesChanged)
     Q_PROPERTY(bool emojiHints READ emojiHints WRITE setEmojiHints NOTIFY typingChanged)
 
 public:
@@ -112,6 +118,16 @@ public:
     void setMediaQuality(int quality);
     int linkPreviews() const { return m_linkPreviews; }
     void setLinkPreviews(int mode);
+    QStringList linkPreviewSites() const { return m_linkPreviewSites; }
+    // a site from what was typed (a host or a whole address); false if it isn't one
+    Q_INVOKABLE bool addLinkPreviewSite(const QString &typed);
+    Q_INVOKABLE void removeLinkPreviewSite(const QString &site);
+    int bubbleStyle() const { return m_bubbleStyle; }
+    void setBubbleStyle(int style);
+    int bubbleTilt() const { return m_bubbleTilt; }
+    void setBubbleTilt(int degrees);
+    // the tilt of one bubble: from its id, so it stays the same
+    Q_INVOKABLE double tiltFor(const QString &id) const;
     int bubbleAvatars() const { return m_bubbleAvatars; }
     void setBubbleAvatars(int mode);
     void setEmojiHints(bool on);
@@ -171,6 +187,9 @@ private:
     bool m_emojiHints = true;
     int m_mediaQuality = 0;
     int m_linkPreviews = 1;
+    QStringList m_linkPreviewSites;
+    int m_bubbleStyle = 0;
+    int m_bubbleTilt = 0;
     int m_bubbleAvatars = 0;
     int m_basePixelSize = 0;
     int m_wheelAccumulated = 0;

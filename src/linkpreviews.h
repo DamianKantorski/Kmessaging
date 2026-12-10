@@ -29,10 +29,11 @@ public:
     // the preview of the first link in text, in the shape of a LinkPreview row
     // ({url, host, title, description, thumbnail_path}), or empty; starts
     // fetching it if mode allows and it isn't known yet
-    Q_INVOKABLE QVariantMap forText(const QString &text, int mode);
+    // (with mode 1, sites also counts as known: host names of the user's)
+    Q_INVOKABLE QVariantMap forText(const QString &text, int mode, const QStringList &sites = {});
 
     static QString firstUrl(const QString &text);
-    static bool knownSite(const QString &host);
+    static bool knownSite(const QString &host, const QStringList &sites = {});
     // Open Graph (and <title>) of an HTML page: title, description, image, site_name
     static QVariantMap parseHtml(const QByteArray &html, const QUrl &base);
 
