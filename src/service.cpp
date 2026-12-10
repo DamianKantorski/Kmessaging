@@ -67,13 +67,12 @@ QString Messenger::newKey() const
 
 QColor Messenger::colorOf(const QString &service)
 {
-    if (service == QLatin1String("telegram"))
-        return QColor(0x2a, 0x8f, 0xd6);
-    if (service == QLatin1String("messenger"))
-        return QColor(0x8a, 0x3f, 0xfc);
-    if (service == QLatin1String("instagram"))
-        return QColor(0xd6, 0x29, 0x76);
-    if (service == QLatin1String("demo"))
-        return QColor(0x7f, 0x8c, 0x8d);
-    return QColor(0x25, 0xa3, 0x5a);
+    // each network's colour; WhatsApp's green for anything else
+    static const QHash<QString, QColor> colors = {
+        {QStringLiteral("telegram"),  QColor(0x2a, 0x8f, 0xd6)},
+        {QStringLiteral("messenger"), QColor(0x8a, 0x3f, 0xfc)},
+        {QStringLiteral("instagram"), QColor(0xd6, 0x29, 0x76)},
+        {QStringLiteral("demo"),      QColor(0x7f, 0x8c, 0x8d)},
+    };
+    return colors.value(service, QColor(0x25, 0xa3, 0x5a));
 }

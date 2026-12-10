@@ -81,6 +81,21 @@ static QString entitiesHtml(const QJsonObject &formatted)
     };
     QList<Span> spans;
     int spoilers = 0;
+    // Simple entities are data-driven. Entities requiring URL construction,
+    // spoiler IDs or quote-aware line handling stay in the specialized path.
+    struct EntityFormat { const char *open; const char *close; };
+    static const QHash<QString, EntityFormat> formats = {
+        {u"textEntityTypeBold"_s,          {"<b>",  "</b>"}},
+        {u"textEntityTypeItalic"_s,        {"<i>",  "</i>"}},
+        {u"textEntityTypeUnderline"_s,     {"<u>",  "</u>"}},
+        {u"textEntityTypeStrikethrough"_s, {"<s>",  "</s>"}},
+        {u"textEntityTypeCode"_s,           {"<tt>", "</tt>"}},
+        {u"textEntityTypePre"_s,            {"<tt>", "</tt>"}},
+        {u"textEntityTypePreCode"_s,        {"<tt>", "</tt>"}},
+        {u"textEntityTypeBotCommand"_s,     {"<b>",  "</b>"}},
+        {u"textEntityTypeHashtag"_s,        {"<b>",  "</b>"}},
+        {u"textEntityTypeCashtag"_s,        {"<b>",  "</b>"}}
+    };
     for (const QJsonValue &v : entities) {
         const QJsonObject e = v.toObject();
         const int from = e.value("offset"_L1).toInt();
@@ -93,34 +108,25 @@ static QString entitiesHtml(const QJsonObject &formatted)
         auto link = [&](const QString &href) {
             spans.append({from, to, u"<a href=\"%1\">"_s.arg(href.toHtmlEscaped()), u"</a>"_s});
         };
-        if (t == "textEntityTypeBold"_L1)
-            spans.append({from, to, u"<b>"_s, u"</b>"_s});
-        else if (t == "textEntityTypeItalic"_L1)
-            spans.append({from, to, u"<i>"_s, u"</i>"_s});
-        else if (t == "textEntityTypeUnderline"_L1)
-            spans.append({from, to, u"<u>"_s, u"</u>"_s});
-        else if (t == "textEntityTypeStrikethrough"_L1)
-            spans.append({from, to, u"<s>"_s, u"</s>"_s});
-        else if (t == "textEntityTypeCode"_L1 || t == "textEntityTypePre"_L1 || t == "textEntityTypePreCode"_L1)
-            spans.append({from, to, u"<tt>"_s, u"</tt>"_s});
-        else if (t == "textEntityTypeSpoiler"_L1)
+        if (const auto it = formats.constFind(t); it != formats.cend()) {
+            spans.append({from, to, QString::fromLatin1(it->open), QString::fromLatin1(it->close)});
+        } else if (t == "textEntityTypeSpoiler"_L1) {
             spans.append({from, to, QChar(5) + QString::number(spoilers++) + QChar(6), QString(QChar(7))});
-        else if (t == "textEntityTypeBlockQuote"_L1 || t == "textEntityTypeExpandableBlockQuote"_L1)
+        } else if (t == "textEntityTypeBlockQuote"_L1 || t == "textEntityTypeExpandableBlockQuote"_L1) {
             spans.append({from, to, u"<i>\u258d "_s, u"</i>"_s, true});
-        else if (t == "textEntityTypeTextUrl"_L1)
+        } else if (t == "textEntityTypeTextUrl"_L1) {
             link(str(et, "url"_L1));
-        else if (t == "textEntityTypeUrl"_L1)
+        } else if (t == "textEntityTypeUrl"_L1) {
             link(piece.contains("://"_L1) ? piece : u"http://"_s + piece);
-        else if (t == "textEntityTypeEmailAddress"_L1)
+        } else if (t == "textEntityTypeEmailAddress"_L1) {
             link(u"mailto:"_s + piece);
-        else if (t == "textEntityTypePhoneNumber"_L1)
+        } else if (t == "textEntityTypePhoneNumber"_L1) {
             link(u"tel:"_s + piece);
-        else if (t == "textEntityTypeMention"_L1)
+        } else if (t == "textEntityTypeMention"_L1) {
             link(u"https://t.me/"_s + piece.mid(1));
-        else if (t == "textEntityTypeMentionName"_L1)
+        } else if (t == "textEntityTypeMentionName"_L1) {
             link(u"tg-user:"_s + QString::number(num(et, "user_id"_L1)));
-        else if (t == "textEntityTypeBotCommand"_L1 || t == "textEntityTypeHashtag"_L1 || t == "textEntityTypeCashtag"_L1)
-            spans.append({from, to, u"<b>"_s, u"</b>"_s});
+        }
     }
     if (spans.isEmpty())
         return {};
@@ -178,11 +184,16 @@ void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
     row->set_from_me(out);
     row->set_t_ms(num(m, "date"_L1) * 1000);
     if (out) {
-        const QString st = type(obj(m, "sending_state"_L1));
-        if (st == "messageSendingStatePending"_L1)
-            row->set_status(v2::MESSAGE_STATUS_PENDING);
-        else if (st == "messageSendingStateFailed"_L1)
-            row->set_status(v2::MESSAGE_STATUS_FAILED);
+        // Static TDLib state mapping. READ/SENT remain derived from the chat's
+        // last_read_outbox_message_id because they are not sending_state values.
+        static const QHash<QString, v2::MessageStatus> sendingStatuses = {
+            {u"messageSendingStatePending"_s, v2::MESSAGE_STATUS_PENDING},
+            {u"messageSendingStateFailed"_s,  v2::MESSAGE_STATUS_FAILED}
+        };
+        const QString sendingState = type(obj(m, "sending_state"_L1));
+        const auto statusIt = sendingStatuses.constFind(sendingState);
+        if (statusIt != sendingStatuses.cend())
+            row->set_status(statusIt.value());
         else
             row->set_status(id <= num(chatObj, "last_read_outbox_message_id"_L1) ? v2::MESSAGE_STATUS_READ
                                                                                  : v2::MESSAGE_STATUS_SENT);

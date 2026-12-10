@@ -662,24 +662,28 @@ void BridgeClient::logout(const QString &loginId)
 
 QString BridgeClient::previewText(const QString &preview) const
 {
-    const qsizetype colon = preview.indexOf(u':');
-    const QString kind = colon > 0 ? preview.left(colon) : QString();
-    const QString rest = colon > 0 ? preview.mid(colon + 1) : preview;
+    // kinds shown by a fixed label; named: the file's name follows (m.file)
+    struct Label { const char *text; bool named; };
+    static const QHash<QString, Label> labels = {
+        {u"m.image"_s,    {QT_TRANSLATE_NOOP("BridgeClient", "📷 Photo"), false}},
+        {u"m.video"_s,    {QT_TRANSLATE_NOOP("BridgeClient", "🎥 Video"), false}},
+        {u"m.audio"_s,    {QT_TRANSLATE_NOOP("BridgeClient", "🎤 Voice message"), false}},
+        {u"m.file"_s,     {"📄", true}},
+        {u"m.location"_s, {QT_TRANSLATE_NOOP("BridgeClient", "📍 Location"), false}},
+        {u"sticker"_s,    {QT_TRANSLATE_NOOP("BridgeClient", "Sticker"), false}},
+    };
+
     if (preview == u"🚫"_s)
         return tr("This message was deleted");
-    if (kind == "m.image"_L1)
-        return tr("📷 Photo");
-    if (kind == "m.video"_L1)
-        return tr("🎥 Video");
-    if (kind == "m.audio"_L1)
-        return tr("🎤 Voice message");
-    if (kind == "m.file"_L1)
-        return u"📄 "_s + rest;
-    if (kind == "m.location"_L1)
-        return tr("📍 Location");
-    if (kind == "sticker"_L1)
-        return tr("Sticker");
-    return preview;
+    const qsizetype colon = preview.indexOf(u':');
+    if (colon <= 0)
+        return preview;
+    const auto it = labels.constFind(preview.left(colon));
+    if (it == labels.cend())
+        return preview;
+    if (it->named)
+        return QString::fromUtf8(it->text) + u' ' + preview.mid(colon + 1);
+    return QCoreApplication::translate("BridgeClient", it->text);
 }
 
 void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
@@ -758,11 +762,14 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
     const qint64 ts = num(ev, "ts"_L1);
     row->set_t_ms(ts);
     if (mine) {
-        const QString st = str(ev, "status"_L1);
-        if (st == "sending"_L1)
-            row->set_status(v2::MESSAGE_STATUS_PENDING);
-        else if (st == "failed"_L1)
-            row->set_status(v2::MESSAGE_STATUS_FAILED);
+        // the daemon's states; READ/SENT come from the receipts, not from status
+        static const QHash<QString, v2::MessageStatus> statuses = {
+            {u"sending"_s, v2::MESSAGE_STATUS_PENDING},
+            {u"failed"_s,  v2::MESSAGE_STATUS_FAILED},
+        };
+        const auto st = statuses.constFind(str(ev, "status"_L1));
+        if (st != statuses.cend())
+            row->set_status(st.value());
         else
             row->set_status(ev.value("read"_L1).toBool() ? v2::MESSAGE_STATUS_READ : v2::MESSAGE_STATUS_SENT);
         row->set_error(sd(str(ev, "error"_L1)));
