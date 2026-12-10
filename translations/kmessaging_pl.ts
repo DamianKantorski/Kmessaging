@@ -193,12 +193,36 @@ systemctl --user enable --now kmessaging-bridged</translation>
         <translation>Nowy czat — %1</translation>
     </message>
     <message>
+        <source>New %1 group</source>
+        <translation>Nowa grupa — %1</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nowa grupa</translation>
+    </message>
+    <message>
+        <source>Group name (optional)</source>
+        <translation>Nazwa grupy (opcjonalnie)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Tick at least %n people.</source>
+        <translation>
+            <numerusform>Zaznacz co najmniej %n osobę.</numerusform>
+            <numerusform>Zaznacz co najmniej %n osoby.</numerusform>
+            <numerusform>Zaznacz co najmniej %n osób.</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Name</source>
         <translation>Imię i nazwisko</translation>
     </message>
     <message>
         <source>Opening the chat…</source>
         <translation>Otwieram czat…</translation>
+    </message>
+    <message>
+        <source>Making the group…</source>
+        <translation>Tworzę grupę…</translation>
     </message>
     <message>
         <source>Searching %1…</source>
@@ -223,6 +247,10 @@ systemctl --user enable --now kmessaging-bridged</translation>
     <message>
         <source>New chat</source>
         <translation>Nowy czat</translation>
+    </message>
+    <message>
+        <source>Make the group</source>
+        <translation>Utwórz grupę</translation>
     </message>
 </context>
 <context>
@@ -429,7 +457,7 @@ systemctl --user enable --now kmessaging-bridged</translation>
     </message>
     <message>
         <source>Native Web</source>
-        <translation>Przeglądarka (bez ciasteczek)</translation>
+        <translation>Strona WWW (login i hasło)</translation>
     </message>
     <message>
         <source>Login using cookies from instagram.com</source>

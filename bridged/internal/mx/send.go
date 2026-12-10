@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"go.mau.fi/util/ptr"
 	"time"
 
 	"maunium.net/go/mautrix/bridgev2"
@@ -201,4 +202,31 @@ func baseName(path string) string {
 		}
 	}
 	return path
+}
+
+// SetRoomName: a new name for a room, given to the network as m.room.name
+// (a group made without one, e.g. on Messenger, gets it this way)
+func (c *Connector) SetRoomName(ctx context.Context, roomID id.RoomID, name string) error {
+	raw, err := json.Marshal(&event.RoomNameEventContent{Name: name})
+	if err != nil {
+		return err
+	}
+	evt := &event.Event{
+		ID:        newEventID(c.Server),
+		RoomID:    roomID,
+		Sender:    c.MeMXID(),
+		Type:      event.StateRoomName,
+		StateKey:  ptr.Ptr(""),
+		Timestamp: time.Now().UnixMilli(),
+	}
+	evt.Content.VeryRaw = raw
+	if err = evt.Content.ParseRaw(event.StateRoomName); err != nil {
+		return err
+	}
+	if err = c.Store.SetRoomField(ctx, string(roomID), "name", name); err != nil {
+		return err
+	}
+	c.notifyRoom(ctx, string(roomID))
+	go c.Bridge.QueueMatrixEvent(c.Log.WithContext(context.Background()), evt)
+	return nil
 }

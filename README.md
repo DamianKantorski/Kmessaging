@@ -158,7 +158,7 @@ app.
 
 The `dev` branch (0.2.x) builds the **kmessaging-dev** package, which installs
 beside the stable `kmessaging` (same data and accounts; the two don't run at
-once) and adds Messenger through the `kmessaging-bridged` daemon (mautrix
+once) and adds Messenger and Instagram through the `kmessaging-bridged` daemon (mautrix
 bridgev2 network connectors without a Matrix server, code in `bridged/`,
 AGPL-3.0):
 

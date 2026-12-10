@@ -85,6 +85,8 @@ class BridgeClient : public Service
     Q_PROPERTY(QVariantList people READ people NOTIFY peopleChanged)
     Q_PROPERTY(bool peopleSearching READ peopleSearching NOTIFY peopleChanged)
     Q_PROPERTY(QString peopleError READ peopleError NOTIFY peopleChanged)
+    // new groups: {min, max, name} (people besides you; can it be named), empty if none
+    Q_PROPERTY(QVariantMap groupCaps READ groupCaps NOTIFY peopleChanged)
 
 public:
     BridgeClient(const QString &network, const QString &display, const QString &prefix, QObject *parent = nullptr);
@@ -102,6 +104,7 @@ public:
     QVariantList people() const { return m_people; }
     bool peopleSearching() const { return m_peopleSearching; }
     QString peopleError() const { return m_peopleError; }
+    QVariantMap groupCaps() const { return m_groupCaps; }
     void setEngine(QJSEngine *e) { m_engine = e; }
 
     Q_INVOKABLE void startLogin(const QString &flow);
@@ -117,6 +120,9 @@ public:
     Q_INVOKABLE void findPeople(const QString &query);
     // the direct chat with a person (made if needed): chatStarted or chatStartFailed
     Q_INVOKABLE void startChat(const QString &userId);
+    // a group with these people (ids from people), named if name isn't empty:
+    // chatStarted or chatStartFailed
+    Q_INVOKABLE void createGroup(const QStringList &userIds, const QString &name);
 
     // Service
     QString serviceName() const override { return m_network; }
@@ -212,6 +218,9 @@ private:
     QString m_peopleQuery;
     void searchPeopleRemote();
     QVariantMap personRow(const QJsonObject &p) const;
+    QVariantMap m_groupCaps;
+    // a room the daemon just made: into the list, then chatStarted
+    void openNewRoom(const QString &room);
     QSet<QString> m_seen; // event ids already shown, so only new ones notify
     QSet<QString> m_notified;
 };

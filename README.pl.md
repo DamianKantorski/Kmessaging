@@ -147,7 +147,7 @@ AppImage uruchamia go z aplikacji.
 
 Gałąź `dev` (0.2.x) buduje pakiet **kmessaging-dev**, który instaluje się obok
 stabilnego `kmessaging` (te same dane i konta; obie wersje nie działają naraz)
-i dodaje Messengera przez demona `kmessaging-bridged` (konektory mautrix
+i dodaje Messengera i Instagrama przez demona `kmessaging-bridged` (konektory mautrix
 bridgev2 bez serwera Matrix, kod w `bridged/`, licencja AGPL-3.0):
 
 ```

@@ -91,6 +91,8 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.searchPeople(ctx, raw)
 	case "start_chat":
 		return s.startChat(ctx, raw)
+	case "create_group":
+		return s.createGroup(ctx, raw)
 	}
 	return nil, errf("no_method", "no method %q", method)
 }

@@ -157,4 +157,9 @@ Rectangle {
         enabled: Bridges.names.length > 0
         onActivated: Settings.currentService = Bridges.names[0]
     }
+    Shortcut {
+        sequence: "Ctrl+Shift+4"
+        enabled: Bridges.names.length > 1
+        onActivated: Settings.currentService = Bridges.names[1]
+    }
 }

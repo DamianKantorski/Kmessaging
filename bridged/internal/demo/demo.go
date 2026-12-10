@@ -34,7 +34,13 @@ func (c *Connector) Start(ctx context.Context) error    { return nil }
 func (c *Connector) GetDBMetaTypes() database.MetaTypes { return database.MetaTypes{} }
 func (c *Connector) GetBridgeInfoVersion() (int, int)   { return 1, 1 }
 func (c *Connector) GetCapabilities() *bridgev2.NetworkGeneralCapabilities {
-	return &bridgev2.NetworkGeneralCapabilities{}
+	// groups as on Messenger: two people or more, named afterwards
+	return &bridgev2.NetworkGeneralCapabilities{Provisioning: bridgev2.ProvisioningCapabilities{
+		GroupCreation: map[string]bridgev2.GroupTypeCapabilities{"group": {
+			TypeDescription: "a group",
+			Participants:    bridgev2.GroupFieldCapability{Allowed: true, Required: true, MinLength: 2, MaxLength: 50},
+		}},
+	}}
 }
 func (c *Connector) GetConfig() (string, any, configupgrade.Upgrader) { return "", nil, nil }
 
@@ -151,6 +157,12 @@ func chatByID(id networkid.PortalID) *chat {
 			return &chats[i]
 		}
 	}
+	madeMu.Lock()
+	g := made[string(id)]
+	madeMu.Unlock()
+	if g != nil {
+		return g
+	}
 	// a new chat with someone (no history)
 	if nameOf(string(id)) != string(id) {
 		return &chat{id: string(id), dm: string(id), members: []string{string(id)}}
@@ -185,7 +197,30 @@ var (
 	_ bridgev2.RedactionHandlingNetworkAPI   = (*client)(nil)
 	_ bridgev2.TypingHandlingNetworkAPI      = (*client)(nil)
 	_ bridgev2.UserSearchingNetworkAPI       = (*client)(nil)
+	_ bridgev2.GroupCreatingNetworkAPI       = (*client)(nil)
+	_ bridgev2.RoomNameHandlingNetworkAPI    = (*client)(nil)
 )
+
+// groups made in this run
+var (
+	madeMu sync.Mutex
+	made   = map[string]*chat{}
+)
+
+func (cl *client) CreateGroup(ctx context.Context, params *bridgev2.GroupCreateParams) (*bridgev2.CreateChatResponse, error) {
+	g := &chat{id: fmt.Sprintf("group-%d", time.Now().UnixNano())}
+	for _, p := range params.Participants {
+		g.members = append(g.members, string(p))
+	}
+	madeMu.Lock()
+	made[g.id] = g
+	madeMu.Unlock()
+	return &bridgev2.CreateChatResponse{PortalKey: cl.portalKey(g.id), PortalInfo: cl.chatInfo(g)}, nil
+}
+
+func (cl *client) HandleMatrixRoomName(ctx context.Context, msg *bridgev2.MatrixRoomName) (bool, error) {
+	return true, nil
+}
 
 // ResolveIdentifier: a person by id, and with createChat the direct chat with them
 func (cl *client) ResolveIdentifier(ctx context.Context, identifier string, createChat bool) (*bridgev2.ResolveIdentifierResponse, error) {

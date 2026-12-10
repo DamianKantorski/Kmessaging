@@ -71,6 +71,8 @@ QColor Messenger::colorOf(const QString &service)
         return QColor(0x2a, 0x8f, 0xd6);
     if (service == QLatin1String("messenger"))
         return QColor(0x8a, 0x3f, 0xfc);
+    if (service == QLatin1String("instagram"))
+        return QColor(0xd6, 0x29, 0x76);
     if (service == QLatin1String("demo"))
         return QColor(0x7f, 0x8c, 0x8d);
     return QColor(0x25, 0xa3, 0x5a);

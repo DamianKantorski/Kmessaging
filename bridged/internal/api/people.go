@@ -10,6 +10,7 @@ import (
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/networkid"
 	"maunium.net/go/mautrix/bridgev2/provisionutil"
+	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 )
 
@@ -103,7 +104,7 @@ func (s *Server) people(ctx context.Context, raw json.RawMessage) (any, error) {
 	if len(out) > p.Limit {
 		out = out[:p.Limit]
 	}
-	return map[string]any{"people": out}, nil
+	return map[string]any{"people": out, "group": groupCaps(login)}, nil
 }
 
 // search_people: the network's own user search (Messenger: Facebook's)
@@ -175,4 +176,67 @@ func (s *Server) startChat(ctx context.Context, raw json.RawMessage) (any, error
 		return nil, errf("no_chat", "%s didn't open a chat with that person", n.Display)
 	}
 	return map[string]any{"room": string(resp.DMRoomID)}, nil
+}
+
+// groupCaps: how many people a new group needs, and if it can be named
+func groupCaps(login *bridgev2.UserLogin) map[string]any {
+	if login == nil {
+		return nil
+	}
+	if _, ok := login.Client.(bridgev2.GroupCreatingNetworkAPI); !ok {
+		return nil
+	}
+	spec, ok := login.Bridge.Network.GetCapabilities().Provisioning.GroupCreation["group"]
+	if !ok {
+		return nil
+	}
+	_, renames := login.Client.(bridgev2.RoomNameHandlingNetworkAPI)
+	return map[string]any{
+		"min":  spec.Participants.MinLength,
+		"max":  spec.Participants.MaxLength,
+		"name": spec.Name.Allowed || renames,
+	}
+}
+
+// create_group: a group with the given people (network user ids) and an optional name
+func (s *Server) createGroup(ctx context.Context, raw json.RawMessage) (any, error) {
+	p, err := decode[struct {
+		Network string   `json:"network"`
+		Users   []string `json:"users"`
+		Name    string   `json:"name"`
+	}](raw)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.network(p.Network)
+	if err != nil {
+		return nil, err
+	}
+	login, err := n.defaultLogin()
+	if err != nil {
+		return nil, err
+	}
+	spec := login.Bridge.Network.GetCapabilities().Provisioning.GroupCreation["group"]
+	params := &bridgev2.GroupCreateParams{Type: "group"}
+	for _, u := range p.Users {
+		params.Participants = append(params.Participants, networkid.UserID(u))
+	}
+	name := strings.TrimSpace(p.Name)
+	if name != "" && spec.Name.Allowed {
+		params.Name = &event.RoomNameEventContent{Name: name}
+	}
+	resp, err := provisionutil.CreateGroup(ctx, login, params)
+	if err != nil {
+		return nil, err
+	}
+	if resp.MXID == "" {
+		return nil, errf("no_chat", "%s didn't make the group", n.Display)
+	}
+	if name != "" && !spec.Name.Allowed {
+		// named after it's made
+		if err := n.MX.SetRoomName(ctx, resp.MXID, name); err != nil {
+			s.Log.Warn().Err(err).Msg("Couldn't name the new group")
+		}
+	}
+	return map[string]any{"room": string(resp.MXID)}, nil
 }

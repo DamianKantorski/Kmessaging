@@ -12,7 +12,7 @@ _tdcommit=d18edaa2992e9caf2968d44b5fb8bec52ebd1e66
 # its folder in KMESSAGING_TDLIB_CACHE: the commit and how it was built (a
 # cache built with debug info and LTO is dropped, not reused)
 _tdkey=$_tdcommit-plain
-pkgdesc="Kmessaging, development version: WhatsApp, Telegram and Messenger in one native KDE app (beside kmessaging)"
+pkgdesc="Kmessaging, development version: WhatsApp, Telegram, Messenger and Instagram in one native KDE app (beside kmessaging)"
 # x86_64_v3: ./build-local.sh arch-v3 (CachyOS and others whose pacman accepts it)
 arch=(x86_64 x86_64_v3 aarch64)
 url="https://github.com/DamianKantorski/Kmessaging"

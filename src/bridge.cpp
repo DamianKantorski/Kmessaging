@@ -1290,9 +1290,11 @@ void BridgeClient::findPeople(const QString &query)
         if (gen != m_peopleGen)
             return;
         QVariantList known;
-        if (err.isEmpty())
+        if (err.isEmpty()) {
             for (const QJsonValue &v : r.value("people"_L1).toArray())
                 known << personRow(v.toObject());
+            m_groupCaps = r.value("group"_L1).toObject().toVariantMap();
+        }
         // the network's results come after (its search waits for a typing pause)
         m_people = known;
         Q_EMIT peopleChanged();
@@ -1332,30 +1334,48 @@ void BridgeClient::searchPeopleRemote()
 
 void BridgeClient::startChat(const QString &userId)
 {
-    auto *conn = BridgedConnection::instance();
-    conn->request(u"start_chat"_s, {{"network"_L1, m_network}, {"user"_L1, userId}},
-                  [this, conn](const QJsonObject &r, const QJsonObject &err) {
+    BridgedConnection::instance()->request(u"start_chat"_s, {{"network"_L1, m_network}, {"user"_L1, userId}},
+                  [this](const QJsonObject &r, const QJsonObject &err) {
         if (!err.isEmpty()) {
             Q_EMIT chatStartFailed(str(err, "message"_L1));
             return;
         }
-        const QString room = str(r, "room"_L1);
-        if (m_rooms.contains(room)) {
-            Q_EMIT chatStarted(chatKey(room));
+        openNewRoom(str(r, "room"_L1));
+    });
+}
+
+void BridgeClient::createGroup(const QStringList &userIds, const QString &name)
+{
+    BridgedConnection::instance()->request(u"create_group"_s,
+                                           {{"network"_L1, m_network},
+                                            {"users"_L1, QJsonArray::fromStringList(userIds)},
+                                            {"name"_L1, name.trimmed()}},
+                                           [this](const QJsonObject &r, const QJsonObject &err) {
+        if (!err.isEmpty()) {
+            Q_EMIT chatStartFailed(str(err, "message"_L1));
             return;
         }
-        // a new room: into the list first, so the chat view finds it
-        conn->request(u"chat"_s, {{"network"_L1, m_network}, {"room"_L1, room}},
-                      [this, room](const QJsonObject &r, const QJsonObject &err) {
-            if (!err.isEmpty()) {
-                Q_EMIT chatStartFailed(str(err, "message"_L1));
-                return;
-            }
-            const QJsonObject row = r.value("chat"_L1).isObject() ? r.value("chat"_L1).toObject() : r;
-            m_rooms.insert(room, row);
-            roomChanged(room);
-            Q_EMIT chatStarted(chatKey(room));
-        });
+        openNewRoom(str(r, "room"_L1));
+    });
+}
+
+void BridgeClient::openNewRoom(const QString &room)
+{
+    if (m_rooms.contains(room)) {
+        Q_EMIT chatStarted(chatKey(room));
+        return;
+    }
+    // a new room: into the list first, so the chat view finds it
+    BridgedConnection::instance()->request(u"chat"_s, {{"network"_L1, m_network}, {"room"_L1, room}},
+                                           [this, room](const QJsonObject &r, const QJsonObject &err) {
+        if (!err.isEmpty()) {
+            Q_EMIT chatStartFailed(str(err, "message"_L1));
+            return;
+        }
+        const QJsonObject row = r.value("chat"_L1).isObject() ? r.value("chat"_L1).toObject() : r;
+        m_rooms.insert(room, row);
+        roomChanged(room);
+        Q_EMIT chatStarted(chatKey(room));
     });
 }
 
@@ -1411,6 +1431,7 @@ Bridges::Bridges(QObject *parent)
     if (!BridgedConnection::instance())
         new BridgedConnection(this);
     m_clients << new BridgeClient(u"messenger"_s, u"Messenger"_s, u"fb"_s, this);
+    m_clients << new BridgeClient(u"instagram"_s, u"Instagram"_s, u"ig"_s, this);
     // the made-up network of the daemon's --demo, for tests and screenshots
     if (qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_DEMO") == 1)
         m_clients << new BridgeClient(u"demo"_s, u"Demo"_s, u"demo"_s, this);

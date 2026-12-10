@@ -1,4 +1,4 @@
-// kmessaging-bridged: mautrix bridgev2 network connectors (Messenger, ...)
+// kmessaging-bridged: mautrix bridgev2 network connectors (Messenger, Instagram)
 // for Kmessaging, without Matrix. The bridge core runs as in a mautrix
 // bridge; its Matrix side is a local store, and the app talks to the daemon
 // over a socket.
@@ -18,6 +18,7 @@ import (
 
 	"github.com/rs/zerolog"
 	"go.mau.fi/mautrix-meta/pkg/connector"
+	"go.mau.fi/mautrix-meta/pkg/igconnector"
 	"maunium.net/go/mautrix/bridgev2"
 
 	"github.com/DamianKantorski/kmessaging/bridged/internal/api"
@@ -75,6 +76,7 @@ func main() {
 		// secure storage): the login asks for the PIN, then their history comes
 		cfg.(*connector.Config).E2EEBackfill = true
 	})
+	add("instagram", "Instagram", &igconnector.IGConnector{}, nil)
 	if *withDemo {
 		add("demo", "Demo", &demo.Connector{}, nil)
 	}

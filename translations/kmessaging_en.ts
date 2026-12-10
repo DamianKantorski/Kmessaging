@@ -12,6 +12,16 @@
     </message>
 </context>
 <context>
+    <name>BridgeNewChatDialog</name>
+    <message numerus="yes">
+        <source>Tick at least %n people.</source>
+        <translation>
+            <numerusform>Tick at least %n person.</numerusform>
+            <numerusform>Tick at least %n people.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>BridgeText</name>
     <message numerus="yes">
         <source>Couldn&apos;t verify your PIN. Messenger reports {attempts} attempts remaining.
