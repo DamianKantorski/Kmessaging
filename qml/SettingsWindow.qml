@@ -518,6 +518,20 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
+                QQC2.Switch {
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    text: qsTr("Animated stickers and emoji")
+                    checked: Settings.animatedStickers
+                    onToggled: Settings.animatedStickers = checked
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Off: stickers and big emoji show their still picture. Less work for the processor and the graphics card in chats full of stickers, and a way round glitches some graphics drivers show where a picture keeps changing.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+
                 }
 
                 SettingsPage {

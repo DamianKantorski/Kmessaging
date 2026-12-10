@@ -1948,6 +1948,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Każdy dymek przechyla się w swoją losową stronę, o kąt nie większy niż ustawiony; wiadomość zachowuje swój kąt. Długie dymki przechylają się mniej, a każdy dostaje tyle miejsca, ile potrzebuje, więc żaden nie zasłania innego.</translation>
     </message>
     <message>
+        <source>Animated stickers and emoji</source>
+        <translation>Animowane naklejki i emotki</translation>
+    </message>
+    <message>
+        <source>Off: stickers and big emoji show their still picture. Less work for the processor and the graphics card in chats full of stickers, and a way round glitches some graphics drivers show where a picture keeps changing.</source>
+        <translation>Wyłączone: naklejki i duże emotki pokazują nieruchomy obrazek. Mniej pracy dla procesora i karty graficznej w czatach pełnych naklejek, a także sposób na artefakty, które niektóre sterowniki grafiki pokazują w miejscu stale zmieniającego się obrazu.</translation>
+    </message>
+    <message>
         <source>Link previews</source>
         <translation>Podglądy linków</translation>
     </message>

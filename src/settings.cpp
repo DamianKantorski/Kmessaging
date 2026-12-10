@@ -94,6 +94,7 @@ Settings::Settings(QObject *parent)
     m_linkPreviewSites = s.value(QStringLiteral("linkPreviewSites")).toStringList();
     m_bubbleStyle = std::clamp(s.value(QStringLiteral("bubbleStyle"), 0).toInt(), 0, 1);
     m_bubbleTilt = std::clamp(s.value(QStringLiteral("bubbleTilt"), 0).toInt(), 0, 30);
+    m_animatedStickers = s.value(QStringLiteral("animatedStickers"), true).toBool();
     m_bubbleAvatars = std::clamp(s.value(QStringLiteral("bubbleAvatars"), 0).toInt(), 0, 2);
 
     m_saveTimer.setSingleShot(true);
@@ -133,6 +134,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("linkPreviewSites"), m_linkPreviewSites);
     s.setValue(QStringLiteral("bubbleStyle"), m_bubbleStyle);
     s.setValue(QStringLiteral("bubbleTilt"), m_bubbleTilt);
+    s.setValue(QStringLiteral("animatedStickers"), m_animatedStickers);
     s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
 }
 
@@ -430,6 +432,15 @@ void Settings::setBubbleTilt(int degrees)
         return;
     m_bubbleTilt = degrees;
     Q_EMIT bubblesChanged();
+    scheduleSave();
+}
+
+void Settings::setAnimatedStickers(bool on)
+{
+    if (m_animatedStickers == on)
+        return;
+    m_animatedStickers = on;
+    Q_EMIT animatedStickersChanged();
     scheduleSave();
 }
 

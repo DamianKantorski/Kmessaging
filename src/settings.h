@@ -71,6 +71,8 @@ class Settings : public QObject
     Q_PROPERTY(int bubbleStyle READ bubbleStyle WRITE setBubbleStyle NOTIFY bubblesChanged)
     // scattered bubbles: each tilted by up to this many degrees either way (0: level)
     Q_PROPERTY(int bubbleTilt READ bubbleTilt WRITE setBubbleTilt NOTIFY bubblesChanged)
+    // animated stickers and emoji play in the chat (off: their still picture)
+    Q_PROPERTY(bool animatedStickers READ animatedStickers WRITE setAnimatedStickers NOTIFY animatedStickersChanged)
     Q_PROPERTY(bool emojiHints READ emojiHints WRITE setEmojiHints NOTIFY typingChanged)
 
 public:
@@ -125,6 +127,8 @@ public:
     int bubbleStyle() const { return m_bubbleStyle; }
     void setBubbleStyle(int style);
     int bubbleTilt() const { return m_bubbleTilt; }
+    bool animatedStickers() const { return m_animatedStickers; }
+    void setAnimatedStickers(bool on);
     void setBubbleTilt(int degrees);
     // the tilt of one bubble of width x height: a way and an angle from its id
     // (so it stays the same), at most bubbleTilt, and less for a wide bubble,
@@ -165,6 +169,7 @@ Q_SIGNALS:
     void bubblesChanged();
     void mediaQualityChanged();
     void linkPreviewsChanged();
+    void animatedStickersChanged();
     void typingChanged();
     void autostartChanged();
 
@@ -195,6 +200,7 @@ private:
     QStringList m_linkPreviewSites;
     int m_bubbleStyle = 0;
     int m_bubbleTilt = 0;
+    bool m_animatedStickers = true;
     int m_bubbleAvatars = 0;
     int m_basePixelSize = 0;
     int m_wheelAccumulated = 0;
