@@ -32,18 +32,39 @@ type Server struct {
 	loginMu sync.Mutex
 	logins  map[string]*loginRun
 	nextID  int
+
+	workers sync.WaitGroup
 }
 
 type client struct {
-	conn net.Conn
-	out  chan []byte
-	once sync.Once
+	conn   net.Conn
+	out    chan []byte
+	once   sync.Once
+	mu     sync.Mutex // serializes enqueue with close; never send to a closed channel
+	closed bool
+}
+
+func (c *client) send(raw []byte) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return false
+	}
+	select {
+	case c.out <- raw:
+		return true
+	default:
+		return false
+	}
 }
 
 func (c *client) close() {
 	c.once.Do(func() {
+		c.mu.Lock()
+		c.closed = true
 		close(c.out)
 		_ = c.conn.Close()
+		c.mu.Unlock()
 	})
 }
 
@@ -58,14 +79,38 @@ func (s *Server) Notify(u mx.Update) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for c := range s.clients {
-		select {
-		case c.out <- raw:
-		default:
+		if !c.send(raw) {
 			// a client that stops reading loses its connection, not the daemon
 			s.Log.Warn().Msg("Client too slow, disconnecting it")
 			delete(s.clients, c)
 			go c.close()
 		}
+	}
+}
+
+func (s *Server) cancelAllLogins() {
+	s.loginMu.Lock()
+	runs := make([]*loginRun, 0, len(s.logins))
+	for _, run := range s.logins {
+		runs = append(runs, run)
+	}
+	s.logins = make(map[string]*loginRun)
+	s.loginMu.Unlock()
+
+	for _, run := range runs {
+		run.mu.Lock()
+		run.cancelled = true
+		run.busy = false
+		waitCancel := run.cancel
+		baseCancel := run.baseCancel
+		run.mu.Unlock()
+		if waitCancel != nil {
+			waitCancel()
+		}
+		if baseCancel != nil {
+			baseCancel()
+		}
+		run.proc.Cancel()
 	}
 }
 
@@ -83,10 +128,15 @@ func (s *Server) Serve(ctx context.Context, path string) error {
 	for {
 		conn, err := l.Accept()
 		if err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
-			if errors.Is(err, net.ErrClosed) {
+			if ctx.Err() != nil || errors.Is(err, net.ErrClosed) {
+				s.mu.Lock()
+				for c := range s.clients {
+					delete(s.clients, c)
+					c.close()
+				}
+				s.mu.Unlock()
+				s.cancelAllLogins()
+				s.workers.Wait()
 				return nil
 			}
 			s.Log.Err(err).Msg("Accept failed")
@@ -99,8 +149,9 @@ func (s *Server) Serve(ctx context.Context, path string) error {
 		}
 		s.clients[c] = struct{}{}
 		s.mu.Unlock()
-		go s.writeLoop(c)
-		go s.readLoop(ctx, c)
+		s.workers.Add(2)
+		go func() { defer s.workers.Done(); s.writeLoop(c) }()
+		go func() { defer s.workers.Done(); s.readLoop(ctx, c) }()
 	}
 }
 
@@ -145,13 +196,30 @@ func (s *Server) readLoop(ctx context.Context, c *client) {
 	}()
 	sc := bufio.NewScanner(c.conn)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	// Bound in-flight work per client. A client cannot create an unbounded
+	// number of goroutines by streaming requests faster than they complete.
+	sem := make(chan struct{}, 64)
 	for sc.Scan() {
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+			return
+		}
 		var req request
 		if err := json.Unmarshal(sc.Bytes(), &req); err != nil {
+			<-sem
 			s.Log.Warn().Err(err).Msg("Bad request line")
 			continue
 		}
-		go s.handle(ctx, c, req)
+		s.workers.Add(1)
+		go func() {
+			defer s.workers.Done()
+			defer func() { <-sem }()
+			s.handle(ctx, c, req)
+		}()
+	}
+	if err := sc.Err(); err != nil {
+		s.Log.Warn().Err(err).Msg("Client request stream failed")
 	}
 }
 
@@ -175,6 +243,11 @@ func (s *Server) handle(ctx context.Context, c *client, req request) {
 		s.Log.Err(err).Str("method", req.Method).Msg("Failed to encode reply")
 		return
 	}
-	defer func() { _ = recover() }() // the client may be gone
-	c.out <- append(raw, '\n')
+	if !c.send(append(raw, '\n')) {
+		s.Log.Warn().Msg("Client reply queue full or closed; disconnecting client")
+		s.mu.Lock()
+		delete(s.clients, c)
+		s.mu.Unlock()
+		c.close()
+	}
 }

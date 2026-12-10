@@ -2,7 +2,9 @@
 #pragma once
 
 #include <QHash>
+#include <functional>
 #include <QNetworkAccessManager>
+#include <QQueue>
 #include <QObject>
 #include <QSet>
 #include <QVariantMap>
@@ -31,6 +33,7 @@ public:
     // fetching it if mode allows and it isn't known yet
     // (with mode 1, sites also counts as known: host names of the user's)
     Q_INVOKABLE QVariantMap forText(const QString &text, int mode, const QStringList &sites = {});
+    Q_INVOKABLE QString urlForText(const QString &text) const { return firstUrl(text); }
 
     static QString firstUrl(const QString &text);
     static bool knownSite(const QString &host, const QStringList &sites = {});
@@ -39,9 +42,15 @@ public:
 
 Q_SIGNALS:
     void revisionChanged();
+    void previewReady(const QString &url);
 
 private:
     void fetch(const QString &url);
+    // a GET that follows redirects itself, each one checked like the first
+    // address (so a page can't send the fetch into a local network); done
+    // gets the last reply, or nullptr when a redirect was refused
+    void get(const QUrl &target, const QByteArray &agent, qint64 limit,
+             const std::function<void(QNetworkReply *)> &done, int hops = 0);
     void fetchImage(const QString &url, QVariantMap preview);
     void finish(const QString &url, const QVariantMap &preview);
     void save();
@@ -50,5 +59,8 @@ private:
     QNetworkAccessManager m_net;
     QHash<QString, QVariantMap> m_cache; // url -> preview ({} = nothing to show)
     QSet<QString> m_running;
+    // more than 8 links at once wait their turn (first come, first served)
+    QQueue<QString> m_queue;
+    QSet<QString> m_queued;
     int m_revision = 0;
 };

@@ -161,6 +161,13 @@ void View::resubscribe()
     if (!m_complete || m_view.isEmpty())
         return;
     dropSubscription();
+    if (m_ready) {
+        m_ready = false;
+        Q_EMIT readyChanged();
+    }
+    m_extending = false;
+    m_hadStale = false;
+    m_stale.clear();
     if (!m_enabled)
         return;
     Service *c = source();
@@ -171,10 +178,6 @@ void View::resubscribe()
     m_hadStale = !m_stale.isEmpty();
     m_window = m_limit;
     m_extending = false;
-    if (m_ready) {
-        m_ready = false;
-        Q_EMIT readyChanged();
-    }
     m_subService = c;
     c->subscribe(this, m_view, m_params, uint(m_limit));
 }

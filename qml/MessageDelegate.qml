@@ -62,8 +62,19 @@ Item {
     // (Settings.linkPreviews; LinkPreviews keeps them)
     readonly property var netPreview: kind === "text_body" && !!m.text_body && !!m.text_body.link_preview
                                       && !!m.text_body.link_preview.title ? m.text_body.link_preview : null
+    // Only the delegate containing the completed URL is invalidated. A
+    // single preview no longer forces every visible message to reevaluate.
+    property int previewRevision: 0
+    Connections {
+        target: LinkPreviews
+        enabled: del.kind === "text_body"
+        function onPreviewReady(url) {
+            if (url === LinkPreviews.urlForText(del.m.text || ""))
+                del.previewRevision++
+        }
+    }
     readonly property var fetchedPreview: !netPreview && !m.revoked && kind === "text_body" && Settings.linkPreviews > 0
-                                          ? (LinkPreviews.revision, LinkPreviews.forText(m.text || "", Settings.linkPreviews, Settings.linkPreviewSites)) : ({})
+                                          ? (previewRevision, LinkPreviews.forText(m.text || "", Settings.linkPreviews, Settings.linkPreviewSites)) : ({})
     readonly property var preview: netPreview ? netPreview : (fetchedPreview && fetchedPreview.title ? fetchedPreview : null)
     readonly property bool system: m.body_case === "system"
     readonly property string kind: m.body_case

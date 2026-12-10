@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"go.mau.fi/util/l10n"
 	"strconv"
+	"sync"
 
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/networkid"
@@ -13,11 +14,16 @@ import (
 )
 
 type loginRun struct {
-	net     *Network
-	proc    bridgev2.LoginProcess
-	step    *bridgev2.LoginStep
-	cancel  context.CancelFunc
-	waiting bool
+	mu         sync.Mutex
+	net        *Network
+	proc       bridgev2.LoginProcess
+	step       *bridgev2.LoginStep
+	ctx        context.Context
+	baseCancel context.CancelFunc
+	cancel     context.CancelFunc
+	waiting    bool
+	busy       bool
+	cancelled  bool
 }
 
 type netParams struct {
@@ -136,16 +142,19 @@ type loginReply struct {
 	Step    *bridgev2.LoginStep `json:"step"`
 }
 
-func (s *Server) putLogin(run *loginRun) string {
+func (s *Server) putLogin(ctx context.Context, run *loginRun) (string, error) {
 	s.loginMu.Lock()
 	defer s.loginMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if s.logins == nil {
 		s.logins = map[string]*loginRun{}
 	}
 	s.nextID++
 	key := strconv.Itoa(s.nextID)
 	s.logins[key] = run
-	return key
+	return key, nil
 }
 
 func (s *Server) getLogin(key string) (*loginRun, error) {
@@ -168,8 +177,19 @@ func (s *Server) stepDone(ctx context.Context, key string, run *loginRun, step *
 	if err != nil {
 		return nil, err
 	}
+	run.mu.Lock()
+	if run.cancelled {
+		run.busy = false
+		run.mu.Unlock()
+		return nil, errf("login_cancelled", "login process was cancelled")
+	}
 	run.step = step
-	if step.Type == bridgev2.LoginStepTypeComplete {
+	run.busy = false
+	run.mu.Unlock()
+	if step != nil && step.Type == bridgev2.LoginStepTypeComplete {
+		if run.baseCancel != nil {
+			run.baseCancel()
+		}
 		s.dropLogin(key)
 		s.Notify(mx.Update{"update": "logins", "network": run.net.Name, "logins": run.net.Logins()})
 	}
@@ -188,13 +208,19 @@ func (s *Server) loginStart(ctx context.Context, raw json.RawMessage) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	lctx := n.Log.WithContext(context.Background())
-	proc, err := n.Conn.CreateLogin(lctx, n.User, p.Flow)
+	lctx, baseCancel := context.WithCancel(ctx)
+	proc, err := n.Conn.CreateLogin(n.Log.WithContext(lctx), n.User, p.Flow)
 	if err != nil {
+		baseCancel()
 		return nil, err
 	}
-	run := &loginRun{net: n, proc: proc}
-	key := s.putLogin(run)
+	run := &loginRun{net: n, proc: proc, ctx: lctx, baseCancel: baseCancel}
+	key, err := s.putLogin(ctx, run)
+	if err != nil {
+		proc.Cancel()
+		baseCancel()
+		return nil, err
+	}
 	var step *bridgev2.LoginStep
 	if wp, ok := proc.(bridgev2.LoginProcessWithParams); ok {
 		step, err = wp.StartWithParams(lctx, bridgev2.LoginStartParams{})
@@ -204,6 +230,7 @@ func (s *Server) loginStart(ctx context.Context, raw json.RawMessage) (any, erro
 	if err != nil {
 		s.dropLogin(key)
 		proc.Cancel()
+		baseCancel()
 	}
 	return s.stepDone(lctx, key, run, step, err)
 }
@@ -220,23 +247,54 @@ func (s *Server) loginSubmit(ctx context.Context, raw json.RawMessage) (any, err
 	if err != nil {
 		return nil, err
 	}
-	lctx := run.net.Log.WithContext(context.Background())
+	lctx := run.net.Log.WithContext(run.ctx)
+	run.mu.Lock()
+	if run.cancelled {
+		run.mu.Unlock()
+		return nil, errf("login_cancelled", "login process was cancelled")
+	}
+	if run.waiting || run.busy {
+		run.mu.Unlock()
+		return nil, errf("login_busy", "login process already has an operation in progress")
+	}
+	if run.step == nil {
+		run.mu.Unlock()
+		return nil, errf("bad_step", "login process has no active step")
+	}
+	stepType := run.step.Type
+	run.busy = true
+	run.mu.Unlock()
+
 	var step *bridgev2.LoginStep
-	switch run.step.Type {
+	switch stepType {
 	case bridgev2.LoginStepTypeUserInput:
 		ui, ok := run.proc.(bridgev2.LoginProcessUserInput)
 		if !ok {
+			run.mu.Lock()
+			run.busy = false
+			run.mu.Unlock()
 			return nil, errf("bad_step", "this login takes no input")
 		}
 		step, err = ui.SubmitUserInput(lctx, p.Input)
 	case bridgev2.LoginStepTypeCookies:
 		ck, ok := run.proc.(bridgev2.LoginProcessCookies)
 		if !ok {
+			run.mu.Lock()
+			run.busy = false
+			run.mu.Unlock()
 			return nil, errf("bad_step", "this login takes no cookies")
 		}
 		step, err = ck.SubmitCookies(lctx, p.Input)
 	default:
-		return nil, errf("bad_step", "step %s takes no input", run.step.Type)
+		run.mu.Lock()
+		run.busy = false
+		run.mu.Unlock()
+		return nil, errf("bad_step", "step %s takes no input", stepType)
+	}
+	if err != nil {
+		run.mu.Lock()
+		run.busy = false
+		run.mu.Unlock()
 	}
 	return s.stepDone(lctx, p.Process, run, step, err)
 }
@@ -256,12 +314,27 @@ func (s *Server) loginWait(ctx context.Context, raw json.RawMessage) (any, error
 	if !ok {
 		return nil, errf("bad_step", "this login has nothing to wait for")
 	}
-	wctx, cancel := context.WithCancelCause(run.net.Log.WithContext(context.Background()))
-	s.loginMu.Lock()
+	wctx, cancel := context.WithCancelCause(run.net.Log.WithContext(run.ctx))
+	run.mu.Lock()
+	if run.cancelled || run.waiting || run.busy {
+		run.mu.Unlock()
+		cancel(nil)
+		return nil, errf("login_busy", "login process is already waiting or cancelled")
+	}
+	run.waiting = true
 	run.cancel = func() { cancel(bridgev2.ErrLoginStepCancelled) }
-	s.loginMu.Unlock()
+	run.mu.Unlock()
 	step, err := dw.Wait(wctx)
 	cancel(nil)
+	run.mu.Lock()
+	run.waiting = false
+	run.cancel = nil
+	if err != nil {
+		run.busy = false
+	} else {
+		run.busy = true
+	}
+	run.mu.Unlock()
 	return s.stepDone(wctx, p.Process, run, step, err)
 }
 
@@ -276,11 +349,19 @@ func (s *Server) loginCancel(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, nil
 	}
-	s.loginMu.Lock()
+	run.mu.Lock()
+	if run.cancelled {
+		run.mu.Unlock()
+		return nil, nil
+	}
+	run.cancelled = true
 	cancel := run.cancel
-	s.loginMu.Unlock()
+	run.mu.Unlock()
 	if cancel != nil {
 		cancel()
+	}
+	if run.baseCancel != nil {
+		run.baseCancel()
 	}
 	run.proc.Cancel()
 	s.dropLogin(p.Process)

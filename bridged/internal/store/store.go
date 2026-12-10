@@ -186,15 +186,31 @@ func (s *Store) DeleteRoom(ctx context.Context, id string) error {
 func (s *Store) MarkRead(ctx context.Context, roomID string, ts int64, me string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.db.ExecContext(ctx, `UPDATE room SET read_upto = MAX(read_upto, ?), marked_unread = 0 WHERE id = ?`, ts, roomID)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	return s.recountLocked(ctx, roomID, me)
+	if _, err = tx.ExecContext(ctx, `UPDATE room SET read_upto = MAX(read_upto, ?), marked_unread = 0 WHERE id = ?`, ts, roomID); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if err = recountTx(ctx, tx, roomID, me); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) recountLocked(ctx context.Context, roomID, me string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE room SET unread = (
+		SELECT COUNT(*) FROM event e WHERE e.room_id = room.id AND e.ts > room.read_upto AND e.sender != ?
+		  AND e.type IN ('m.room.message', 'm.sticker') AND e.rel_type != 'm.replace' AND e.redacted = 0
+	) WHERE id = ?`, me, roomID)
+	return err
+}
+
+func recountTx(ctx context.Context, tx *sql.Tx, roomID, me string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE room SET unread = (
 		SELECT COUNT(*) FROM event e WHERE e.room_id = room.id AND e.ts > room.read_upto AND e.sender != ?
 		  AND e.type IN ('m.room.message', 'm.sticker') AND e.rel_type != 'm.replace' AND e.redacted = 0
 	) WHERE id = ?`, me, roomID)
@@ -325,24 +341,35 @@ func scanEvent(row interface{ Scan(...any) error }) (*Event, error) {
 func (s *Store) AddEvent(ctx context.Context, e *Event, me string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	res, err := s.db.ExecContext(ctx, `INSERT INTO event (id, room_id, sender, ts, type, content, relates, rel_type, status)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
-		e.ID, e.RoomID, e.Sender, e.TS, e.Type, string(e.Content), e.Relates, e.RelType, e.Status)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO event (id, room_id, sender, ts, type, content, relates, rel_type, status)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+		e.ID, e.RoomID, e.Sender, e.TS, e.Type, string(e.Content), e.Relates, e.RelType, e.Status)
+	if err != nil {
+		_ = tx.Rollback()
+		return false, err
+	}
 	if n, _ := res.RowsAffected(); n == 0 {
+		_ = tx.Rollback()
 		return false, nil
 	}
 	if e.Type == "m.room.message" || e.Type == "m.sticker" {
 		if e.RelType != "m.replace" {
-			if _, err = s.db.ExecContext(ctx, `UPDATE room SET last_ts = MAX(last_ts, ?) WHERE id = ?`, e.TS, e.RoomID); err != nil {
-				return true, err
+			if _, err = tx.ExecContext(ctx, `UPDATE room SET last_ts = MAX(last_ts, ?) WHERE id = ?`, e.TS, e.RoomID); err != nil {
+				_ = tx.Rollback()
+				return false, err
 			}
 		}
-		if err = s.recountLocked(ctx, e.RoomID, me); err != nil {
-			return true, err
+		if err = recountTx(ctx, tx, e.RoomID, me); err != nil {
+			_ = tx.Rollback()
+			return false, err
 		}
+	}
+	if err = tx.Commit(); err != nil {
+		return false, err
 	}
 	return true, nil
 }
@@ -366,16 +393,31 @@ func (s *Store) SetEdited(ctx context.Context, id string, content json.RawMessag
 func (s *Store) SetRedacted(ctx context.Context, id, me string) (*Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, err := s.db.ExecContext(ctx, `UPDATE event SET redacted = 1, content = '{}', edited = '' WHERE id = ?`, id); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return nil, err
 	}
-	e, err := scanEvent(s.db.QueryRowContext(ctx, `SELECT `+eventCols+` FROM event WHERE id = ?`, id))
+	if _, err = tx.ExecContext(ctx, `UPDATE event SET redacted = 1, content = '{}', edited = '' WHERE id = ?`, id); err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	e, err := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventCols+` FROM event WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
+		_ = tx.Rollback()
 		return nil, nil
-	} else if err != nil {
+	}
+	if err != nil {
+		_ = tx.Rollback()
 		return nil, err
 	}
-	return e, s.recountLocked(ctx, e.RoomID, me)
+	if err = recountTx(ctx, tx, e.RoomID, me); err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return e, nil
 }
 
 func (s *Store) SetStatus(ctx context.Context, id, status, errMsg string) error {

@@ -7,6 +7,9 @@
 #include <QByteArray>
 #include <QVariantList>
 
+#include <cmath>
+#include <limits>
+
 using google::protobuf::FieldDescriptor;
 using google::protobuf::Message;
 using google::protobuf::Reflection;
@@ -89,11 +92,38 @@ bool setSingular(Message *m, const Reflection *r, const FieldDescriptor *f, cons
 
 bool toInt64(const QVariant &v, qint64 *out)
 {
-    bool ok = false;
-    *out = v.toLongLong(&ok);
-    if (!ok && v.canConvert<double>()) {
-        *out = qint64(v.toDouble(&ok));
+    if (v.metaType().id() == QMetaType::Double || v.metaType().id() == QMetaType::Float) {
+        const double d = v.toDouble();
+        // a fraction is cut off, as before (QML hands over sizes and times as
+        // numbers); what can't be an integer at all is refused
+        if (!std::isfinite(d)
+            || static_cast<long double>(d) < static_cast<long double>(std::numeric_limits<qint64>::min())
+            || static_cast<long double>(d) >= 9223372036854775808.0L)
+            return false;
+        *out = static_cast<qint64>(std::trunc(d));
+        return true;
     }
+    bool ok = false;
+    const qint64 value = v.toLongLong(&ok);
+    if (ok)
+        *out = value;
+    return ok;
+}
+
+bool toUInt64(const QVariant &v, quint64 *out)
+{
+    if (v.metaType().id() == QMetaType::Double || v.metaType().id() == QMetaType::Float) {
+        const double d = v.toDouble();
+        // Above 2^53 a JavaScript Number no longer represents every integer.
+        if (!std::isfinite(d) || d < 0 || d > 9007199254740991.0)
+            return false;
+        *out = static_cast<quint64>(std::trunc(d));
+        return true;
+    }
+    bool ok = false;
+    const quint64 value = v.toULongLong(&ok);
+    if (ok)
+        *out = value;
     return ok;
 }
 
@@ -121,7 +151,7 @@ bool addRepeated(Message *m, const Reflection *r, const FieldDescriptor *f, cons
     qint64 i = 0;
     switch (f->cpp_type()) {
     case FieldDescriptor::CPPTYPE_INT32:
-        if (!toInt64(v, &i)) break;
+        if (!toInt64(v, &i) || i < std::numeric_limits<int32_t>::min() || i > std::numeric_limits<int32_t>::max()) break;
         r->AddInt32(m, f, int32_t(i));
         return true;
     case FieldDescriptor::CPPTYPE_INT64:
@@ -129,13 +159,15 @@ bool addRepeated(Message *m, const Reflection *r, const FieldDescriptor *f, cons
         r->AddInt64(m, f, i);
         return true;
     case FieldDescriptor::CPPTYPE_UINT32:
-        if (!toInt64(v, &i)) break;
+        if (!toInt64(v, &i) || i < 0 || quint64(i) > std::numeric_limits<uint32_t>::max()) break;
         r->AddUInt32(m, f, uint32_t(i));
         return true;
-    case FieldDescriptor::CPPTYPE_UINT64:
-        if (!toInt64(v, &i)) break;
-        r->AddUInt64(m, f, uint64_t(i));
+    case FieldDescriptor::CPPTYPE_UINT64: {
+        quint64 u = 0;
+        if (!toUInt64(v, &u)) break;
+        r->AddUInt64(m, f, u);
         return true;
+    }
     case FieldDescriptor::CPPTYPE_DOUBLE: r->AddDouble(m, f, v.toDouble()); return true;
     case FieldDescriptor::CPPTYPE_FLOAT: r->AddFloat(m, f, v.toFloat()); return true;
     case FieldDescriptor::CPPTYPE_BOOL: r->AddBool(m, f, v.toBool()); return true;
@@ -163,7 +195,7 @@ bool setSingular(Message *m, const Reflection *r, const FieldDescriptor *f, cons
     qint64 i = 0;
     switch (f->cpp_type()) {
     case FieldDescriptor::CPPTYPE_INT32:
-        if (!toInt64(v, &i)) break;
+        if (!toInt64(v, &i) || i < std::numeric_limits<int32_t>::min() || i > std::numeric_limits<int32_t>::max()) break;
         r->SetInt32(m, f, int32_t(i));
         return true;
     case FieldDescriptor::CPPTYPE_INT64:
@@ -171,13 +203,15 @@ bool setSingular(Message *m, const Reflection *r, const FieldDescriptor *f, cons
         r->SetInt64(m, f, i);
         return true;
     case FieldDescriptor::CPPTYPE_UINT32:
-        if (!toInt64(v, &i)) break;
+        if (!toInt64(v, &i) || i < 0 || quint64(i) > std::numeric_limits<uint32_t>::max()) break;
         r->SetUInt32(m, f, uint32_t(i));
         return true;
-    case FieldDescriptor::CPPTYPE_UINT64:
-        if (!toInt64(v, &i)) break;
-        r->SetUInt64(m, f, uint64_t(i));
+    case FieldDescriptor::CPPTYPE_UINT64: {
+        quint64 u = 0;
+        if (!toUInt64(v, &u)) break;
+        r->SetUInt64(m, f, u);
         return true;
+    }
     case FieldDescriptor::CPPTYPE_DOUBLE: r->SetDouble(m, f, v.toDouble()); return true;
     case FieldDescriptor::CPPTYPE_FLOAT: r->SetFloat(m, f, v.toFloat()); return true;
     case FieldDescriptor::CPPTYPE_BOOL: r->SetBool(m, f, v.toBool()); return true;

@@ -8,6 +8,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkProxyFactory>
+#include <QHostAddress>
+#include <QAbstractSocket>
+#include <QSaveFile>
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -22,6 +25,8 @@ constexpr qint64 kMaxPage = 1024 * 1024; // enough for the <head> of any page
 constexpr qint64 kMaxImage = 8 * 1024 * 1024;
 constexpr int kThumbSide = 480;
 constexpr int kMaxCache = 2000;
+constexpr int kMaxRedirects = 5;
+constexpr int kMaxRunning = 8;
 
 // a browser's agent gets the same page people see; Facebook and Instagram give
 // their Open Graph tags to link-preview fetchers
@@ -47,6 +52,46 @@ bool isYouTube(const QString &host)
     return host == "youtu.be"_L1 || host == "youtube.com"_L1 || host.endsWith(".youtube.com"_L1);
 }
 
+
+bool safePreviewUrl(const QUrl &url)
+{
+    if (!url.isValid() || (url.scheme() != u"http"_s && url.scheme() != u"https"_s)
+        || url.host().isEmpty() || !url.userInfo().isEmpty())
+        return false;
+
+    const QString host = url.host().toLower();
+    if (host == u"localhost"_s || host.endsWith(u".localhost"_s) || host.endsWith(u".local"_s)
+        || host.endsWith(u".internal"_s) || host.endsWith(u".lan"_s) || host == u"home.arpa"_s
+        || host.endsWith(u".home.arpa"_s))
+        return false;
+
+    QHostAddress address;
+    if (!address.setAddress(host))
+        return true; // hostnames are resolved by the network stack; block local-name suffixes above
+
+    const auto in = [&address](const char *subnet) {
+        const auto parsed = QHostAddress::parseSubnet(QString::fromLatin1(subnet));
+        return address.isInSubnet(parsed.first, parsed.second);
+    };
+    if (address.protocol() == QAbstractSocket::IPv4Protocol) {
+        static constexpr const char *blocked[] = {
+            "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+            "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16",
+            "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4"
+        };
+        for (const char *range : blocked)
+            if (in(range))
+                return false;
+    } else {
+        static constexpr const char *blocked[] = {"::/128", "::1/128", "::ffff:0:0/96", "fc00::/7", "fe80::/10",
+                                                   "fec0::/10", "ff00::/8", "2001:db8::/32"};
+        for (const char *range : blocked)
+            if (in(range))
+                return false;
+    }
+    return true;
+}
+
 QString decodeEntities(const QString &s)
 {
     if (!s.contains(u'&'))
@@ -58,7 +103,9 @@ QString decodeEntities(const QString &s)
 LinkPreviews::LinkPreviews(QObject *parent)
     : QObject(parent)
 {
-    m_net.setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
+    // redirects are followed by get(), each one checked: a public page must
+    // not send a preview fetch into localhost or a private network
+    m_net.setRedirectPolicy(QNetworkRequest::ManualRedirectPolicy);
     m_net.setTransferTimeout(10000);
     m_net.setProxyFactory(new SystemProxy);
     // what was fetched before
@@ -120,20 +167,31 @@ QVariantMap LinkPreviews::forText(const QString &text, int mode, const QStringLi
     if (url.isEmpty())
         return {};
     const QUrl u(url);
-    if (!u.isValid() || u.host().isEmpty() || (mode == 1 && !knownSite(u.host(), sites)))
+    if (!safePreviewUrl(u) || (mode == 1 && !knownSite(u.host(), sites)))
         return {};
     const auto it = m_cache.constFind(url);
     if (it != m_cache.cend())
         return it.value();
-    if (!m_running.contains(url))
-        fetch(url);
+    if (!m_running.contains(url) && !m_queued.contains(url)) {
+        if (m_running.size() < kMaxRunning)
+            fetch(url);
+        else {
+            m_queue.enqueue(url);
+            m_queued.insert(url);
+        }
+    }
     return {};
 }
 
 void LinkPreviews::fetch(const QString &url)
 {
+    m_queued.remove(url);
     m_running.insert(url);
     const QUrl u(url);
+    if (!safePreviewUrl(u)) {
+        finish(url, {});
+        return;
+    }
     QUrl target = u;
     const bool youtube = isYouTube(u.host());
     if (youtube) {
@@ -144,16 +202,11 @@ void LinkPreviews::fetch(const QString &url)
         q.addQueryItem(u"format"_s, u"json"_s);
         target.setQuery(q);
     }
-    QNetworkRequest req(target);
-    req.setRawHeader("User-Agent", agentFor(u.host()));
-    req.setRawHeader("Accept-Language", "pl,en;q=0.8");
-    QNetworkReply *reply = m_net.get(req);
-    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 got, qint64) {
-        if (got > kMaxPage)
-            reply->abort();
-    });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, url, youtube] {
-        reply->deleteLater();
+    get(target, agentFor(u.host()), kMaxPage, [this, url, youtube](QNetworkReply *reply) {
+        if (!reply) {
+            finish(url, {}); // sent somewhere it may not go
+            return;
+        }
         const QByteArray data = reply->readAll();
         QVariantMap p;
         if (youtube) {
@@ -187,17 +240,14 @@ void LinkPreviews::fetch(const QString &url)
 void LinkPreviews::fetchImage(const QString &imageUrl, QVariantMap preview)
 {
     const QString url = preview.value(u"url"_s).toString();
-    QNetworkRequest req{QUrl(imageUrl)};
-    req.setRawHeader("User-Agent", agentFor(QUrl(url).host()));
-    QNetworkReply *reply = m_net.get(req);
-    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 got, qint64) {
-        if (got > kMaxImage)
-            reply->abort();
-    });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, url, preview]() mutable {
-        reply->deleteLater();
+    const QUrl target(imageUrl);
+    if (!safePreviewUrl(target)) {
+        finish(url, preview);
+        return;
+    }
+    get(target, agentFor(QUrl(url).host()), kMaxImage, [this, url, preview](QNetworkReply *reply) mutable {
         QImage img;
-        if (reply->error() == QNetworkReply::NoError && img.loadFromData(reply->readAll())) {
+        if (reply && reply->error() == QNetworkReply::NoError && img.loadFromData(reply->readAll())) {
             if (img.width() > kThumbSide || img.height() > kThumbSide)
                 img = img.scaled(kThumbSide, kThumbSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
             QDir().mkpath(dir());
@@ -213,6 +263,33 @@ void LinkPreviews::fetchImage(const QString &imageUrl, QVariantMap preview)
     });
 }
 
+void LinkPreviews::get(const QUrl &target, const QByteArray &agent, qint64 limit,
+                       const std::function<void(QNetworkReply *)> &done, int hops)
+{
+    QNetworkRequest req(target);
+    req.setRawHeader("User-Agent", agent);
+    req.setRawHeader("Accept-Language", "pl,en;q=0.8");
+    QNetworkReply *reply = m_net.get(req);
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply, limit](qint64 got, qint64) {
+        if (got > limit)
+            reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, agent, limit, done, hops] {
+        reply->deleteLater();
+        const QUrl to = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
+        if (to.isEmpty()) {
+            done(reply);
+            return;
+        }
+        const QUrl next = reply->url().resolved(to);
+        if (hops >= kMaxRedirects || !safePreviewUrl(next)) {
+            done(nullptr);
+            return;
+        }
+        get(next, agent, limit, done, hops + 1);
+    });
+}
+
 void LinkPreviews::finish(const QString &url, const QVariantMap &preview)
 {
     m_running.remove(url);
@@ -221,7 +298,14 @@ void LinkPreviews::finish(const QString &url, const QVariantMap &preview)
     m_cache.insert(url, preview);
     ++m_revision;
     Q_EMIT revisionChanged();
+    Q_EMIT previewReady(url);
     save();
+    while (m_running.size() < kMaxRunning && !m_queue.isEmpty()) {
+        const QString next = m_queue.dequeue();
+        m_queued.remove(next);
+        if (!m_cache.contains(next) && !m_running.contains(next))
+            fetch(next);
+    }
 }
 
 void LinkPreviews::save()
@@ -230,9 +314,11 @@ void LinkPreviews::save()
     for (auto it = m_cache.cbegin(); it != m_cache.cend(); ++it)
         all.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
     QDir().mkpath(dir());
-    QFile f(dir() + u"/index.json"_s);
-    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    QSaveFile f(dir() + u"/index.json"_s);
+    if (f.open(QIODevice::WriteOnly)) {
         f.write(QJsonDocument(all).toJson(QJsonDocument::Compact));
+        f.commit();
+    }
 }
 
 QVariantMap LinkPreviews::parseHtml(const QByteArray &htmlBytes, const QUrl &base)

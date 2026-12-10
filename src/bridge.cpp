@@ -156,20 +156,55 @@ void BridgedConnection::request(const QString &method, const QJsonObject &params
         return;
     }
     const qint64 id = m_nextId++;
-    if (cb)
+    const bool hasCallback = bool(cb);
+    if (hasCallback)
         m_pending.insert(id, std::move(cb));
     QJsonObject req{{"id"_L1, id}, {"method"_L1, method}, {"params"_L1, params}};
-    m_socket.write(QJsonDocument(req).toJson(QJsonDocument::Compact) + '\n');
+    const QByteArray payload = QJsonDocument(req).toJson(QJsonDocument::Compact) + '\n';
+    if (m_socket.write(payload) != payload.size()) {
+        const Callback failed = m_pending.take(id);
+        if (failed)
+            failed({}, QJsonObject{{"code"_L1, u"write_failed"_s}, {"message"_L1, m_socket.errorString()}});
+        m_socket.abort();
+        return;
+    }
+    // an answer that doesn't come is given up on after 30 s; login_wait waits
+    // on purpose (a QR code or an approval on the phone can take minutes) and
+    // ends when the daemon answers or the login is cancelled
+    if (hasCallback && method != "login_wait"_L1) {
+        QTimer::singleShot(30000, this, [this, id] {
+            const Callback timedOut = m_pending.take(id);
+            if (timedOut)
+                timedOut({}, QJsonObject{{"code"_L1, u"timeout"_s}, {"message"_L1, tr("The bridge daemon did not answer in time")}});
+        });
+    }
 }
 
 void BridgedConnection::onReadyRead()
 {
     m_buffer += m_socket.readAll();
+    constexpr qsizetype maxFrame = 16 * 1024 * 1024;
+    if (m_buffer.size() > maxFrame && !m_buffer.contains('\n')) {
+        qCWarning(lcBridge) << "bridge daemon sent an oversized JSON frame";
+        m_socket.abort();
+        return;
+    }
     qsizetype nl;
     while ((nl = m_buffer.indexOf('\n')) >= 0) {
         const QByteArray line = m_buffer.left(nl);
         m_buffer.remove(0, nl + 1);
-        const QJsonObject m = QJsonDocument::fromJson(line).object();
+        if (line.size() > maxFrame) {
+            qCWarning(lcBridge) << "bridge daemon sent an oversized JSON line";
+            m_socket.abort();
+            return;
+        }
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(line, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+            qCWarning(lcBridge) << "invalid JSON from bridge daemon:" << parseError.errorString();
+            continue;
+        }
+        const QJsonObject m = document.object();
         if (m.contains("update"_L1)) {
             Q_EMIT update(m);
             continue;
@@ -178,6 +213,10 @@ void BridgedConnection::onReadyRead()
         const Callback cb = m_pending.take(id);
         if (cb)
             cb(obj(m, "result"_L1), obj(m, "error"_L1));
+    }
+    if (m_buffer.size() > maxFrame) {
+        qCWarning(lcBridge) << "bridge daemon sent an oversized partial JSON frame";
+        m_socket.abort();
     }
 }
 

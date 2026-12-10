@@ -4,6 +4,8 @@
 #include "client.h"
 #include "telegram.h"
 
+#include <QRegularExpression>
+
 #include <QJSEngine>
 #include <QRandomGenerator>
 
@@ -25,6 +27,12 @@ QString Service::nameForId(const QString &id)
     if (Bridges *b = Bridges::instance())
         if (BridgeClient *c = b->forId(id))
             return c->network();
+    // WhatsApp's IDs have no network prefix, but a JID can hold a colon
+    // ("48600111222:12@s.whatsapp.net", a device). An unknown prefix of
+    // letters ("xy:...") is another network's: unavailable, not WhatsApp's
+    static const QRegularExpression foreign(QStringLiteral("^[a-z][a-z0-9_-]*:"));
+    if (foreign.match(id).hasMatch())
+        return {};
     return QString(whatsapp);
 }
 
