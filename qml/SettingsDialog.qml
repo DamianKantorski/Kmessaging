@@ -395,6 +395,23 @@ Kirigami.Dialog {
                 }
             }
 
+            RowLayout {
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                QQC2.Label { text: qsTr("Link previews:") }
+                QQC2.ComboBox {
+                    model: [qsTr("Only from the sender"), qsTr("Also fetched from known sites"), qsTr("Also fetched from any site")]
+                    currentIndex: Settings.linkPreviews
+                    onActivated: index => Settings.linkPreviews = index
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("A link without a preview from the sender's app can get one fetched by Kmessaging: a picture and a title from the site. The site then sees your IP address when the message shows up, even if you don't open the link. Known sites: YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Spotify, Wikipedia, GitHub.")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                font: Kirigami.Theme.smallFont
+            }
+
             // ------------------------------------------------------- sending media
             Kirigami.Heading {
                 level: 4

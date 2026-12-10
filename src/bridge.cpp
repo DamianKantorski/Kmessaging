@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QJSEngine>
 #include <QJsonArray>
+#include <QUrl>
 #include <QJsonDocument>
 #include <QLoggingCategory>
 #include <QMimeDatabase>
@@ -855,8 +856,25 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
         row->set_text(sd(text));
         if (str(c, "format"_L1) == "org.matrix.custom.html"_L1)
             row->set_text_html(sd(cleanHtml(str(c, "formatted_body"_L1))));
-        row->mutable_text_body();
+        auto *tb = row->mutable_text_body();
+        // the card the network sent for a link
+        const QJsonObject lp = obj(ev, "link_preview"_L1);
+        if (!str(lp, "title"_L1).isEmpty()) {
+            auto *p = tb->mutable_link_preview();
+            const QString url = str(lp, "url"_L1);
+            p->set_url(sd(url));
+            p->set_host(sd(str(lp, "site_name"_L1).isEmpty() ? QUrl(url).host() : str(lp, "site_name"_L1)));
+            p->set_title(sd(str(lp, "title"_L1)));
+            p->set_description(sd(str(lp, "description"_L1)));
+            p->set_thumbnail_path(sd(str(lp, "image_path"_L1)));
+            p->set_thumbnail_width(uint32_t(num(lp, "width"_L1)));
+            p->set_thumbnail_height(uint32_t(num(lp, "height"_L1)));
+        }
+        return;
     }
+    // a caption with formatting (links come as Markdown in body): its HTML
+    if (captioned && str(c, "format"_L1) == "org.matrix.custom.html"_L1)
+        row->set_text_html(sd(cleanHtml(str(c, "formatted_body"_L1))));
 }
 
 // ---------------------------------------------------------------- views

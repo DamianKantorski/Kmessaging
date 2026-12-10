@@ -103,6 +103,7 @@ qt_add_qml_module(kmessaging
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
         src/outbox.h src/outbox.cpp
+        src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
         src/bridge.h src/bridge.cpp src/bridge_l10n.inc
         src/autostart.h src/autostart.cpp

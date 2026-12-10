@@ -1904,6 +1904,26 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Rozmówców i moje</translation>
     </message>
     <message>
+        <source>Link previews:</source>
+        <translation>Podglądy linków:</translation>
+    </message>
+    <message>
+        <source>Only from the sender</source>
+        <translation>Tylko od nadawcy</translation>
+    </message>
+    <message>
+        <source>Also fetched from known sites</source>
+        <translation>Też pobierane ze znanych serwisów</translation>
+    </message>
+    <message>
+        <source>Also fetched from any site</source>
+        <translation>Też pobierane z każdej strony</translation>
+    </message>
+    <message>
+        <source>A link without a preview from the sender&apos;s app can get one fetched by Kmessaging: a picture and a title from the site. The site then sees your IP address when the message shows up, even if you don&apos;t open the link. Known sites: YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Spotify, Wikipedia, GitHub.</source>
+        <translation>Link, do którego aplikacja nadawcy nie dołączyła podglądu, może dostać podgląd pobrany przez Kmessaging: obrazek i tytuł ze strony. Strona widzi wtedy Twój adres IP, gdy wiadomość się pojawi, nawet jeśli nie otworzysz linku. Znane serwisy: YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Spotify, Wikipedia, GitHub.</translation>
+    </message>
+    <message>
         <source>Sending photos and videos</source>
         <translation>Wysyłanie zdjęć i filmów</translation>
     </message>

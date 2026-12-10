@@ -58,6 +58,13 @@ Item {
 
     readonly property var m: item
     readonly property bool mine: m.from_me
+    // a link's card: the one the sender's app made, else one fetched here
+    // (Settings.linkPreviews; LinkPreviews keeps them)
+    readonly property var netPreview: kind === "text_body" && !!m.text_body && !!m.text_body.link_preview
+                                      && !!m.text_body.link_preview.title ? m.text_body.link_preview : null
+    readonly property var fetchedPreview: !netPreview && !m.revoked && kind === "text_body" && Settings.linkPreviews > 0
+                                          ? (LinkPreviews.revision, LinkPreviews.forText(m.text || "", Settings.linkPreviews)) : ({})
+    readonly property var preview: netPreview ? netPreview : (fetchedPreview && fetchedPreview.title ? fetchedPreview : null)
     readonly property bool system: m.body_case === "system"
     readonly property string kind: m.body_case
     readonly property bool visual: H.isVisual(kind)
@@ -435,52 +442,83 @@ Item {
                             }
                         }
 
-                        // link preview card
+                        // link preview card: a wide picture on top when there is one
+                        // (videos, posts), else a small square beside the text
                         Loader {
-                            active: !del.m.revoked && del.kind === "text_body" && !!del.m.text_body && !!del.m.text_body.link_preview
-                                    && !!del.m.text_body.link_preview.title
+                            active: !del.m.revoked && !!del.preview
                             visible: active
                             Layout.fillWidth: true
                             sourceComponent: Rectangle {
                                 id: card
-                                readonly property var lp: del.m.text_body.link_preview
-                                implicitHeight: lpRow.implicitHeight + Kirigami.Units.smallSpacing * 2
-                                implicitWidth: Math.min(Kirigami.Units.gridUnit * 20, del.maxBubble - bubble.padX * 2)
+                                readonly property var lp: del.preview
+                                readonly property real w: Math.min(Kirigami.Units.gridUnit * 20, del.maxBubble - bubble.padX * 2)
+                                readonly property bool big: !!lp.thumbnail_path && lp.thumbnail_width >= 200
+                                                            && lp.thumbnail_width >= lp.thumbnail_height * 0.9
+                                implicitHeight: cardCol.implicitHeight + Kirigami.Units.smallSpacing * 2
+                                implicitWidth: w
                                 radius: Kirigami.Units.cornerRadius
                                 color: Qt.alpha(del.ink, 0.06)
-                                RowLayout {
-                                    id: lpRow
+                                ColumnLayout {
+                                    id: cardCol
                                     anchors.fill: parent
                                     anchors.margins: Kirigami.Units.smallSpacing
+                                    spacing: Kirigami.Units.smallSpacing
                                     Image {
-                                        visible: !!card.lp.thumbnail_path
+                                        visible: card.big
                                         source: visible ? Desktop.thumbUrl(card.lp.thumbnail_path) : ""
-                                        Layout.preferredWidth: Kirigami.Units.gridUnit * 3
-                                        Layout.preferredHeight: Kirigami.Units.gridUnit * 3
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: visible
+                                            ? Math.min((card.w - Kirigami.Units.smallSpacing * 2) * card.lp.thumbnail_height / card.lp.thumbnail_width,
+                                                       Kirigami.Units.gridUnit * 14)
+                                            : 0
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
-                                        sourceSize: Qt.size(Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio),
-                                                            Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio))
                                     }
-                                    ColumnLayout {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 0
-                                        Text {
-                                            color: del.ink
-                                            text: card.lp.title
-                                            font.weight: Font.DemiBold
-                                            font.pixelSize: Settings.chatPixelSize
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
+                                        Image {
+                                            visible: !!card.lp.thumbnail_path && !card.big
+                                            source: visible ? Desktop.thumbUrl(card.lp.thumbnail_path) : ""
+                                            Layout.preferredWidth: Kirigami.Units.gridUnit * 3
+                                            Layout.preferredHeight: Kirigami.Units.gridUnit * 3
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                            sourceSize: Qt.size(Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio),
+                                                                Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio))
                                         }
-                                        Text {
-                                            text: card.lp.description || card.lp.host
-                                            elide: Text.ElideRight
-                                            maximumLineCount: 2
-                                            wrapMode: Text.Wrap
-                                            font: del.smallFont
-                                            color: del.dimInk
+                                        ColumnLayout {
                                             Layout.fillWidth: true
+                                            spacing: 0
+                                            Text {
+                                                color: del.ink
+                                                text: card.lp.title
+                                                font.weight: Font.DemiBold
+                                                font.pixelSize: Settings.chatPixelSize
+                                                elide: Text.ElideRight
+                                                maximumLineCount: 2
+                                                wrapMode: Text.Wrap
+                                                textFormat: Text.PlainText
+                                                Layout.fillWidth: true
+                                            }
+                                            Text {
+                                                text: card.lp.description || card.lp.host
+                                                elide: Text.ElideRight
+                                                maximumLineCount: 2
+                                                wrapMode: Text.Wrap
+                                                textFormat: Text.PlainText
+                                                font: del.smallFont
+                                                color: del.dimInk
+                                                Layout.fillWidth: true
+                                            }
+                                            Text {
+                                                visible: !!card.lp.description && !!card.lp.host
+                                                text: card.lp.host || ""
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
+                                                font: del.smallFont
+                                                color: del.dimInk
+                                                Layout.fillWidth: true
+                                            }
                                         }
                                     }
                                 }

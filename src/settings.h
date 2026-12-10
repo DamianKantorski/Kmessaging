@@ -62,6 +62,9 @@ class Settings : public QObject
     // the default quality of photos and videos sent (Outbox::Quality):
     // 0 Standard, 1 HD, 2 Original
     Q_PROPERTY(int mediaQuality READ mediaQuality WRITE setMediaQuality NOTIFY mediaQualityChanged)
+    // previews of links that came without one: 0 never, 1 known sites (YouTube,
+    // Facebook, ...), 2 every link. Fetching tells the site your IP address.
+    Q_PROPERTY(int linkPreviews READ linkPreviews WRITE setLinkPreviews NOTIFY linkPreviewsChanged)
     Q_PROPERTY(bool emojiHints READ emojiHints WRITE setEmojiHints NOTIFY typingChanged)
 
 public:
@@ -107,6 +110,8 @@ public:
     bool emojiHints() const { return m_emojiHints; }
     int mediaQuality() const { return m_mediaQuality; }
     void setMediaQuality(int quality);
+    int linkPreviews() const { return m_linkPreviews; }
+    void setLinkPreviews(int mode);
     int bubbleAvatars() const { return m_bubbleAvatars; }
     void setBubbleAvatars(int mode);
     void setEmojiHints(bool on);
@@ -138,6 +143,7 @@ Q_SIGNALS:
     void uiScaleChanged();
     void bubblesChanged();
     void mediaQualityChanged();
+    void linkPreviewsChanged();
     void typingChanged();
     void autostartChanged();
 
@@ -164,6 +170,7 @@ private:
     QString m_autostartError;
     bool m_emojiHints = true;
     int m_mediaQuality = 0;
+    int m_linkPreviews = 1;
     int m_bubbleAvatars = 0;
     int m_basePixelSize = 0;
     int m_wheelAccumulated = 0;

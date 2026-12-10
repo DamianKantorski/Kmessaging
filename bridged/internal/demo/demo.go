@@ -360,8 +360,18 @@ func (cl *client) GetCapabilities(ctx context.Context, portal *bridgev2.Portal) 
 }
 
 func text(body string) *bridgev2.ConvertedMessage {
+	content := &event.MessageEventContent{MsgType: event.MsgText, Body: body}
+	// a link gets a card, as Messenger sends one (com.beeper.linkpreviews)
+	for _, w := range strings.Fields(body) {
+		if strings.HasPrefix(w, "https://") || strings.HasPrefix(w, "http://") {
+			content.BeeperLinkPreviews = []*event.BeeperLinkPreview{{MatchedURL: w, LinkPreview: event.LinkPreview{
+				CanonicalURL: w, Title: "A page on " + strings.Split(strings.SplitN(w, "://", 2)[1], "/")[0],
+				Description: "The demo network's card for this link", SiteName: "Demo"}}}
+			break
+		}
+	}
 	return &bridgev2.ConvertedMessage{Parts: []*bridgev2.ConvertedMessagePart{{
-		Type: event.EventMessage, Content: &event.MessageEventContent{MsgType: event.MsgText, Body: body},
+		Type: event.EventMessage, Content: content,
 	}}}
 }
 

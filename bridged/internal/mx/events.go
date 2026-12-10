@@ -268,6 +268,18 @@ type EventRow struct {
 	SenderAvatarPath string            `json:"sender_avatar_path,omitempty"`
 	MediaPath        string            `json:"media_path,omitempty"`
 	ThumbPath        string            `json:"thumb_path,omitempty"`
+	LinkPreview      *LinkPreviewRow   `json:"link_preview,omitempty"`
+}
+
+// LinkPreviewRow: the card the network sent for a link (com.beeper.linkpreviews)
+type LinkPreviewRow struct {
+	URL         string `json:"url"`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+	SiteName    string `json:"site_name,omitempty"`
+	ImagePath   string `json:"image_path,omitempty"`
+	Width       int    `json:"width,omitempty"`
+	Height      int    `json:"height,omitempty"`
 }
 
 func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
@@ -289,6 +301,22 @@ func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
 	_ = json.Unmarshal(e.Content, &media)
 	row.MediaPath = c.localPath(ctx, media.URL)
 	row.ThumbPath = c.localPath(ctx, media.Info.ThumbnailURL)
+	var previews struct {
+		List []*event.BeeperLinkPreview `json:"com.beeper.linkpreviews"`
+	}
+	_ = json.Unmarshal(e.Content, &previews)
+	for _, p := range previews.List {
+		if p == nil || p.Title == "" {
+			continue
+		}
+		url := p.CanonicalURL
+		if url == "" {
+			url = p.MatchedURL
+		}
+		row.LinkPreview = &LinkPreviewRow{URL: url, Title: p.Title, Description: p.Description, SiteName: p.SiteName,
+			ImagePath: c.localPath(ctx, string(p.ImageURL)), Width: int(p.ImageWidth), Height: int(p.ImageHeight)}
+		break
+	}
 	row.Reactions, _ = c.Store.Reactions(ctx, e.ID, me)
 	var rel relation
 	_ = json.Unmarshal(e.Content, &rel)

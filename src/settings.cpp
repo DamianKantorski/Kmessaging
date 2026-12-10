@@ -87,6 +87,7 @@ Settings::Settings(QObject *parent)
     m_autostartAsked = s.value(QStringLiteral("autostart"), false).toBool();
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
+    m_linkPreviews = std::clamp(s.value(QStringLiteral("linkPreviews"), 1).toInt(), 0, 2);
     m_bubbleAvatars = std::clamp(s.value(QStringLiteral("bubbleAvatars"), 0).toInt(), 0, 2);
 
     m_saveTimer.setSingleShot(true);
@@ -122,6 +123,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("autostart"), m_autostartAsked);
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
+    s.setValue(QStringLiteral("linkPreviews"), m_linkPreviews);
     s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
 }
 
@@ -360,6 +362,16 @@ void Settings::setMediaQuality(int quality)
         return;
     m_mediaQuality = quality;
     Q_EMIT mediaQualityChanged();
+    scheduleSave();
+}
+
+void Settings::setLinkPreviews(int mode)
+{
+    mode = std::clamp(mode, 0, 2);
+    if (m_linkPreviews == mode)
+        return;
+    m_linkPreviews = mode;
+    Q_EMIT linkPreviewsChanged();
     scheduleSave();
 }
 
