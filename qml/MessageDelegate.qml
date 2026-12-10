@@ -292,9 +292,20 @@ Item {
                         height: r + 1
                         preferredRendererType: Shape.CurveRenderer
                         transform: Scale { origin.x: tail.width / 2; xScale: del.mine ? 1 : -1 }
+                        LinearGradient {
+                            id: tailShading
+                            x1: 0; y1: -(bubble.height - tail.r)
+                            x2: 0; y2: tail.r
+                            GradientStop { position: 0; color: Qt.tint(del.bubbleColor, Qt.rgba(1, 1, 1, 0.16)) }
+                            GradientStop { position: 0.5; color: del.bubbleColor }
+                            GradientStop { position: 1; color: bubble.lowColor }
+                        }
                         ShapePath {
                             strokeWidth: -1
-                            fillColor: bubble.lowColor
+                            fillColor: del.bubbleColor
+                            // a 3D bubble's shading goes on into the tail: the
+                            // same gradient, laid over the whole bubble's height
+                            fillGradient: bubble.raised ? tailShading : null
                             startX: 0; startY: 0
                             PathLine { x: tail.r; y: 0 }
                             PathQuad { controlX: tail.r; controlY: tail.r * 0.75; x: tail.r + tail.e; y: tail.r }
