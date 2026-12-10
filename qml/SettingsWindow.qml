@@ -143,7 +143,9 @@ QQC2.ApplicationWindow {
                         GradientStop { position: 0.5; color: bg }
                         GradientStop { position: 1; color: Qt.tint(bg, Qt.rgba(0, 0, 0, 0.2)) }
                     }
-                    rotation: Settings.tiltFor(modelData.text)
+                    rotation: Settings.tiltFor(modelData.text, implicitWidth, implicitHeight)
+                    Layout.topMargin: Settings.tiltRoom(rotation, implicitWidth, implicitHeight)
+                    Layout.bottomMargin: Layout.topMargin
                     antialiasing: true
                     border.width: 1
                     border.color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
@@ -511,7 +513,7 @@ QQC2.ApplicationWindow {
                 QQC2.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: qsTr("Each bubble leans its own random way, by an angle up to the one set here; a message keeps its angle.")
+                    text: qsTr("Each bubble leans its own random way, by an angle up to the one set here; a message keeps its angle. Long bubbles lean less, and each gets the room it needs, so none covers another.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }

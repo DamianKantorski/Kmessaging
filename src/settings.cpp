@@ -433,13 +433,27 @@ void Settings::setBubbleTilt(int degrees)
     scheduleSave();
 }
 
-double Settings::tiltFor(const QString &id) const
+double Settings::tiltFor(const QString &id, double width, double height) const
 {
-    if (m_bubbleTilt <= 0 || id.isEmpty())
+    if (m_bubbleTilt <= 0 || id.isEmpty() || width <= 0)
         return 0;
-    // a hash of the id, spread evenly over -tilt..+tilt
+    // a hash of the id, spread evenly over -1..+1
     const quint32 h = qHash(id, 0x5eed);
-    return (double(h % 20001) / 10000.0 - 1.0) * m_bubbleTilt;
+    const double share = double(h % 20001) / 10000.0 - 1.0;
+    // a tilted bubble's far corners rise by width·sin(angle): kept to about
+    // two lines of text (or its own height, for a tall one), so a long
+    // message leans a little and a short one as far as asked
+    const double rise = std::max(chatPixelSize() * 2.5, height * 0.8);
+    const double most = std::asin(std::min(1.0, rise / width)) * 180.0 / M_PI;
+    return share * std::min(double(m_bubbleTilt), most);
+}
+
+double Settings::tiltRoom(double degrees, double width, double height)
+{
+    if (degrees == 0)
+        return 0;
+    const double a = std::abs(degrees) * M_PI / 180.0;
+    return std::max(0.0, (width * std::sin(a) + height * std::cos(a) - height) / 2);
 }
 
 void Settings::setBubbleAvatars(int mode)

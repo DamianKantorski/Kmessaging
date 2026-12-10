@@ -255,8 +255,12 @@ Item {
                     }
                     // scattered bubbles (Settings.bubbleTilt): each at its own
                     // angle, the same every time it's drawn
-                    rotation: bare ? 0 : Settings.tiltFor(del.m.id || "")
+                    rotation: bare ? 0 : Settings.tiltFor(del.m.id || "", fitWidth, fitHeight)
                     antialiasing: rotation !== 0
+                    // the room its corners take, kept free above and below
+                    readonly property real tiltRoom: Settings.tiltRoom(rotation, fitWidth, fitHeight)
+                    Layout.topMargin: tiltRoom
+                    Layout.bottomMargin: tiltRoom
 
                     // the shadow: layers under the bubble (a child with z < 0
                     // is drawn below its parent), wider and fainter outwards

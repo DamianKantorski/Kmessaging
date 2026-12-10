@@ -1944,8 +1944,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>do %1°</translation>
     </message>
     <message>
-        <source>Each bubble leans its own random way, by an angle up to the one set here; a message keeps its angle.</source>
-        <translation>Każdy dymek przechyla się w swoją losową stronę, o kąt nie większy niż ustawiony; wiadomość zachowuje swój kąt.</translation>
+        <source>Each bubble leans its own random way, by an angle up to the one set here; a message keeps its angle. Long bubbles lean less, and each gets the room it needs, so none covers another.</source>
+        <translation>Każdy dymek przechyla się w swoją losową stronę, o kąt nie większy niż ustawiony; wiadomość zachowuje swój kąt. Długie dymki przechylają się mniej, a każdy dostaje tyle miejsca, ile potrzebuje, więc żaden nie zasłania innego.</translation>
     </message>
     <message>
         <source>Link previews</source>

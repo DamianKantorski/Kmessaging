@@ -126,8 +126,13 @@ public:
     void setBubbleStyle(int style);
     int bubbleTilt() const { return m_bubbleTilt; }
     void setBubbleTilt(int degrees);
-    // the tilt of one bubble: from its id, so it stays the same
-    Q_INVOKABLE double tiltFor(const QString &id) const;
+    // the tilt of one bubble of width x height: a way and an angle from its id
+    // (so it stays the same), at most bubbleTilt, and less for a wide bubble,
+    // whose corners would otherwise reach far up and down
+    Q_INVOKABLE double tiltFor(const QString &id, double width, double height) const;
+    // the room a bubble tilted by degrees needs above and below it (each),
+    // so it doesn't run into its neighbours
+    Q_INVOKABLE static double tiltRoom(double degrees, double width, double height);
     int bubbleAvatars() const { return m_bubbleAvatars; }
     void setBubbleAvatars(int mode);
     void setEmojiHints(bool on);
