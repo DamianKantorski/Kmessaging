@@ -259,8 +259,10 @@ Item {
                     antialiasing: rotation !== 0
                     // the room its corners take, kept free above and below
                     readonly property real tiltRoom: Settings.tiltRoom(rotation, fitWidth, fitHeight)
-                    Layout.topMargin: tiltRoom
-                    Layout.bottomMargin: tiltRoom
+                    // and 3D bubbles a little air between them, for their shadows
+                    readonly property real raisedRoom: raised ? Kirigami.Units.smallSpacing : 0
+                    Layout.topMargin: tiltRoom + raisedRoom
+                    Layout.bottomMargin: tiltRoom + raisedRoom
 
                     // the shadow: layers under the bubble (a child with z < 0
                     // is drawn below its parent), wider and fainter outwards
