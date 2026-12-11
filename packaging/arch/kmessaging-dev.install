@@ -1,11 +1,12 @@
 post_install() {
     cat <<'MSG'
-==> Kmessaging dev zastępuje pakiet kmessaging: ten sam demon, dane i konta,
-==> własny program (kmessaging-dev), skrót w menu i ikona.
-==> WhatsApp, Messenger i Instagram idą przez demona kmessaging-bridged,
-==> usługę użytkownika, którą aplikacja uruchamia sama. Żeby działał od
-==> zalogowania:
-==>   systemctl --user enable --now kmessaging-bridged
+==> Kmessaging dev działa obok kmessaging: własny program (kmessaging-dev),
+==> skrót w menu, ikona i własny demon kmessaging-dev-bridged z osobnymi
+==> kontami WhatsAppa, Messengera i Instagrama (zaloguj je w wersji dev).
+==> Ustawienia i Telegram są wspólne; obie wersje nie działają naraz.
+==> Demon to usługa użytkownika, którą aplikacja uruchamia sama. Żeby
+==> działał od zalogowania:
+==>   systemctl --user enable --now kmessaging-dev-bridged
 MSG
 }
 
@@ -14,9 +15,6 @@ post_upgrade() {
 ==> Po aktualizacji uruchom demona ponownie (aplikacja zrobi to też sama,
 ==> gdy zastanie starszego):
 ==>   systemctl --user daemon-reload
-==>   systemctl --user try-restart kmessaging-bridged
-==> Od 0.3 WhatsApp idzie przez kmessaging-bridged: połącz konto jeszcze raz
-==> (kod QR) i wyłącz starego demona, jeśli był włączony:
-==>   systemctl --user disable --now whatevrd.socket whatevrd.service
+==>   systemctl --user try-restart kmessaging-dev-bridged
 MSG
 }

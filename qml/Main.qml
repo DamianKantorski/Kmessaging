@@ -97,6 +97,16 @@ QtObject {
             console.warn(text);
     }
 
+    // the app in front or not: WhatsApp shows us online meanwhile, and then
+    // tells us who else is (the chat header's "online", "last seen")
+    readonly property bool waReady: Bridges.client("whatsapp") ? Bridges.client("whatsapp").ready : false
+    function sendSession() {
+        if (waReady)
+            Messenger.callOn("whatsapp", "session_update", {focused: app.focused});
+    }
+    onFocusedChanged: sendSession()
+    onWaReadyChanged: sendSession()
+
     // Marks a chat read up to upTo, or up to its newest message when upTo is
     // not a full message id ("<chat address>/<id>"): the daemon takes nothing
     // less, so the newest one is looked up through a one-row messages view.

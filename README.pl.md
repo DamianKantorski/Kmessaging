@@ -161,10 +161,11 @@ aktualizacji.
 
 ## Wersja rozwojowa (gałąź `dev`)
 
-Gałąź `dev` buduje **kmessaging-dev**: ten sam pakiet z własną nazwą programu,
-skrótem w menu i ikoną (plakietka DEV). Zastępuje `kmessaging` (te same
-demony, dane i konta), więc przejście w jedną i drugą stronę to jedno
-`pacman -U`. Odmianę wyznacza domyślna wartość opcji `KMESSAGING_DEV` w
+Gałąź `dev` buduje **kmessaging-dev**, który instaluje się obok `kmessaging`:
+własna nazwa programu, skrót w menu i ikona (plakietka DEV) oraz własny demon
+`kmessaging-dev-bridged` (dane w `~/.local/share/kmessaging-dev-bridged`, więc
+WhatsApp, Messenger i Instagram logują się w nim osobno). Obie aplikacje
+dzielą ustawienia i dane Telegrama i nie działają naraz. Odmianę wyznacza domyślna wartość opcji `KMESSAGING_DEV` w
 `CMakeLists.txt` (ON na `dev`, OFF na `main`); `./build-local.sh` i `PKGBUILD`
 idą za nią.
 

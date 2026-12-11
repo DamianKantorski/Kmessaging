@@ -171,10 +171,11 @@ after an update.
 
 ## Development version (branch `dev`)
 
-The `dev` branch builds **kmessaging-dev**: the same package with its own
-program name, menu entry and icon (DEV badge). It replaces `kmessaging` (the
-same daemons, data and accounts), so switching back and forth is one
-`pacman -U`. The flavour is the default of the `KMESSAGING_DEV` option in
+The `dev` branch builds **kmessaging-dev**, which installs beside `kmessaging`:
+its own program name, menu entry and icon (DEV badge), and its own daemon,
+`kmessaging-dev-bridged` (data in `~/.local/share/kmessaging-dev-bridged`, so
+WhatsApp, Messenger and Instagram are logged in separately). The two apps
+share the settings and Telegram's data, and don't run at once. The flavour is the default of the `KMESSAGING_DEV` option in
 `CMakeLists.txt` (ON on `dev`, OFF on `main`); `./build-local.sh` and the
 `PKGBUILD` follow it.
 

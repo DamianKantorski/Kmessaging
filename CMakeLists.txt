@@ -2,18 +2,23 @@ cmake_minimum_required(VERSION 3.24)
 project(kmessaging VERSION 0.3.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
-# kmessaging-dev, with its own binary, desktop entry, icon and notifications;
-# the stable line (branch main, default OFF) kmessaging. They share the data,
-# settings and D-Bus name, so the two never run at once. The packaging
+# kmessaging-dev, with its own binary, desktop entry, icon, notifications and
+# bridge daemon (kmessaging-dev-bridged, with accounts of its own); the stable
+# line (branch main, default OFF) kmessaging. The two packages install side
+# by side. They share the settings, Telegram's data and the D-Bus name, so
+# the two apps never run at once. The packaging
 # (packaging/arch/PKGBUILD, build-local.sh) follows this default: it is the
 # one line the two branches keep different.
 option(KMESSAGING_DEV "Build the development flavour (kmessaging-dev)" ON)
 if(KMESSAGING_DEV)
     set(KM_EXE kmessaging-dev)
+    # its own daemon, data and accounts, beside the stable app's
+    set(KM_BRIDGED kmessaging-dev-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging-dev)
     set(KM_DISPLAY "Kmessaging dev")
 else()
     set(KM_EXE kmessaging)
+    set(KM_BRIDGED kmessaging-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging)
     set(KM_DISPLAY "Kmessaging")
 endif()
@@ -92,7 +97,7 @@ set_target_properties(whatevr_proto PROPERTIES POSITION_INDEPENDENT_CODE ON)
 qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
 target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
-    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}")
+    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}")
 target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 qt_add_qml_module(kmessaging

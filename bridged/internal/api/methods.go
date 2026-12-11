@@ -110,6 +110,16 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.tag(ctx, raw)
 	case "mark_unread":
 		return s.markUnread(ctx, raw)
+	case "star":
+		return s.star(ctx, raw)
+	case "delete_for_me":
+		return s.deleteForMe(ctx, raw)
+	case "played":
+		return s.played(ctx, raw)
+	case "session":
+		return s.session(ctx, raw)
+	case "presence":
+		return s.presenceSubscribe(ctx, raw)
 	}
 	return nil, errf("no_method", "no method %q", method)
 }
@@ -147,8 +157,9 @@ func (s *Server) hello() any {
 // APIRevision: raised when the app needs something new from the daemon; an
 // app that finds an older one running (an update doesn't restart the user
 // service) restarts it. 2: logins carry the account's picture, events say
-// what the connector couldn't show.
-const APIRevision = 2
+// what the connector couldn't show. 3: WhatsApp's stars, deleting for me,
+// played receipts, presence and the app's session.
+const APIRevision = 3
 
 // ---- login ----
 

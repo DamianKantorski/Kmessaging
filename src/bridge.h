@@ -122,6 +122,8 @@ public:
 
     // people known from the chats at once, then the network's search results
     Q_INVOKABLE void findPeople(const QString &query);
+    // a feature beyond the common ones: "star", "delete_for_me", "played", "presence"
+    Q_INVOKABLE bool can(const QString &feature) const;
     // the direct chat with a person (made if needed): chatStarted or chatStartFailed
     Q_INVOKABLE void startChat(const QString &userId);
     // a group with these people (ids from people), named if name isn't empty:
@@ -180,6 +182,8 @@ private:
     void fullChats(Sub &sub);
     // the account's own name and picture (the first login's), for "self"
     void sendSelf(Sub &sub);
+    // the person of a DM: online, last seen (WhatsApp)
+    void sendPresence(Sub &sub);
     void roomChanged(const QString &room);
     void fetchHistory(quint64 subId, int limit);
     void eventChanged(const QJsonObject &ev, bool live);
@@ -207,6 +211,8 @@ private:
     bool m_chatsLoaded = false;
 
     QHash<QString, QJsonObject> m_rooms;
+    // room -> the daemon's last presence update for its person
+    QHash<QString, QJsonObject> m_presence;
     QHash<quint64, Sub> m_subs;
     quint64 m_nextSub = 1;
     // room -> user -> until (ms)

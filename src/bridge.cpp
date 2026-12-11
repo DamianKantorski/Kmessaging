@@ -16,6 +16,7 @@
 #include <QMimeDatabase>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QLocale>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -120,7 +121,7 @@ QString BridgedConnection::socketPath() const
     const QString env = qEnvironmentVariable("KMESSAGING_BRIDGED_SOCKET");
     if (!env.isEmpty())
         return env;
-    return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + u"/kmessaging-bridged.sock"_s;
+    return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + u"/"_s + QStringLiteral(KMESSAGING_BRIDGED) + u".sock"_s;
 }
 
 void BridgedConnection::tryConnect()
@@ -133,9 +134,9 @@ void BridgedConnection::tryConnect()
 // the program: beside the app first (the AppImage carries it), else on PATH
 static QString bridgedExe()
 {
-    QString exe = QStandardPaths::findExecutable(u"kmessaging-bridged"_s, {QCoreApplication::applicationDirPath()});
+    QString exe = QStandardPaths::findExecutable(QStringLiteral(KMESSAGING_BRIDGED), {QCoreApplication::applicationDirPath()});
     if (exe.isEmpty())
-        exe = QStandardPaths::findExecutable(u"kmessaging-bridged"_s);
+        exe = QStandardPaths::findExecutable(QStringLiteral(KMESSAGING_BRIDGED));
     return exe;
 }
 
@@ -159,14 +160,14 @@ void BridgedConnection::startDaemon()
             if (code != 0)
                 direct();
         });
-        p->start(u"systemctl"_s, {u"--user"_s, u"start"_s, u"kmessaging-bridged.service"_s});
+        p->start(u"systemctl"_s, {u"--user"_s, u"start"_s, QStringLiteral(KMESSAGING_BRIDGED ".service")});
         return;
     }
     direct();
 }
 
 // what this app needs of the daemon (its api.APIRevision)
-constexpr int kBridgedApi = 2;
+constexpr int kBridgedApi = 3;
 
 bool BridgedConnection::restartOutdated(const QJsonObject &info)
 {
@@ -175,7 +176,7 @@ bool BridgedConnection::restartOutdated(const QJsonObject &info)
         || QStandardPaths::findExecutable(u"systemctl"_s).isEmpty())
         return false;
     m_triedRestart = true;
-    qCInfo(lcBridge) << "kmessaging-bridged" << info.value("version"_L1).toString() << "speaks revision" << api
+    qCInfo(lcBridge) << KMESSAGING_BRIDGED << info.value("version"_L1).toString() << "speaks revision" << api
                      << "of" << kBridgedApi << "- restarting it";
     auto *p = new QProcess(this);
     connect(p, &QProcess::finished, this, [this, p, info](int code) {
@@ -184,7 +185,7 @@ bool BridgedConnection::restartOutdated(const QJsonObject &info)
         if (code != 0 && m_up)
             Q_EMIT hello(info);
     });
-    p->start(u"systemctl"_s, {u"--user"_s, u"restart"_s, u"kmessaging-bridged.service"_s});
+    p->start(u"systemctl"_s, {u"--user"_s, u"restart"_s, QStringLiteral(KMESSAGING_BRIDGED ".service")});
     return true;
 }
 
@@ -463,6 +464,23 @@ void BridgeClient::onUpdate(const QJsonObject &u)
         }
     } else if (kind == "event"_L1) {
         eventChanged(obj(u, "event"_L1), true);
+    } else if (kind == "event_removed"_L1) {
+        // deleted for me: out of the windows that hold it
+        const QString room = str(u, "room"_L1);
+        const QString id = str(u, "event"_L1);
+        for (Sub &s : m_subs) {
+            if (s.kind != "messages"_L1 || s.room != room || !s.events.remove(id))
+                continue;
+            v2::ViewUpdate vu;
+            vu.add_changes()->mutable_remove()->set_id(sd(messageKey(room, id)));
+            emitUpdate(s, vu);
+        }
+    } else if (kind == "presence"_L1) {
+        const QString room = str(u, "room"_L1);
+        m_presence.insert(room, u);
+        for (Sub &s : m_subs)
+            if (s.kind == "presence"_L1 && s.room == room)
+                sendPresence(s);
     } else if (kind == "history"_L1) {
         // older messages arrived (backfill): the windows of that room again
         const QString room = str(u, "room"_L1);
@@ -861,6 +879,7 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
     sender->set_avatar_path(sd(str(ev, "sender_avatar_path"_L1)));
     sender->set_self(mine);
     row->set_from_me(mine);
+    row->set_starred(ev.value("starred"_L1).toBool());
     const qint64 ts = num(ev, "ts"_L1);
     row->set_t_ms(ts);
     if (mine) {
@@ -1058,6 +1077,11 @@ quint64 BridgeClient::subscribe(View *view, const QString &viewName, const QVari
             fetchHistory(id, int(s.limit));
         } else if (s.kind == "self"_L1) {
             sendSelf(s);
+        } else if (s.kind == "presence"_L1 && !s.room.isEmpty()) {
+            // what we know now, then WhatsApp's news (only while the app is
+            // shown as online: session_update)
+            sendPresence(s);
+            BridgedConnection::instance()->request(u"presence"_s, {{"network"_L1, m_network}, {"room"_L1, s.room}});
         } else {
             // typing, notifications, presence: nothing to start with
             v2::ViewUpdate u;
@@ -1137,6 +1161,14 @@ void BridgeClient::fullChats(Sub &sub)
     emitUpdate(sub, u);
 }
 
+bool BridgeClient::can(const QString &feature) const
+{
+    // what WhatsApp has beyond a Matrix client (kmessaging-bridged's own
+    // methods through the connector's whatsmeow)
+    static const QStringList whatsapp{u"star"_s, u"delete_for_me"_s, u"played"_s, u"presence"_s};
+    return m_network == "whatsapp"_L1 && whatsapp.contains(feature);
+}
+
 void BridgeClient::sendSelf(Sub &sub)
 {
     v2::ViewUpdate u;
@@ -1151,6 +1183,24 @@ void BridgeClient::sendSelf(Sub &sub)
         const QString name = login.value(u"profile_name"_s).toString();
         row->set_push_name(sd(name.isEmpty() ? login.value(u"name"_s).toString() : name));
         row->set_avatar_path(sd(login.value(u"avatar_path"_s).toString()));
+    }
+    u.mutable_ready();
+    emitUpdate(sub, u);
+}
+
+void BridgeClient::sendPresence(Sub &sub)
+{
+    v2::ViewUpdate u;
+    u.set_reset(true);
+    const auto it = m_presence.constFind(sub.room);
+    if (it != m_presence.cend()) {
+        const QJsonObject &p = *it;
+        auto *up = u.add_changes()->mutable_upsert();
+        up->set_id(sd(chatKey(sub.room)));
+        auto *row = up->mutable_presence();
+        row->mutable_person()->set_id(sd(chatKey(sub.room)));
+        row->set_availability(p.value("online"_L1).toBool() ? v2::AVAILABILITY_ONLINE : v2::AVAILABILITY_OFFLINE);
+        row->set_last_seen_ms(num(p, "last_seen"_L1));
     }
     u.mutable_ready();
     emitUpdate(sub, u);
@@ -1407,9 +1457,22 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         p.insert("event"_L1, event);
         p.insert("text"_L1, params.value(u"text"_s).toString());
         conn->request(u"edit"_s, p, done);
-    } else if (method == "message_revoke"_L1 || method == "message_delete"_L1 || method == "send_cancel"_L1) {
+    } else if (method == "message_revoke"_L1 || method == "send_cancel"_L1) {
         p.insert("event"_L1, event);
         conn->request(u"redact"_s, p, done);
+    } else if (method == "message_delete"_L1 && can(u"delete_for_me"_s)) {
+        p.insert("event"_L1, event);
+        conn->request(u"delete_for_me"_s, p, done);
+    } else if (method == "message_star"_L1 && can(u"star"_s)) {
+        p.insert("event"_L1, event);
+        p.insert("starred"_L1, params.value(u"starred"_s).toBool());
+        conn->request(u"star"_s, p, done);
+    } else if (method == "message_mark_played"_L1 && can(u"played"_s)) {
+        p.insert("event"_L1, event);
+        conn->request(u"played"_s, p, done);
+    } else if (method == "session_update"_L1) {
+        // for the whole daemon: WhatsApp shows us online while focused
+        conn->request(u"session"_s, {{"focused"_L1, params.value(u"focused"_s).toBool()}}, done);
     } else if (method == "chat_pin"_L1 || method == "chat_archive"_L1) {
         const bool pin = method == "chat_pin"_L1;
         p.insert("tag"_L1, pin ? u"m.favourite"_s : u"m.lowpriority"_s);
@@ -1461,7 +1524,7 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
             }
             reply({{u"messages"_s, rows}, {u"more"_s, false}}, {});
         });
-    } else if (method == "media_download"_L1 || method == "media_stream"_L1 || method == "session_update"_L1
+    } else if (method == "media_download"_L1 || method == "media_stream"_L1
                || method == "chat_request_older"_L1 || method == "daemon_reconnect"_L1
                || method == "message_mark_played"_L1) {
         // the daemon keeps every file local already
@@ -1514,10 +1577,22 @@ void BridgeClient::findPeople(const QString &query)
         m_peopleTimer.stop();
 }
 
+// a phone number typed without the country code: in Poland nine digits are a
+// Polish number (+48), as the phone's contacts are
+static QString withCountryCode(const QString &query)
+{
+    QString digits = query;
+    digits.remove(QRegularExpression(u"[\\s().-]"_s));
+    static const QRegularExpression nine(u"^\\d{9}$"_s);
+    if (nine.match(digits).hasMatch() && QLocale::system().territory() == QLocale::Poland)
+        return u"+48"_s + digits;
+    return query;
+}
+
 void BridgeClient::searchPeopleRemote()
 {
     const quint64 gen = m_peopleGen;
-    BridgedConnection::instance()->request(u"search_people"_s, {{"network"_L1, m_network}, {"query"_L1, m_peopleQuery}},
+    BridgedConnection::instance()->request(u"search_people"_s, {{"network"_L1, m_network}, {"query"_L1, withCountryCode(m_peopleQuery)}},
                   [this, gen](const QJsonObject &r, const QJsonObject &err) {
         if (gen != m_peopleGen)
             return;

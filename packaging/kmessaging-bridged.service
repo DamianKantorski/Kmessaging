@@ -1,5 +1,5 @@
 [Unit]
-Description=kmessaging-bridged: Messenger and other networks for Kmessaging
+Description=kmessaging-bridged: WhatsApp, Messenger and Instagram for Kmessaging
 Documentation=https://github.com/DamianKantorski/Kmessaging
 
 [Service]

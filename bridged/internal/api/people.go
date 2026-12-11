@@ -148,7 +148,44 @@ func (s *Server) searchPeople(ctx context.Context, raw json.RawMessage) (any, er
 		out = append(out, person{ID: string(r.ID), MXID: mxid, Name: r.Name,
 			AvatarPath: n.MX.LocalPath(ctx, string(r.AvatarURL)), Room: room})
 	}
+	// a phone number nobody in the list has: the network's own lookup
+	// (WhatsApp: is it on WhatsApp, and who)
+	if phone := phoneNumber(p.Query); phone != "" && len(out) == 0 {
+		if r, err := provisionutil.ResolveIdentifier(ctx, login, phone, false); err == nil && r != nil && r.ID != "" {
+			mxid := string(r.MXID)
+			if mxid == "" {
+				mxid = string(n.MX.FormatGhostMXID(r.ID))
+			}
+			name := r.Name
+			if name == "" {
+				name = phone
+			}
+			out = append(out, person{ID: phone, MXID: mxid, Name: name,
+				AvatarPath: n.MX.LocalPath(ctx, string(r.AvatarURL)), Room: dms[mxid]})
+		}
+	}
 	return map[string]any{"people": out}, nil
+}
+
+// phoneNumber: the query as an international number (+ and digits), or ""
+func phoneNumber(q string) string {
+	var b strings.Builder
+	for i, r := range strings.TrimSpace(q) {
+		switch {
+		case r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == '+' && i == 0:
+			b.WriteRune(r)
+		case r == ' ' || r == '-' || r == '(' || r == ')' || r == '.':
+		default:
+			return ""
+		}
+	}
+	s := b.String()
+	if !strings.HasPrefix(s, "+") || len(s) < 8 {
+		return ""
+	}
+	return s
 }
 
 // start_chat: the direct chat with a person, made if there's none yet

@@ -28,19 +28,30 @@ import (
 
 var version = "0.3.0"
 
+// name: the program's own name, which its data and socket are named after:
+// kmessaging-bridged for the stable app, kmessaging-dev-bridged for the
+// development one, so the two run side by side with their own accounts
+func name() string {
+	n := filepath.Base(os.Args[0])
+	if n == "" || n == "." || n == "/" {
+		return "kmessaging-bridged"
+	}
+	return n
+}
+
 func defaultDataDir() string {
 	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
-		return filepath.Join(d, "kmessaging-bridged")
+		return filepath.Join(d, name())
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".local", "share", "kmessaging-bridged")
+	return filepath.Join(home, ".local", "share", name())
 }
 
 func defaultSocket() string {
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
-		return filepath.Join(d, "kmessaging-bridged.sock")
+		return filepath.Join(d, name()+".sock")
 	}
-	return filepath.Join(os.TempDir(), fmt.Sprintf("kmessaging-bridged-%d.sock", os.Getuid()))
+	return filepath.Join(os.TempDir(), fmt.Sprintf("%s-%d.sock", name(), os.Getuid()))
 }
 
 func main() {

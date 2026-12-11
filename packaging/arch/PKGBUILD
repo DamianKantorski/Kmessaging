@@ -6,22 +6,22 @@
 #
 # The flavour follows the KMESSAGING_DEV default in CMakeLists.txt: OFF (branch
 # main) makes kmessaging, ON (branch dev) kmessaging-dev, the development
-# build with its own program name, menu entry and icon. Both carry the same
-# daemons, so one replaces the other; data and accounts are shared.
+# build with its own program name, menu entry, icon and bridge daemon
+# (kmessaging-dev-bridged, with its own accounts). The two install side by
+# side; the apps share the settings and Telegram's data.
 _root="${startdir:-$PWD}/../.."
 _dev="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' "$_root/CMakeLists.txt")"
 pkgver="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' "$_root/CMakeLists.txt")"
 pkgrel=1
 if [[ "$_dev" == ON ]]; then
   pkgname=kmessaging-dev
-  pkgdesc="Kmessaging, development version: WhatsApp, Telegram, Messenger and Instagram in one native KDE app"
-  provides=(kmessaging)
-  conflicts=(kmessaging)
+  pkgdesc="Kmessaging, development version: WhatsApp, Telegram, Messenger and Instagram in one native KDE app (beside kmessaging)"
+  _bridged=kmessaging-dev-bridged
   install=kmessaging-dev.install
 else
   pkgname=kmessaging
   pkgdesc="WhatsApp, Telegram, Messenger and Instagram in one native KDE (Qt6/Kirigami) app"
-  conflicts=(kmessaging-dev)
+  _bridged=kmessaging-bridged
   install=kmessaging.install
 fi
 # TDLib for Telegram, linked statically (the same commit as docker/build-tdlib.sh)
@@ -45,9 +45,8 @@ optdepends=(
   'noto-fonts-emoji: kolorowe emotki'
 )
 makedepends=(cmake extra-cmake-modules ninja qt6-tools go python gcc git gperf)
-provides+=(kmessaging-bridged)
 # whatevrd (WhatsApp until 0.2) is no longer needed; its packages may stay
-conflicts+=(whatevr-kde)
+conflicts=(whatevr-kde)
 # no -g, no LTO: debug info and fat LTO objects made TDLib's static libraries
 # gigabytes (and slow to link), plus a -debug package nobody installs
 options=(!debug !lto)
@@ -62,7 +61,7 @@ build() {
   # mautrix uses encoding/json/v2: an experiment in Go 1.26, built in later
   (go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
    go build -trimpath -buildmode=pie -ldflags "-s -w -X main.version=$pkgver" \
-     -o "$srcdir/kmessaging-bridged" ./cmd/kmessaging-bridged)
+     -o "$srcdir/$_bridged" ./cmd/kmessaging-bridged)
 
   # TDLib, static. With KMESSAGING_TDLIB_CACHE set (build-local.sh does it),
   # it is built once per commit and kept there; an interrupted build resumes
@@ -105,8 +104,10 @@ build() {
 package() {
   local share="$pkgdir/usr/share"
   DESTDIR="$pkgdir" cmake --install "$srcdir/build"
-  install -Dm755 "$srcdir/kmessaging-bridged" "$pkgdir/usr/bin/kmessaging-bridged"
-  install -Dm644 "$_root/packaging/kmessaging-bridged.service" "$pkgdir/usr/lib/systemd/user/kmessaging-bridged.service"
+  # the daemon, named for the flavour: its data and socket go by that name
+  install -Dm755 "$srcdir/$_bridged" "$pkgdir/usr/bin/$_bridged"
+  sed "s|kmessaging-bridged|$_bridged|g" "$_root/packaging/kmessaging-bridged.service" \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/$_bridged.service"
 
   install -Dm644 "$_root/LICENSE" "$share/licenses/$pkgname/LICENSE"
   install -Dm644 "$_root/bridged/LICENSE.md" "$share/licenses/$pkgname/LICENSE.kmessaging-bridged"
