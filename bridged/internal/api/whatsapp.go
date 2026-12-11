@@ -13,6 +13,7 @@ import (
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
+	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/id"
 
 	waconnector "go.mau.fi/mautrix-whatsapp/pkg/connector"
@@ -165,25 +166,41 @@ func (s *Server) played(ctx context.Context, raw json.RawMessage) (any, error) {
 	return map[string]any{}, wc.Client.MarkRead(ctx, []types.MessageID{m.ID}, time.Now(), m.Chat, m.Sender, types.ReceiptTypePlayed)
 }
 
-// session: the app is in front (or not): WhatsApp shows us online then,
-// and only then tells us who else is
+// session: the app is in front (or not), and the chat on show. WhatsApp
+// shows us online then, and only then tells us who else is and who's
+// typing; Messenger's encrypted chats (WhatsApp's protocol) the same, through
+// the connector's "viewing a chat" (online while one of them is open)
 func (s *Server) session(ctx context.Context, raw json.RawMessage) (any, error) {
 	p, err := decode[struct {
-		Focused bool `json:"focused"`
+		Focused bool   `json:"focused"`
+		Network string `json:"network"`
+		Room    string `json:"room"`
 	}](raw)
 	if err != nil {
 		return nil, err
 	}
 	for _, n := range s.Networks {
-		wc, err := n.waClient()
-		if err != nil {
+		if wc, err := n.waClient(); err == nil {
+			state := types.PresenceUnavailable
+			if p.Focused {
+				state = types.PresenceAvailable
+			}
+			_ = wc.Client.SendPresence(ctx, state)
 			continue
 		}
-		state := types.PresenceUnavailable
-		if p.Focused {
-			state = types.PresenceAvailable
+		login, err := n.defaultLogin()
+		if err != nil || !login.Client.IsLoggedIn() {
+			continue
 		}
-		_ = wc.Client.SendPresence(ctx, state)
+		viewing, ok := login.Client.(bridgev2.ChatViewingNetworkAPI)
+		if !ok {
+			continue
+		}
+		var portal *bridgev2.Portal
+		if p.Focused && p.Network == n.Name && p.Room != "" {
+			portal, _ = n.Bridge.GetPortalByMXID(ctx, id.RoomID(p.Room))
+		}
+		_ = viewing.HandleMatrixViewingChat(ctx, &bridgev2.MatrixViewingChat{Portal: portal})
 	}
 	return map[string]any{}, nil
 }

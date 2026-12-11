@@ -97,15 +97,21 @@ QtObject {
             console.warn(text);
     }
 
-    // the app in front or not: WhatsApp shows us online meanwhile, and then
-    // tells us who else is (the chat header's "online", "last seen")
-    readonly property bool waReady: Bridges.client("whatsapp") ? Bridges.client("whatsapp").ready : false
+    // the app in front or not, and the chat on show: WhatsApp shows us online
+    // meanwhile, and then tells us who else is and who's typing; Messenger's
+    // encrypted chats the same, while one of them is on show
+    readonly property bool bridgeUp: Bridges.names.some(n => Bridges.client(n).ready)
     function sendSession() {
-        if (waReady)
-            Messenger.callOn("whatsapp", "session_update", {focused: app.focused});
+        if (bridgeUp)
+            Messenger.callOn(Bridges.names[0], "session_update",
+                             {focused: app.focused, active_chat_id: app.focused ? Workspace.focusChat : ""});
     }
     onFocusedChanged: sendSession()
-    onWaReadyChanged: sendSession()
+    onBridgeUpChanged: sendSession()
+    property Connections sessionFocus: Connections {
+        target: Workspace
+        function onFocusChatChanged() { app.sendSession() }
+    }
 
     // Marks a chat read up to upTo, or up to its newest message when upTo is
     // not a full message id ("<chat address>/<id>"): the daemon takes nothing

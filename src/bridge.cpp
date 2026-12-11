@@ -1471,8 +1471,16 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         p.insert("event"_L1, event);
         conn->request(u"played"_s, p, done);
     } else if (method == "session_update"_L1) {
-        // for the whole daemon: WhatsApp shows us online while focused
-        conn->request(u"session"_s, {{"focused"_L1, params.value(u"focused"_s).toBool()}}, done);
+        // for the whole daemon: online while the app is in front (WhatsApp),
+        // or while one of Messenger's encrypted chats is on show; only then
+        // do those tell us who's typing
+        QJsonObject s{{"focused"_L1, params.value(u"focused"_s).toBool()}};
+        const QString active = params.value(u"active_chat_id"_s).toString();
+        if (BridgeClient *c = Bridges::instance() ? Bridges::instance()->forId(active) : nullptr) {
+            s.insert("network"_L1, c->network());
+            s.insert("room"_L1, c->roomOf(active));
+        }
+        conn->request(u"session"_s, s, done);
     } else if (method == "chat_pin"_L1 || method == "chat_archive"_L1) {
         const bool pin = method == "chat_pin"_L1;
         p.insert("tag"_L1, pin ? u"m.favourite"_s : u"m.lowpriority"_s);
