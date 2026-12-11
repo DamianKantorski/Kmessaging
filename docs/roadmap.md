@@ -8,8 +8,11 @@
 
 ## Po 0.3
 
-- **Session** ([libsession](https://github.com/session-foundation/libsession)): osobny demon
-  (GPL, jak libsession), z którym aplikacja rozmawia przez gniazdo, jako kolejna usługa na pasku.
+- **Session** ([libsession](https://github.com/session-foundation/libsession)): biblioteka w
+  aplikacji, jak TDLib dla Telegrama (klasa usługi na wzór `TelegramClient`, własny wątek), jako
+  kolejna usługa na pasku. Mniej kodu niż osobny demon: bez protokołu na gnieździe, usługi systemd
+  i pilnowania wersji. Jeśli libsession jest na GPL-3.0, Kmessaging przechodzi na GPL-3.0
+  (mostek na AGPL zostaje osobnym programem).
   Najpierw rozpoznanie, ile sieci i logiki rozmów ma już libsession; potem pierwszy etap:
   konto z frazy odzyskiwania, rozmowy jeden na jeden, tekst i zdjęcia. Dalej grupy i społeczności.
 
