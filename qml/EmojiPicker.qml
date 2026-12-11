@@ -108,10 +108,10 @@ QQC2.Popup {
                     elide: Text.ElideRight
                     text: search.text.length > 0 ? qsTr("Search results") : picker.groupName(EmojiModel.group)
                 }
-                Kirigami.SearchField {
+                QuietSearchField {
                     id: search
                     // Ctrl+F is the chat's search (ChatPane)
-                    focusSequences: []
+                    shortcuts: []
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 11
                     placeholderText: qsTr("Search…")
                     QQC2.ToolTip.text: qsTr("Search emoji (e.g. heart, cat, smile)…")

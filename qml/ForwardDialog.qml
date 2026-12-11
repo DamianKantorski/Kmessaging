@@ -67,9 +67,9 @@ Kirigami.Dialog {
 
     ColumnLayout {
         spacing: 0
-        Kirigami.SearchField {
+        QuietSearchField {
             // Ctrl+F is the chat's search (ChatPane)
-            focusSequences: []
+            shortcuts: []
             id: search
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
