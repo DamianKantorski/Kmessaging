@@ -4,7 +4,7 @@
 
 ![Kmessaging](docs/screenshot.png)
 
-*Dwa czaty obok siebie w jednej karcie, motyw Breeze Dark. Zrzuty z testowego, fałszywego konta (mock demona whatevrd).*
+*Dwa czaty obok siebie w jednej karcie, dymki 3D, motyw Breeze Dark. Zrzuty z testowego, fałszywego konta (zmyślone czaty, bez prawdziwej usługi).*
 
 | Pojedynczy czat | Ustawienia | Emotki |
 |---|---|---|
