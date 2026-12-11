@@ -4,7 +4,7 @@
 
 ![Kmessaging](docs/screenshot.png)
 
-*Two chats side by side in one tab, Breeze Dark theme. Screenshots from a fake test account (whatevrd's mock mode).*
+*Two chats side by side in one tab, 3D bubbles, Breeze Dark theme. Screenshots from a fake test account (made-up chats, no real service).*
 
 | Single chat | Settings | Emoji |
 |---|---|---|
