@@ -74,6 +74,9 @@ class Settings : public QObject
     // animated stickers and emoji play in the chat (off: their still picture)
     Q_PROPERTY(bool animatedStickers READ animatedStickers WRITE setAnimatedStickers NOTIFY animatedStickersChanged)
     Q_PROPERTY(bool emojiHints READ emojiHints WRITE setEmojiHints NOTIFY typingChanged)
+    // my own picture beside my bubbles, on every network (a copy in the app's
+    // data folder; "" for the account's own picture)
+    Q_PROPERTY(QString selfAvatar READ selfAvatar NOTIFY selfAvatarChanged)
 
 public:
     explicit Settings(QObject *parent = nullptr);
@@ -129,6 +132,11 @@ public:
     int bubbleTilt() const { return m_bubbleTilt; }
     bool animatedStickers() const { return m_animatedStickers; }
     void setAnimatedStickers(bool on);
+    QString selfAvatar() const { return m_selfAvatar; }
+    // takes a picture as mine: cut to a square in the middle and scaled down;
+    // false if it can't be read
+    Q_INVOKABLE bool setSelfAvatarFrom(const QString &path);
+    Q_INVOKABLE void clearSelfAvatar();
     void setBubbleTilt(int degrees);
     // the tilt of one bubble of width x height: a way and an angle from its id
     // (so it stays the same), at most bubbleTilt, and less for a wide bubble,
@@ -170,6 +178,7 @@ Q_SIGNALS:
     void mediaQualityChanged();
     void linkPreviewsChanged();
     void animatedStickersChanged();
+    void selfAvatarChanged();
     void typingChanged();
     void autostartChanged();
 
@@ -201,6 +210,7 @@ private:
     int m_bubbleStyle = 0;
     int m_bubbleTilt = 0;
     bool m_animatedStickers = true;
+    QString m_selfAvatar;
     int m_bubbleAvatars = 0;
     int m_basePixelSize = 0;
     int m_wheelAccumulated = 0;

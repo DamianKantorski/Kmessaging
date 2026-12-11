@@ -4,6 +4,7 @@
 #include "view.h"
 #include "whatevr/v2/frame.pb.h"
 
+#include <utility>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QFileInfo>
@@ -237,7 +238,14 @@ BridgeClient::BridgeClient(const QString &network, const QString &display, const
     connect(&m_peopleTimer, &QTimer::timeout, this, &BridgeClient::searchPeopleRemote);
     m_reloadTimer.setSingleShot(true);
     m_reloadTimer.setInterval(1500);
-    connect(&m_reloadTimer, &QTimer::timeout, this, &BridgeClient::loadChats);
+    connect(&m_reloadTimer, &QTimer::timeout, this, [this] {
+        if (std::exchange(m_helloAgain, false))
+            BridgedConnection::instance()->request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) {
+                onHello(r);
+            });
+        else
+            loadChats();
+    });
     m_typingTimer.setInterval(1000);
     connect(&m_typingTimer, &QTimer::timeout, this, [this] {
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -305,6 +313,9 @@ void BridgeClient::onHello(const QJsonObject &info)
         m_logins = n.value("logins"_L1).toArray().toVariantList();
     }
     Q_EMIT stateChanged();
+    for (Sub &sub : m_subs)
+        if (sub.kind == "self"_L1)
+            sendSelf(sub);
     // only a real change: views resubscribe on it, which resets the list
     if (isConnected() != was)
         Q_EMIT serviceConnectedChanged();
@@ -453,9 +464,12 @@ void BridgeClient::onUpdate(const QJsonObject &u)
             onHello(r);
         });
     } else if (kind == "profile"_L1) {
-        // names and pictures in the list (DMs show their person)
-        if (m_chatsLoaded)
+        // names and pictures in the list (DMs show their person), and the
+        // account's own (onHello reloads the list too)
+        if (m_chatsLoaded) {
+            m_helloAgain = true;
             scheduleReload();
+        }
     }
 }
 
@@ -714,6 +728,10 @@ QString BridgeClient::previewText(const QString &preview) const
 
     if (preview == u"🚫"_s)
         return tr("This message was deleted");
+    if (preview == u"unsupported:xma"_s)
+        return tr("Unsupported message (a call, perhaps)");
+    if (preview.startsWith(u"unsupported:"_s))
+        return tr("Unsupported message");
     const qsizetype colon = preview.indexOf(u':');
     if (colon <= 0)
         return preview;
@@ -852,6 +870,16 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
     // a file's body is its name, unless a caption came with it
     const bool captioned = !str(c, "filename"_L1).isEmpty() && str(c, "filename"_L1) != body;
     const QString caption = captioned ? body : QString();
+    // what the network's connector couldn't show (mautrix-meta's English
+    // notice): said in our words, with where to see it
+    const QString unsupported = str(ev, "unsupported"_L1);
+    if (!unsupported.isEmpty()) {
+        row->mutable_unsupported();
+        row->set_fallback(sd(unsupported == "xma"_L1
+            ? tr("This message isn't supported here. It is most likely a voice or video call, which Kmessaging can't show yet. Open the %1 app on your phone to see it.").arg(m_display)
+            : tr("This message isn't supported here. Open the %1 app on your phone to see it.").arg(m_display)));
+        return;
+    }
     row->set_fallback(sd(previewText(type == "m.sticker"_L1 ? u"sticker:"_s : msgtype + u':' + body)));
     if (type == "m.sticker"_L1) {
         auto *st = row->mutable_sticker();
@@ -961,8 +989,10 @@ quint64 BridgeClient::subscribe(View *view, const QString &viewName, const QVari
             }
         } else if (s.kind == "messages"_L1) {
             fetchHistory(id, int(s.limit));
+        } else if (s.kind == "self"_L1) {
+            sendSelf(s);
         } else {
-            // self, typing, notifications, presence: nothing to start with
+            // typing, notifications, presence: nothing to start with
             v2::ViewUpdate u;
             u.set_reset(true);
             u.mutable_ready();
@@ -1037,6 +1067,25 @@ void BridgeClient::fullChats(Sub &sub)
         up->set_sort(be64(~quint64(row->last_ms())));
     }
     u.mutable_ready()->set_exhausted(true);
+    emitUpdate(sub, u);
+}
+
+void BridgeClient::sendSelf(Sub &sub)
+{
+    v2::ViewUpdate u;
+    u.set_reset(true);
+    if (!m_logins.isEmpty()) {
+        const QVariantMap login = m_logins.first().toMap();
+        const QString id = m_prefix + u':' + login.value(u"id"_s).toString();
+        auto *up = u.add_changes()->mutable_upsert();
+        up->set_id(sd(id));
+        auto *row = up->mutable_self();
+        row->set_id(sd(id));
+        const QString name = login.value(u"profile_name"_s).toString();
+        row->set_push_name(sd(name.isEmpty() ? login.value(u"name"_s).toString() : name));
+        row->set_avatar_path(sd(login.value(u"avatar_path"_s).toString()));
+    }
+    u.mutable_ready();
     emitUpdate(sub, u);
 }
 

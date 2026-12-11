@@ -39,6 +39,13 @@ QQC2.ApplicationWindow {
         onAccepted: Settings.customBackground = Desktop.localPath(selectedFile)
     }
 
+    FileDialog {
+        id: selfAvatarDialog
+        title: qsTr("Choose my picture")
+        nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.avif)")]
+        onAccepted: selfAvatarError.visible = !Settings.setSelfAvatarFrom(Desktop.localPath(selectedFile))
+    }
+
     ColorDialog {
         id: colorDialog
         property bool own: true
@@ -139,7 +146,8 @@ QQC2.ApplicationWindow {
                     // the look and the tilt chosen below, as the chat draws them
                     gradient: Settings.bubbleStyle === 1 ? shading : null
                     property Gradient shading: Gradient {
-                        GradientStop { position: 0; color: Qt.tint(bg, Qt.rgba(1, 1, 1, 0.16)) }
+                        GradientStop { position: 0; color: Qt.tint(bg, Qt.rgba(1, 1, 1, 0.3)) }
+                        GradientStop { position: 0.12; color: Qt.tint(bg, Qt.rgba(1, 1, 1, 0.14)) }
                         GradientStop { position: 0.5; color: bg }
                         GradientStop { position: 1; color: Qt.tint(bg, Qt.rgba(0, 0, 0, 0.2)) }
                     }
@@ -477,6 +485,42 @@ QQC2.ApplicationWindow {
                         currentIndex: Settings.bubbleAvatars
                         onActivated: index => Settings.bubbleAvatars = index
                     }
+                }
+                RowLayout {
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    spacing: Kirigami.Units.largeSpacing
+                    // only drawn with "Others' and mine" above
+                    enabled: Settings.bubbleAvatars === 2
+                    QQC2.Label { text: qsTr("My picture:") }
+                    Avatar {
+                        implicitWidth: Kirigami.Units.iconSizes.medium
+                        path: Settings.selfAvatar
+                        name: qsTr("You")
+                    }
+                    QQC2.Button {
+                        icon.name: "document-open"
+                        text: qsTr("Choose…")
+                        onClicked: selfAvatarDialog.open()
+                    }
+                    QQC2.Button {
+                        icon.name: "edit-clear"
+                        text: qsTr("Use the account's")
+                        enabled: Settings.selfAvatar !== ""
+                        onClicked: Settings.clearSelfAvatar()
+                    }
+                }
+                QQC2.Label {
+                    id: selfAvatarError
+                    visible: false
+                    text: qsTr("That picture can't be read.")
+                    color: Kirigami.Theme.negativeTextColor
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Shown beside your own messages on every network, in place of the account's picture. It stays on this computer; your contacts don't see it.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
                 }
 
                 RowLayout {

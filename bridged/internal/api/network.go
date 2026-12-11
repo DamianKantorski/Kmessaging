@@ -132,6 +132,10 @@ type LoginInfo struct {
 	State   string `json:"state"`
 	Error   string `json:"error,omitempty"`
 	Message string `json:"message,omitempty"`
+	// the account's own profile on the network, for the user's picture
+	// beside their messages
+	ProfileName string `json:"profile_name,omitempty"`
+	AvatarPath  string `json:"avatar_path,omitempty"`
 }
 
 func (n *Network) Logins() []LoginInfo {
@@ -139,10 +143,31 @@ func (n *Network) Logins() []LoginInfo {
 	var out []LoginInfo
 	for _, l := range n.User.GetUserLogins() {
 		li := LoginInfo{ID: string(l.ID), Name: l.RemoteName}
+		li.ProfileName, li.AvatarPath = n.selfProfile(l)
 		if st, ok := states[l.ID]; ok {
 			li.State, li.Error, li.Message = string(st.StateEvent), string(st.Error), st.Message
 		}
 		out = append(out, li)
 	}
 	return out
+}
+
+// selfProfile: the login's name and picture. The connector puts them in
+// RemoteProfile; Meta's takes the avatar from the user's own ghost when it
+// connects, before that ghost may have one, so the ghost fills in the rest
+// (Meta's login ids are the user's own network ids).
+func (n *Network) selfProfile(l *bridgev2.UserLogin) (name, avatarPath string) {
+	ctx := context.Background()
+	name, avatar := l.RemoteProfile.Name, string(l.RemoteProfile.Avatar)
+	if name == "" || avatar == "" {
+		if g, _ := n.Bridge.GetExistingGhostByID(ctx, networkid.UserID(l.ID)); g != nil {
+			if name == "" {
+				name = g.Name
+			}
+			if avatar == "" {
+				avatar = string(g.AvatarMXC)
+			}
+		}
+	}
+	return name, n.MX.LocalPath(ctx, avatar)
 }

@@ -129,8 +129,24 @@ Gniazdo: %1
         <translation>Naklejka</translation>
     </message>
     <message>
+        <source>Unsupported message (a call, perhaps)</source>
+        <translation>Nieobsługiwana wiadomość (pewnie połączenie)</translation>
+    </message>
+    <message>
+        <source>Unsupported message</source>
+        <translation>Nieobsługiwana wiadomość</translation>
+    </message>
+    <message>
         <source>You</source>
         <translation>Ty</translation>
+    </message>
+    <message>
+        <source>This message isn&apos;t supported here. It is most likely a voice or video call, which Kmessaging can&apos;t show yet. Open the %1 app on your phone to see it.</source>
+        <translation>Ta wiadomość nie jest tu obsługiwana. Najpewniej to połączenie głosowe lub wideo, którego Kmessaging jeszcze nie pokazuje. Zobaczysz je w aplikacji %1 na telefonie.</translation>
+    </message>
+    <message>
+        <source>This message isn&apos;t supported here. Open the %1 app on your phone to see it.</source>
+        <translation>Ta wiadomość nie jest tu obsługiwana. Zobaczysz ją w aplikacji %1 na telefonie.</translation>
     </message>
     <message>
         <source>No such chat</source>
@@ -917,6 +933,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The bridge daemon is not running</source>
         <translation>Demon mostków nie działa</translation>
+    </message>
+    <message>
+        <source>The bridge daemon did not answer in time</source>
+        <translation>Demon mostka nie odpowiedział na czas</translation>
     </message>
 </context>
 <context>
@@ -1776,6 +1796,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Obrazy (*.png *.jpg *.jpeg *.webp *.avif)</translation>
     </message>
     <message>
+        <source>Choose my picture</source>
+        <translation>Wybierz moje zdjęcie</translation>
+    </message>
+    <message>
         <source>Colour of my bubbles</source>
         <translation>Kolor moich dymków</translation>
     </message>
@@ -1922,6 +1946,30 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Others&apos; and mine</source>
         <translation>Rozmówców i moje</translation>
+    </message>
+    <message>
+        <source>My picture:</source>
+        <translation>Moje zdjęcie:</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Ty</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Wybierz…</translation>
+    </message>
+    <message>
+        <source>Use the account&apos;s</source>
+        <translation>Użyj zdjęcia z konta</translation>
+    </message>
+    <message>
+        <source>That picture can&apos;t be read.</source>
+        <translation>Nie da się odczytać tego pliku.</translation>
+    </message>
+    <message>
+        <source>Shown beside your own messages on every network, in place of the account&apos;s picture. It stays on this computer; your contacts don&apos;t see it.</source>
+        <translation>Pokazywane obok Twoich wiadomości we wszystkich sieciach zamiast zdjęcia z konta (przy ustawieniu „Rozmówców i moje”). Zostaje na tym komputerze, Twoi rozmówcy go nie widzą.</translation>
     </message>
     <message>
         <source>Bubble look:</source>

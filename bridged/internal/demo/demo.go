@@ -5,14 +5,18 @@
 package demo
 
 import (
+	"bytes"
 	"context"
 	"fmt"
-	"go.mau.fi/util/l10n"
+	"image"
+	"image/color"
+	"image/png"
 	"strings"
 	"sync"
 	"time"
 
 	"go.mau.fi/util/configupgrade"
+	"go.mau.fi/util/l10n"
 	"go.mau.fi/util/ptr"
 
 	"maunium.net/go/mautrix/bridgev2"
@@ -129,25 +133,29 @@ type chat struct {
 }
 
 type line struct {
-	from string // "" = me
-	text string
+	from  string // "" = me
+	text  string
+	reply int  // 1 + the index of the line it answers (0: none)
+	call  bool // a call log Meta's connector can't show (its notice)
 }
 
 var chats = []chat{
 	{id: "anna", dm: "anna", members: []string{"anna"}, history: []line{
-		{"anna", "Are we still on for the hike on Saturday?"},
-		{"", "Yes! The forecast looks perfect ☀️"},
-		{"anna", "Great, I'll bring the thermos ☕"},
+		{"anna", "Are we still on for the hike on Saturday?", 0, false},
+		{"", "Yes! The forecast looks perfect ☀️", 0, false},
+		{"anna", "Great, I'll bring the thermos ☕", 0, false},
+		{"", "Perfect, see you at 8", 3, false},
 	}},
 	{id: "hike", name: "Weekend Hike 🏔️", members: []string{"anna", "marco", "yuki"}, history: []line{
-		{"marco", "Who's driving on Saturday?"},
-		{"yuki", "I can take three people 🚗"},
-		{"", "Count me in!"},
-		{"anna", "Me too, snacks are on me 🍫"},
+		{"marco", "Who's driving on Saturday?", 0, false},
+		{"yuki", "I can take three people 🚗", 0, false},
+		{"", "Count me in!", 0, false},
+		{"anna", "Me too, snacks are on me 🍫", 0, false},
 	}},
 	{id: "marco", dm: "marco", members: []string{"marco"}, history: []line{
-		{"", "Sending you the photos from Saturday"},
-		{"marco", "Thanks, they look great!"},
+		{"", "Sending you the photos from Saturday", 0, false},
+		{"marco", "Thanks, they look great!", 0, false},
+		{"", "", 0, true},
 	}},
 }
 
@@ -260,7 +268,22 @@ func (cl *client) SearchUsers(ctx context.Context, query string) ([]*bridgev2.Re
 	return out, nil
 }
 
-func (cl *client) me() networkid.UserID { return networkid.UserID("me-" + string(cl.login.ID)) }
+// the user's own id is the login's, as on Meta's networks
+func (cl *client) me() networkid.UserID { return networkid.UserID(cl.login.ID) }
+
+// selfPicture: a made-up profile picture for the user's own ghost
+func selfPicture() []byte {
+	const n = 96
+	img := image.NewRGBA(image.Rect(0, 0, n, n))
+	for y := 0; y < n; y++ {
+		for x := 0; x < n; x++ {
+			img.Set(x, y, color.RGBA{uint8(40 + x), uint8(90 + y), 200, 255})
+		}
+	}
+	var b bytes.Buffer
+	_ = png.Encode(&b, img)
+	return b.Bytes()
+}
 
 func (cl *client) portalKey(id string) networkid.PortalKey {
 	return networkid.PortalKey{ID: networkid.PortalID(id), Receiver: cl.login.ID}
@@ -275,6 +298,13 @@ func (cl *client) sender(from string) bridgev2.EventSender {
 
 func (cl *client) Connect(ctx context.Context) {
 	cl.login.BridgeState.Send(status.BridgeState{StateEvent: status.StateConnected})
+	// the user's own profile, as Meta's contact sync brings it (after the
+	// login has connected, so RemoteProfile has no picture)
+	cl.login.RemoteProfile.Name = cl.login.RemoteName
+	if ghost, err := cl.c.br.GetGhostByID(ctx, cl.me()); err == nil {
+		ghost.UpdateInfo(ctx, &bridgev2.UserInfo{Name: ptr.Ptr(cl.login.RemoteName), Avatar: &bridgev2.Avatar{
+			ID: "demo-self", Get: func(ctx context.Context) ([]byte, error) { return selfPicture(), nil }}})
+	}
 	start := time.Now().Add(-2 * time.Hour)
 	for i := range chats {
 		ch := &chats[i]
@@ -383,8 +413,21 @@ func (cl *client) FetchMessages(ctx context.Context, p bridgev2.FetchMessagesPar
 	start := time.Now().Add(-2 * time.Hour)
 	var msgs []*bridgev2.BackfillMessage
 	for i, l := range ch.history {
+		conv := text(l.text)
+		if l.call {
+			// what mautrix-meta makes of a call log in an encrypted chat
+			conv = &bridgev2.ConvertedMessage{Parts: []*bridgev2.ConvertedMessagePart{{
+				Type: event.EventMessage,
+				Content: &event.MessageEventContent{MsgType: event.MsgNotice,
+					Body: "Unsupported message\n\nPlease open in the Messenger app"},
+				Extra: map[string]any{"fi.mau.meta.temporary_unsupported_type": "Armadillo ExtendedContentMessage"},
+			}}}
+		}
+		if l.reply > 0 {
+			conv.ReplyTo = &networkid.MessageOptionalPartID{MessageID: networkid.MessageID(fmt.Sprintf("%s-h%d", ch.id, l.reply-1))}
+		}
 		msgs = append(msgs, &bridgev2.BackfillMessage{
-			ConvertedMessage: text(l.text),
+			ConvertedMessage: conv,
 			Sender:           cl.sender(l.from),
 			ID:               networkid.MessageID(fmt.Sprintf("%s-h%d", ch.id, i)),
 			Timestamp:        start.Add(time.Duration(i) * time.Minute),

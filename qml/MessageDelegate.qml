@@ -216,7 +216,7 @@ Item {
                 x: del.mine ? parent.width - width - Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
                 sourceComponent: Avatar {
                     readonly property var who: del.m.sender || ({})
-                    path: del.mine ? (del.selfAvatar || who.avatar_path || "")
+                    path: del.mine ? (Settings.selfAvatar || del.selfAvatar || who.avatar_path || "")
                                    : (who.avatar_path || del.peerAvatar)
                     name: del.mine ? (del.selfName || who.name || "") : (who.name || who.phone || "")
                     implicitWidth: del.avatarSize
@@ -254,13 +254,18 @@ Item {
                     Layout.maximumHeight: fitHeight
                     radius: bare ? 0 : del.visual ? Kirigami.Units.cornerRadius * 2 : Math.min(height / 2, del.tailR)
                     color: bare ? "transparent" : del.bubbleColor
-                    // 3D bubbles (Settings.bubbleStyle): lit from above, a shine
-                    // on top and a soft shadow under them
+                    // 3D bubbles (Settings.bubbleStyle): lit from above, with a
+                    // soft shadow under them. One gradient over the whole bubble
+                    // (and on into its tail), lightest at the top edge: the
+                    // shine is part of it, so it follows the bubble's shape
                     readonly property bool raised: Settings.bubbleStyle === 1 && !bare
+                    readonly property color topColor: Qt.tint(del.bubbleColor, Qt.rgba(1, 1, 1, 0.3))
+                    readonly property color glossColor: Qt.tint(del.bubbleColor, Qt.rgba(1, 1, 1, 0.14))
                     readonly property color lowColor: raised ? Qt.tint(del.bubbleColor, Qt.rgba(0, 0, 0, 0.2)) : del.bubbleColor
                     gradient: raised ? shading : null
                     property Gradient shading: Gradient {
-                        GradientStop { position: 0; color: Qt.tint(del.bubbleColor, Qt.rgba(1, 1, 1, 0.16)) }
+                        GradientStop { position: 0; color: bubble.topColor }
+                        GradientStop { position: 0.12; color: bubble.glossColor }
                         GradientStop { position: 0.5; color: del.bubbleColor }
                         GradientStop { position: 1; color: bubble.lowColor }
                     }
@@ -309,7 +314,8 @@ Item {
                             id: tailShading
                             x1: 0; y1: -(bubble.height - tail.r)
                             x2: 0; y2: tail.r
-                            GradientStop { position: 0; color: Qt.tint(del.bubbleColor, Qt.rgba(1, 1, 1, 0.16)) }
+                            GradientStop { position: 0; color: bubble.topColor }
+                            GradientStop { position: 0.12; color: bubble.glossColor }
                             GradientStop { position: 0.5; color: del.bubbleColor }
                             GradientStop { position: 1; color: bubble.lowColor }
                         }
@@ -323,20 +329,6 @@ Item {
                             PathLine { x: tail.r; y: 0 }
                             PathQuad { controlX: tail.r; controlY: tail.r * 0.75; x: tail.r + tail.e; y: tail.r }
                             PathQuad { controlX: tail.r * 0.55; controlY: tail.r * 1.06; x: 0; y: tail.r }
-                        }
-                    }
-
-                    // the shine of a 3D bubble, over its top
-                    Rectangle {
-                        visible: bubble.raised
-                        x: Math.min(bubble.radius * 0.5, bubble.width * 0.1)
-                        y: 2
-                        width: bubble.width - x * 2
-                        height: Math.min(bubble.height * 0.45, Kirigami.Units.gridUnit * 1.6)
-                        radius: Math.min(bubble.radius, height / 2)
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.3) }
-                            GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
                         }
                     }
 
@@ -383,6 +375,13 @@ Item {
                             implicitHeight: quoteRow.implicitHeight + Kirigami.Units.smallSpacing * 2
                             radius: Kirigami.Units.cornerRadius
                             color: Qt.alpha(del.ink, 0.07)
+                            // on a 3D bubble: pressed into it, shaded from the top
+                            gradient: bubble.raised ? sunken : null
+                            property Gradient sunken: Gradient {
+                                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.22) }
+                                GradientStop { position: 0.35; color: Qt.rgba(0, 0, 0, 0.12) }
+                                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.08) }
+                            }
                             clip: true
                             Rectangle {
                                 width: 3
@@ -496,6 +495,7 @@ Item {
                             Layout.maximumWidth: del.maxBubble - bubble.padX * 2
                             Layout.fillWidth: del.visual || del.kind === "document" || del.kind === "voice" || del.kind === "audio"
                             readonly property string body: del.m.revoked ? "<i>" + qsTranslate("MessageDelegate", "🚫 This message was deleted") + "</i>"
+                                : del.kind === "unsupported" ? "<i>" + H.richText(plain, del.linkInk) + "</i>"
                                 : del.m.text_html && plain === del.m.text ? H.styledText(del.m.text_html, del.revealed, del.ink)
                                 : H.richText(plain, del.linkInk)
                             // StyledText has no monospace within a line: code
@@ -507,7 +507,7 @@ Item {
                             wrapMode: Text.Wrap
                             font: del.jumbo ? Qt.font({family: del.themeFamily, pixelSize: Settings.chatJumboPixelSize})
                                             : del.bodyFont
-                            color: del.m.revoked ? del.dimInk : del.ink
+                            color: del.m.revoked || del.kind === "unsupported" ? del.dimInk : del.ink
                             linkColor: del.linkInk
                             onLinkActivated: link => del.openLink(link)
                             HoverHandler {

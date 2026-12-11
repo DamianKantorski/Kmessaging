@@ -6,7 +6,12 @@
 #include <QFileInfo>
 #include <QFontInfo>
 #include <QGuiApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QImage>
 #include <QImageReader>
+#include <QStandardPaths>
 #include <QSettings>
 #include <QUrl>
 #include <QWheelEvent>
@@ -95,6 +100,9 @@ Settings::Settings(QObject *parent)
     m_bubbleStyle = std::clamp(s.value(QStringLiteral("bubbleStyle"), 0).toInt(), 0, 1);
     m_bubbleTilt = std::clamp(s.value(QStringLiteral("bubbleTilt"), 0).toInt(), 0, 30);
     m_animatedStickers = s.value(QStringLiteral("animatedStickers"), true).toBool();
+    m_selfAvatar = s.value(QStringLiteral("selfAvatar")).toString();
+    if (!m_selfAvatar.isEmpty() && !QFileInfo::exists(m_selfAvatar))
+        m_selfAvatar.clear();
     m_bubbleAvatars = std::clamp(s.value(QStringLiteral("bubbleAvatars"), 0).toInt(), 0, 2);
 
     m_saveTimer.setSingleShot(true);
@@ -135,6 +143,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("bubbleStyle"), m_bubbleStyle);
     s.setValue(QStringLiteral("bubbleTilt"), m_bubbleTilt);
     s.setValue(QStringLiteral("animatedStickers"), m_animatedStickers);
+    s.setValue(QStringLiteral("selfAvatar"), m_selfAvatar);
     s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
 }
 
@@ -441,6 +450,44 @@ void Settings::setAnimatedStickers(bool on)
         return;
     m_animatedStickers = on;
     Q_EMIT animatedStickersChanged();
+    scheduleSave();
+}
+
+bool Settings::setSelfAvatarFrom(const QString &path)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    QImage img = reader.read();
+    if (img.isNull())
+        return false;
+    // the middle square, at most 256 px: drawn at avatar size, never bigger
+    const int side = std::min(img.width(), img.height());
+    img = img.copy((img.width() - side) / 2, (img.height() - side) / 2, side, side);
+    if (side > 256)
+        img = img.scaled(256, 256, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (!QDir().mkpath(dir))
+        return false;
+    // a new name each time: an image of the same name would come from the cache
+    const QString file = dir + QStringLiteral("/self-avatar-%1.png").arg(QDateTime::currentMSecsSinceEpoch());
+    if (!img.save(file, "PNG"))
+        return false;
+    const QString old = m_selfAvatar;
+    m_selfAvatar = file;
+    if (!old.isEmpty())
+        QFile::remove(old);
+    Q_EMIT selfAvatarChanged();
+    scheduleSave();
+    return true;
+}
+
+void Settings::clearSelfAvatar()
+{
+    if (m_selfAvatar.isEmpty())
+        return;
+    QFile::remove(m_selfAvatar);
+    m_selfAvatar.clear();
+    Q_EMIT selfAvatarChanged();
     scheduleSave();
 }
 

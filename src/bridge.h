@@ -174,6 +174,8 @@ private:
 
     void emitUpdate(Sub &sub, whatevr::v2::ViewUpdate &u);
     void fullChats(Sub &sub);
+    // the account's own name and picture (the first login's), for "self"
+    void sendSelf(Sub &sub);
     void roomChanged(const QString &room);
     void fetchHistory(quint64 subId, int limit);
     void eventChanged(const QJsonObject &ev, bool live);
@@ -208,6 +210,8 @@ private:
     QTimer m_typingTimer;
     // profile and state updates come in bursts during a sync: one reload after them
     QTimer m_reloadTimer;
+    // a profile changed: maybe the account's own; asked again with the reload
+    bool m_helloAgain = false;
     bool m_loading = false, m_reloadAgain = false;
     QVariantList m_people;
     bool m_peopleSearching = false;

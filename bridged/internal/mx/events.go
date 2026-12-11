@@ -226,6 +226,9 @@ func previewOf(e *store.Event) string {
 		Body    string `json:"body"`
 	}
 	_ = json.Unmarshal(content, &m)
+	if kind := unsupportedKind(content); kind != "" {
+		return "unsupported:" + kind
+	}
 	body := m.Body
 	if i := strings.IndexByte(body, '\n'); i >= 0 {
 		body = body[:i]
@@ -237,6 +240,29 @@ func previewOf(e *store.Event) string {
 		return m.MsgType + ":" + body
 	}
 	return body
+}
+
+// unsupportedKind: what the connector couldn't show ("" for a message it
+// could). mautrix-meta replaces such a message with a notice in English:
+// "xma" for an attachment of the encrypted chats without text (call logs,
+// payments, shares; the type isn't kept), "other" for the rest.
+func unsupportedKind(content json.RawMessage) string {
+	var m struct {
+		MsgType     string `json:"msgtype"`
+		Body        string `json:"body"`
+		Unsupported bool   `json:"fi.mau.unsupported"`
+		MetaType    string `json:"fi.mau.meta.temporary_unsupported_type"`
+	}
+	if json.Unmarshal(content, &m) != nil || m.MsgType != "m.notice" {
+		return ""
+	}
+	switch {
+	case m.MetaType == "Armadillo ExtendedContentMessage" && strings.HasPrefix(m.Body, "Unsupported message"):
+		return "xma"
+	case m.Unsupported, strings.HasPrefix(m.Body, "Unsupported message"), strings.HasPrefix(m.Body, "Unsupported encrypted"):
+		return "other"
+	}
+	return ""
 }
 
 func (c *Connector) displayName(ctx context.Context, roomID, userID string) string {
@@ -267,8 +293,10 @@ type EventRow struct {
 	ReadByAll        bool              `json:"read,omitempty"`
 	SenderAvatarPath string            `json:"sender_avatar_path,omitempty"`
 	MediaPath        string            `json:"media_path,omitempty"`
-	ThumbPath        string            `json:"thumb_path,omitempty"`
-	LinkPreview      *LinkPreviewRow   `json:"link_preview,omitempty"`
+	// what the connector couldn't show: "xma" or "other" (unsupportedKind)
+	Unsupported string          `json:"unsupported,omitempty"`
+	ThumbPath   string          `json:"thumb_path,omitempty"`
+	LinkPreview *LinkPreviewRow `json:"link_preview,omitempty"`
 }
 
 // LinkPreviewRow: the card the network sent for a link (com.beeper.linkpreviews)
@@ -292,6 +320,7 @@ func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
 		row.SenderName, row.SenderAvatar = c.Store.Profile(ctx, e.Sender)
 	}
 	row.SenderAvatarPath = c.localPath(ctx, row.SenderAvatar)
+	row.Unsupported = unsupportedKind(e.Content)
 	var media struct {
 		URL  string `json:"url"`
 		Info struct {
