@@ -12,7 +12,7 @@
 _root="${startdir:-$PWD}/../.."
 _dev="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' "$_root/CMakeLists.txt")"
 pkgver="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' "$_root/CMakeLists.txt")"
-pkgrel=1
+pkgrel=2
 if [[ "$_dev" == ON ]]; then
   pkgname=kmessaging-dev
   pkgdesc="Kmessaging, development version: WhatsApp, Telegram, Messenger and Instagram in one native KDE app"
@@ -22,7 +22,6 @@ if [[ "$_dev" == ON ]]; then
 else
   pkgname=kmessaging
   pkgdesc="WhatsApp, Telegram, Messenger and Instagram in one native KDE (Qt6/Kirigami) app"
-  conflicts=(kmessaging-dev)
   install=kmessaging.install
 fi
 # the upstream daemon release built along with the frontend
