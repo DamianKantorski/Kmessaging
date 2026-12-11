@@ -79,16 +79,11 @@ QQC2.Control {
         return w === dismissedHint ? "" : w;
     }
     function applyHint(e) {
+        // the word typed so far ("serc", or ":serce" for a lookup) becomes the emoji
         const cur = input.cursorPosition;
-        if (hints.lookup) {
-            // ":serce" becomes the heart
-            const start = cur - composer.hintWord.length;
-            input.remove(start, cur);
-            input.insert(start, e);
-        } else {
-            // "kocham" stays and gets its heart
-            input.insert(cur, " " + e);
-        }
+        const start = cur - composer.hintWord.length;
+        input.remove(start, cur);
+        input.insert(start, e);
         EmojiModel.markUsed(e);
         dismissedHint = "";
         focusInput();

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQml.Models
 import Kmessaging
 import "Helpers.js" as H
 
@@ -36,12 +37,53 @@ QtObject {
     // chat id -> TypingRow, for the list and the chat header, both services
     property var waTyping: ({})
     property var tgTyping: ({})
-    readonly property var typing: Object.assign({}, waTyping, tgTyping)
+    // networks through kmessaging-bridged: network -> {chat id: TypingRow}
+    property var bridgeTyping: ({})
+    readonly property var typing: Object.assign({}, waTyping, tgTyping,
+                                                ...Object.keys(bridgeTyping).map(k => bridgeTyping[k]))
 
     property int waUnread: 0
+    readonly property int bridgeUnread: Bridges.names.reduce((n, name) => n + Bridges.client(name).unread, 0)
+    onBridgeUnreadChanged: updateUnread()
     function updateUnread() {
         waUnread = waChats.enabled ? waChats.unreadTotal() : 0;
-        Desktop.unread = waUnread + Telegram.unread;
+        Desktop.unread = waUnread + Telegram.unread + bridgeUnread;
+    }
+
+    // each bridged network's chat list, typing and notifications
+    property var bridgeChats: []
+    property Instantiator bridgeFeeds: Instantiator {
+        model: Bridges.names
+        delegate: QtObject {
+            id: feeds
+            required property string modelData
+            readonly property var client: Bridges.client(modelData)
+            property View chats: View {
+                service: feeds.modelData
+                view: "chats"
+                params: ({filter: "CHAT_FILTER_ALL"})
+                limit: 500
+                enabled: feeds.client.ready
+            }
+            property View typing: TypingFeed {
+                service: feeds.modelData
+                enabled: feeds.client.ready
+                onUpdated: {
+                    const t = Object.assign({}, app.bridgeTyping);
+                    t[feeds.modelData] = rows();
+                    app.bridgeTyping = t;
+                }
+            }
+            property View notifications: NotificationFeed {
+                service: feeds.modelData
+                enabled: feeds.client.ready
+            }
+        }
+        onObjectAdded: (index, object) => {
+            const a = app.bridgeChats.slice();
+            a[index] = object.chats;
+            app.bridgeChats = a;
+        }
     }
 
     function openChat(chatId) {

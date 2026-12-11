@@ -48,6 +48,898 @@ Gniazdo: %1
     </message>
 </context>
 <context>
+    <name>BridgeAccountsDialog</name>
+    <message>
+        <source>%1 accounts</source>
+        <translation>Konta: %1</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Połączono</translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation>Łączenie…</translation>
+    </message>
+    <message>
+        <source>Fetching history…</source>
+        <translation>Pobieranie historii…</translation>
+    </message>
+    <message>
+        <source>Reconnecting…</source>
+        <translation>Ponowne łączenie…</translation>
+    </message>
+    <message>
+        <source>Needs a new login</source>
+        <translation>Trzeba zalogować się ponownie</translation>
+    </message>
+    <message>
+        <source>Logged out</source>
+        <translation>Wylogowano</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Błąd</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation>Uruchamianie…</translation>
+    </message>
+    <message>
+        <source>Log out</source>
+        <translation>Wyloguj</translation>
+    </message>
+    <message>
+        <source>Logging in again with the same account keeps its chats; Messenger then asks for the secure storage PIN to bring the history of encrypted chats.</source>
+        <translation>Ponowne zalogowanie tym samym kontem zachowuje jego czaty; Messenger zapyta wtedy o PIN bezpiecznego przechowywania, żeby pobrać historię zaszyfrowanych czatów.</translation>
+    </message>
+    <message>
+        <source>Log in again or add an account…</source>
+        <translation>Zaloguj ponownie lub dodaj konto…</translation>
+    </message>
+</context>
+<context>
+    <name>BridgeClient</name>
+    <message>
+        <source>No cookies found in what was pasted</source>
+        <translation>Nie znaleziono ciasteczek we wklejonym tekście</translation>
+    </message>
+    <message>
+        <source>This message was deleted</source>
+        <translation>Ta wiadomość została usunięta</translation>
+    </message>
+    <message>
+        <source>📷 Photo</source>
+        <translation>📷 Zdjęcie</translation>
+    </message>
+    <message>
+        <source>🎥 Video</source>
+        <translation>🎥 Film</translation>
+    </message>
+    <message>
+        <source>🎤 Voice message</source>
+        <translation>🎤 Wiadomość głosowa</translation>
+    </message>
+    <message>
+        <source>📍 Location</source>
+        <translation>📍 Lokalizacja</translation>
+    </message>
+    <message>
+        <source>Sticker</source>
+        <translation>Naklejka</translation>
+    </message>
+    <message>
+        <source>Unsupported message (a call, perhaps)</source>
+        <translation>Nieobsługiwana wiadomość (pewnie połączenie)</translation>
+    </message>
+    <message>
+        <source>Unsupported message</source>
+        <translation>Nieobsługiwana wiadomość</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Ty</translation>
+    </message>
+    <message>
+        <source>This message isn&apos;t supported here. It is most likely a voice or video call, which Kmessaging can&apos;t show yet. Open the %1 app on your phone to see it.</source>
+        <translation>Ta wiadomość nie jest tu obsługiwana. Najpewniej to połączenie głosowe lub wideo, którego Kmessaging jeszcze nie pokazuje. Zobaczysz je w aplikacji %1 na telefonie.</translation>
+    </message>
+    <message>
+        <source>This message isn&apos;t supported here. Open the %1 app on your phone to see it.</source>
+        <translation>Ta wiadomość nie jest tu obsługiwana. Zobaczysz ją w aplikacji %1 na telefonie.</translation>
+    </message>
+    <message>
+        <source>No such chat</source>
+        <translation>Nie ma takiego czatu</translation>
+    </message>
+    <message>
+        <source>%1 can&apos;t do that yet</source>
+        <translation>%1 jeszcze tego nie potrafi</translation>
+    </message>
+</context>
+<context>
+    <name>BridgeLoginPage</name>
+    <message>
+        <source>The bridge daemon is not running</source>
+        <translation>Demon mostków nie działa</translation>
+    </message>
+    <message>
+        <source>%1 goes through kmessaging-bridged. Start it with:
+systemctl --user enable --now kmessaging-bridged</source>
+        <translation>%1 działa przez kmessaging-bridged. Uruchom go poleceniem:
+systemctl --user enable --now kmessaging-bridged</translation>
+    </message>
+    <message>
+        <source>Log in to see your %1 chats here, beside the others. Choose how:</source>
+        <translation>Zaloguj się, żeby widzieć tu czaty %1 obok pozostałych. Wybierz sposób:</translation>
+    </message>
+    <message>
+        <source>This is not an official client. The network may ask you to confirm the login, or in rare cases limit the account.</source>
+        <translation>To nie jest oficjalny klient. Serwis może poprosić o potwierdzenie logowania, a w rzadkich przypadkach ograniczyć konto.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Wstecz</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Dalej</translation>
+    </message>
+    <message>
+        <source>1. Open &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt; in a private browser window and log in.&lt;br&gt;2. Open the developer tools (F12), the Network tab, reload the page.&lt;br&gt;3. Right-click the first request, &lt;i&gt;Copy → Copy as cURL&lt;/i&gt;, and paste it below.</source>
+        <translation>1. Otwórz &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt; w prywatnym oknie przeglądarki i zaloguj się.&lt;br&gt;2. Otwórz narzędzia deweloperskie (F12), kartę Sieć i odśwież stronę.&lt;br&gt;3. Kliknij prawym pierwsze żądanie, &lt;i&gt;Kopiuj → Kopiuj jako cURL&lt;/i&gt; i wklej poniżej.</translation>
+    </message>
+    <message>
+        <source>Needed: %1. The Cookie header or a JSON object of them works too.</source>
+        <translation>Potrzebne: %1. Nagłówek Cookie albo obiekt JSON z nimi też zadziała.</translation>
+    </message>
+    <message>
+        <source>Log in</source>
+        <translation>Zaloguj</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+</context>
+<context>
+    <name>BridgeNewChatDialog</name>
+    <message>
+        <source>New %1 chat</source>
+        <translation>Nowy czat — %1</translation>
+    </message>
+    <message>
+        <source>New %1 group</source>
+        <translation>Nowa grupa — %1</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nowa grupa</translation>
+    </message>
+    <message>
+        <source>Group name (optional)</source>
+        <translation>Nazwa grupy (opcjonalnie)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Tick at least %n people.</source>
+        <translation>
+            <numerusform>Zaznacz co najmniej %n osobę.</numerusform>
+            <numerusform>Zaznacz co najmniej %n osoby.</numerusform>
+            <numerusform>Zaznacz co najmniej %n osób.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Imię i nazwisko</translation>
+    </message>
+    <message>
+        <source>Opening the chat…</source>
+        <translation>Otwieram czat…</translation>
+    </message>
+    <message>
+        <source>Making the group…</source>
+        <translation>Tworzę grupę…</translation>
+    </message>
+    <message>
+        <source>Searching %1…</source>
+        <translation>Szukam (%1)…</translation>
+    </message>
+    <message>
+        <source>Nobody found</source>
+        <translation>Nikogo nie znaleziono</translation>
+    </message>
+    <message>
+        <source>Type a name</source>
+        <translation>Wpisz imię lub nazwisko</translation>
+    </message>
+    <message>
+        <source>People from your chats show up at once; others after a moment, from the network&apos;s search.</source>
+        <translation>Osoby z Twoich czatów pojawiają się od razu, pozostałe po chwili, z wyszukiwarki serwisu.</translation>
+    </message>
+    <message>
+        <source>Open the chat</source>
+        <translation>Otwórz czat</translation>
+    </message>
+    <message>
+        <source>New chat</source>
+        <translation>Nowy czat</translation>
+    </message>
+    <message>
+        <source>Make the group</source>
+        <translation>Utwórz grupę</translation>
+    </message>
+</context>
+<context>
+    <name>BridgeText</name>
+    <message>
+        <source>{service} rejected that captcha solution</source>
+        <translation>{service} odrzucił to rozwiązanie captcha</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t offer another way to confirm it&apos;s you</source>
+        <translation>Instagram nie zaproponował innego sposobu potwierdzenia tożsamości</translation>
+    </message>
+    <message>
+        <source>That code was not sent to {service}; please try again</source>
+        <translation>Kod nie został wysłany do serwisu {service}; spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>{service} rejected that code</source>
+        <translation>{service} odrzucił ten kod</translation>
+    </message>
+    <message>
+        <source>Instagram is sending a new code</source>
+        <translation>Instagram wysyła nowy kod</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t confirm that it sent a new code. Check for a message before requesting another</source>
+        <translation>Instagram nie potwierdził wysłania nowego kodu. Sprawdź wiadomości, zanim poprosisz o kolejny</translation>
+    </message>
+    <message>
+        <source>That email address is not connected to a {service} account</source>
+        <translation>Ten adres e-mail nie jest powiązany z kontem {service}</translation>
+    </message>
+    <message>
+        <source>Google verification was cancelled</source>
+        <translation>Weryfikacja Google została anulowana</translation>
+    </message>
+    <message>
+        <source>Google verification failed</source>
+        <translation>Weryfikacja Google nie powiodła się</translation>
+    </message>
+    <message>
+        <source>The password you entered is incorrect</source>
+        <translation>Wpisane hasło jest nieprawidłowe</translation>
+    </message>
+    <message>
+        <source>Invalid username or password</source>
+        <translation>Nieprawidłowa nazwa użytkownika lub hasło</translation>
+    </message>
+    <message>
+        <source>Invalid email address</source>
+        <translation>Nieprawidłowy adres e-mail</translation>
+    </message>
+    <message>
+        <source>{service} rejected that login</source>
+        <translation>{service} odrzucił to logowanie</translation>
+    </message>
+    <message>
+        <source>{service} rejected that method</source>
+        <translation>{service} odrzucił ten sposób</translation>
+    </message>
+    <message>
+        <source>Instagram did not advance to another verification method</source>
+        <translation>Instagram nie przeszedł do innego sposobu weryfikacji</translation>
+    </message>
+    <message>
+        <source>That username is not connected to a {service} account</source>
+        <translation>Ta nazwa użytkownika nie jest powiązana z kontem {service}</translation>
+    </message>
+    <message>
+        <source>Instagram account</source>
+        <translation>Konto Instagram</translation>
+    </message>
+    <message>
+        <source>Backup code</source>
+        <translation>Kod zapasowy</translation>
+    </message>
+    <message>
+        <source>Captcha code</source>
+        <translation>Kod captcha</translation>
+    </message>
+    <message>
+        <source>Verification code</source>
+        <translation>Kod weryfikacyjny</translation>
+    </message>
+    <message>
+        <source>Enter code</source>
+        <translation>Wpisz kod</translation>
+    </message>
+    <message>
+        <source>Get a new code</source>
+        <translation>Wyślij nowy kod</translation>
+    </message>
+    <message>
+        <source>Try another way</source>
+        <translation>Spróbuj inaczej</translation>
+    </message>
+    <message>
+        <source>Verification method</source>
+        <translation>Sposób weryfikacji</translation>
+    </message>
+    <message>
+        <source>Phone number or email</source>
+        <translation>Numer telefonu lub e-mail</translation>
+    </message>
+    <message>
+        <source>Continue login</source>
+        <translation>Kontynuuj logowanie</translation>
+    </message>
+    <message>
+        <source>One-time code sent to you</source>
+        <translation>Wysłany do Ciebie kod jednorazowy</translation>
+    </message>
+    <message>
+        <source>Encrypted chat history</source>
+        <translation>Historia czatów szyfrowanych</translation>
+    </message>
+    <message>
+        <source>Restore encrypted chat history</source>
+        <translation>Przywróć historię czatów szyfrowanych</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Pomiń</translation>
+    </message>
+    <message>
+        <source>Instagram profile</source>
+        <translation>Profil na Instagramie</translation>
+    </message>
+    <message>
+        <source>Resend code</source>
+        <translation>Wyślij kod ponownie</translation>
+    </message>
+    <message>
+        <source>Try another method</source>
+        <translation>Wybierz inny sposób</translation>
+    </message>
+    <message>
+        <source>Instagram verification code</source>
+        <translation>Kod weryfikacyjny Instagrama</translation>
+    </message>
+    <message>
+        <source>Your Instagram password.</source>
+        <translation>Twoje hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Hasło</translation>
+    </message>
+    <message>
+        <source>Finish signing in</source>
+        <translation>Dokończ logowanie</translation>
+    </message>
+    <message>
+        <source>Retry loading inbox</source>
+        <translation>Wczytaj skrzynkę ponownie</translation>
+    </message>
+    <message>
+        <source>The email address or username for your Instagram account.</source>
+        <translation>Adres e-mail lub nazwa użytkownika Twojego konta na Instagramie.</translation>
+    </message>
+    <message>
+        <source>Email or username</source>
+        <translation>E-mail lub nazwa użytkownika</translation>
+    </message>
+    <message>
+        <source>The verification code for your Instagram account.</source>
+        <translation>Kod weryfikacyjny Twojego konta na Instagramie.</translation>
+    </message>
+    <message>
+        <source>Login method</source>
+        <translation>Sposób logowania</translation>
+    </message>
+    <message>
+        <source>Secure storage PIN</source>
+        <translation>PIN bezpiecznego przechowywania</translation>
+    </message>
+    <message>
+        <source>Six-digit code</source>
+        <translation>Sześciocyfrowy kod</translation>
+    </message>
+    <message>
+        <source>Username or email address</source>
+        <translation>Nazwa użytkownika lub adres e-mail</translation>
+    </message>
+    <message>
+        <source>Log in with your username and password using the Instagram Android API</source>
+        <translation>Logowanie nazwą użytkownika i hasłem przez API Instagrama na Androida</translation>
+    </message>
+    <message>
+        <source>Native Android</source>
+        <translation>Android</translation>
+    </message>
+    <message>
+        <source>Login using cookies from facebook.com</source>
+        <translation>Logowanie ciasteczkami z facebook.com</translation>
+    </message>
+    <message>
+        <source>facebook.com</source>
+        <translation>facebook.com</translation>
+    </message>
+    <message>
+        <source>Log in with your username and password using the Instagram web API</source>
+        <translation>Logowanie nazwą użytkownika i hasłem przez webowe API Instagrama</translation>
+    </message>
+    <message>
+        <source>Native Web</source>
+        <translation>Strona WWW (login i hasło)</translation>
+    </message>
+    <message>
+        <source>Login using cookies from instagram.com</source>
+        <translation>Logowanie ciasteczkami z instagram.com</translation>
+    </message>
+    <message>
+        <source>Cookies</source>
+        <translation>Ciasteczka</translation>
+    </message>
+    <message>
+        <source>Login with username/password using Messenger Android API</source>
+        <translation>Logowanie nazwą użytkownika i hasłem przez API Messengera na Androida</translation>
+    </message>
+    <message>
+        <source>Messenger Android</source>
+        <translation>Messenger Android</translation>
+    </message>
+    <message>
+        <source>Login with username/password using Messenger iOS API</source>
+        <translation>Logowanie nazwą użytkownika i hasłem przez API Messengera na iOS</translation>
+    </message>
+    <message>
+        <source>Messenger iOS</source>
+        <translation>Messenger iOS</translation>
+    </message>
+    <message>
+        <source>Login using cookies from messenger.com</source>
+        <translation>Logowanie ciasteczkami z messenger.com</translation>
+    </message>
+    <message>
+        <source>messenger.com</source>
+        <translation>messenger.com</translation>
+    </message>
+    <message>
+        <source>Enter one of your two-factor backup codes.</source>
+        <translation>Wpisz jeden z kodów zapasowych weryfikacji dwuetapowej.</translation>
+    </message>
+    <message>
+        <source>{error}. Enter one of your two-factor backup codes.</source>
+        <translation>{error}. Wpisz jeden z kodów zapasowych weryfikacji dwuetapowej.</translation>
+    </message>
+    <message>
+        <source>Logged in as {name} ({id})</source>
+        <translation>Zalogowano jako {name} ({id})</translation>
+    </message>
+    <message>
+        <source>Enter a JSON object with your cookies, or a cURL command copied from browser devtools.</source>
+        <translation>Wklej obiekt JSON z ciasteczkami albo polecenie cURL skopiowane z narzędzi deweloperskich przeglądarki.</translation>
+    </message>
+    <message>
+        <source>Choose the Facebook account to connect</source>
+        <translation>Wybierz konto Facebook do połączenia</translation>
+    </message>
+    <message>
+        <source>Facebook requires solving a captcha</source>
+        <translation>Facebook wymaga rozwiązania captcha</translation>
+    </message>
+    <message>
+        <source>Facebook requires a confirmation.</source>
+        <translation>Facebook wymaga potwierdzenia.</translation>
+    </message>
+    <message>
+        <source>Enter your Facebook credentials. The Messenger network will only work with Facebook accounts.</source>
+        <translation>Podaj dane logowania do Facebooka. Messenger działa tylko z kontami Facebooka.</translation>
+    </message>
+    <message>
+        <source>{error}. Enter your Facebook credentials. The Messenger network will only work with Facebook accounts.</source>
+        <translation>{error}. Podaj dane logowania do Facebooka. Messenger działa tylko z kontami Facebooka.</translation>
+    </message>
+    <message>
+        <source>Re-enter your Facebook password.</source>
+        <translation>Wpisz ponownie hasło do Facebooka.</translation>
+    </message>
+    <message>
+        <source>{error}. Re-enter your Facebook password.</source>
+        <translation>{error}. Wpisz ponownie hasło do Facebooka.</translation>
+    </message>
+    <message>
+        <source>Sign in with your Google account.</source>
+        <translation>Zaloguj się kontem Google.</translation>
+    </message>
+    <message>
+        <source>{error}. Sign in with your Google account.</source>
+        <translation>{error}. Zaloguj się kontem Google.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t check your saved history. Try again, or skip to finish signing in.</source>
+        <translation>Nie udało się sprawdzić zapisanej historii. Spróbuj ponownie albo pomiń, żeby dokończyć logowanie.</translation>
+    </message>
+    <message>
+        <source>Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message>
+        <source>Enter your six-digit PIN, or leave it empty to continue without restoring history.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Wpisz sześciocyfrowy PIN albo zostaw puste, żeby kontynuować bez historii.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t queue your saved history. Leave the PIN empty to try again.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Nie udało się zaplanować pobrania zapisanej historii. Zostaw PIN pusty, żeby spróbować ponownie.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t restore encrypted history. You can leave the PIN empty to finish signing in.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Nie udało się przywrócić historii szyfrowanej. Możesz zostawić PIN pusty, żeby dokończyć logowanie.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t save history setup. Leave the PIN empty to retry saving it.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>Nie udało się zapisać ustawień historii. Zostaw PIN pusty, żeby spróbować zapisać ponownie.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Couldn&apos;t verify your PIN. Messenger reports {attempts} attempts remaining.
+
+Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.</source>
+        <translation>
+            <numerusform>Nie udało się zweryfikować PIN-u. Messenger podaje, że została {attempts} próba.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</numerusform>
+            <numerusform>Nie udało się zweryfikować PIN-u. Messenger podaje, że zostały {attempts} próby.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</numerusform>
+            <numerusform>Nie udało się zweryfikować PIN-u. Messenger podaje, że zostało {attempts} prób.
+
+Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Restore your encrypted Messenger chat history? You&apos;ll need your Messenger secure storage PIN.</source>
+        <translation>Przywrócić historię czatów szyfrowanych z Messengera? Potrzebny będzie PIN bezpiecznego przechowywania.</translation>
+    </message>
+    <message>
+        <source>Signed in, but Messenger didn&apos;t start restoring history for this sign-in. Sign in again to restore encrypted chat history.</source>
+        <translation>Zalogowano, ale Messenger nie zaczął przywracać historii przy tym logowaniu. Zaloguj się ponownie, żeby przywrócić historię czatów szyfrowanych.</translation>
+    </message>
+    <message>
+        <source>Messenger hasn&apos;t confirmed history setup yet. Try again, or skip to finish signing in.</source>
+        <translation>Messenger nie potwierdził jeszcze ustawień historii. Spróbuj ponownie albo pomiń, żeby dokończyć logowanie.</translation>
+    </message>
+    <message>
+        <source>Facebook couldn&apos;t load your messages. Sign in to Messenger in the browser to continue.</source>
+        <translation>Facebook nie wczytał Twoich wiadomości. Zaloguj się do Messengera w przeglądarce, żeby kontynuować.</translation>
+    </message>
+    <message>
+        <source>Choose the Instagram profile to connect</source>
+        <translation>Wybierz profil na Instagramie do połączenia</translation>
+    </message>
+    <message>
+        <source>Choose the Instagram account to connect</source>
+        <translation>Wybierz konto na Instagramie do połączenia</translation>
+    </message>
+    <message>
+        <source>Instagram requires a verification code via {channel}. Choose an action below.</source>
+        <translation>Instagram wymaga kodu weryfikacyjnego przez {channel}. Wybierz, co zrobić.</translation>
+    </message>
+    <message>
+        <source>Approve this login in the Instagram app on another device where you&apos;re signed in.</source>
+        <translation>Zatwierdź to logowanie w aplikacji Instagram na innym urządzeniu, na którym jesteś zalogowany.</translation>
+    </message>
+    <message>
+        <source>Open the Instagram notification on your other device, then tap {code} to approve this login.</source>
+        <translation>Otwórz powiadomienie Instagrama na drugim urządzeniu i stuknij {code}, żeby zatwierdzić to logowanie.</translation>
+    </message>
+    <message>
+        <source>Instagram sent a notification to your {device}. Approve this login in the Instagram app on that device.</source>
+        <translation>Instagram wysłał powiadomienie na urządzenie {device}. Zatwierdź to logowanie w aplikacji Instagram na tym urządzeniu.</translation>
+    </message>
+    <message>
+        <source>Instagram sent a notification to your {device}. Open it on that device, then tap {code} to approve this login.</source>
+        <translation>Instagram wysłał powiadomienie na urządzenie {device}. Otwórz je tam i stuknij {code}, żeby zatwierdzić to logowanie.</translation>
+    </message>
+    <message>
+        <source>Enter your Instagram verification code from {channel}.</source>
+        <translation>Wpisz kod weryfikacyjny Instagrama z {channel}.</translation>
+    </message>
+    <message>
+        <source>Enter your Instagram verification code from {channel}. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Wpisz kod weryfikacyjny Instagrama z {channel}. Jeśli nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Instagram did not accept that code. Check the latest code and try again, or go back to choose another method.</source>
+        <translation>Instagram nie przyjął tego kodu. Sprawdź najnowszy kod i spróbuj ponownie albo wróć i wybierz inny sposób.</translation>
+    </message>
+    <message>
+        <source>Instagram did not accept that code. Check the latest code and try again, or go back to choose another method. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Instagram nie przyjął tego kodu. Sprawdź najnowszy kod i spróbuj ponownie albo wróć i wybierz inny sposób. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Choose one of the verification methods Instagram offered.</source>
+        <translation>Wybierz jeden ze sposobów weryfikacji zaproponowanych przez Instagram.</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t continue with that method. Choose it again or pick another one.</source>
+        <translation>Instagram nie kontynuował tym sposobem. Wybierz go ponownie albo inny.</translation>
+    </message>
+    <message>
+        <source>Instagram reported a problem with verification. Check the code or choose another available method.</source>
+        <translation>Instagram zgłosił problem z weryfikacją. Sprawdź kod albo wybierz inny dostępny sposób.</translation>
+    </message>
+    <message>
+        <source>Instagram reported a problem with verification. Check the code or choose another available method. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Instagram zgłosił problem z weryfikacją. Sprawdź kod albo wybierz inny dostępny sposób. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Instagram is limiting code requests. You can still enter a code you&apos;ve received or use another available method.</source>
+        <translation>Instagram ogranicza prośby o kody. Możesz wpisać kod, który już masz, albo użyć innego dostępnego sposobu.</translation>
+    </message>
+    <message>
+        <source>The verification request did not complete on this device. Enter the code again to retry.</source>
+        <translation>Weryfikacja nie zakończyła się na tym urządzeniu. Wpisz kod ponownie, żeby spróbować jeszcze raz.</translation>
+    </message>
+    <message>
+        <source>The verification request did not complete on this device. Enter the code again to retry. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Weryfikacja nie zakończyła się na tym urządzeniu. Wpisz kod ponownie, żeby spróbować jeszcze raz. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Instagram accepted the request for another code via {channel}. Enter the latest code when it arrives.</source>
+        <translation>Instagram przyjął prośbę o kolejny kod przez {channel}. Wpisz najnowszy kod, gdy dotrze.</translation>
+    </message>
+    <message>
+        <source>Instagram accepted the request for another code via {channel}. Enter the latest code when it arrives. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Instagram przyjął prośbę o kolejny kod przez {channel}. Wpisz najnowszy kod, gdy dotrze. Jeśli nie dotrze, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Instagram couldn&apos;t send another code. Wait before trying again, or use another available method.</source>
+        <translation>Instagram nie mógł wysłać kolejnego kodu. Odczekaj chwilę albo użyj innego dostępnego sposobu.</translation>
+    </message>
+    <message>
+        <source>Instagram couldn&apos;t send another code. Wait before trying again, or use another available method. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Instagram nie mógł wysłać kolejnego kodu. Odczekaj chwilę albo użyj innego dostępnego sposobu. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t confirm whether Instagram sent another code. Check for a message before requesting another.</source>
+        <translation>Nie wiadomo, czy Instagram wysłał kolejny kod. Sprawdź wiadomości, zanim poprosisz o następny.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t confirm whether Instagram sent another code. Check for a message before requesting another. If it hasn&apos;t arrived, go back and choose Resend code.</source>
+        <translation>Nie wiadomo, czy Instagram wysłał kolejny kod. Sprawdź wiadomości, zanim poprosisz o następny. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Wait {seconds} seconds before requesting another code. You can still enter a code you&apos;ve already received.</source>
+        <translation>
+            <numerusform>Odczekaj {seconds} sekundę, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.</numerusform>
+            <numerusform>Odczekaj {seconds} sekundy, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.</numerusform>
+            <numerusform>Odczekaj {seconds} sekund, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Instagram requires solving a captcha</source>
+        <translation>Instagram wymaga rozwiązania captcha</translation>
+    </message>
+    <message>
+        <source>Choose where to receive an MFA code</source>
+        <translation>Wybierz, gdzie wysłać kod weryfikacyjny</translation>
+    </message>
+    <message>
+        <source>Instagram sent a sign-in link by SMS. To use a different verification method, choose Try another way.</source>
+        <translation>Instagram wysłał link do logowania SMS-em. Żeby użyć innego sposobu weryfikacji, wybierz „Spróbuj inaczej”.</translation>
+    </message>
+    <message>
+        <source>{error}. Instagram sent a sign-in link by SMS. To use a different verification method, choose Try another way.</source>
+        <translation>{error}. Instagram wysłał link do logowania SMS-em. Żeby użyć innego sposobu weryfikacji, wybierz „Spróbuj inaczej”.</translation>
+    </message>
+    <message>
+        <source>Enter your Instagram email or username and password.</source>
+        <translation>Podaj e-mail lub nazwę użytkownika i hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Instagram did not return the security state needed to continue. Please try again.</source>
+        <translation>Instagram nie zwrócił danych zabezpieczeń potrzebnych do kontynuacji. Spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>This Instagram login session expired. Start the login again.</source>
+        <translation>Ta sesja logowania do Instagrama wygasła. Zacznij logowanie od nowa.</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t accept that username or password. Check your credentials and try again.</source>
+        <translation>Instagram nie przyjął tej nazwy użytkownika lub hasła. Sprawdź dane i spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Instagram couldn&apos;t sign you in. Check your account in Instagram before trying again.</source>
+        <translation>Instagram nie mógł Cię zalogować. Sprawdź konto w aplikacji Instagram, zanim spróbujesz ponownie.</translation>
+    </message>
+    <message>
+        <source>Enter both your Instagram email or username and password.</source>
+        <translation>Podaj zarówno e-mail lub nazwę użytkownika, jak i hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Instagram offered to create a new account for those details instead of signing in. Check that you&apos;re using the username or email of your Instagram account.</source>
+        <translation>Instagram zaproponował założenie nowego konta zamiast logowania. Sprawdź, czy podajesz nazwę użytkownika lub e-mail swojego konta na Instagramie.</translation>
+    </message>
+    <message>
+        <source>The request did not complete on this device. Please try again.</source>
+        <translation>Żądanie nie zakończyło się na tym urządzeniu. Spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Instagram didn&apos;t let Beeper switch to that profile. Log in with its own username and password to continue.</source>
+        <translation>Instagram nie pozwolił przełączyć się na ten profil. Zaloguj się jego własną nazwą użytkownika i hasłem.</translation>
+    </message>
+    <message>
+        <source>That profile uses two-factor authentication. Log in with its own username and password to continue.</source>
+        <translation>Ten profil ma weryfikację dwuetapową. Zaloguj się jego własną nazwą użytkownika i hasłem.</translation>
+    </message>
+    <message>
+        <source>Instagram requires a confirmation.</source>
+        <translation>Instagram wymaga potwierdzenia.</translation>
+    </message>
+    <message>
+        <source>{error}. Enter your Instagram email or username and password.</source>
+        <translation>{error}. Podaj e-mail lub nazwę użytkownika i hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Your device couldn&apos;t load the Instagram inbox. Check your connection and retry to finish signing in.</source>
+        <translation>Nie udało się wczytać skrzynki Instagrama. Sprawdź połączenie i spróbuj ponownie, żeby dokończyć logowanie.</translation>
+    </message>
+    <message>
+        <source>Enter the security code Instagram sent you</source>
+        <translation>Wpisz kod bezpieczeństwa wysłany przez Instagram</translation>
+    </message>
+    <message>
+        <source>{error}. Enter the security code Instagram sent you</source>
+        <translation>{error}. Wpisz kod bezpieczeństwa wysłany przez Instagram</translation>
+    </message>
+    <message>
+        <source>Re-enter your Instagram password.</source>
+        <translation>Wpisz ponownie hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>{error}. Re-enter your Instagram password.</source>
+        <translation>{error}. Wpisz ponownie hasło do Instagrama.</translation>
+    </message>
+    <message>
+        <source>Enter the SMS code sent to your phone number</source>
+        <translation>Wpisz kod z SMS-a wysłanego na Twój numer telefonu</translation>
+    </message>
+    <message>
+        <source>{error}. Enter the SMS code sent to your phone number</source>
+        <translation>{error}. Wpisz kod z SMS-a wysłanego na Twój numer telefonu</translation>
+    </message>
+    <message>
+        <source>Complete Instagram&apos;s CAPTCHA in the embedded browser. Your login will continue here afterwards.</source>
+        <translation>Rozwiąż CAPTCHA Instagrama we wbudowanej przeglądarce. Potem logowanie będzie kontynuowane tutaj.</translation>
+    </message>
+    <message>
+        <source>Complete a fresh CAPTCHA to continue this login.</source>
+        <translation>Rozwiąż nową CAPTCHA, żeby kontynuować logowanie.</translation>
+    </message>
+    <message>
+        <source>Instagram rejected or expired that CAPTCHA. Complete a fresh challenge.</source>
+        <translation>Instagram odrzucił tę CAPTCHA albo wygasła. Rozwiąż nową.</translation>
+    </message>
+    <message>
+        <source>Instagram needs you to finish a verification step. Complete it in the browser (you may need to sign in again), then your login will continue here.</source>
+        <translation>Instagram wymaga dokończenia weryfikacji. Zrób to w przeglądarce (być może trzeba będzie zalogować się ponownie), a potem logowanie będzie kontynuowane tutaj.</translation>
+    </message>
+    <message>
+        <source>Instagram couldn&apos;t sign you in here. Sign in on Instagram&apos;s page instead, then your login will continue here.</source>
+        <translation>Instagram nie mógł Cię tu zalogować. Zaloguj się na stronie Instagrama, a potem logowanie będzie kontynuowane tutaj.</translation>
+    </message>
+    <message>
+        <source>Enter your Instagram verification code.</source>
+        <translation>Wpisz kod weryfikacyjny Instagrama.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code Instagram sent to your email.</source>
+        <translation>Wpisz kod weryfikacyjny wysłany przez Instagram na Twój e-mail.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code to continue creating the Instagram messaging session.</source>
+        <translation>Wpisz kod weryfikacyjny, żeby dokończyć tworzenie sesji wiadomości Instagrama.</translation>
+    </message>
+    <message>
+        <source>Instagram did not accept that code. Check that it is the latest code from Instagram, then try again.</source>
+        <translation>Instagram nie przyjął tego kodu. Sprawdź, czy to najnowszy kod od Instagrama, i spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Instagram rejected that code. A fresh SMS code was requested. Enter it when it arrives.</source>
+        <translation>Instagram odrzucił ten kod. Wysłano prośbę o nowy kod SMS. Wpisz go, gdy dotrze.</translation>
+    </message>
+    <message>
+        <source>The request did not complete on this device. Enter a fresh verification code and try again.</source>
+        <translation>Żądanie nie zakończyło się na tym urządzeniu. Wpisz nowy kod weryfikacyjny i spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code Instagram sent to your phone by SMS.</source>
+        <translation>Wpisz kod weryfikacyjny wysłany przez Instagram SMS-em na Twój telefon.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code Instagram sent to your phone by WhatsApp or SMS.</source>
+        <translation>Wpisz kod weryfikacyjny wysłany przez Instagram na Twój telefon przez WhatsApp lub SMS.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code from your authenticator app.</source>
+        <translation>Wpisz kod weryfikacyjny z aplikacji uwierzytelniającej.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code Instagram sent to your WhatsApp.</source>
+        <translation>Wpisz kod weryfikacyjny wysłany przez Instagram na WhatsApp.</translation>
+    </message>
+    <message>
+        <source>Enter the code sent to you on WhatsApp</source>
+        <translation>Wpisz kod wysłany do Ciebie na WhatsApp</translation>
+    </message>
+    <message>
+        <source>{error}. Enter the code sent to you on WhatsApp</source>
+        <translation>{error}. Wpisz kod wysłany do Ciebie na WhatsApp</translation>
+    </message>
+    <message>
+        <source>Choose how to finish signing in</source>
+        <translation>Wybierz, jak dokończyć logowanie</translation>
+    </message>
+    <message>
+        <source>{error}. Choose how to finish signing in</source>
+        <translation>{error}. Wybierz, jak dokończyć logowanie</translation>
+    </message>
+    <message>
+        <source>Sign in to Facebook in the browser to continue with your phone number.</source>
+        <translation>Zaloguj się do Facebooka w przeglądarce, żeby kontynuować z numerem telefonu.</translation>
+    </message>
+    <message>
+        <source>Complete the Google reCAPTCHA challenge.</source>
+        <translation>Rozwiąż zadanie Google reCAPTCHA.</translation>
+    </message>
+    <message>
+        <source>Here is a test captcha</source>
+        <translation>Oto testowa captcha</translation>
+    </message>
+    <message>
+        <source>Enter a six-digit code from your authenticator app</source>
+        <translation>Wpisz sześciocyfrowy kod z aplikacji uwierzytelniającej</translation>
+    </message>
+    <message>
+        <source>{error}. Enter a six-digit code from your authenticator app</source>
+        <translation>{error}. Wpisz sześciocyfrowy kod z aplikacji uwierzytelniającej</translation>
+    </message>
+</context>
+<context>
+    <name>BridgedConnection</name>
+    <message>
+        <source>The bridge daemon went away</source>
+        <translation>Demon mostków przestał odpowiadać</translation>
+    </message>
+    <message>
+        <source>The bridge daemon is not running</source>
+        <translation>Demon mostków nie działa</translation>
+    </message>
+    <message>
+        <source>The bridge daemon did not answer in time</source>
+        <translation>Demon mostka nie odpowiedział na czas</translation>
+    </message>
+</context>
+<context>
     <name>ChatListPane</name>
     <message>
         <source>All</source>
@@ -78,6 +970,10 @@ Gniazdo: %1
         <translation>Nowy czat (Ctrl+N)</translation>
     </message>
     <message>
+        <source>Accounts</source>
+        <translation>Konta</translation>
+    </message>
+    <message>
         <source>Show</source>
         <translation>Pokaż</translation>
     </message>
@@ -96,6 +992,10 @@ Gniazdo: %1
     <message>
         <source>Search chats…</source>
         <translation>Szukaj czatów…</translation>
+    </message>
+    <message>
+        <source>Searching…</source>
+        <translation>Szukam…</translation>
     </message>
     <message>
         <source>All chats</source>
@@ -510,8 +1410,8 @@ Gniazdo: %1
         <translation>Tab/Enter wstawia, ←/→ wybiera, Esc zamyka</translation>
     </message>
     <message>
-        <source>Tab inserts, ←/→ selects, Esc closes</source>
-        <translation>Tab wstawia, ←/→ wybiera, Esc zamyka</translation>
+        <source>Tab replaces the word, ←/→ selects, Esc closes</source>
+        <translation>Tab zamienia słowo, ←/→ wybiera, Esc zamyka</translation>
     </message>
 </context>
 <context>
@@ -882,7 +1782,7 @@ Gniazdo: %1
     </message>
 </context>
 <context>
-    <name>SettingsDialog</name>
+    <name>SettingsWindow</name>
     <message>
         <source>Settings</source>
         <translation>Ustawienia</translation>
@@ -894,6 +1794,10 @@ Gniazdo: %1
     <message>
         <source>Images (*.png *.jpg *.jpeg *.webp *.avif)</source>
         <translation>Obrazy (*.png *.jpg *.jpeg *.webp *.avif)</translation>
+    </message>
+    <message>
+        <source>Choose my picture</source>
+        <translation>Wybierz moje zdjęcie</translation>
     </message>
     <message>
         <source>Colour of my bubbles</source>
@@ -922,6 +1826,26 @@ Gniazdo: %1
     <message>
         <source>Looks great, thanks 👍</source>
         <translation>Wygląda świetnie, dzięki 👍</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Wygląd</translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation>Wiadomości</translation>
+    </message>
+    <message>
+        <source>Typing</source>
+        <translation>Pisanie</translation>
+    </message>
+    <message>
+        <source>Startup</source>
+        <translation>Uruchamianie</translation>
+    </message>
+    <message>
+        <source>Accounts</source>
+        <translation>Konta</translation>
     </message>
     <message>
         <source>Preview:</source>
@@ -1024,6 +1948,102 @@ Gniazdo: %1
         <translation>Rozmówców i moje</translation>
     </message>
     <message>
+        <source>My picture:</source>
+        <translation>Moje zdjęcie:</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Ty</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Wybierz…</translation>
+    </message>
+    <message>
+        <source>Use the account&apos;s</source>
+        <translation>Użyj zdjęcia z konta</translation>
+    </message>
+    <message>
+        <source>That picture can&apos;t be read.</source>
+        <translation>Nie da się odczytać tego pliku.</translation>
+    </message>
+    <message>
+        <source>Shown beside your own messages on every network, in place of the account&apos;s picture. It stays on this computer; your contacts don&apos;t see it.</source>
+        <translation>Pokazywane obok Twoich wiadomości we wszystkich sieciach zamiast zdjęcia z konta (przy ustawieniu „Rozmówców i moje”). Zostaje na tym komputerze, Twoi rozmówcy go nie widzą.</translation>
+    </message>
+    <message>
+        <source>Bubble look:</source>
+        <translation>Wygląd dymków:</translation>
+    </message>
+    <message>
+        <source>Flat</source>
+        <translation>Płaskie</translation>
+    </message>
+    <message>
+        <source>3D</source>
+        <translation>3D</translation>
+    </message>
+    <message>
+        <source>Scattered bubbles</source>
+        <translation>Porozrzucane dymki</translation>
+    </message>
+    <message>
+        <source>up to %1°</source>
+        <translation>do %1°</translation>
+    </message>
+    <message>
+        <source>Each bubble leans its own random way, by an angle up to the one set here; a message keeps its angle. Long bubbles lean less, and each gets the room it needs, so none covers another.</source>
+        <translation>Każdy dymek przechyla się w swoją losową stronę, o kąt nie większy niż ustawiony; wiadomość zachowuje swój kąt. Długie dymki przechylają się mniej, a każdy dostaje tyle miejsca, ile potrzebuje, więc żaden nie zasłania innego.</translation>
+    </message>
+    <message>
+        <source>Animated stickers and emoji</source>
+        <translation>Animowane naklejki i emotki</translation>
+    </message>
+    <message>
+        <source>Off: stickers and big emoji show their still picture. Less work for the processor and the graphics card in chats full of stickers, and a way round glitches some graphics drivers show where a picture keeps changing.</source>
+        <translation>Wyłączone: naklejki i duże emotki pokazują nieruchomy obrazek. Mniej pracy dla procesora i karty graficznej w czatach pełnych naklejek, a także sposób na artefakty, które niektóre sterowniki grafiki pokazują w miejscu stale zmieniającego się obrazu.</translation>
+    </message>
+    <message>
+        <source>Link previews</source>
+        <translation>Podglądy linków</translation>
+    </message>
+    <message>
+        <source>Link previews:</source>
+        <translation>Podglądy linków:</translation>
+    </message>
+    <message>
+        <source>Only from the sender</source>
+        <translation>Tylko od nadawcy</translation>
+    </message>
+    <message>
+        <source>Fetched from known sites</source>
+        <translation>Pobierane ze znanych serwisów</translation>
+    </message>
+    <message>
+        <source>Fetched from any site</source>
+        <translation>Pobierane z każdej strony</translation>
+    </message>
+    <message>
+        <source>A link without a preview from the sender&apos;s app can get one fetched by Kmessaging: a picture and a title from the site. The site then sees your IP address when the message shows up, even if you don&apos;t open the link. Known sites: YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Spotify, Wikipedia, GitHub, and your own below.</source>
+        <translation>Link, do którego aplikacja nadawcy nie dołączyła podglądu, może dostać podgląd pobrany przez Kmessaging: obrazek i tytuł ze strony. Strona widzi wtedy Twój adres IP, gdy wiadomość się pojawi, nawet jeśli nie otworzysz linku. Znane serwisy: YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Spotify, Wikipedia, GitHub oraz Twoje własne poniżej.</translation>
+    </message>
+    <message>
+        <source>Your own known sites:</source>
+        <translation>Twoje własne znane serwisy:</translation>
+    </message>
+    <message>
+        <source>A site or a link from it, e.g. news.ycombinator.com</source>
+        <translation>Serwis albo link z niego, np. news.ycombinator.com</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Dodaj</translation>
+    </message>
+    <message>
+        <source>That isn&apos;t a site&apos;s address.</source>
+        <translation>To nie jest adres serwisu.</translation>
+    </message>
+    <message>
         <source>Sending photos and videos</source>
         <translation>Wysyłanie zdjęć i filmów</translation>
     </message>
@@ -1048,6 +2068,10 @@ Gniazdo: %1
         <translation>Standardowa: zdjęcia do 4 MP, filmy 720p. HD: zdjęcia do 12 MP, filmy 1080p. Oryginał: pliki bez zmian, filmy tylko przepakowane do MP4. Zdjęcia i filmy, które mieszczą się w limicie, idą bez zmian. Jakość można też zmienić przy wysyłaniu.</translation>
     </message>
     <message>
+        <source>x264 (software)</source>
+        <translation>x264 (programowy)</translation>
+    </message>
+    <message>
         <source>Video encoder: checking…</source>
         <translation>Koder wideo: sprawdzanie…</translation>
     </message>
@@ -1060,16 +2084,12 @@ Gniazdo: %1
         <translation>Koder wideo: %1</translation>
     </message>
     <message>
-        <source>Startup</source>
-        <translation>Uruchamianie</translation>
+        <source>Video encoder: %1, then %2</source>
+        <translation>Koder wideo: %1, a gdy zawiedzie: %2</translation>
     </message>
     <message>
-        <source>Start with the desktop, in the tray</source>
-        <translation>Uruchamiaj razem z pulpitem, w zasobniku</translation>
-    </message>
-    <message>
-        <source>Notifications and the unread count work from the start; the window opens from the tray icon.</source>
-        <translation>Powiadomienia i licznik nieprzeczytanych działają od razu; okno otwiera się z ikony w zasobniku.</translation>
+        <source>Spell checking</source>
+        <translation>Sprawdzanie pisowni</translation>
     </message>
     <message>
         <source>Detect the language of each sentence</source>
@@ -1078,6 +2098,26 @@ Gniazdo: %1
     <message>
         <source>To guess the language, the dictionaries of all installed languages are loaded and stay in memory (with many installed, hundreds of MB). Off: the default language only.</source>
         <translation>Żeby zgadnąć język, wczytywane są słowniki wszystkich zainstalowanych języków i zostają w pamięci (przy wielu słownikach to setki MB). Wyłączone: tylko język domyślny.</translation>
+    </message>
+    <message>
+        <source>Suggestions and the language are in the right-click menu of the message field. Set the default language in System Settings → Spell Check. Dictionaries come from hunspell packages (e.g. hunspell-en_gb).</source>
+        <translation>Podpowiedzi poprawek i wybór języka są w menu pod prawym przyciskiem myszy w polu wiadomości. Domyślny język ustawisz w Ustawieniach systemowych → Sprawdzanie pisowni. Polski słownik: pakiet hunspell-pl.</translation>
+    </message>
+    <message>
+        <source>Suggest emoji while typing</source>
+        <translation>Podpowiadanie emotek podczas pisania</translation>
+    </message>
+    <message>
+        <source>Emoji matching the word you type (e.g. “love”, “cat”) show above the message field. Type a colon to look one up: “:heart”, “:joy”. Tab puts the chosen one in place of the word.</source>
+        <translation>Nad polem wiadomości pojawiają się emotki pasujące do pisanego słowa (np. „kocham”, „kot”). Wpisz dwukropek, żeby wyszukać emotkę: „:serce”, „:joy”. Tab wstawia wybraną w miejsce słowa.</translation>
+    </message>
+    <message>
+        <source>Start with the desktop, in the tray</source>
+        <translation>Uruchamiaj razem z pulpitem, w zasobniku</translation>
+    </message>
+    <message>
+        <source>Notifications and the unread count work from the start; the window opens from the tray icon.</source>
+        <translation>Powiadomienia i licznik nieprzeczytanych działają od razu; okno otwiera się z ikony w zasobniku.</translation>
     </message>
     <message>
         <source>Telegram</source>
@@ -1102,34 +2142,6 @@ Gniazdo: %1
     <message>
         <source>This computer stops receiving your Telegram messages; its chats and files are deleted here.</source>
         <translation>Ten komputer przestanie odbierać Twoje wiadomości z Telegrama; czaty i pliki zostaną tu usunięte.</translation>
-    </message>
-    <message>
-        <source>x264 (software)</source>
-        <translation>x264 (programowy)</translation>
-    </message>
-    <message>
-        <source>Video encoder: %1, then %2</source>
-        <translation>Koder wideo: %1, a gdy zawiedzie: %2</translation>
-    </message>
-    <message>
-        <source>Typing</source>
-        <translation>Pisanie</translation>
-    </message>
-    <message>
-        <source>Spell checking</source>
-        <translation>Sprawdzanie pisowni</translation>
-    </message>
-    <message>
-        <source>Suggestions and the language are in the right-click menu of the message field. Set the default language in System Settings → Spell Check. Dictionaries come from hunspell packages (e.g. hunspell-en_gb).</source>
-        <translation>Podpowiedzi poprawek i wybór języka są w menu pod prawym przyciskiem myszy w polu wiadomości. Domyślny język ustawisz w Ustawieniach systemowych → Sprawdzanie pisowni. Polski słownik: pakiet hunspell-pl.</translation>
-    </message>
-    <message>
-        <source>Suggest emoji while typing</source>
-        <translation>Podpowiadanie emotek podczas pisania</translation>
-    </message>
-    <message>
-        <source>Emoji matching the word you type (e.g. “love”, “cat”) show above the message field. Type a colon to look one up: “:heart”, “:joy”. Tab inserts the first.</source>
-        <translation>Nad polem wiadomości pojawiają się emotki pasujące do pisanego słowa (np. „kocham”, „kot”). Wpisz dwukropek, żeby wyszukać emotkę: „:serce”, „:joy”. Tab wstawia pierwszą.</translation>
     </message>
 </context>
 <context>

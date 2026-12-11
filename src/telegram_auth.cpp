@@ -72,15 +72,18 @@ void TelegramClient::onAuthState(const QJsonObject &state)
         const QJsonObject ct = obj(info, "type"_L1);
         const QString ctt = type(ct);
         m_codeLength = ct.value("length"_L1).toInt();
-        if (ctt == "authenticationCodeTypeTelegramMessage"_L1)
-            m_codeVia = tr("to the Telegram app on your other device");
-        else if (ctt == "authenticationCodeTypeSms"_L1 || ctt == "authenticationCodeTypeSmsWord"_L1
-                 || ctt == "authenticationCodeTypeSmsPhrase"_L1)
-            m_codeVia = tr("by SMS");
+        // where the code went; the calls (several kinds) by their name
+        static const QHash<QString, const char *> via = {
+            {u"authenticationCodeTypeTelegramMessage"_s, QT_TRANSLATE_NOOP("TelegramClient", "to the Telegram app on your other device")},
+            {u"authenticationCodeTypeSms"_s,             QT_TRANSLATE_NOOP("TelegramClient", "by SMS")},
+            {u"authenticationCodeTypeSmsWord"_s,         QT_TRANSLATE_NOOP("TelegramClient", "by SMS")},
+            {u"authenticationCodeTypeSmsPhrase"_s,       QT_TRANSLATE_NOOP("TelegramClient", "by SMS")},
+            {u"authenticationCodeTypeFragment"_s,        QT_TRANSLATE_NOOP("TelegramClient", "through fragment.com")},
+        };
+        if (const auto it = via.constFind(ctt); it != via.cend())
+            m_codeVia = QCoreApplication::translate("TelegramClient", it.value());
         else if (ctt.contains("Call"_L1))
             m_codeVia = tr("by a phone call");
-        else if (ctt == "authenticationCodeTypeFragment"_L1)
-            m_codeVia = tr("through fragment.com");
         else
             m_codeVia = tr("in Telegram");
         setAuth(u"code"_s);

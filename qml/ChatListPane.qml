@@ -10,6 +10,12 @@ import "Helpers.js" as H
 //   Ctrl+click or middle click: open it beside the chats of the current tab
 Item {
     id: page
+    // a network of kmessaging-bridged (Messenger, ...), or null
+    readonly property var bridge: Bridges.client(service)
+    BridgeAccountsDialog {
+        id: accountsDialog
+        client: page.bridge
+    }
 
     required property View chats
     // whose chats these are: "whatsapp" or "telegram"
@@ -26,6 +32,8 @@ Item {
             folderId = 0;
     }
     property var searchResults: []
+    // the text the shown results are for: while it differs, a search is under way
+    property string searchedFor: ""
     readonly property bool searching: !collapsed && searchField.text.length > 0
 
     View {
@@ -39,9 +47,15 @@ Item {
 
     NewChatDialog { id: newChatDialog }
     TelegramNewChatDialog { id: tgNewChatDialog }
+    BridgeNewChatDialog {
+        id: bridgeNewChatDialog
+        client: page.bridge
+    }
 
     function openNewChat() {
-        if (page.service === "telegram")
+        if (page.bridge)
+            bridgeNewChatDialog.open();
+        else if (page.service === "telegram")
             tgNewChatDialog.open();
         else
             newChatDialog.open();
@@ -123,6 +137,17 @@ Item {
                     onClicked: page.openNewChat()
                 }
                 QQC2.ToolButton {
+                    // a bridged network's accounts: log out, log in again
+                    visible: !!page.bridge
+                    icon.name: "system-users"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Accounts")
+                    Layout.alignment: Qt.AlignHCenter
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: accountsDialog.open()
+                }
+                QQC2.ToolButton {
                     visible: !page.collapsed
                     icon.name: "view-filter"
                     display: QQC2.AbstractButton.IconOnly
@@ -160,18 +185,30 @@ Item {
                 focusSequences: Workspace.focusChat ? [] : [StandardKey.Find]
                 id: searchField
                 placeholderText: qsTr("Search chats…")
-                delaySearch: true
+                // a bridged network searches its local list: no need to wait for the typing to stop
+                delaySearch: !page.bridge
                 onAccepted: {
                     if (!text) {
                         page.searchResults = [];
+                        page.searchedFor = "";
                         return;
                     }
                     Messenger.callOn(page.service, "search_chats", {query: text, limit: 100}, (res, err) => {
-                        if (res && searchField.text === text)
-                            page.searchResults = res.chats;
+                        if (searchField.text !== text)
+                            return;
+                        page.searchResults = res ? res.chats : [];
+                        page.searchedFor = text;
                     });
                 }
             }
+        }
+
+        SearchingIndicator {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: Kirigami.Units.largeSpacing
+            visible: page.searching && page.searchedFor !== searchField.text
+            text: qsTr("Searching…")
         }
 
         // Telegram's chat folders, as in its own apps: all chats, then each folder
@@ -229,7 +266,7 @@ Item {
         Kirigami.PlaceholderMessage {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.gridUnit * 4
-            visible: list.count === 0 && !page.collapsed
+            visible: list.count === 0 && !page.collapsed && !(page.searching && page.searchedFor !== searchField.text)
             icon.name: page.searching ? "search" : "dialog-messages"
             text: page.searching ? qsTr("Nothing found")
                                  : (page.chats.ready ? qsTr("No chats") : qsTr("Loading…"))

@@ -72,7 +72,7 @@ GOMODCACHE="$WORK/cache/gomod" KMESSAGING_TDLIB_CACHE="$TD" \
 find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey" -exec rm -rf {} +
 
 cd "$A/out"
-for f in kmessaging-"$pkgver"-*-"$( (( V3 )) && echo x86_64_v3 || echo x86_64)".pkg.tar.zst; do
+for f in "$pkgname-$pkgver"-*-"$( (( V3 )) && echo x86_64_v3 || echo x86_64)".pkg.tar.zst; do
     [[ "$f" == *-debug-* ]] && continue
     cp "$f" "$ROOT/dist/"
     (cd "$ROOT/dist" && sha256sum "$f" > "$f.sha256")

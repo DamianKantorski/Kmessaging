@@ -2,7 +2,7 @@
 # Buduje lokalnie pakiety do wydania, do dist/:
 #   dist/kmessaging_<wersja>_amd64.deb             Debian 13+/Ubuntu 25.04+  (Docker: Debian 13, glibc 2.41)
 #   dist/Kmessaging-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.41 (Docker: Debian 13)
-#   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS              (na Archu/CachyOS natywnie, gdzie indziej Docker: archlinux:latest)
+#   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS (z gałęzi dev: kmessaging-dev-…, na Archu/CachyOS natywnie, gdzie indziej Docker: archlinux:latest)
 #   dist/kmessaging-<wersja>-1-x86_64_v3.pkg.tar.zst  CachyOS v3, -march=x86-64-v3 (tylko natywnie; cel arch-v3, nie w „wszystko”)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
@@ -18,11 +18,19 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
-TARGETS="${*:-deb appimage arch}"
+# wersja rozwojowa (gałąź dev, KMESSAGING_DEV domyślnie ON): tylko pakiet Arch
+# kmessaging-dev; .deb i AppImage powstają z wersji stabilnej (gałąź main)
+DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
+if [[ "$DEV" == ON ]]; then TARGETS="${*:-arch}"; else TARGETS="${*:-deb appimage arch}"; fi
 for t in $TARGETS; do
     [[ "$t" =~ ^(deb|appimage|arch|arch-v3)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, arch-v3)" >&2; exit 1; }
 done
 has() { [[ " $TARGETS " == *" $1 "* ]]; }
+if [[ "$DEV" == ON ]] && { has deb || has appimage; }; then
+    echo "BŁĄD: wersja rozwojowa (gałąź dev) to tylko pakiet Arch kmessaging-dev: ./build-local.sh arch" >&2
+    echo "      .deb i AppImage budują się z gałęzi main" >&2
+    exit 1
+fi
 
 # Arch natywnie, gdy host ma pacmana i makepkg (Arch, CachyOS, Manjaro…)
 ARCH_NATIVE=0

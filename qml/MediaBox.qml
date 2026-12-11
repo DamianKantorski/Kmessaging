@@ -35,11 +35,13 @@ Item {
     // or it would show through a sticker's transparent parts
     readonly property bool animating: (lottieLoader.item && lottieLoader.item.playing) || animated.status === Image.Ready
     // what AnimatedImage plays: the file, or (WebM) its converted copy
-    readonly property string animUrl: stickerTick >= 0 && playable && !message.sticker.lottie && visibleNow
+    readonly property string animUrl: stickerTick >= 0 && playable && !message.sticker.lottie && mayAnimate
                                       ? Stickers.animatedUrl(media.path) : ""
     // bumped when a conversion finishes, to ask again
     property int stickerTick: 0
     readonly property bool visibleNow: visible && Qt.application.state === Qt.ApplicationActive
+    // stickers and emoji play only while seen, and only with Settings.animatedStickers
+    readonly property bool mayAnimate: visibleNow && Settings.animatedStickers
 
     Connections {
         target: Stickers
@@ -104,7 +106,7 @@ Item {
         Loader {
             id: lottieLoader
             anchors.fill: parent
-            active: box.playable && box.message.sticker.lottie && box.visibleNow
+            active: box.playable && box.message.sticker.lottie && box.mayAnimate
             source: "LottieSticker.qml"
             onLoaded: {
                 item.once = box.isEmoji;

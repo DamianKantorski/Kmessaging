@@ -2,11 +2,11 @@
 <component type="desktop-application">
   <id>io.github.damiankantorski.kmessaging</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>BSD-3-Clause AND MPL-2.0 AND MIT AND BSL-1.0</project_license>
+  <project_license>BSD-3-Clause AND MPL-2.0 AND MIT AND BSL-1.0 AND AGPL-3.0-or-later</project_license>
 
   <name>Kmessaging</name>
-  <summary>WhatsApp and Telegram in one native KDE app</summary>
-  <summary xml:lang="pl">WhatsApp i Telegram w jednej natywnej aplikacji KDE</summary>
+  <summary>WhatsApp, Telegram, Messenger and Instagram in one native KDE app</summary>
+  <summary xml:lang="pl">WhatsApp, Telegram, Messenger i Instagram w jednej natywnej aplikacji KDE</summary>
 
   <developer id="io.github.damiankantorski">
     <name>Damian Kantorski</name>
@@ -15,19 +15,22 @@
   <description>
     <p>
       A native multi-protocol messenger written in Qt, QML and Kirigami, with
-      WhatsApp and Telegram side by side, each with its own chat list. It talks
-      to WhatsApp through whatevrd, a small daemon built on the whatsmeow
-      library, as a companion device linked to your phone, and to Telegram
-      through TDLib, Telegram's own client library. No browser engine and no
-      bridge server: your messages go straight between this computer and the
-      service.
+      WhatsApp, Telegram, Messenger and Instagram side by side, each with its
+      own chat list. It talks to WhatsApp through whatevrd, a small daemon
+      built on the whatsmeow library, as a companion device linked to your
+      phone; to Telegram through TDLib, Telegram's own client library; and to
+      Messenger and Instagram through kmessaging-bridged, which runs the
+      mautrix-meta connectors locally. No browser engine and no bridge server:
+      your messages go straight between this computer and the service.
     </p>
     <p xml:lang="pl">
       Natywny komunikator dla wielu usług napisany w Qt, QML i Kirigami:
-      WhatsApp i Telegram obok siebie, każdy z własną listą czatów. Z WhatsAppem
-      łączy się przez whatevrd, mały demon oparty na bibliotece whatsmeow, jako
-      urządzenie połączone z telefonem, a z Telegramem przez TDLib, oficjalną
-      bibliotekę klienta Telegrama. Bez silnika przeglądarki i bez serwera
+      WhatsApp, Telegram, Messenger i Instagram obok siebie, każdy z własną
+      listą czatów. Z WhatsAppem łączy się przez whatevrd, mały demon oparty na
+      bibliotece whatsmeow, jako urządzenie połączone z telefonem; z
+      Telegramem przez TDLib, oficjalną bibliotekę klienta Telegrama; z
+      Messengerem i Instagramem przez kmessaging-bridged, który uruchamia
+      lokalnie konektory mautrix-meta. Bez silnika przeglądarki i bez serwera
       pośredniczącego: wiadomości idą wprost między tym komputerem a usługą.
     </p>
     <p>Features:</p>
@@ -70,19 +73,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Two chats side by side in one tab, WhatsApp and Telegram in one window</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.1.20/docs/screenshot.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.2.0/docs/screenshot.png</image>
     </screenshot>
     <screenshot>
       <caption>A chat with emoji suggestions while typing</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.1.20/docs/screenshot-chat.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.2.0/docs/screenshot-chat.png</image>
     </screenshot>
     <screenshot>
       <caption>Settings: chat background, text size, interface scale, bubble colours</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.1.20/docs/screenshot-settings.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.2.0/docs/screenshot-settings.png</image>
     </screenshot>
     <screenshot>
       <caption>Emoji picker with categories</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.1.20/docs/screenshot-emoji.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.2.0/docs/screenshot-emoji.png</image>
     </screenshot>
   </screenshots>
 
@@ -118,6 +121,13 @@
   </categories>
 
   <releases>
+    <release version="0.2.0" date="2026-12-11">
+      <description>
+        <p>Messenger and Instagram, through the new kmessaging-bridged daemon (mautrix-meta connectors, no Matrix server): encrypted chats with their history, new chats and groups, link cards.</p>
+        <p>Link previews fetched by the app for links that came without one, on every service (an option in the settings).</p>
+        <p>Settings in their own window with categories; 3D and scattered bubbles; a picture of your own beside your messages; a switch for animated stickers.</p>
+      </description>
+    </release>
     <release version="0.1.20" date="2026-12-04">
       <description>
         <p>Start with the desktop session, in the tray (Settings → Startup). Rounder chat tabs, like a browser's.</p>

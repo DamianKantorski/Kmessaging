@@ -1,5 +1,22 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.1.20 LANGUAGES CXX)
+project(kmessaging VERSION 0.2.0 LANGUAGES CXX)
+
+# The flavour: the development line (branch dev, default ON there) builds
+# kmessaging-dev, with its own binary, desktop entry, icon and notifications;
+# the stable line (branch main, default OFF) kmessaging. They share the data,
+# settings and D-Bus name, so the two never run at once. The packaging
+# (packaging/arch/PKGBUILD, build-local.sh) follows this default: it is the
+# one line the two branches keep different.
+option(KMESSAGING_DEV "Build the development flavour (kmessaging-dev)" ON)
+if(KMESSAGING_DEV)
+    set(KM_EXE kmessaging-dev)
+    set(KM_APPID io.github.damiankantorski.kmessaging-dev)
+    set(KM_DISPLAY "Kmessaging dev")
+else()
+    set(KM_EXE kmessaging)
+    set(KM_APPID io.github.damiankantorski.kmessaging)
+    set(KM_DISPLAY "Kmessaging")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -73,7 +90,9 @@ set_target_properties(whatevr_proto PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # --- the app
 qt_add_executable(kmessaging src/main.cpp)
-target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}")
+set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
+target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
+    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}")
 target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 qt_add_qml_module(kmessaging
@@ -86,7 +105,9 @@ qt_add_qml_module(kmessaging
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
         src/outbox.h src/outbox.cpp
+        src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
+        src/bridge.h src/bridge.cpp src/bridge_l10n.inc
         src/autostart.h src/autostart.cpp
         src/voicerecorder.h src/voicerecorder.cpp
         src/thumbnails.h src/thumbnails.cpp
@@ -102,7 +123,7 @@ qt_add_qml_module(kmessaging
         qml/ChatListPane.qml
         qml/ChatPane.qml
         qml/WorkspaceView.qml
-        qml/SettingsDialog.qml
+        qml/SettingsWindow.qml
         qml/EmojiPicker.qml
         qml/StickerPicker.qml
         qml/ForwardDialog.qml
@@ -114,6 +135,10 @@ qt_add_qml_module(kmessaging
         qml/ThinScrollBar.qml
         qml/ServiceRail.qml
         qml/TelegramLoginPage.qml
+        qml/BridgeLoginPage.qml
+        qml/BridgeAccountsDialog.qml
+        qml/BridgeNewChatDialog.qml
+        qml/SearchingIndicator.qml
         qml/ReactionBar.qml
         qml/Composer.qml
         qml/MediaViewer.qml
@@ -166,8 +191,15 @@ qt_add_translations(TARGETS kmessaging
     LUPDATE_OPTIONS -no-obsolete -locations none)
 
 install(TARGETS kmessaging ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
-install(FILES packaging/io.github.damiankantorski.kmessaging.desktop DESTINATION ${KDE_INSTALL_APPDIR})
-install(FILES packaging/io.github.damiankantorski.kmessaging.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
-install(FILES packaging/kmessaging.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
-install(FILES packaging/io.github.damiankantorski.kmessaging.svg packaging/io.github.damiankantorski.kmessaging-unread.svg
-        DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps)
+if(KMESSAGING_DEV)
+    install(FILES packaging/dev/${KM_APPID}.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+    install(FILES packaging/dev/kmessaging-dev.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
+    install(FILES packaging/dev/${KM_APPID}.svg packaging/dev/${KM_APPID}-unread.svg
+            DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps)
+else()
+    install(FILES packaging/io.github.damiankantorski.kmessaging.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+    install(FILES packaging/io.github.damiankantorski.kmessaging.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
+    install(FILES packaging/kmessaging.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
+    install(FILES packaging/io.github.damiankantorski.kmessaging.svg packaging/io.github.damiankantorski.kmessaging-unread.svg
+            DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps)
+endif()

@@ -15,7 +15,7 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-const auto kAppId = "io.github.damiankantorski.kmessaging"_L1;
+const auto kAppId = QLatin1StringView(KMESSAGING_APPID);
 
 // one argument of a desktop entry's Exec, quoted by the spec when needed
 QString execArg(const QString &arg)
@@ -83,7 +83,7 @@ bool setEnabled(bool on)
         QVariantMap options{
             {u"reason"_s, QCoreApplication::translate("Autostart", "Start with the desktop session, in the tray")},
             {u"autostart"_s, on},
-            {u"commandline"_s, QStringList{u"kmessaging"_s, u"--hidden"_s}},
+            {u"commandline"_s, QStringList{QStringLiteral(KMESSAGING_EXE), u"--hidden"_s}},
             {u"dbus-activatable"_s, false},
         };
         m << QString() << options;

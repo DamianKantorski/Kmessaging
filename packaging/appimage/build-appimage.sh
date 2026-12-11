@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # AppImage: dist/Kmessaging-<wersja>-x86_64.AppImage z build-dist/stage.
 # Zawiera Qt 6.8, KDE Frameworks 6.13 i moduły QML z Debiana 13 (glibc 2.41),
-# więc działa na systemach z glibc >= 2.41. Demona uruchamia sama aplikacja
-# (KMESSAGING_START_DAEMON=1), chyba że odpowiada już demon z systemd.
+# więc działa na systemach z glibc >= 2.41. Demony (whatevrd,
+# kmessaging-bridged) uruchamia sama aplikacja, chyba że odpowiadają już te z systemd.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -49,7 +49,7 @@ for so in "$APPDIR"/usr/plugins/kf6/*/*.so "$APPDIR"/usr/plugins/kf6/kirigami/*/
     [[ -f "$so" ]] && extra_libs+=(--deploy-deps-only "$so")
 done
 linuxdeploy-x86_64.AppImage --appdir "$APPDIR" \
-    -e "$APPDIR/usr/bin/kmessaging" -e "$APPDIR/usr/bin/whatevrd" "${extra_libs[@]}" \
+    -e "$APPDIR/usr/bin/kmessaging" -e "$APPDIR/usr/bin/whatevrd" -e "$APPDIR/usr/bin/kmessaging-bridged" "${extra_libs[@]}" \
     -d "$APPDIR/usr/share/applications/$ID.desktop" -i "$APPDIR/usr/share/icons/hicolor/scalable/apps/$ID.svg" \
     --plugin qt > "$WORK/linuxdeploy.log" 2>&1 || { tail -40 "$WORK/linuxdeploy.log"; fail "linuxdeploy"; }
 

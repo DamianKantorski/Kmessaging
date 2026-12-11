@@ -148,28 +148,31 @@ QString TelegramClient::avatarOfChat(const QJsonObject &chat)
 
 QJsonObject TelegramClient::mainFile(const QJsonObject &c) const
 {
+    // where each kind keeps its file: the keys to follow from the content
+    static const QHash<QString, QList<QLatin1StringView>> paths = {
+        {u"messageVideo"_s,         {"video"_L1, "video"_L1}},
+        {u"messageAnimation"_s,     {"animation"_L1, "animation"_L1}},
+        {u"messageVoiceNote"_s,     {"voice_note"_L1, "voice"_L1}},
+        {u"messageVideoNote"_s,     {"video_note"_L1, "video"_L1}},
+        {u"messageAudio"_s,         {"audio"_L1, "audio"_L1}},
+        {u"messageDocument"_s,      {"document"_L1, "document"_L1}},
+        {u"messageSticker"_s,       {"sticker"_L1, "sticker"_L1}},
+        {u"messageAnimatedEmoji"_s, {"animated_emoji"_L1, "sticker"_L1, "sticker"_L1}},
+    };
+
     const QString t = type(c);
+    // a photo's file is in its largest size: not a fixed path
     if (t == "messagePhoto"_L1) {
         const QJsonArray sizes = obj(c, "photo"_L1).value("sizes"_L1).toArray();
         return sizes.isEmpty() ? QJsonObject() : obj(sizes.last().toObject(), "photo"_L1);
     }
-    if (t == "messageVideo"_L1)
-        return obj(obj(c, "video"_L1), "video"_L1);
-    if (t == "messageAnimation"_L1)
-        return obj(obj(c, "animation"_L1), "animation"_L1);
-    if (t == "messageVoiceNote"_L1)
-        return obj(obj(c, "voice_note"_L1), "voice"_L1);
-    if (t == "messageVideoNote"_L1)
-        return obj(obj(c, "video_note"_L1), "video"_L1);
-    if (t == "messageAudio"_L1)
-        return obj(obj(c, "audio"_L1), "audio"_L1);
-    if (t == "messageDocument"_L1)
-        return obj(obj(c, "document"_L1), "document"_L1);
-    if (t == "messageSticker"_L1)
-        return obj(obj(c, "sticker"_L1), "sticker"_L1);
-    if (t == "messageAnimatedEmoji"_L1)
-        return obj(obj(obj(c, "animated_emoji"_L1), "sticker"_L1), "sticker"_L1);
-    return {};
+    const auto it = paths.constFind(t);
+    if (it == paths.cend())
+        return {};
+    QJsonObject o = c;
+    for (const QLatin1StringView key : *it)
+        o = obj(o, key);
+    return o;
 }
 
 void TelegramClient::fillMedia(const QJsonObject &fileObj, v2::Media *media, const QString &mime, int w, int h,

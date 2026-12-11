@@ -1,0 +1,173 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/rs/zerolog"
+	"go.mau.fi/util/dbutil"
+	_ "go.mau.fi/util/dbutil/litestream"
+	"gopkg.in/yaml.v3"
+
+	"maunium.net/go/mautrix/bridgev2"
+	"maunium.net/go/mautrix/bridgev2/bridgeconfig"
+	"maunium.net/go/mautrix/bridgev2/commands"
+	"maunium.net/go/mautrix/bridgev2/networkid"
+
+	"github.com/DamianKantorski/kmessaging/bridged/internal/mx"
+	"github.com/DamianKantorski/kmessaging/bridged/internal/store"
+)
+
+// Network: one bridgev2 bridge (one network connector) with our Matrix side,
+// its own database, store and media under DataDir/<name>
+type Network struct {
+	Name    string
+	Display string
+	Conn    bridgev2.NetworkConnector
+	// changes to the network's default config, after it is loaded
+	Configure func(cfg any)
+
+	Bridge *bridgev2.Bridge
+	MX     *mx.Connector
+	Store  *store.Store
+	User   *bridgev2.User
+	Log    zerolog.Logger
+}
+
+func (n *Network) Start(ctx context.Context, dataDir string, notifier mx.Notifier, log zerolog.Logger) error {
+	dir := filepath.Join(dataDir, n.Name)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	n.Log = log.With().Str("network", n.Name).Logger()
+
+	var err error
+	if n.Store, err = store.Open(filepath.Join(dir, "store.db")); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	db, err := dbutil.NewFromConfig("kmessaging-bridged/"+n.Name, dbutil.Config{
+		PoolConfig: dbutil.PoolConfig{
+			Type:         "sqlite3-fk-wal",
+			URI:          "file:" + filepath.Join(dir, "bridge.db") + "?_txlock=immediate",
+			MaxOpenConns: 5,
+			MaxIdleConns: 1,
+		},
+	}, dbutil.ZeroLogger(n.Log.With().Str("db_section", "main").Logger()))
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+
+	// the network's own config: its example, as is
+	example, data, _ := n.Conn.GetConfig()
+	if data != nil && example != "" {
+		if err = yaml.Unmarshal([]byte(example), data); err != nil {
+			return fmt.Errorf("network config: %w", err)
+		}
+		if n.Configure != nil {
+			n.Configure(data)
+		}
+	}
+
+	n.MX = &mx.Connector{
+		Network:  n.Name,
+		Server:   n.Name + ".kmessaging",
+		Store:    n.Store,
+		MediaDir: filepath.Join(dir, "media"),
+		Notifier: notifier,
+		Log:      n.Log.With().Str("component", "matrix").Logger(),
+	}
+	cfg := &bridgeconfig.BridgeConfig{
+		CommandPrefix:                 "!kmb",
+		PrivateChatPortalMeta:         true,
+		SplitPortals:                  false,
+		TransientStateDebounce:        2 * time.Second,
+		SendReconnectWait:             10 * time.Second,
+		UnknownErrorAutoReconnect:     30 * time.Second,
+		UnknownErrorMaxAutoReconnects: 10,
+		DeduplicateMatrixMessages:     true,
+		PortalEventBuffer:             64,
+		CrossRoomReplies:              true,
+		Permissions: bridgeconfig.PermissionConfig{
+			"@me:" + n.MX.Server: &bridgeconfig.PermissionLevelAdmin,
+		},
+		Backfill: bridgeconfig.BackfillConfig{
+			Enabled:              true,
+			MaxInitialMessages:   50,
+			MaxCatchupMessages:   500,
+			UnreadHoursThreshold: 720,
+			Threads:              bridgeconfig.BackfillThreadsConfig{MaxInitialMessages: 50},
+			Queue: bridgeconfig.BackfillQueueConfig{
+				Enabled:    true,
+				BatchSize:  50,
+				BatchDelay: 5,
+				MaxBatches: 4,
+			},
+		},
+	}
+	n.Bridge = bridgev2.NewBridge(networkid.BridgeID(n.Name), db, n.Log, cfg, n.MX, n.Conn, commands.NewProcessor)
+	if err = n.Bridge.Start(ctx); err != nil {
+		return fmt.Errorf("bridge: %w", err)
+	}
+	if n.User, err = n.Bridge.GetUserByMXID(ctx, n.MX.MeMXID()); err != nil {
+		return fmt.Errorf("local user: %w", err)
+	}
+	return nil
+}
+
+func (n *Network) Stop() {
+	if n.Bridge != nil {
+		n.Bridge.StopWithTimeout(5 * time.Second)
+	}
+	if n.Store != nil {
+		_ = n.Store.Close()
+	}
+}
+
+type LoginInfo struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	State   string `json:"state"`
+	Error   string `json:"error,omitempty"`
+	Message string `json:"message,omitempty"`
+	// the account's own profile on the network, for the user's picture
+	// beside their messages
+	ProfileName string `json:"profile_name,omitempty"`
+	AvatarPath  string `json:"avatar_path,omitempty"`
+}
+
+func (n *Network) Logins() []LoginInfo {
+	states := n.MX.LoginStates()
+	var out []LoginInfo
+	for _, l := range n.User.GetUserLogins() {
+		li := LoginInfo{ID: string(l.ID), Name: l.RemoteName}
+		li.ProfileName, li.AvatarPath = n.selfProfile(l)
+		if st, ok := states[l.ID]; ok {
+			li.State, li.Error, li.Message = string(st.StateEvent), string(st.Error), st.Message
+		}
+		out = append(out, li)
+	}
+	return out
+}
+
+// selfProfile: the login's name and picture. The connector puts them in
+// RemoteProfile; Meta's takes the avatar from the user's own ghost when it
+// connects, before that ghost may have one, so the ghost fills in the rest
+// (Meta's login ids are the user's own network ids).
+func (n *Network) selfProfile(l *bridgev2.UserLogin) (name, avatarPath string) {
+	ctx := context.Background()
+	name, avatar := l.RemoteProfile.Name, string(l.RemoteProfile.Avatar)
+	if name == "" || avatar == "" {
+		if g, _ := n.Bridge.GetExistingGhostByID(ctx, networkid.UserID(l.ID)); g != nil {
+			if name == "" {
+				name = g.Name
+			}
+			if avatar == "" {
+				avatar = string(g.AvatarMXC)
+			}
+		}
+	}
+	return name, n.MX.LocalPath(ctx, avatar)
+}

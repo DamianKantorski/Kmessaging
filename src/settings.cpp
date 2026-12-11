@@ -1,11 +1,19 @@
 #include "settings.h"
+
+#include <QUrl>
 #include "autostart.h"
 
 #include <QFileInfo>
 #include <QFontInfo>
 #include <QGuiApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QImage>
 #include <QImageReader>
+#include <QStandardPaths>
 #include <QSettings>
+#include <QUrl>
 #include <QWheelEvent>
 #include <QWindow>
 
@@ -87,6 +95,14 @@ Settings::Settings(QObject *parent)
     m_autostartAsked = s.value(QStringLiteral("autostart"), false).toBool();
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
+    m_linkPreviews = std::clamp(s.value(QStringLiteral("linkPreviews"), 1).toInt(), 0, 2);
+    m_linkPreviewSites = s.value(QStringLiteral("linkPreviewSites")).toStringList();
+    m_bubbleStyle = std::clamp(s.value(QStringLiteral("bubbleStyle"), 0).toInt(), 0, 1);
+    m_bubbleTilt = std::clamp(s.value(QStringLiteral("bubbleTilt"), 0).toInt(), 0, 30);
+    m_animatedStickers = s.value(QStringLiteral("animatedStickers"), true).toBool();
+    m_selfAvatar = s.value(QStringLiteral("selfAvatar")).toString();
+    if (!m_selfAvatar.isEmpty() && !QFileInfo::exists(m_selfAvatar))
+        m_selfAvatar.clear();
     m_bubbleAvatars = std::clamp(s.value(QStringLiteral("bubbleAvatars"), 0).toInt(), 0, 2);
 
     m_saveTimer.setSingleShot(true);
@@ -122,6 +138,12 @@ void Settings::save() const
     s.setValue(QStringLiteral("autostart"), m_autostartAsked);
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
+    s.setValue(QStringLiteral("linkPreviews"), m_linkPreviews);
+    s.setValue(QStringLiteral("linkPreviewSites"), m_linkPreviewSites);
+    s.setValue(QStringLiteral("bubbleStyle"), m_bubbleStyle);
+    s.setValue(QStringLiteral("bubbleTilt"), m_bubbleTilt);
+    s.setValue(QStringLiteral("animatedStickers"), m_animatedStickers);
+    s.setValue(QStringLiteral("selfAvatar"), m_selfAvatar);
     s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
 }
 
@@ -361,6 +383,135 @@ void Settings::setMediaQuality(int quality)
     m_mediaQuality = quality;
     Q_EMIT mediaQualityChanged();
     scheduleSave();
+}
+
+void Settings::setLinkPreviews(int mode)
+{
+    mode = std::clamp(mode, 0, 2);
+    if (m_linkPreviews == mode)
+        return;
+    m_linkPreviews = mode;
+    Q_EMIT linkPreviewsChanged();
+    scheduleSave();
+}
+
+bool Settings::addLinkPreviewSite(const QString &typed)
+{
+    QString t = typed.trimmed().toLower();
+    if (t.isEmpty())
+        return false;
+    if (!t.contains(QStringLiteral("://")))
+        t.prepend(QStringLiteral("https://"));
+    QString host = QUrl(t).host();
+    if (host.startsWith(QStringLiteral("www.")))
+        host = host.mid(4);
+    if (host.isEmpty() || !host.contains(u'.'))
+        return false;
+    if (!m_linkPreviewSites.contains(host)) {
+        m_linkPreviewSites << host;
+        m_linkPreviewSites.sort();
+        Q_EMIT linkPreviewsChanged();
+        scheduleSave();
+    }
+    return true;
+}
+
+void Settings::removeLinkPreviewSite(const QString &site)
+{
+    if (m_linkPreviewSites.removeAll(site) > 0) {
+        Q_EMIT linkPreviewsChanged();
+        scheduleSave();
+    }
+}
+
+void Settings::setBubbleStyle(int style)
+{
+    style = std::clamp(style, 0, 1);
+    if (m_bubbleStyle == style)
+        return;
+    m_bubbleStyle = style;
+    Q_EMIT bubblesChanged();
+    scheduleSave();
+}
+
+void Settings::setBubbleTilt(int degrees)
+{
+    degrees = std::clamp(degrees, 0, 30);
+    if (m_bubbleTilt == degrees)
+        return;
+    m_bubbleTilt = degrees;
+    Q_EMIT bubblesChanged();
+    scheduleSave();
+}
+
+void Settings::setAnimatedStickers(bool on)
+{
+    if (m_animatedStickers == on)
+        return;
+    m_animatedStickers = on;
+    Q_EMIT animatedStickersChanged();
+    scheduleSave();
+}
+
+bool Settings::setSelfAvatarFrom(const QString &path)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    QImage img = reader.read();
+    if (img.isNull())
+        return false;
+    // the middle square, at most 256 px: drawn at avatar size, never bigger
+    const int side = std::min(img.width(), img.height());
+    img = img.copy((img.width() - side) / 2, (img.height() - side) / 2, side, side);
+    if (side > 256)
+        img = img.scaled(256, 256, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (!QDir().mkpath(dir))
+        return false;
+    // a new name each time: an image of the same name would come from the cache
+    const QString file = dir + QStringLiteral("/self-avatar-%1.png").arg(QDateTime::currentMSecsSinceEpoch());
+    if (!img.save(file, "PNG"))
+        return false;
+    const QString old = m_selfAvatar;
+    m_selfAvatar = file;
+    if (!old.isEmpty())
+        QFile::remove(old);
+    Q_EMIT selfAvatarChanged();
+    scheduleSave();
+    return true;
+}
+
+void Settings::clearSelfAvatar()
+{
+    if (m_selfAvatar.isEmpty())
+        return;
+    QFile::remove(m_selfAvatar);
+    m_selfAvatar.clear();
+    Q_EMIT selfAvatarChanged();
+    scheduleSave();
+}
+
+double Settings::tiltFor(const QString &id, double width, double height) const
+{
+    if (m_bubbleTilt <= 0 || id.isEmpty() || width <= 0)
+        return 0;
+    // a hash of the id, spread evenly over -1..+1
+    const quint32 h = qHash(id, 0x5eed);
+    const double share = double(h % 20001) / 10000.0 - 1.0;
+    // a tilted bubble's far corners rise by width·sin(angle): kept to about
+    // two lines of text (or its own height, for a tall one), so a long
+    // message leans a little and a short one as far as asked
+    const double rise = std::max(chatPixelSize() * 2.5, height * 0.8);
+    const double most = std::asin(std::min(1.0, rise / width)) * 180.0 / M_PI;
+    return share * std::min(double(m_bubbleTilt), most);
+}
+
+double Settings::tiltRoom(double degrees, double width, double height)
+{
+    if (degrees == 0)
+        return 0;
+    const double a = std::abs(degrees) * M_PI / 180.0;
+    return std::max(0.0, (width * std::sin(a) + height * std::cos(a) - height) / 2);
 }
 
 void Settings::setBubbleAvatars(int mode)

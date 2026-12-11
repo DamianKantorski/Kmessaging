@@ -1,7 +1,10 @@
 #include "service.h"
 
+#include "bridge.h"
 #include "client.h"
 #include "telegram.h"
+
+#include <QRegularExpression>
 
 #include <QJSEngine>
 #include <QRandomGenerator>
@@ -12,12 +15,25 @@ Service *Service::byName(const QString &name)
         return TelegramClient::instance();
     if (name == whatsapp)
         return Client::instance();
+    if (Bridges *b = Bridges::instance())
+        return b->client(name);
     return nullptr;
 }
 
 QString Service::nameForId(const QString &id)
 {
-    return id.startsWith(QLatin1String("tg:")) ? QString(telegram) : QString(whatsapp);
+    if (id.startsWith(QLatin1String("tg:")))
+        return QString(telegram);
+    if (Bridges *b = Bridges::instance())
+        if (BridgeClient *c = b->forId(id))
+            return c->network();
+    // WhatsApp's IDs have no network prefix, but a JID can hold a colon
+    // ("48600111222:12@s.whatsapp.net", a device). An unknown prefix of
+    // letters ("xy:...") is another network's: unavailable, not WhatsApp's
+    static const QRegularExpression foreign(QStringLiteral("^[a-z][a-z0-9_-]*:"));
+    if (foreign.match(id).hasMatch())
+        return {};
+    return QString(whatsapp);
 }
 
 QString Service::nameForParams(const QVariantMap &params)
@@ -59,7 +75,12 @@ QString Messenger::newKey() const
 
 QColor Messenger::colorOf(const QString &service)
 {
-    if (service == QLatin1String("telegram"))
-        return QColor(0x2a, 0x8f, 0xd6);
-    return QColor(0x25, 0xa3, 0x5a);
+    // each network's colour; WhatsApp's green for anything else
+    static const QHash<QString, QColor> colors = {
+        {QStringLiteral("telegram"),  QColor(0x2a, 0x8f, 0xd6)},
+        {QStringLiteral("messenger"), QColor(0x8a, 0x3f, 0xfc)},
+        {QStringLiteral("instagram"), QColor(0xd6, 0x29, 0x76)},
+        {QStringLiteral("demo"),      QColor(0x7f, 0x8c, 0x8d)},
+    };
+    return colors.value(service, QColor(0x25, 0xa3, 0x5a));
 }

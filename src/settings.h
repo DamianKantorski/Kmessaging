@@ -62,7 +62,21 @@ class Settings : public QObject
     // the default quality of photos and videos sent (Outbox::Quality):
     // 0 Standard, 1 HD, 2 Original
     Q_PROPERTY(int mediaQuality READ mediaQuality WRITE setMediaQuality NOTIFY mediaQualityChanged)
+    // previews of links that came without one: 0 never, 1 known sites (YouTube,
+    // Facebook, ...), 2 every link. Fetching tells the site your IP address.
+    Q_PROPERTY(int linkPreviews READ linkPreviews WRITE setLinkPreviews NOTIFY linkPreviewsChanged)
+    // sites of your own added to the known ones (host names, e.g. "news.ycombinator.com")
+    Q_PROPERTY(QStringList linkPreviewSites READ linkPreviewSites NOTIFY linkPreviewsChanged)
+    // bubbles: 0 flat, 1 3D (shaded, with a shine and a shadow)
+    Q_PROPERTY(int bubbleStyle READ bubbleStyle WRITE setBubbleStyle NOTIFY bubblesChanged)
+    // scattered bubbles: each tilted by up to this many degrees either way (0: level)
+    Q_PROPERTY(int bubbleTilt READ bubbleTilt WRITE setBubbleTilt NOTIFY bubblesChanged)
+    // animated stickers and emoji play in the chat (off: their still picture)
+    Q_PROPERTY(bool animatedStickers READ animatedStickers WRITE setAnimatedStickers NOTIFY animatedStickersChanged)
     Q_PROPERTY(bool emojiHints READ emojiHints WRITE setEmojiHints NOTIFY typingChanged)
+    // my own picture beside my bubbles, on every network (a copy in the app's
+    // data folder; "" for the account's own picture)
+    Q_PROPERTY(QString selfAvatar READ selfAvatar NOTIFY selfAvatarChanged)
 
 public:
     explicit Settings(QObject *parent = nullptr);
@@ -107,6 +121,30 @@ public:
     bool emojiHints() const { return m_emojiHints; }
     int mediaQuality() const { return m_mediaQuality; }
     void setMediaQuality(int quality);
+    int linkPreviews() const { return m_linkPreviews; }
+    void setLinkPreviews(int mode);
+    QStringList linkPreviewSites() const { return m_linkPreviewSites; }
+    // a site from what was typed (a host or a whole address); false if it isn't one
+    Q_INVOKABLE bool addLinkPreviewSite(const QString &typed);
+    Q_INVOKABLE void removeLinkPreviewSite(const QString &site);
+    int bubbleStyle() const { return m_bubbleStyle; }
+    void setBubbleStyle(int style);
+    int bubbleTilt() const { return m_bubbleTilt; }
+    bool animatedStickers() const { return m_animatedStickers; }
+    void setAnimatedStickers(bool on);
+    QString selfAvatar() const { return m_selfAvatar; }
+    // takes a picture as mine: cut to a square in the middle and scaled down;
+    // false if it can't be read
+    Q_INVOKABLE bool setSelfAvatarFrom(const QString &path);
+    Q_INVOKABLE void clearSelfAvatar();
+    void setBubbleTilt(int degrees);
+    // the tilt of one bubble of width x height: a way and an angle from its id
+    // (so it stays the same), at most bubbleTilt, and less for a wide bubble,
+    // whose corners would otherwise reach far up and down
+    Q_INVOKABLE double tiltFor(const QString &id, double width, double height) const;
+    // the room a bubble tilted by degrees needs above and below it (each),
+    // so it doesn't run into its neighbours
+    Q_INVOKABLE static double tiltRoom(double degrees, double width, double height);
     int bubbleAvatars() const { return m_bubbleAvatars; }
     void setBubbleAvatars(int mode);
     void setEmojiHints(bool on);
@@ -138,6 +176,9 @@ Q_SIGNALS:
     void uiScaleChanged();
     void bubblesChanged();
     void mediaQualityChanged();
+    void linkPreviewsChanged();
+    void animatedStickersChanged();
+    void selfAvatarChanged();
     void typingChanged();
     void autostartChanged();
 
@@ -164,6 +205,12 @@ private:
     QString m_autostartError;
     bool m_emojiHints = true;
     int m_mediaQuality = 0;
+    int m_linkPreviews = 1;
+    QStringList m_linkPreviewSites;
+    int m_bubbleStyle = 0;
+    int m_bubbleTilt = 0;
+    bool m_animatedStickers = true;
+    QString m_selfAvatar;
     int m_bubbleAvatars = 0;
     int m_basePixelSize = 0;
     int m_wheelAccumulated = 0;

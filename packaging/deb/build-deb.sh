@@ -41,7 +41,7 @@ rm -rf "$PKG/usr/share/licenses"
 tmp="$(mktemp -d)"
 mkdir -p "$tmp/debian"
 printf 'Source: kmessaging\n\nPackage: kmessaging\nArchitecture: amd64\n' > "$tmp/debian/control"
-shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/kmessaging" "$PKG/usr/bin/whatevrd" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/kmessaging" "$PKG/usr/bin/whatevrd" "$PKG/usr/bin/kmessaging-bridged" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
 rm -rf "$tmp"
 qml="qml6-module-org-kde-kirigami, qml6-module-org-kde-prison, qml6-module-org-kde-desktop, \
 qml6-module-org-kde-sonnet, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, \
@@ -59,14 +59,16 @@ Installed-Size: $size
 Depends: $shlibs, $qml
 Recommends: ffmpeg, qt6-wayland, breeze-icon-theme
 Suggests: hunspell-pl, hunspell-en-us
-Provides: whatevrd
+Provides: whatevrd, kmessaging-bridged
 Section: net
 Priority: optional
 Homepage: https://github.com/DamianKantorski/Kmessaging
-Description: Lightweight WhatsApp client for KDE Plasma
- A native WhatsApp client written in Qt, QML and Kirigami, with the whatevrd
- daemon (built on whatsmeow) it talks to. It links to your phone as a
- companion device. Unofficial, not affiliated with WhatsApp or Meta.
+Description: WhatsApp, Telegram, Messenger and Instagram for KDE Plasma
+ A native messaging client written in Qt, QML and Kirigami. WhatsApp goes
+ through the whatevrd daemon (built on whatsmeow), linked to your phone as a
+ companion device; Telegram through TDLib; Messenger and Instagram through
+ the kmessaging-bridged daemon (mautrix-meta connectors). Unofficial, not
+ affiliated with WhatsApp, Telegram or Meta.
 CTRL
 # demon jako usługa użytkownika (gniazdo), włączona dla wszystkich kont
 cat > "$PKG/DEBIAN/postinst" <<'SH'

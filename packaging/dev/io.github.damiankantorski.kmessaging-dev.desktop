@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Kmessaging dev
+GenericName=Messenger
+GenericName[pl]=Komunikator
+Comment=Development version: WhatsApp, Telegram, Messenger and Instagram
+Comment[pl]=Wersja rozwojowa: WhatsApp, Telegram, Messenger i Instagram
+Exec=kmessaging-dev %u
+Icon=io.github.damiankantorski.kmessaging-dev
+Terminal=false
+Categories=Network;InstantMessaging;Qt;KDE;
+StartupNotify=true
+StartupWMClass=kmessaging-dev
+X-Whatevr-Frontend=kmessaging

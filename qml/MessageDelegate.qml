@@ -58,6 +58,24 @@ Item {
 
     readonly property var m: item
     readonly property bool mine: m.from_me
+    // a link's card: the one the sender's app made, else one fetched here
+    // (Settings.linkPreviews; LinkPreviews keeps them)
+    readonly property var netPreview: kind === "text_body" && !!m.text_body && !!m.text_body.link_preview
+                                      && !!m.text_body.link_preview.title ? m.text_body.link_preview : null
+    // Only the delegate containing the completed URL is invalidated. A
+    // single preview no longer forces every visible message to reevaluate.
+    property int previewRevision: 0
+    Connections {
+        target: LinkPreviews
+        enabled: del.kind === "text_body"
+        function onPreviewReady(url) {
+            if (url === LinkPreviews.urlForText(del.m.text || ""))
+                del.previewRevision++
+        }
+    }
+    readonly property var fetchedPreview: !netPreview && !m.revoked && kind === "text_body" && Settings.linkPreviews > 0
+                                          ? (previewRevision, LinkPreviews.forText(m.text || "", Settings.linkPreviews, Settings.linkPreviewSites)) : ({})
+    readonly property var preview: netPreview ? netPreview : (fetchedPreview && fetchedPreview.title ? fetchedPreview : null)
     readonly property bool system: m.body_case === "system"
     readonly property string kind: m.body_case
     readonly property bool visual: H.isVisual(kind)
@@ -198,7 +216,7 @@ Item {
                 x: del.mine ? parent.width - width - Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
                 sourceComponent: Avatar {
                     readonly property var who: del.m.sender || ({})
-                    path: del.mine ? (del.selfAvatar || who.avatar_path || "")
+                    path: del.mine ? (Settings.selfAvatar || del.selfAvatar || who.avatar_path || "")
                                    : (who.avatar_path || del.peerAvatar)
                     name: del.mine ? (del.selfName || who.name || "") : (who.name || who.phone || "")
                     implicitWidth: del.avatarSize
@@ -236,6 +254,48 @@ Item {
                     Layout.maximumHeight: fitHeight
                     radius: bare ? 0 : del.visual ? Kirigami.Units.cornerRadius * 2 : Math.min(height / 2, del.tailR)
                     color: bare ? "transparent" : del.bubbleColor
+                    // 3D bubbles (Settings.bubbleStyle): lit from above, with a
+                    // soft shadow under them. One gradient over the whole bubble
+                    // (and on into its tail), lightest at the top edge: the
+                    // shine is part of it, so it follows the bubble's shape
+                    readonly property bool raised: Settings.bubbleStyle === 1 && !bare
+                    readonly property color topColor: Qt.tint(del.bubbleColor, Qt.rgba(1, 1, 1, 0.3))
+                    readonly property color glossColor: Qt.tint(del.bubbleColor, Qt.rgba(1, 1, 1, 0.14))
+                    readonly property color lowColor: raised ? Qt.tint(del.bubbleColor, Qt.rgba(0, 0, 0, 0.2)) : del.bubbleColor
+                    gradient: raised ? shading : null
+                    property Gradient shading: Gradient {
+                        GradientStop { position: 0; color: bubble.topColor }
+                        GradientStop { position: 0.12; color: bubble.glossColor }
+                        GradientStop { position: 0.5; color: del.bubbleColor }
+                        GradientStop { position: 1; color: bubble.lowColor }
+                    }
+                    // scattered bubbles (Settings.bubbleTilt): each at its own
+                    // angle, the same every time it's drawn
+                    rotation: bare ? 0 : Settings.tiltFor(del.m.id || "", fitWidth, fitHeight)
+                    antialiasing: rotation !== 0
+                    // the room its corners take, kept free above and below
+                    readonly property real tiltRoom: Settings.tiltRoom(rotation, fitWidth, fitHeight)
+                    // and 3D bubbles a little air between them, for their shadows
+                    readonly property real raisedRoom: raised ? Kirigami.Units.smallSpacing : 0
+                    Layout.topMargin: tiltRoom + raisedRoom
+                    Layout.bottomMargin: tiltRoom + raisedRoom
+
+                    // the shadow: layers under the bubble (a child with z < 0
+                    // is drawn below its parent), wider and fainter outwards
+                    Repeater {
+                        model: bubble.raised ? 3 : 0
+                        delegate: Rectangle {
+                            required property int index
+                            z: -1
+                            x: -index
+                            y: 2 + index
+                            width: bubble.width + index * 2
+                            height: bubble.height + index
+                            radius: bubble.radius + index
+                            color: Qt.rgba(0, 0, 0, 0.16 - index * 0.04)
+                            antialiasing: true
+                        }
+                    }
 
                     // the tail: fills the bottom corner on the sender's side
                     // and sweeps out of it; drawn under the content
@@ -250,9 +310,21 @@ Item {
                         height: r + 1
                         preferredRendererType: Shape.CurveRenderer
                         transform: Scale { origin.x: tail.width / 2; xScale: del.mine ? 1 : -1 }
+                        LinearGradient {
+                            id: tailShading
+                            x1: 0; y1: -(bubble.height - tail.r)
+                            x2: 0; y2: tail.r
+                            GradientStop { position: 0; color: bubble.topColor }
+                            GradientStop { position: 0.12; color: bubble.glossColor }
+                            GradientStop { position: 0.5; color: del.bubbleColor }
+                            GradientStop { position: 1; color: bubble.lowColor }
+                        }
                         ShapePath {
                             strokeWidth: -1
                             fillColor: del.bubbleColor
+                            // a 3D bubble's shading goes on into the tail: the
+                            // same gradient, laid over the whole bubble's height
+                            fillGradient: bubble.raised ? tailShading : null
                             startX: 0; startY: 0
                             PathLine { x: tail.r; y: 0 }
                             PathQuad { controlX: tail.r; controlY: tail.r * 0.75; x: tail.r + tail.e; y: tail.r }
@@ -303,6 +375,13 @@ Item {
                             implicitHeight: quoteRow.implicitHeight + Kirigami.Units.smallSpacing * 2
                             radius: Kirigami.Units.cornerRadius
                             color: Qt.alpha(del.ink, 0.07)
+                            // on a 3D bubble: pressed into it, shaded from the top
+                            gradient: bubble.raised ? sunken : null
+                            property Gradient sunken: Gradient {
+                                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.22) }
+                                GradientStop { position: 0.35; color: Qt.rgba(0, 0, 0, 0.12) }
+                                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.08) }
+                            }
                             clip: true
                             Rectangle {
                                 width: 3
@@ -416,6 +495,7 @@ Item {
                             Layout.maximumWidth: del.maxBubble - bubble.padX * 2
                             Layout.fillWidth: del.visual || del.kind === "document" || del.kind === "voice" || del.kind === "audio"
                             readonly property string body: del.m.revoked ? "<i>" + qsTranslate("MessageDelegate", "🚫 This message was deleted") + "</i>"
+                                : del.kind === "unsupported" ? "<i>" + H.richText(plain, del.linkInk) + "</i>"
                                 : del.m.text_html && plain === del.m.text ? H.styledText(del.m.text_html, del.revealed, del.ink)
                                 : H.richText(plain, del.linkInk)
                             // StyledText has no monospace within a line: code
@@ -427,7 +507,7 @@ Item {
                             wrapMode: Text.Wrap
                             font: del.jumbo ? Qt.font({family: del.themeFamily, pixelSize: Settings.chatJumboPixelSize})
                                             : del.bodyFont
-                            color: del.m.revoked ? del.dimInk : del.ink
+                            color: del.m.revoked || del.kind === "unsupported" ? del.dimInk : del.ink
                             linkColor: del.linkInk
                             onLinkActivated: link => del.openLink(link)
                             HoverHandler {
@@ -435,52 +515,83 @@ Item {
                             }
                         }
 
-                        // link preview card
+                        // link preview card: a wide picture on top when there is one
+                        // (videos, posts), else a small square beside the text
                         Loader {
-                            active: !del.m.revoked && del.kind === "text_body" && !!del.m.text_body && !!del.m.text_body.link_preview
-                                    && !!del.m.text_body.link_preview.title
+                            active: !del.m.revoked && !!del.preview
                             visible: active
                             Layout.fillWidth: true
                             sourceComponent: Rectangle {
                                 id: card
-                                readonly property var lp: del.m.text_body.link_preview
-                                implicitHeight: lpRow.implicitHeight + Kirigami.Units.smallSpacing * 2
-                                implicitWidth: Math.min(Kirigami.Units.gridUnit * 20, del.maxBubble - bubble.padX * 2)
+                                readonly property var lp: del.preview
+                                readonly property real w: Math.min(Kirigami.Units.gridUnit * 20, del.maxBubble - bubble.padX * 2)
+                                readonly property bool big: !!lp.thumbnail_path && lp.thumbnail_width >= 200
+                                                            && lp.thumbnail_width >= lp.thumbnail_height * 0.9
+                                implicitHeight: cardCol.implicitHeight + Kirigami.Units.smallSpacing * 2
+                                implicitWidth: w
                                 radius: Kirigami.Units.cornerRadius
                                 color: Qt.alpha(del.ink, 0.06)
-                                RowLayout {
-                                    id: lpRow
+                                ColumnLayout {
+                                    id: cardCol
                                     anchors.fill: parent
                                     anchors.margins: Kirigami.Units.smallSpacing
+                                    spacing: Kirigami.Units.smallSpacing
                                     Image {
-                                        visible: !!card.lp.thumbnail_path
+                                        visible: card.big
                                         source: visible ? Desktop.thumbUrl(card.lp.thumbnail_path) : ""
-                                        Layout.preferredWidth: Kirigami.Units.gridUnit * 3
-                                        Layout.preferredHeight: Kirigami.Units.gridUnit * 3
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: visible
+                                            ? Math.min((card.w - Kirigami.Units.smallSpacing * 2) * card.lp.thumbnail_height / card.lp.thumbnail_width,
+                                                       Kirigami.Units.gridUnit * 14)
+                                            : 0
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
-                                        sourceSize: Qt.size(Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio),
-                                                            Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio))
                                     }
-                                    ColumnLayout {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 0
-                                        Text {
-                                            color: del.ink
-                                            text: card.lp.title
-                                            font.weight: Font.DemiBold
-                                            font.pixelSize: Settings.chatPixelSize
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
+                                        Image {
+                                            visible: !!card.lp.thumbnail_path && !card.big
+                                            source: visible ? Desktop.thumbUrl(card.lp.thumbnail_path) : ""
+                                            Layout.preferredWidth: Kirigami.Units.gridUnit * 3
+                                            Layout.preferredHeight: Kirigami.Units.gridUnit * 3
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                            sourceSize: Qt.size(Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio),
+                                                                Math.ceil(Kirigami.Units.gridUnit * 3 * Screen.devicePixelRatio))
                                         }
-                                        Text {
-                                            text: card.lp.description || card.lp.host
-                                            elide: Text.ElideRight
-                                            maximumLineCount: 2
-                                            wrapMode: Text.Wrap
-                                            font: del.smallFont
-                                            color: del.dimInk
+                                        ColumnLayout {
                                             Layout.fillWidth: true
+                                            spacing: 0
+                                            Text {
+                                                color: del.ink
+                                                text: card.lp.title
+                                                font.weight: Font.DemiBold
+                                                font.pixelSize: Settings.chatPixelSize
+                                                elide: Text.ElideRight
+                                                maximumLineCount: 2
+                                                wrapMode: Text.Wrap
+                                                textFormat: Text.PlainText
+                                                Layout.fillWidth: true
+                                            }
+                                            Text {
+                                                text: card.lp.description || card.lp.host
+                                                elide: Text.ElideRight
+                                                maximumLineCount: 2
+                                                wrapMode: Text.Wrap
+                                                textFormat: Text.PlainText
+                                                font: del.smallFont
+                                                color: del.dimInk
+                                                Layout.fillWidth: true
+                                            }
+                                            Text {
+                                                visible: !!card.lp.description && !!card.lp.host
+                                                text: card.lp.host || ""
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
+                                                font: del.smallFont
+                                                color: del.dimInk
+                                                Layout.fillWidth: true
+                                            }
                                         }
                                     }
                                 }

@@ -1,0 +1,11 @@
+[Unit]
+Description=kmessaging-bridged: Messenger and other networks for Kmessaging
+Documentation=https://github.com/DamianKantorski/Kmessaging
+
+[Service]
+ExecStart=/usr/bin/kmessaging-bridged
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

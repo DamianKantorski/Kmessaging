@@ -1,5 +1,7 @@
 #include "view.h"
 
+#include "bridge.h"
+
 #include "client.h"
 #include "service.h"
 #include "pbconvert.h"
@@ -39,7 +41,10 @@ View::~View()
 void View::componentComplete()
 {
     m_complete = true;
-    for (const QString &name : {QString(Service::whatsapp), QString(Service::telegram)}) {
+    QStringList names{QString(Service::whatsapp), QString(Service::telegram)};
+    if (Bridges *b = Bridges::instance())
+        names += b->names();
+    for (const QString &name : std::as_const(names)) {
         if (Service *s = Service::byName(name))
             connect(s, &Service::serviceConnectedChanged, this, [this, s] {
                 if (source() == s)
@@ -156,6 +161,13 @@ void View::resubscribe()
     if (!m_complete || m_view.isEmpty())
         return;
     dropSubscription();
+    if (m_ready) {
+        m_ready = false;
+        Q_EMIT readyChanged();
+    }
+    m_extending = false;
+    m_hadStale = false;
+    m_stale.clear();
     if (!m_enabled)
         return;
     Service *c = source();
@@ -166,10 +178,6 @@ void View::resubscribe()
     m_hadStale = !m_stale.isEmpty();
     m_window = m_limit;
     m_extending = false;
-    if (m_ready) {
-        m_ready = false;
-        Q_EMIT readyChanged();
-    }
     m_subService = c;
     c->subscribe(this, m_view, m_params, uint(m_limit));
 }

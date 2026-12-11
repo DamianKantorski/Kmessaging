@@ -22,6 +22,7 @@
 #include "desktop.h"
 #include "settings.h"
 #include "telegram.h"
+#include "bridge.h"
 #include "thumbnails.h"
 
 int main(int argc, char *argv[])
@@ -50,10 +51,12 @@ int main(int argc, char *argv[])
     // sandbox lets an app own unasked
     QApplication::setApplicationName(QStringLiteral("kmessaging"));
     QApplication::setOrganizationDomain(QStringLiteral("damiankantorski.github.io"));
-    QApplication::setApplicationDisplayName(QStringLiteral("Kmessaging"));
+    QApplication::setApplicationDisplayName(QStringLiteral(KMESSAGING_DISPLAY));
     QApplication::setApplicationVersion(QStringLiteral(KMESSAGING_VERSION));
-    QApplication::setDesktopFileName(QStringLiteral("io.github.damiankantorski.kmessaging"));
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.damiankantorski.kmessaging")));
+    // the flavour's own entry and icon (kmessaging-dev beside kmessaging); the
+    // name above stays, so both share the data and the D-Bus name
+    QApplication::setDesktopFileName(QStringLiteral(KMESSAGING_APPID));
+    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral(KMESSAGING_APPID)));
     QApplication::setQuitOnLastWindowClosed(false);
 
     // English plural forms first ("1 chat", not "1 chat(s)"), then the
@@ -81,7 +84,8 @@ int main(int argc, char *argv[])
     parser.addPositionalArgument(QStringLiteral("url"), QStringLiteral("A whatevr:// link to open."));
     parser.process(app);
 
-    // one instance; a second start raises the first
+    // one instance; a second start raises the first. kmessaging and
+    // kmessaging-dev register the same name, so the other one is raised too
     KDBusService service(KDBusService::Unique);
 
     QQmlApplicationEngine engine;
@@ -89,6 +93,8 @@ int main(int argc, char *argv[])
     // both services before any View looks for them
     new Client(&app);
     new TelegramClient(&app);
+    // networks through kmessaging-bridged (Messenger, ...)
+    new Bridges(&app);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
     engine.loadFromModule("Kmessaging", "Main");
