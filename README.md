@@ -10,10 +10,11 @@
 |---|---|---|
 | ![Single chat](docs/screenshot-chat.png) | ![Settings](docs/screenshot-settings.png) | ![Emoji picker](docs/screenshot-emoji.png) |
 
-A native multi-protocol messenger for KDE Plasma: **WhatsApp and Telegram** in
-one Qt 6 + Kirigami (C++/QML) app, no browser engine and no bridge server.
-Each service is a tab down the left edge with its own chat list; open chats
-from both share the tabs and groups on the right.
+A native multi-protocol messenger for KDE Plasma: **WhatsApp, Telegram,
+Messenger and Instagram** in one Qt 6 + Kirigami (C++/QML) app, no browser
+engine and no bridge server. Each service is a tab down the left edge with its
+own chat list; open chats from all of them share the tabs and groups on the
+right.
 
 - **WhatsApp** goes through the [whatevrd](https://github.com/codelif/whatevr)
   daemon (Go, whatsmeow), linked to your phone as a companion device; the app
@@ -22,6 +23,11 @@ from both share the tabs and groups on the right.
 - **Telegram** goes through [TDLib](https://github.com/tdlib/td), Telegram's
   own client library, inside the app. Its account, database and files live in
   `~/.local/share/kmessaging/telegram`.
+- **Messenger and Instagram** go through `kmessaging-bridged` (code in
+  `bridged/`, AGPL-3.0): the network connectors of the
+  [mautrix-meta](https://github.com/mautrix/meta) bridge (bridgev2) running
+  without a Matrix server, their "Matrix side" being a local database the app
+  reads over a Unix socket. Data in `~/.local/share/kmessaging-bridged`.
 
 Kmessaging grew out of [whatevr-kde](https://github.com/DamianKantorski/whatevr-kde).
 
@@ -107,8 +113,8 @@ reuses wherever the services allow.
 
 One package holds everything: the `whatevrd` daemon (and `whattui`), built from
 our [whatevr fork](https://github.com/DamianKantorski/whatevr) (upstream
-whatevr plus `send_cancel`, which takes back a send that has not gone out), and
-this frontend. It replaces `whatevr-bin`/`whatevr` from the AUR (pacman offers to
+whatevr plus `send_cancel`, which takes back a send that has not gone out),
+`kmessaging-bridged`, TDLib and this frontend. It replaces `whatevr-bin`/`whatevr` from the AUR (pacman offers to
 remove them).
 
 ```fish
@@ -150,24 +156,34 @@ keeps the system flags. Missing dependencies are printed as a `pacman` command; 
 installs nothing itself.
 
 Every package also contains the `whatevrd` daemon (version: `_whatevrver` in
-`packaging/arch/PKGBUILD`). The .deb and Arch packages enable it as a systemd
-user service (`whatevrd.socket`); the AppImage starts it from the
-app.
+`packaging/arch/PKGBUILD`) and `kmessaging-bridged`. The .deb and Arch packages
+install both as systemd user services (`whatevrd.socket`,
+`kmessaging-bridged.service`); the AppImage starts them from the app.
+
+## Messenger and Instagram
+
+- login in the app: Messenger by login and password (the iOS/Android app's
+  way) or cookies from messenger.com / facebook.com; Instagram by the Android
+  API, cookies or the web page. Meta may ask to confirm the login
+- end-to-end encrypted chats with their history (after the secure storage PIN)
+- chats and groups, history, text and files, replies, reactions, editing and
+  deleting, read receipts, typing, notifications, link cards
+- new chat from your contacts or Facebook's search (Ctrl+N), new groups
+- what the connector can't show yet (calls, payments) says so and points to
+  the phone app
+
+The daemon runs as a user service, `kmessaging-bridged.service`; the app
+starts it when it doesn't answer, and restarts an older one left running
+after an update.
 
 ## Development version (branch `dev`)
 
-The `dev` branch (0.2.x) builds the **kmessaging-dev** package, which installs
-beside the stable `kmessaging` (same data and accounts; the two don't run at
-once) and adds Messenger and Instagram through the `kmessaging-bridged` daemon (mautrix
-bridgev2 network connectors without a Matrix server, code in `bridged/`,
-AGPL-3.0):
-
-```
-git checkout dev
-./build-local.sh            # on Arch/CachyOS: dist/kmessaging-dev-<version>-1-x86_64.pkg.tar.zst
-sudo pacman -U dist/kmessaging-dev-*.pkg.tar.zst
-systemctl --user enable --now kmessaging-bridged
-```
+The `dev` branch builds **kmessaging-dev**: the same package with its own
+program name, menu entry and icon (DEV badge). It replaces `kmessaging` (the
+same daemons, data and accounts), so switching back and forth is one
+`pacman -U`. The flavour is the default of the `KMESSAGING_DEV` option in
+`CMakeLists.txt` (ON on `dev`, OFF on `main`); `./build-local.sh` and the
+`PKGBUILD` follow it.
 
 ## Building by hand
 
@@ -260,14 +276,15 @@ Within protocol 2 the schema only grows, so an old frontend keeps working with a
 ## Disclaimer
 
 Kmessaging is an unofficial project, not affiliated with, endorsed by or
-supported by WhatsApp or Meta. It relies on the whatevrd daemon, which connects
-to WhatsApp through a reverse-engineered (unofficial) protocol; using
-unofficial clients may violate WhatsApp's terms of service and can lead to a
-temporary or permanent account ban. Use at your own risk.
+supported by WhatsApp, Telegram or Meta. WhatsApp, Messenger and Instagram are
+reached through reverse-engineered (unofficial) protocols; using unofficial
+clients may violate their terms of service and can lead to a temporary or
+permanent account ban. Use at your own risk.
 
 ## License
 
-BSD-3-Clause, see `LICENSE`. Emoji data: emojibase (MIT), based on Unicode CLDR.
+BSD-3-Clause, see `LICENSE`. The `kmessaging-bridged` daemon (`bridged/`) is
+AGPL-3.0-or-later, like the mautrix-meta connectors it is built with. Emoji data: emojibase (MIT), based on Unicode CLDR.
 The `proto/` directory is a copy of the schema from
 [whatevr](https://github.com/codelif/whatevr) under the same license
 (`proto/LICENSE.whatevr`).

@@ -1,18 +1,18 @@
 post_install() {
     cat <<'MSG'
-==> Kmessaging dev działa obok kmessaging: te same dane i konta, ale nie
-==> naraz (uruchomienie jednej, gdy działa druga, pokaże tę działającą).
-==> Messenger idzie przez demona kmessaging-bridged. Włącz go raz:
-==>   systemctl --user enable --now kmessaging-bridged
-==> (aplikacja uruchomi go też sama, gdy go nie zastanie)
-==> WhatsApp potrzebuje demona whatevrd z pakietu kmessaging.
+==> Kmessaging dev zastępuje pakiet kmessaging: te same demony, dane i konta,
+==> własny program (kmessaging-dev), skrót w menu i ikona.
+==> Demony działają jako usługi użytkownika; aplikacja uruchamia je sama.
+==> Żeby działały od zalogowania:
+==>   systemctl --user enable --now whatevrd.socket kmessaging-bridged
 MSG
 }
 
 post_upgrade() {
     cat <<'MSG'
-==> Po aktualizacji uruchom demona ponownie:
+==> Po aktualizacji uruchom demony ponownie (aplikacja zrobi to też sama,
+==> gdy zastanie starszego kmessaging-bridged):
 ==>   systemctl --user daemon-reload
-==>   systemctl --user try-restart kmessaging-bridged
+==>   systemctl --user try-restart whatevrd.socket whatevrd.service kmessaging-bridged
 MSG
 }

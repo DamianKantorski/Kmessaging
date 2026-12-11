@@ -10,11 +10,11 @@
 |---|---|---|
 | ![Pojedynczy czat](docs/screenshot-chat.png) | ![Ustawienia](docs/screenshot-settings.png) | ![Wybór emotek](docs/screenshot-emoji.png) |
 
-Natywny komunikator dla KDE Plasma obsługujący kilka usług: **WhatsApp i
-Telegram** w jednej aplikacji Qt 6 + Kirigami (C++/QML), bez silnika
-przeglądarki i bez serwera pośredniczącego. Każda usługa to zakładka na lewej
-krawędzi z własną listą czatów; otwarte czaty z obu dzielą karty i grupy po
-prawej.
+Natywny komunikator dla KDE Plasma obsługujący kilka usług: **WhatsApp,
+Telegram, Messenger i Instagram** w jednej aplikacji Qt 6 + Kirigami (C++/QML),
+bez silnika przeglądarki i bez serwera pośredniczącego. Każda usługa to
+zakładka na lewej krawędzi z własną listą czatów; otwarte czaty ze wszystkich
+dzielą karty i grupy po prawej.
 
 - **WhatsApp** działa przez demona [whatevrd](https://github.com/codelif/whatevr)
   (Go, whatsmeow), połączonego z telefonem jako urządzenie towarzyszące;
@@ -23,6 +23,11 @@ prawej.
 - **Telegram** działa przez [TDLib](https://github.com/tdlib/td), oficjalną
   bibliotekę klienta Telegrama, wewnątrz aplikacji. Konto, baza i pliki leżą w
   `~/.local/share/kmessaging/telegram`.
+- **Messenger i Instagram** działają przez demona `kmessaging-bridged` (kod w
+  `bridged/`, licencja AGPL-3.0): konektory mostka
+  [mautrix-meta](https://github.com/mautrix/meta) (bridgev2) bez serwera
+  Matrix; ich „strona Matrix” to lokalna baza, którą aplikacja czyta przez
+  gniazdo uniksowe. Dane w `~/.local/share/kmessaging-bridged`.
 
 Kmessaging wyrósł z [whatevr-kde](https://github.com/DamianKantorski/whatevr-kde).
 
@@ -98,7 +103,7 @@ interfejsu wszędzie, gdzie usługi na to pozwalają.
 Jeden pakiet zawiera wszystko: demona `whatevrd` (i `whattui`), zbudowanego ze
 źródeł naszego [forka whatevr](https://github.com/DamianKantorski/whatevr)
 (whatevr z dodanym `send_cancel`, czyli cofaniem wysyłki, która jeszcze nie
-wyszła), oraz ten frontend.
+wyszła), `kmessaging-bridged`, TDLib i ten frontend.
 Zastępuje `whatevr-bin`/`whatevr` z AUR (pacman zaproponuje ich usunięcie).
 
 ```fish
@@ -139,23 +144,36 @@ Natywny pakiet Arch powstaje z ogólnymi flagami `-march=x86-64` (nie z `-march=
 z `makepkg.conf` CachyOS), więc działa na każdym Archu; `KMESSAGING_NATIVE_FLAGS=1` zostawia
 flagi systemowe. Brakujące zależności skrypt wypisuje jako polecenie `pacman`, sam nic nie instaluje.
 
-Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging/arch/PKGBUILD`).
-Pakiety .deb i Arch włączają go jako usługę systemd użytkownika (`whatevrd.socket`);
-AppImage uruchamia go z aplikacji.
+Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging/arch/PKGBUILD`)
+i `kmessaging-bridged`. Pakiety .deb i Arch instalują je jako usługi systemd użytkownika
+(`whatevrd.socket`, `kmessaging-bridged.service`); AppImage uruchamia je z aplikacji.
+
+## Messenger i Instagram
+
+- logowanie w aplikacji: Messenger loginem i hasłem (jak aplikacja iOS/Android)
+  albo ciasteczkami z messenger.com / facebook.com; Instagram przez API
+  Androida, ciasteczka albo stronę WWW. Meta może poprosić o potwierdzenie
+  logowania
+- czaty szyfrowane end-to-end razem z historią (po podaniu PIN-u
+  bezpiecznego przechowywania)
+- czaty i grupy, historia, tekst i pliki, odpowiedzi, reakcje, edycja i
+  usuwanie, potwierdzenia odczytu, „pisze…”, powiadomienia, karty linków
+- nowy czat ze znajomych albo z wyszukiwarki Facebooka (Ctrl+N), nowe grupy
+- czego konektor jeszcze nie pokazuje (połączenia, płatności), to aplikacja
+  opisuje i odsyła do aplikacji na telefonie
+
+Demon działa jako usługa użytkownika `kmessaging-bridged.service`; aplikacja
+uruchamia go, gdy nie odpowiada, i restartuje starszego, który został po
+aktualizacji.
 
 ## Wersja rozwojowa (gałąź `dev`)
 
-Gałąź `dev` (0.2.x) buduje pakiet **kmessaging-dev**, który instaluje się obok
-stabilnego `kmessaging` (te same dane i konta; obie wersje nie działają naraz)
-i dodaje Messengera i Instagrama przez demona `kmessaging-bridged` (konektory mautrix
-bridgev2 bez serwera Matrix, kod w `bridged/`, licencja AGPL-3.0):
-
-```
-git checkout dev
-./build-local.sh            # na Archu/CachyOS: dist/kmessaging-dev-<wersja>-1-x86_64.pkg.tar.zst
-sudo pacman -U dist/kmessaging-dev-*.pkg.tar.zst
-systemctl --user enable --now kmessaging-bridged
-```
+Gałąź `dev` buduje **kmessaging-dev**: ten sam pakiet z własną nazwą programu,
+skrótem w menu i ikoną (plakietka DEV). Zastępuje `kmessaging` (te same
+demony, dane i konta), więc przejście w jedną i drugą stronę to jedno
+`pacman -U`. Odmianę wyznacza domyślna wartość opcji `KMESSAGING_DEV` w
+`CMakeLists.txt` (ON na `dev`, OFF na `main`); `./build-local.sh` i `PKGBUILD`
+idą za nią.
 
 ## Budowanie ręczne
 
@@ -246,14 +264,16 @@ W ramach protokołu 2 schemat tylko rośnie, więc stary frontend dalej działa 
 
 ## Zastrzeżenie
 
-Kmessaging to nieoficjalny projekt, niezwiązany z WhatsApp ani Meta i przez
-nie niewspierany. Korzysta z niego demon whatevrd, który łączy się z WhatsApp
-przez odtworzony (nieoficjalny) protokół; używanie nieoficjalnych klientów może
-naruszać regulamin WhatsApp i grozić czasową lub stałą blokadą konta.
+Kmessaging to nieoficjalny projekt, niezwiązany z WhatsApp, Telegramem ani
+Meta i przez nie niewspierany. Z WhatsAppem, Messengerem i Instagramem łączy
+się przez odtworzone (nieoficjalne) protokoły; używanie nieoficjalnych
+klientów może naruszać regulaminy tych usług i grozić czasową lub stałą
+blokadą konta.
 Używasz na własne ryzyko.
 
 ## Licencja
 
-BSD-3-Clause, patrz `LICENSE`. Dane emotek: emojibase (MIT) na bazie Unicode CLDR. Katalog `proto/` to kopia schematu z
+BSD-3-Clause, patrz `LICENSE`. Demon `kmessaging-bridged` (`bridged/`) jest na
+licencji AGPL-3.0-or-later, jak konektory mautrix-meta, z którymi jest budowany. Dane emotek: emojibase (MIT) na bazie Unicode CLDR. Katalog `proto/` to kopia schematu z
 [whatevr](https://github.com/codelif/whatevr) na tej samej licencji
 (`proto/LICENSE.whatevr`).

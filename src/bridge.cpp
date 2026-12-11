@@ -130,26 +130,39 @@ void BridgedConnection::tryConnect()
     m_socket.connectToServer(socketPath());
 }
 
+// the program: beside the app first (the AppImage carries it), else on PATH
+static QString bridgedExe()
+{
+    QString exe = QStandardPaths::findExecutable(u"kmessaging-bridged"_s, {QCoreApplication::applicationDirPath()});
+    if (exe.isEmpty())
+        exe = QStandardPaths::findExecutable(u"kmessaging-bridged"_s);
+    return exe;
+}
+
 // not running: its user service first, else the program itself
 void BridgedConnection::startDaemon()
 {
     m_triedStart = true;
     if (qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_NOSTART") == 1)
         return;
+    const auto direct = [] {
+        const QString exe = bridgedExe();
+        if (exe.isEmpty())
+            return;
+        qCInfo(lcBridge) << "starting" << exe << "directly";
+        QProcess::startDetached(exe, {});
+    };
     if (!QStandardPaths::findExecutable(u"systemctl"_s).isEmpty()) {
         auto *p = new QProcess(this);
-        connect(p, &QProcess::finished, this, [this, p](int code) {
+        connect(p, &QProcess::finished, this, [p, direct](int code) {
             p->deleteLater();
-            if (code != 0 && !QStandardPaths::findExecutable(u"kmessaging-bridged"_s).isEmpty()) {
-                qCInfo(lcBridge) << "starting kmessaging-bridged directly";
-                QProcess::startDetached(u"kmessaging-bridged"_s, {});
-            }
+            if (code != 0)
+                direct();
         });
         p->start(u"systemctl"_s, {u"--user"_s, u"start"_s, u"kmessaging-bridged.service"_s});
         return;
     }
-    if (!QStandardPaths::findExecutable(u"kmessaging-bridged"_s).isEmpty())
-        QProcess::startDetached(u"kmessaging-bridged"_s, {});
+    direct();
 }
 
 // what this app needs of the daemon (its api.APIRevision)
