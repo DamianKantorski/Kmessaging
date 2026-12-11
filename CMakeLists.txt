@@ -7,7 +7,7 @@ project(kmessaging VERSION 0.2.0 LANGUAGES CXX)
 # settings and D-Bus name, so the two never run at once. The packaging
 # (packaging/arch/PKGBUILD, build-local.sh) follows this default: it is the
 # one line the two branches keep different.
-option(KMESSAGING_DEV "Build the development flavour (kmessaging-dev)" ON)
+option(KMESSAGING_DEV "Build the development flavour (kmessaging-dev)" OFF)
 if(KMESSAGING_DEV)
     set(KM_EXE kmessaging-dev)
     set(KM_APPID io.github.damiankantorski.kmessaging-dev)
