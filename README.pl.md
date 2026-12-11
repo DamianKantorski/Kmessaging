@@ -165,7 +165,10 @@ Gałąź `dev` buduje **kmessaging-dev**, który instaluje się obok `kmessaging
 własna nazwa programu, skrót w menu i ikona (plakietka DEV) oraz własny demon
 `kmessaging-dev-bridged` (dane w `~/.local/share/kmessaging-dev-bridged`, więc
 WhatsApp, Messenger i Instagram logują się w nim osobno). Obie aplikacje
-dzielą ustawienia i dane Telegrama i nie działają naraz. Odmianę wyznacza domyślna wartość opcji `KMESSAGING_DEV` w
+dzielą ustawienia i dane Telegrama i nie działają naraz.
+`./build-local.sh` buduje jej pakiet Arch, a `./build-local.sh appimage`
+`Kmessaging-dev-<wersja>-x86_64.AppImage` w Dockerze (Debian 13), tak jak
+stabilny AppImage. Odmianę wyznacza domyślna wartość opcji `KMESSAGING_DEV` w
 `CMakeLists.txt` (ON na `dev`, OFF na `main`); `./build-local.sh` i `PKGBUILD`
 idą za nią.
 

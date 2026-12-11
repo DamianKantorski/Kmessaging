@@ -11,6 +11,10 @@ fail() { printf '\n\033[1;31mBŁĄD [stage]: %s\033[0m\n' "$*" >&2; exit 1; }
 
 VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 [[ -n "$VERSION" ]] || fail "nie odczytano wersji (CMakeLists.txt)"
+# odmiana (build-local.sh ją przekazuje): OFF stabilna, ON rozwojowa
+# (kmessaging-dev z własnym demonem kmessaging-dev-bridged)
+DEV="${KMESSAGING_DEV:-$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)}"
+if [[ "$DEV" == ON ]]; then EXE=kmessaging-dev; BRIDGED=kmessaging-dev-bridged; else DEV=OFF; EXE=kmessaging; BRIDGED=kmessaging-bridged; fi
 WORK="$ROOT/build-dist"
 STAGE="$WORK/stage"
 CACHE="$WORK/cache"
@@ -24,23 +28,25 @@ log "kmessaging-bridged $VERSION: kompilacja"
 (cd "$ROOT/bridged"
  go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
  go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$VERSION" \
-    -o "$WORK/kmessaging-bridged" ./cmd/kmessaging-bridged)
+    -o "$WORK/$BRIDGED" ./cmd/kmessaging-bridged)
 
 log "kmessaging $VERSION: kompilacja"
 cmake -S "$ROOT" -B "$WORK/app" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-    -DCMAKE_PREFIX_PATH="/opt/protobuf;/opt/tdlib" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV=OFF -Wno-dev > "$WORK/cmake.log" || { cat "$WORK/cmake.log"; fail "cmake"; }
+    -DCMAKE_PREFIX_PATH="/opt/protobuf;/opt/tdlib" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV=$DEV -Wno-dev > "$WORK/cmake.log" || { cat "$WORK/cmake.log"; fail "cmake"; }
 cmake --build "$WORK/app"
 
 log "instalacja do $STAGE"
 rm -rf "$STAGE"
 DESTDIR="$STAGE" cmake --install "$WORK/app" > /dev/null
-install -Dm755 "$WORK/kmessaging-bridged" "$STAGE/usr/bin/kmessaging-bridged"
-install -Dm644 packaging/kmessaging-bridged.service "$STAGE/usr/lib/systemd/user/kmessaging-bridged.service"
+install -Dm755 "$WORK/$BRIDGED" "$STAGE/usr/bin/$BRIDGED"
+sed "s|kmessaging-bridged|$BRIDGED|g" packaging/kmessaging-bridged.service \
+    | install -Dm644 /dev/stdin "$STAGE/usr/lib/systemd/user/$BRIDGED.service"
 lic="$STAGE/usr/share/licenses/kmessaging"
 install -Dm644 LICENSE "$lic/LICENSE"
 install -Dm644 bridged/LICENSE.md "$lic/LICENSE.kmessaging-bridged"
 install -Dm644 assets/LICENSE.emojibase "$lic/LICENSE.emojibase"
 install -Dm644 /opt/tdlib/share/licenses/tdlib/LICENSE_1_0.txt "$lic/LICENSE.tdlib"
 echo "$VERSION" > "$WORK/VERSION"
+echo "$DEV" > "$WORK/FLAVOUR"
 exit
 }
