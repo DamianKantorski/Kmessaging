@@ -124,9 +124,9 @@ Kirigami.Dialog {
                   : Object.values(dialog.picked).join(", ")
         }
 
-        Kirigami.SearchField {
+        QuietSearchField {
             // Ctrl+F is the chat's search (ChatPane)
-            focusSequences: []
+            shortcuts: []
             id: field
             Layout.fillWidth: true
             placeholderText: qsTr("Name")

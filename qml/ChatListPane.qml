@@ -180,9 +180,9 @@ Item {
         QQC2.ToolBar {
             visible: !page.collapsed
             Layout.fillWidth: true
-            contentItem: Kirigami.SearchField {
+            contentItem: QuietSearchField {
                 // Ctrl+F: here while no chat is open; with one, it searches the chat
-                focusSequences: Workspace.focusChat ? [] : [StandardKey.Find]
+                shortcuts: Workspace.focusChat ? [] : [StandardKey.Find]
                 id: searchField
                 placeholderText: qsTr("Search chats…")
                 // a bridged network searches its local list: no need to wait for the typing to stop
