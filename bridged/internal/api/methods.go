@@ -130,8 +130,14 @@ func (s *Server) hello() any {
 		}
 		nets = append(nets, ni)
 	}
-	return map[string]any{"version": s.Version, "networks": nets}
+	return map[string]any{"version": s.Version, "api": APIRevision, "networks": nets}
 }
+
+// APIRevision: raised when the app needs something new from the daemon; an
+// app that finds an older one running (an update doesn't restart the user
+// service) restarts it. 2: logins carry the account's picture, events say
+// what the connector couldn't show.
+const APIRevision = 2
 
 // ---- login ----
 

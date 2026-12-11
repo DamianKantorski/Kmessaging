@@ -83,7 +83,10 @@ BridgedConnection::BridgedConnection(QObject *parent)
         m_retry.stop();
         m_up = true;
         Q_EMIT upChanged();
-        request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) { Q_EMIT hello(r); });
+        request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) {
+            if (!restartOutdated(r))
+                Q_EMIT hello(r);
+        });
     });
     connect(&m_socket, &QLocalSocket::disconnected, this, [this] {
         const bool was = m_up;
@@ -147,6 +150,29 @@ void BridgedConnection::startDaemon()
     }
     if (!QStandardPaths::findExecutable(u"kmessaging-bridged"_s).isEmpty())
         QProcess::startDetached(u"kmessaging-bridged"_s, {});
+}
+
+// what this app needs of the daemon (its api.APIRevision)
+constexpr int kBridgedApi = 2;
+
+bool BridgedConnection::restartOutdated(const QJsonObject &info)
+{
+    const int api = info.value("api"_L1).toInt(1);
+    if (api >= kBridgedApi || m_triedRestart || qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_NOSTART") == 1
+        || QStandardPaths::findExecutable(u"systemctl"_s).isEmpty())
+        return false;
+    m_triedRestart = true;
+    qCInfo(lcBridge) << "kmessaging-bridged" << info.value("version"_L1).toString() << "speaks revision" << api
+                     << "of" << kBridgedApi << "- restarting it";
+    auto *p = new QProcess(this);
+    connect(p, &QProcess::finished, this, [this, p, info](int code) {
+        p->deleteLater();
+        // not a user service (started by hand): go on with the one running
+        if (code != 0 && m_up)
+            Q_EMIT hello(info);
+    });
+    p->start(u"systemctl"_s, {u"--user"_s, u"restart"_s, u"kmessaging-bridged.service"_s});
+    return true;
 }
 
 void BridgedConnection::request(const QString &method, const QJsonObject &params, Callback cb)

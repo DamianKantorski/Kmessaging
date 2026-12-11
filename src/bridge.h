@@ -52,6 +52,9 @@ private:
     void tryConnect();
     void onReadyRead();
     void startDaemon();
+    // the daemon running is older than this app expects: restart its user
+    // service (once); false if it can't be
+    bool restartOutdated(const QJsonObject &hello);
 
     QLocalSocket m_socket;
     QTimer m_retry;
@@ -60,6 +63,7 @@ private:
     qint64 m_nextId = 1;
     bool m_up = false;
     bool m_triedStart = false;
+    bool m_triedRestart = false;
 };
 
 class BridgeClient : public Service
