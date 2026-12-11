@@ -229,6 +229,12 @@ func previewOf(e *store.Event) string {
 	if kind := unsupportedKind(content); kind != "" {
 		return "unsupported:" + kind
 	}
+	var action struct {
+		Action *event.BeeperActionMessage `json:"com.beeper.action_message"`
+	}
+	if json.Unmarshal(content, &action) == nil && action.Action != nil && action.Action.Type == event.BeeperActionMessageCall {
+		return "call:" + string(action.Action.CallType)
+	}
 	body := m.Body
 	if i := strings.IndexByte(body, '\n'); i >= 0 {
 		body = body[:i]

@@ -16,21 +16,21 @@
     <p>
       A native multi-protocol messenger written in Qt, QML and Kirigami, with
       WhatsApp, Telegram, Messenger and Instagram side by side, each with its
-      own chat list. It talks to WhatsApp through whatevrd, a small daemon
-      built on the whatsmeow library, as a companion device linked to your
-      phone; to Telegram through TDLib, Telegram's own client library; and to
-      Messenger and Instagram through kmessaging-bridged, which runs the
-      mautrix-meta connectors locally. No browser engine and no bridge server:
+      own chat list. It talks to Telegram through TDLib, Telegram's own client
+      library, and to WhatsApp, Messenger and Instagram through
+      kmessaging-bridged, a small daemon that runs the mautrix-whatsapp and
+      mautrix-meta connectors locally; WhatsApp as a companion device linked
+      to your phone. No browser engine and no bridge server:
       your messages go straight between this computer and the service.
     </p>
     <p xml:lang="pl">
       Natywny komunikator dla wielu usług napisany w Qt, QML i Kirigami:
       WhatsApp, Telegram, Messenger i Instagram obok siebie, każdy z własną
-      listą czatów. Z WhatsAppem łączy się przez whatevrd, mały demon oparty na
-      bibliotece whatsmeow, jako urządzenie połączone z telefonem; z
-      Telegramem przez TDLib, oficjalną bibliotekę klienta Telegrama; z
-      Messengerem i Instagramem przez kmessaging-bridged, który uruchamia
-      lokalnie konektory mautrix-meta. Bez silnika przeglądarki i bez serwera
+      listą czatów. Z Telegramem łączy się przez TDLib, oficjalną bibliotekę
+      klienta Telegrama, a z WhatsAppem, Messengerem i Instagramem przez
+      kmessaging-bridged, mały demon uruchamiający lokalnie konektory
+      mautrix-whatsapp i mautrix-meta; z WhatsAppem jako urządzenie połączone
+      z telefonem. Bez silnika przeglądarki i bez serwera
       pośredniczącego: wiadomości idą wprost między tym komputerem a usługą.
     </p>
     <p>Features:</p>

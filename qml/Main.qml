@@ -30,24 +30,22 @@ QtObject {
     property rect windowGeometry: Qt.rect(0, 0, 0, 0)
     property bool windowMaximized: false
 
-    readonly property var connection: connectionView.object
-    readonly property bool loggedIn: Client.connected && connection.state !== undefined
-                                     && connection.state !== "CONNECTION_STATE_NEED_LOGIN"
-                                     && connection.state !== "CONNECTION_STATE_STARTING"
-    // chat id -> TypingRow, for the list and the chat header, both services
-    property var waTyping: ({})
+    // chat id -> TypingRow, for the list and the chat header, every service
     property var tgTyping: ({})
     // networks through kmessaging-bridged: network -> {chat id: TypingRow}
     property var bridgeTyping: ({})
-    readonly property var typing: Object.assign({}, waTyping, tgTyping,
+    readonly property var typing: Object.assign({}, tgTyping,
                                                 ...Object.keys(bridgeTyping).map(k => bridgeTyping[k]))
 
-    property int waUnread: 0
     readonly property int bridgeUnread: Bridges.names.reduce((n, name) => n + Bridges.client(name).unread, 0)
     onBridgeUnreadChanged: updateUnread()
     function updateUnread() {
-        waUnread = waChats.enabled ? waChats.unreadTotal() : 0;
-        Desktop.unread = waUnread + Telegram.unread + bridgeUnread;
+        Desktop.unread = Telegram.unread + bridgeUnread;
+    }
+
+    // a service's chat list (the View), for the forward dialog
+    function chatsFor(service) {
+        return service === "telegram" ? tgChats : (bridgeChats[Bridges.names.indexOf(service)] || null);
     }
 
     // each bridged network's chat list, typing and notifications
@@ -99,18 +97,6 @@ QtObject {
             console.warn(text);
     }
 
-    function sendSession() {
-        if (!Client.connected)
-            return;
-        Client.call("session_update", {
-            focused: app.focused,
-            active_chat_id: app.shown ? Workspace.focusChat : "",
-            shows_notifications: true
-        });
-    }
-    onFocusedChanged: sendSession()
-    onShownChanged: sendSession()
-
     // Marks a chat read up to upTo, or up to its newest message when upTo is
     // not a full message id ("<chat address>/<id>"): the daemon takes nothing
     // less, so the newest one is looked up through a one-row messages view.
@@ -134,60 +120,17 @@ QtObject {
             }
         },
         Connections {
-            target: Workspace
-            function onFocusChatChanged() { app.sendSession() }
-        },
-        Connections {
-            target: Client
-            function onConnectedChanged() { app.sendSession() }
-            function onOpenChatRequested(chatId) { app.openChat(chatId) }
-            function onActivateRequested() { Desktop.raise() }
-            function onRequestFailed(method, error) {
-                // background chores: nothing for the user to act on
-                if (method === "session_update" || method === "chat_typing" || method === "chat_mark_read") {
-                    console.warn(method, error.message);
-                    return;
-                }
-                // these say it themselves, in words of their own
-                if (method === "send_cancel")
-                    return;
-                app.showError(qsTr("Error (%1): %2").arg(method).arg(error.message));
-            }
-        },
-        Connections {
             target: Desktop
             function onWindowLoadedChanged() { app.syncWindow() }
             function onNotificationActivated(chatId) { app.openChat(chatId) }
             function onNotificationReplied(chatId, messageId, text) {
-                // then read up to the chat's newest message as the daemon has
-                // stored it. Neither id at hand works: the notification's is the
-                // bare WhatsApp id (whatevrd 0.9.1), and the reply's own is not
-                // stored until WhatsApp's server acks it ("no message ...").
+                // then read up to the chat's newest message as it is stored
                 Messenger.call("send_text", {chat_id: chatId, text: text, key: Messenger.newKey()},
                             () => app.markChatRead(chatId, messageId));
             }
             function onQuitRequested() { Qt.quit() }
         },
 
-        View {
-            id: connectionView
-            view: "connection"
-            // logged out (or another account about to log in): drop every tab
-            // and draft of the old one
-            onObjectChanged: if (object.state === "CONNECTION_STATE_NEED_LOGIN") Workspace.resetService("whatsapp")
-        },
-        View {
-            id: waChats
-            view: "chats"
-            params: ({filter: "CHAT_FILTER_ALL"})
-            limit: 500
-            enabled: app.loggedIn
-            onUpdated: app.updateUnread()
-            onEnabledChanged: app.updateUnread()
-            onReplaced: (oldId, newId) => {
-                Workspace.replaceChat(oldId, newId);
-            }
-        },
         View {
             id: tgChats
             service: "telegram"
@@ -198,25 +141,17 @@ QtObject {
         },
 
         TypingFeed {
-            enabled: app.loggedIn
-            onUpdated: app.waTyping = rows()
-        },
-        TypingFeed {
             service: "telegram"
             enabled: Telegram.ready
             onUpdated: app.tgTyping = rows()
         },
 
         NotificationFeed {
-            enabled: app.loggedIn
-        },
-        NotificationFeed {
             service: "telegram"
             enabled: Telegram.ready
         }
     ]
-    // the chat lists, for the window's panes
-    readonly property View chatsView: waChats
+    // Telegram's chat list, for the window's pane
     readonly property View tgChatsView: tgChats
 
     component TypingFeed: View {

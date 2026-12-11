@@ -41,7 +41,7 @@ rm -rf "$PKG/usr/share/licenses"
 tmp="$(mktemp -d)"
 mkdir -p "$tmp/debian"
 printf 'Source: kmessaging\n\nPackage: kmessaging\nArchitecture: amd64\n' > "$tmp/debian/control"
-shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/kmessaging" "$PKG/usr/bin/whatevrd" "$PKG/usr/bin/kmessaging-bridged" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/kmessaging" "$PKG/usr/bin/kmessaging-bridged" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
 rm -rf "$tmp"
 qml="qml6-module-org-kde-kirigami, qml6-module-org-kde-prison, qml6-module-org-kde-desktop, \
 qml6-module-org-kde-sonnet, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, \
@@ -59,33 +59,27 @@ Installed-Size: $size
 Depends: $shlibs, $qml
 Recommends: ffmpeg, qt6-wayland, breeze-icon-theme
 Suggests: hunspell-pl, hunspell-en-us
-Provides: whatevrd, kmessaging-bridged
+Provides: kmessaging-bridged
 Section: net
 Priority: optional
 Homepage: https://github.com/DamianKantorski/Kmessaging
 Description: WhatsApp, Telegram, Messenger and Instagram for KDE Plasma
- A native messaging client written in Qt, QML and Kirigami. WhatsApp goes
- through the whatevrd daemon (built on whatsmeow), linked to your phone as a
- companion device; Telegram through TDLib; Messenger and Instagram through
- the kmessaging-bridged daemon (mautrix-meta connectors). Unofficial, not
- affiliated with WhatsApp, Telegram or Meta.
+ A native messaging client written in Qt, QML and Kirigami. WhatsApp,
+ Messenger and Instagram go through the kmessaging-bridged daemon (the
+ mautrix-whatsapp and mautrix-meta connectors; WhatsApp linked to your phone
+ as a companion device), Telegram through TDLib. Unofficial, not affiliated
+ with WhatsApp, Telegram or Meta.
 CTRL
-# demon jako usługa użytkownika (gniazdo), włączona dla wszystkich kont
+# kmessaging-bridged: usługa użytkownika, którą uruchamia aplikacja (bez
+# włączania dla wszystkich kont); whatevrd z wersji do 0.2 już niepotrzebny
 cat > "$PKG/DEBIAN/postinst" <<'SH'
 #!/bin/sh
 set -e
 if [ "$1" = configure ] && command -v systemctl >/dev/null; then
-    systemctl --global enable whatevrd.socket >/dev/null 2>&1 || true
-fi
-SH
-cat > "$PKG/DEBIAN/prerm" <<'SH'
-#!/bin/sh
-set -e
-if [ "$1" = remove ] && command -v systemctl >/dev/null; then
     systemctl --global disable whatevrd.socket >/dev/null 2>&1 || true
 fi
 SH
-chmod 755 "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/prerm"
+chmod 755 "$PKG/DEBIAN/postinst"
 
 out="$DIST/kmessaging_${VERSION}_amd64.deb"
 dpkg-deb --root-owner-group -Zxz --build "$PKG" "$out" > /dev/null

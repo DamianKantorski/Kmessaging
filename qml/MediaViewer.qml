@@ -64,22 +64,6 @@ QQC2.Popup {
         message = null;
     }
 
-    Connections {
-        target: Client
-        function onMediaStreamUpdate(u) {
-            if (u.stream_id !== viewer.streamId)
-                return;
-            if (u.state === "MEDIA_STREAM_STATE_LOCAL") {
-                if (video.item)
-                    video.item.switchTo(Desktop.fileUrl(u.path));
-                else
-                    viewer.source = Desktop.fileUrl(u.path);
-            } else {
-                root.showError(qsTr("Could not play: %1").arg(u.error));
-            }
-        }
-    }
-
     FileDialog {
         id: saveDialog
         fileMode: FileDialog.SaveFile

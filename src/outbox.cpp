@@ -1,6 +1,5 @@
 #include "outbox.h"
 
-#include "client.h"
 #include "service.h"
 
 #include <QCoreApplication>
@@ -419,9 +418,9 @@ void Outbox::finished(const Item &item, const Prepared &prepared)
                              {u"caption"_s, item.caption},
                              {u"reply_to"_s, item.replyTo},
                              {u"as_document"_s, item.asDocument},
-                             {u"key"_s, Client::instance()->newKey()}};
-    // whatevrd copies the file before it answers, Telegram answers once the
-    // upload is done: ours can go then
+                             {u"key"_s, Messenger::makeKey()}};
+    // kmessaging-bridged copies the file before it answers, Telegram answers
+    // once the upload is done: ours can go then
     Service *service = Service::byName(Service::nameForId(item.chatId));
     if (!service) {
         if (prepared.temp)
@@ -434,8 +433,7 @@ void Outbox::finished(const Item &item, const Prepared &prepared)
     service->call(u"send_media"_s, params, [prepared, self, chatId](const QVariantMap &, const QVariantMap &error) {
         if (prepared.temp)
             QFile::remove(prepared.path);
-        // whatevrd's failures reach Main.qml through Client.requestFailed
-        if (!error.isEmpty() && self && chatId.startsWith(u"tg:"_s))
+        if (!error.isEmpty() && self)
             Q_EMIT self->failed(chatId, error.value(u"message"_s).toString());
     });
     next();

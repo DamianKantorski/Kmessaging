@@ -18,7 +18,6 @@
 
 #include <KDBusService>
 
-#include "client.h"
 #include "desktop.h"
 #include "settings.h"
 #include "telegram.h"
@@ -81,7 +80,6 @@ int main(int argc, char *argv[])
     parser.addVersionOption();
     QCommandLineOption hidden(QStringLiteral("hidden"), QStringLiteral("Start in the tray without a window."));
     parser.addOption(hidden);
-    parser.addPositionalArgument(QStringLiteral("url"), QStringLiteral("A whatevr:// link to open."));
     parser.process(app);
 
     // one instance; a second start raises the first. kmessaging and
@@ -90,10 +88,9 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
-    // both services before any View looks for them
-    new Client(&app);
+    // the services before any View looks for them
     new TelegramClient(&app);
-    // networks through kmessaging-bridged (Messenger, ...)
+    // networks through kmessaging-bridged (WhatsApp, Messenger, Instagram)
     new Bridges(&app);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
@@ -101,7 +98,6 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty())
         return 1;
 
-    auto *client = engine.singletonInstance<Client *>("Kmessaging", "Client");
 
     // A burst (history sync, a busy group) leaves freed memory parked in the
     // JS heap and in glibc's arenas, where it stays counted against us. Every
@@ -134,26 +130,9 @@ int main(int argc, char *argv[])
 #endif
         });
     });
-    auto handleArgs = [client](const QStringList &args, const QString &) {
-        for (const QString &a : args) {
-            if (a.startsWith(QLatin1String("whatevr://")) || a.startsWith(QLatin1String("whatevr-dev://")))
-                client->call(QStringLiteral("link_open"), {{QStringLiteral("url"), a}});
-        }
-    };
-    QObject::connect(&service, &KDBusService::activateRequested, &app, [desktop, handleArgs](const QStringList &args, const QString &cwd) {
+    QObject::connect(&service, &KDBusService::activateRequested, &app, [desktop](const QStringList &, const QString &) {
         desktop->raise();
-        handleArgs(args.mid(1), cwd);
     });
-    if (!parser.positionalArguments().isEmpty()) {
-        const QStringList pos = parser.positionalArguments();
-        auto done = std::make_shared<bool>(false);
-        QObject::connect(client, &Client::connectedChanged, &app, [client, pos, handleArgs, done] {
-            if (client->connected() && !*done) {
-                *done = true;
-                handleArgs(pos, {});
-            }
-        });
-    }
 
     return app.exec();
 }

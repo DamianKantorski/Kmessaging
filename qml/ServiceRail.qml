@@ -8,10 +8,15 @@ import Kmessaging
 Rectangle {
     id: rail
 
-    property int whatsappUnread: 0
     property int telegramUnread: 0
-    property bool whatsappReady: false
     property bool telegramReady: false
+    // the order down the rail: WhatsApp, Telegram, then the other networks
+    // of kmessaging-bridged (Messenger, Instagram, ...)
+    readonly property var services: {
+        const b = Bridges.names;
+        const first = b.indexOf("whatsapp") >= 0 ? ["whatsapp"] : [];
+        return first.concat(["telegram"], b.filter(n => n !== "whatsapp"));
+    }
 
     Kirigami.Theme.colorSet: Kirigami.Theme.Header
     Kirigami.Theme.inherit: false
@@ -114,52 +119,31 @@ Rectangle {
         anchors.topMargin: Kirigami.Units.smallSpacing
         spacing: Kirigami.Units.smallSpacing
 
-        ServiceButton {
-            service: "whatsapp"
-            label: "WhatsApp"
-            tint: Messenger.colorOf("whatsapp")
-            unread: rail.whatsappUnread
-            ready: rail.whatsappReady
-        }
-        ServiceButton {
-            service: "telegram"
-            label: "Telegram"
-            tint: Messenger.colorOf("telegram")
-            unread: rail.telegramUnread
-            ready: rail.telegramReady
-        }
-        // through kmessaging-bridged: Messenger, ...
         Repeater {
-            model: Bridges.names
+            model: rail.services
             delegate: ServiceButton {
                 required property string modelData
+                // through kmessaging-bridged, or Telegram (TDLib, in the app)
                 readonly property var client: Bridges.client(modelData)
                 service: modelData
-                label: client ? client.display : modelData
+                label: client ? client.display : "Telegram"
                 tint: Messenger.colorOf(modelData)
-                unread: client ? client.unread : 0
-                ready: client ? client.ready : false
+                unread: client ? client.unread : rail.telegramUnread
+                ready: client ? client.ready : rail.telegramReady
             }
         }
         Item { Layout.fillHeight: true }
     }
 
-    Shortcut {
-        sequence: "Ctrl+Shift+1"
-        onActivated: Settings.currentService = "whatsapp"
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+2"
-        onActivated: Settings.currentService = "telegram"
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+3"
-        enabled: Bridges.names.length > 0
-        onActivated: Settings.currentService = Bridges.names[0]
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+4"
-        enabled: Bridges.names.length > 1
-        onActivated: Settings.currentService = Bridges.names[1]
+    // Ctrl+Shift+1..9: the services in the rail's order
+    Instantiator {
+        model: rail.services
+        delegate: Shortcut {
+            required property string modelData
+            required property int index
+            enabled: index < 9
+            sequence: "Ctrl+Shift+" + (index + 1)
+            onActivated: Settings.currentService = modelData
+        }
     }
 }

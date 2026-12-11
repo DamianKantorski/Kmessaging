@@ -16,14 +16,14 @@ engine and no bridge server. Each service is a tab down the left edge with its
 own chat list; open chats from all of them share the tabs and groups on the
 right.
 
-- **WhatsApp** goes through the [whatevrd](https://github.com/codelif/whatevr)
-  daemon (Go, whatsmeow), linked to your phone as a companion device; the app
-  talks to it over its protocol (protobuf on a Unix socket, see `PROTOCOL.md`
-  in the whatevr repository).
+- **WhatsApp** goes through `kmessaging-bridged` (below), with the
+  [mautrix-whatsapp](https://github.com/mautrix/whatsapp) connector
+  (whatsmeow), linked to your phone as a companion device. Until 0.2 it went
+  through the [whatevrd](https://github.com/codelif/whatevr) daemon.
 - **Telegram** goes through [TDLib](https://github.com/tdlib/td), Telegram's
   own client library, inside the app. Its account, database and files live in
   `~/.local/share/kmessaging/telegram`.
-- **Messenger and Instagram** go through `kmessaging-bridged` (code in
+- **Messenger and Instagram** go through `kmessaging-bridged` too (code in
   `bridged/`, AGPL-3.0): the network connectors of the
   [mautrix-meta](https://github.com/mautrix/meta) bridge (bridgev2) running
   without a Matrix server, their "Matrix side" being a local database the app
@@ -71,8 +71,7 @@ A build without a key asks for one on the Telegram login page (kept in the
 settings). A key built in can be read out of the binary, as with every other
 Telegram client.
 
-The rest of this file describes the WhatsApp side, which the Telegram side
-reuses wherever the services allow.
+The rest of this file describes what the services share, as WhatsApp has it.
 
 ## What works
 
@@ -86,7 +85,7 @@ reuses wherever the services allow.
 - emoji: a picker with categories and search in English and Polish, recently used, any emoji as a reaction ("+" in the message menu)
 - emoji suggestions while typing: a strip above the message field for the word being typed ("love" → 🥰😍…), and a lookup after a colon (":heart", ":joy"); Tab inserts, after ":" also Enter and the arrow keys
 - message drafts survive closing the app (cleared on logout); the app starts with no tabs open
-- new chat by phone number ("+" button or Ctrl+N; with the system region set to Poland, nine digits without a country code mean +48)
+- new chat ("+" button or Ctrl+N): your contacts, or a phone number
 - chat list: unread, pinned, muted, "typing…", people/groups filter, archive, search
 - conversation: text with WhatsApp formatting (`*bold*`, `_italic_`, `~strikethrough~`, `` `code` ``), links, link previews, replies (quotes), forwarded, system messages, day separators
 - photos (thumbnail → download → full view), videos (QtMultimedia player, streaming playback while downloading, seeking, full screen), GIFs, stickers, albums
@@ -95,40 +94,35 @@ reuses wherever the services allow.
 - voice notes and audio: playback with a waveform, "played" marker
 - reactions: quick reactions from the menu, chips under the bubble (clicking your own takes it back)
 - forwarding a message to one or more chats; search in a chat (Ctrl+F), stepping through the hits
-- voice messages: the microphone button in an empty field records one (Opus) and sends it as a real voice message with its waveform (whatevrd 0.9.1.2 of the Kmessaging fork, which adds sending them)
-- message editing (menu, or the up arrow in an empty field), deleting for me and for everyone, stars
+- voice messages: the microphone button in an empty field records one (Opus) and sends it as a real voice message with its waveform
+- message editing (menu, or the up arrow in an empty field), deleting for everyone
+- polls and calls show as what they are (question and options, "Incoming call"); voting and answering happen on the phone
 - "typing…" both ways, read receipts (✓ / ✓✓ / blue ✓✓)
-- KNotification notifications with a reply straight from the notification; the daemon decides what deserves a notification (mutes, the open chat), and its own notifications are turned off meanwhile
+- KNotification notifications with a reply straight from the notification (muted chats and the one on screen stay quiet)
 - tray icon (KStatusNotifierItem) with the unread count, a task manager badge; closing the window hides it to the tray
-- a single instance (KDBusService), `whatevr://` link handling
+- a single instance (KDBusService)
 - interface in English and Polish, chosen by the system language
 
 ## What is missing (so far)
 
-- audio/video calls (whatevrd does not support them)
-- history more than 256 messages back in one chat view (the daemon's view limit; older messages can be found by searching)
-- creating groups, managing members, statuses, polls (polls and other unsupported types show as a one-line description)
+- audio/video calls (the connectors don't support them)
+- WhatsApp statuses, stars, deleting a message for me only, voting in polls, managing group members
 
 ## Arch Linux package (recommended on Arch)
 
-One package holds everything: the `whatevrd` daemon (and `whattui`), built from
-our [whatevr fork](https://github.com/DamianKantorski/whatevr) (upstream
-whatevr plus `send_cancel`, which takes back a send that has not gone out),
-`kmessaging-bridged`, TDLib and this frontend. It replaces `whatevr-bin`/`whatevr` from the AUR (pacman offers to
-remove them).
+One package holds everything: `kmessaging-bridged`, TDLib and this frontend.
 
 ```fish
 cd packaging/arch
 makepkg -siC
-systemctl --user enable --now whatevrd.socket   # the first time only
+systemctl --user enable --now kmessaging-bridged   # optional: the app starts it too
 ```
 
 TDLib takes long to compile. With `KMESSAGING_TDLIB_CACHE=~/.cache/kmessaging-tdlib
 makepkg -siC` it is built once and then taken from that folder until
 `_tdcommit` changes. `./build-local.sh` does the same in `build-dist/cache/tdlib`.
 
-The daemon is set by `_whatevrver` and `_whatevrcommit` (a commit of the fork)
-in the `PKGBUILD`, together with its `sha256sums`. The build needs network access (Go modules).
+The build needs network access (Go modules).
 
 ## Release packages
 
@@ -155,10 +149,9 @@ The native Arch package is built with generic `-march=x86-64` flags (not CachyOS
 keeps the system flags. Missing dependencies are printed as a `pacman` command; the script
 installs nothing itself.
 
-Every package also contains the `whatevrd` daemon (version: `_whatevrver` in
-`packaging/arch/PKGBUILD`) and `kmessaging-bridged`. The .deb and Arch packages
-install both as systemd user services (`whatevrd.socket`,
-`kmessaging-bridged.service`); the AppImage starts them from the app.
+Every package also contains `kmessaging-bridged`. The .deb and Arch packages
+install it as a systemd user service (`kmessaging-bridged.service`), which the
+app starts; the AppImage starts the daemon from itself.
 
 ## Messenger and Instagram
 
@@ -187,16 +180,15 @@ same daemons, data and accounts), so switching back and forth is one
 
 ## Building by hand
 
-The `whatevrd` daemon from a separate package (AUR `whatevr-bin` or `whatevr`),
-TDLib (AUR `telegram-tdlib`, or built from source as in `docker/build-tdlib.sh`)
-and the KDE/Qt libraries:
+Go (for `kmessaging-bridged`), TDLib (AUR `telegram-tdlib`, or built from source
+as in `docker/build-tdlib.sh`) and the KDE/Qt libraries:
 
 ```fish
 sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
     qqc2-desktop-style sonnet protobuf qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib
-systemctl --user enable --now whatevrd.socket
+(cd bridged && go build -o ../build/kmessaging-bridged ./cmd/kmessaging-bridged)
 ```
 
 ```fish
@@ -236,27 +228,27 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDown / Ctrl+PgUp | next / previous tab |
 | Ctrl+1 … Ctrl+8, Ctrl+9 | tab by number, last tab |
 | Ctrl+B | collapses / expands the chat list |
-| Ctrl+N | new chat by number |
+| Ctrl+N | new chat |
+| Ctrl+Shift+1 … 9 | service by its place in the rail |
 | Ctrl+, | settings |
 | Ctrl + wheel, Ctrl++ / Ctrl+− / Ctrl+0 | interface scale |
 
 ## Useful
 
 - `kmessaging --hidden`: start straight in the tray; Settings → Startup sets this up with the desktop session
-- `whatevrd frontend`: list of frontends; kmessaging registers itself with the
-  `X-Whatevr-Frontend=kmessaging` entry in its `.desktop` file, so the daemon
-  can start it when a notification is clicked while the app is closed
-- `WHATEVR_SOCKET=/path/to/socket`: a different daemon socket
+- `KMESSAGING_BRIDGED_SOCKET=/path/to/socket`: a different daemon socket
+- `kmessaging-bridged --debug`: the daemon's debug log (`journalctl --user -u kmessaging-bridged`)
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
-- `KMESSAGING_START_DAEMON=1`: the app starts `whatevrd` itself when no daemon answers (as in the AppImage)
 - `tools/memprofile.fish`: memory measurement (empty Kirigami vs kmessaging, pmap, heaptrack)
-- `QT_LOGGING_RULES="whatevr.*.debug=true"`: protocol and view logs
+- `QT_LOGGING_RULES="kmessaging.*.debug=true;whatevr.*.debug=true"`: protocol and view logs
 
 ## Structure
 
 | file | role |
 | --- | --- |
-| `src/client.*` | socket, frames (varint + protobuf), `hello`, requests by name, event routing, starting the bundled daemon |
+| `src/bridge.*` | `kmessaging-bridged`: the socket (JSON lines), each network as a service, its rows in the app's format |
+| `src/telegram*` | Telegram through TDLib |
+| `bridged/` | `kmessaging-bridged`, the daemon (Go, AGPL-3.0): mautrix bridgev2 connectors with a local Matrix side |
 | `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/kmessaging/workspace.conf`); QML only draws it |
 | `src/settings.*` | settings (`~/.config/kmessaging/settings.conf`), font sizes, colour contrast, Ctrl+wheel |
 | `src/emojimodel.*` | emoji: categories, search, suggestions, recently used |
@@ -266,12 +258,12 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 | `src/pbconvert.*` | protobuf ↔ `QVariantMap` reflection, so QML reads every row and calls every method without hand-written mapping |
 | `src/desktop.*` | KNotification, KStatusNotifierItem, badge, clipboard, files |
 | `qml/` | the Kirigami interface |
-| `proto/` | a copy of `proto/` from whatevr (BSD-3-Clause, `proto/LICENSE.whatevr`), protocol 2 |
+| `proto/` | the rows the views hold, from whatevr's protocol (BSD-3-Clause, `proto/LICENSE.whatevr`) |
 | `translations/` | translations (Qt Linguist) |
 | `packaging/`, `docker/` | Arch, Debian and AppImage packaging (packaging/flatpak/ holds the old whatevr-kde manifest, not built) |
 
-To update whatevr to a newer version, replacing `proto/whatevr/v2/*.proto` is enough.
-Within protocol 2 the schema only grows, so an old frontend keeps working with a newer daemon.
+The connectors come from Go modules (`bridged/go.mod`); updating them is
+`go get go.mau.fi/mautrix-whatsapp@main go.mau.fi/mautrix-meta@main` in `bridged/`.
 
 ## Disclaimer
 

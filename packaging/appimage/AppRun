@@ -2,9 +2,8 @@
 # Start AppImage'a Kmessaging.
 HERE="$(dirname "$(readlink -f "$0")")"
 export APPDIR="${APPDIR:-$HERE}"
-# bez usługi systemd: aplikacja sama uruchamia dołączony whatevrd, gdy żaden
-# demon nie odpowiada (z systemd, np. z pakietu, użyje tamtego)
-export KMESSAGING_START_DAEMON=1
+# bez usługi systemd aplikacja sama uruchamia dołączony kmessaging-bridged,
+# gdy żaden demon nie odpowiada (z systemd, np. z pakietu, użyje tamtego)
 # pliki programu (powiadomienia, ikona) przed systemowymi
 export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 # tylko wtyczki i moduły QML z AppImage'a: systemowe są z innej wersji Qt

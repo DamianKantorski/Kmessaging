@@ -378,7 +378,7 @@ FocusScope {
         QQC2.MenuItem {
             text: qsTr("Forward…")
             icon.name: "mail-forward"
-            visible: !messageMenu.m.revoked && !messageMenu.unsent && !page.bridged
+            visible: !messageMenu.m.revoked && !messageMenu.unsent
             height: visible ? implicitHeight : 0
             onTriggered: forwardDialog.forward(messageMenu.m)
         }
@@ -447,7 +447,7 @@ FocusScope {
 
     ForwardDialog {
         id: forwardDialog
-        chats: page.chatId.startsWith("tg:") ? root.app.tgChatsView : root.app.chatsView
+        chats: root.app.chatsFor(Messenger.serviceOf(page.chatId))
         onForwarded: n => root.showPassiveNotification(n > 1 ? qsTr("Forwarded to %1 chats").arg(n) : qsTr("Forwarded"))
         onFailed: text => root.showError(qsTr("Could not forward: %1").arg(text))
     }

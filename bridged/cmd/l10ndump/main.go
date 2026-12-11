@@ -9,6 +9,7 @@ import (
 
 	_ "go.mau.fi/mautrix-meta/pkg/connector"
 	_ "go.mau.fi/mautrix-meta/pkg/igconnector"
+	_ "go.mau.fi/mautrix-whatsapp/pkg/connector"
 	_ "maunium.net/go/mautrix/bridgev2"
 )
 

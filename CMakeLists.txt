@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.2.0 LANGUAGES CXX)
+project(kmessaging VERSION 0.3.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon and notifications;
@@ -99,7 +99,6 @@ qt_add_qml_module(kmessaging
     URI Kmessaging
     VERSION 1.0
     SOURCES
-        src/client.h src/client.cpp
         src/view.h src/view.cpp
         src/workspace.h src/workspace.cpp
         src/settings.h src/settings.cpp
@@ -119,7 +118,6 @@ qt_add_qml_module(kmessaging
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
-        qml/LoginPage.qml
         qml/ChatListPane.qml
         qml/ChatPane.qml
         qml/WorkspaceView.qml
@@ -145,7 +143,6 @@ qt_add_qml_module(kmessaging
         qml/VideoPane.qml
         qml/AudioPlayer.qml
         qml/Avatar.qml
-        qml/NewChatDialog.qml
         qml/TelegramNewChatDialog.qml
         qml/Helpers.js
 )

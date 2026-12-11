@@ -3,12 +3,15 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"go.mau.fi/util/l10n"
 	"strconv"
+	"strings"
 	"sync"
+
+	"go.mau.fi/util/l10n"
 
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/networkid"
+	"maunium.net/go/mautrix/event"
 
 	"github.com/DamianKantorski/kmessaging/bridged/internal/mx"
 )
@@ -99,6 +102,14 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.startChat(ctx, raw)
 	case "create_group":
 		return s.createGroup(ctx, raw)
+	case "forward":
+		return s.forward(ctx, raw)
+	case "mute":
+		return s.mute(ctx, raw)
+	case "tag":
+		return s.tag(ctx, raw)
+	case "mark_unread":
+		return s.markUnread(ctx, raw)
 	}
 	return nil, errf("no_method", "no method %q", method)
 }
@@ -715,4 +726,100 @@ func (s *Server) typing(ctx context.Context, raw json.RawMessage) (any, error) {
 	}
 	n.MX.Typing(ctx, p.Room, p.Typing)
 	return nil, nil
+}
+
+// forward: a message again, into one room or more
+func (s *Server) forward(ctx context.Context, raw json.RawMessage) (any, error) {
+	p, err := decode[struct {
+		Network string   `json:"network"`
+		Event   string   `json:"event"`
+		Rooms   []string `json:"rooms"`
+	}](raw)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.network(p.Network)
+	if err != nil {
+		return nil, err
+	}
+	events := make([]string, 0, len(p.Rooms))
+	for _, room := range p.Rooms {
+		evtID, err := n.MX.Forward(ctx, p.Event, room)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, string(evtID))
+	}
+	return map[string]any{"events": events}, nil
+}
+
+// mute: until (ms since the epoch), -1 for good, 0 to unmute
+func (s *Server) mute(ctx context.Context, raw json.RawMessage) (any, error) {
+	p, err := decode[struct {
+		Network string `json:"network"`
+		Room    string `json:"room"`
+		Until   int64  `json:"until"`
+	}](raw)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.network(p.Network)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{}, n.MX.SetAccountData(ctx, p.Room, event.AccountDataBeeperMute,
+		&event.BeeperMuteEventContent{MutedUntil: p.Until})
+}
+
+// tag: one of the room's tags on or off (m.favourite: pinned,
+// m.lowpriority: archived), the others kept
+func (s *Server) tag(ctx context.Context, raw json.RawMessage) (any, error) {
+	p, err := decode[struct {
+		Network string `json:"network"`
+		Room    string `json:"room"`
+		Tag     string `json:"tag"`
+		On      bool   `json:"on"`
+	}](raw)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.network(p.Network)
+	if err != nil {
+		return nil, err
+	}
+	r, err := n.Store.Room(ctx, p.Room)
+	if err != nil {
+		return nil, err
+	} else if r == nil {
+		return nil, errf("not_found", "no such room %s", p.Room)
+	}
+	tags := event.TagEventContent{Tags: event.Tags{}}
+	for _, t := range strings.Split(r.Tags, ",") {
+		if t != "" {
+			tags.Tags[event.RoomTag(t)] = event.TagMetadata{}
+		}
+	}
+	if p.On {
+		tags.Tags[event.RoomTag(p.Tag)] = event.TagMetadata{}
+	} else {
+		delete(tags.Tags, event.RoomTag(p.Tag))
+	}
+	return map[string]any{}, n.MX.SetAccountData(ctx, p.Room, event.AccountDataRoomTags, &tags)
+}
+
+func (s *Server) markUnread(ctx context.Context, raw json.RawMessage) (any, error) {
+	p, err := decode[struct {
+		Network string `json:"network"`
+		Room    string `json:"room"`
+		Unread  bool   `json:"unread"`
+	}](raw)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.network(p.Network)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{}, n.MX.SetAccountData(ctx, p.Room, event.AccountDataMarkedUnread,
+		&event.MarkedUnreadEventContent{Unread: p.Unread})
 }

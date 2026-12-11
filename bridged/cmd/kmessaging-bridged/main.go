@@ -1,5 +1,5 @@
-// kmessaging-bridged: mautrix bridgev2 network connectors (Messenger, Instagram)
-// for Kmessaging, without Matrix. The bridge core runs as in a mautrix
+// kmessaging-bridged: mautrix bridgev2 network connectors (WhatsApp, Messenger,
+// Instagram) for Kmessaging, without Matrix. The bridge core runs as in a mautrix
 // bridge; its Matrix side is a local store, and the app talks to the daemon
 // over a socket.
 //
@@ -19,13 +19,14 @@ import (
 	"github.com/rs/zerolog"
 	"go.mau.fi/mautrix-meta/pkg/connector"
 	"go.mau.fi/mautrix-meta/pkg/igconnector"
+	waconnector "go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"maunium.net/go/mautrix/bridgev2"
 
 	"github.com/DamianKantorski/kmessaging/bridged/internal/api"
 	"github.com/DamianKantorski/kmessaging/bridged/internal/demo"
 )
 
-var version = "0.2.0"
+var version = "0.3.0"
 
 func defaultDataDir() string {
 	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
@@ -71,6 +72,23 @@ func main() {
 		srv.Networks[name] = &api.Network{Name: name, Display: display, Conn: conn, Configure: configure}
 		srv.Order = append(srv.Order, name)
 	}
+	add("whatsapp", "WhatsApp", &waconnector.WhatsAppConnector{}, func(cfg any) {
+		c := cfg.(*waconnector.Config)
+		// how the phone lists this device (Linked devices), a desktop one
+		c.OSName = "Kmessaging"
+		c.BrowserName = "desktop"
+		// names as the phone shows them, without the bridge's " (WA)"
+		c.DisplaynameTemplate = `{{or .FullName .BusinessName .PushName .Phone .RedactedPhone "Unknown user"}}`
+		// the app has no room for the status broadcast "chat" (yet)
+		c.EnableStatusBroadcast = false
+		// archived chats as Matrix clients tag them (pinned: m.favourite)
+		c.ArchiveTag = "m.lowpriority"
+		// polls as text the app rewrites (their MSC3381 part says what's in them)
+		c.ExtEvPolls = false
+		if err := c.PostProcess(); err != nil {
+			panic(err)
+		}
+	})
 	add("messenger", "Messenger", &connector.MetaConnector{}, func(cfg any) {
 		// chats end-to-end encrypted with a PIN-protected history (Messenger's
 		// secure storage): the login asks for the PIN, then their history comes

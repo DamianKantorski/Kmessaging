@@ -16,14 +16,14 @@ bez silnika przeglądarki i bez serwera pośredniczącego. Każda usługa to
 zakładka na lewej krawędzi z własną listą czatów; otwarte czaty ze wszystkich
 dzielą karty i grupy po prawej.
 
-- **WhatsApp** działa przez demona [whatevrd](https://github.com/codelif/whatevr)
-  (Go, whatsmeow), połączonego z telefonem jako urządzenie towarzyszące;
-  aplikacja rozmawia z nim jego protokołem (protobuf na gnieździe uniksowym,
-  `PROTOCOL.md` w repozytorium whatevr).
+- **WhatsApp** działa przez `kmessaging-bridged` (niżej), z konektorem
+  [mautrix-whatsapp](https://github.com/mautrix/whatsapp) (whatsmeow), jako
+  urządzenie połączone z telefonem. Do wersji 0.2 działał przez demona
+  [whatevrd](https://github.com/codelif/whatevr).
 - **Telegram** działa przez [TDLib](https://github.com/tdlib/td), oficjalną
   bibliotekę klienta Telegrama, wewnątrz aplikacji. Konto, baza i pliki leżą w
   `~/.local/share/kmessaging/telegram`.
-- **Messenger i Instagram** działają przez demona `kmessaging-bridged` (kod w
+- **Messenger i Instagram** też działają przez demona `kmessaging-bridged` (kod w
   `bridged/`, licencja AGPL-3.0): konektory mostka
   [mautrix-meta](https://github.com/mautrix/meta) (bridgev2) bez serwera
   Matrix; ich „strona Matrix” to lokalna baza, którą aplikacja czyta przez
@@ -62,8 +62,7 @@ api_hash=0123456789abcdef0123456789abcdef
 (zostaje w ustawieniach). Wbudowany klucz da się odczytać z pliku programu, jak
 w każdym innym kliencie Telegrama.
 
-Dalsza część pliku opisuje stronę WhatsAppa; Telegram korzysta z tego samego
-interfejsu wszędzie, gdzie usługi na to pozwalają.
+Dalsza część pliku opisuje to, co usługi mają wspólne, tak jak ma to WhatsApp.
 
 ## Co działa
 
@@ -77,7 +76,7 @@ interfejsu wszędzie, gdzie usługi na to pozwalają.
 - emotki: okno wyboru z kategoriami i wyszukiwaniem po polsku i angielsku, ostatnio używane, dowolna emotka jako reakcja („+” w menu wiadomości)
 - podpowiedzi emotek przy pisaniu: pasek nad polem wiadomości dla pisanego słowa („kocham” → 🥰😍…), a po dwukropku wyszukiwanie („:serce”, „:joy”); Tab wstawia, przy „:” także Enter i strzałki
 - szkice wiadomości przetrwają zamknięcie aplikacji (po wylogowaniu są czyszczone); aplikacja startuje bez otwartych kart
-- nowy czat po numerze telefonu (przycisk „+” albo Ctrl+N; przy regionie systemu Polska dziewięć cyfr bez kierunkowego = +48)
+- nowy czat (przycisk „+” albo Ctrl+N): z kontaktów albo po numerze telefonu
 - lista czatów: nieprzeczytane, przypięte, wyciszone, „pisze…”, filtr osoby/grupy, archiwum, wyszukiwanie
 - rozmowa: tekst z formatowaniem WhatsApp (`*pogrubienie*`, `_kursywa_`, `~przekreślenie~`, `` `kod` ``), linki, podgląd linków, odpowiedzi (cytaty), przekazane, wiadomości systemowe, separatory dni
 - zdjęcia (miniatura → pobranie → pełny podgląd), filmy (odtwarzacz QtMultimedia, odtwarzanie strumieniowe w trakcie pobierania, przewijanie, pełny ekran), GIF-y, naklejki, albumy
@@ -85,39 +84,33 @@ interfejsu wszędzie, gdzie usługi na to pozwalają.
 - jakość wysyłanych zdjęć i filmów, jak w aplikacji na telefon: **Standardowa** (zdjęcia do 4 MP, filmy 720p), **HD** (12 MP, 1080p) albo **Oryginał** (pliki bez zmian, filmy tylko przepakowane do MP4); domyślna w ustawieniach, do zmiany przy każdej wysyłce. Zdjęcia idą jako JPEG, filmy jako H.264 + AAC w MP4 przez ffmpeg, pierwszym działającym koderem sprzętowym (NVIDIA NVENC, Intel Quick Sync, VA-API dla Intela i AMD), a bez nich przez x264; gdy koder odmówi przeliczenia pliku, bierze go następny; pliki mieszczące się w limicie idą bez zmian. Podczas przeliczania filmu widać pasek postępu z przyciskiem anulowania
 - wiadomości głosowe i audio: odtwarzanie z falą dźwięku, znacznik „odsłuchano”
 - reakcje: szybkie reakcje z menu, chipy pod dymkiem (kliknięcie swojej cofa ją)
-- edycja wiadomości (menu albo strzałka w górę w pustym polu), usuwanie u siebie i dla wszystkich, gwiazdki
+- edycja wiadomości (menu albo strzałka w górę w pustym polu), usuwanie dla wszystkich
+- ankiety i połączenia widać jako to, czym są (pytanie i odpowiedzi, „Połączenie przychodzące”); głosuje się i odbiera na telefonie
 - „pisze…” w obie strony, potwierdzenia odczytu (✓ / ✓✓ / niebieskie ✓✓)
-- powiadomienia KNotification z odpowiedzią bezpośrednio z powiadomienia; demon decyduje, co zasługuje na powiadomienie (wyciszenia, otwarty czat), a jego własne powiadomienia są wtedy wyłączone
+- powiadomienia KNotification z odpowiedzią bezpośrednio z powiadomienia (wyciszone czaty i ten na ekranie milczą)
 - ikona w zasobniku (KStatusNotifierItem) z licznikiem nieprzeczytanych, plakietka na pasku zadań, zamknięcie okna chowa do zasobnika
-- jedna instancja (KDBusService), obsługa linków `whatevr://`
+- jedna instancja (KDBusService)
 - interfejs po angielsku i po polsku, według języka systemu
 
 ## Czego (jeszcze) nie ma
 
-- połączeń audio/wideo (whatevrd ich nie obsługuje)
-- historii dalej niż 256 wiadomości wstecz w jednym oknie czatu (limit widoku demona; starsze można znaleźć przez wyszukiwanie)
-- tworzenia grup, zarządzania członkami, statusów, ankiet (ankiety i inne nieobsługiwane typy pokazują się jako jednolinijkowy opis)
+- połączeń audio/wideo (konektory ich nie obsługują)
+- statusów WhatsAppa, gwiazdek, usuwania wiadomości tylko u siebie, głosowania w ankietach, zarządzania członkami grup
 
 ## Pakiet Arch Linux (zalecane na Archu)
 
-Jeden pakiet zawiera wszystko: demona `whatevrd` (i `whattui`), zbudowanego ze
-źródeł naszego [forka whatevr](https://github.com/DamianKantorski/whatevr)
-(whatevr z dodanym `send_cancel`, czyli cofaniem wysyłki, która jeszcze nie
-wyszła), `kmessaging-bridged`, TDLib i ten frontend.
-Zastępuje `whatevr-bin`/`whatevr` z AUR (pacman zaproponuje ich usunięcie).
+Jeden pakiet zawiera wszystko: `kmessaging-bridged`, TDLib i ten frontend.
 
 ```fish
 cd packaging/arch
 makepkg -siC
-systemctl --user enable --now whatevrd.socket   # tylko za pierwszym razem
+systemctl --user enable --now kmessaging-bridged   # opcjonalnie: aplikacja uruchamia go też sama
 ```
 
 TDLib kompiluje się długo. Z `KMESSAGING_TDLIB_CACHE=~/.cache/kmessaging-tdlib
 makepkg -siC` buduje się raz i potem jest brany z tego katalogu, dopóki nie
 zmieni się `_tdcommit`. `./build-local.sh` robi to samo w `build-dist/cache/tdlib`.
 
-Demona wskazują `_whatevrver` i `_whatevrcommit` (commit forka) w `PKGBUILD`,
-razem z sumą `sha256sums`.
 Budowanie potrzebuje dostępu do sieci (moduły Go).
 
 ## Pakiety do wydania
@@ -144,9 +137,9 @@ Natywny pakiet Arch powstaje z ogólnymi flagami `-march=x86-64` (nie z `-march=
 z `makepkg.conf` CachyOS), więc działa na każdym Archu; `KMESSAGING_NATIVE_FLAGS=1` zostawia
 flagi systemowe. Brakujące zależności skrypt wypisuje jako polecenie `pacman`, sam nic nie instaluje.
 
-Każdy pakiet zawiera też demona `whatevrd` (wersja: `_whatevrver` w `packaging/arch/PKGBUILD`)
-i `kmessaging-bridged`. Pakiety .deb i Arch instalują je jako usługi systemd użytkownika
-(`whatevrd.socket`, `kmessaging-bridged.service`); AppImage uruchamia je z aplikacji.
+Każdy pakiet zawiera też `kmessaging-bridged`. Pakiety .deb i Arch instalują go jako usługę
+systemd użytkownika (`kmessaging-bridged.service`), którą uruchamia aplikacja; AppImage uruchamia
+demona z siebie.
 
 ## Messenger i Instagram
 
@@ -177,15 +170,15 @@ idą za nią.
 
 ## Budowanie ręczne
 
-Demon `whatevrd` z osobnego pakietu (AUR `whatevr-bin` albo `whatevr`), TDLib
-(AUR `telegram-tdlib` albo ze źródeł jak w `docker/build-tdlib.sh`) i biblioteki KDE/Qt:
+Go (dla `kmessaging-bridged`), TDLib (AUR `telegram-tdlib` albo ze źródeł jak w
+`docker/build-tdlib.sh`) i biblioteki KDE/Qt:
 
 ```fish
 sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
     qqc2-desktop-style sonnet protobuf qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib
-systemctl --user enable --now whatevrd.socket
+(cd bridged && go build -o ../build/kmessaging-bridged ./cmd/kmessaging-bridged)
 ```
 
 ```fish
@@ -225,27 +218,27 @@ ustawień systemu. Dostępne: angielski i polski (`kmessaging_pl.ts`).
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDown / Ctrl+PgUp | następna / poprzednia karta |
 | Ctrl+1 … Ctrl+8, Ctrl+9 | karta o numerze, ostatnia karta |
 | Ctrl+B | zwija / rozwija listę czatów |
-| Ctrl+N | nowy czat po numerze |
+| Ctrl+N | nowy czat |
+| Ctrl+Shift+1 … 9 | usługa według miejsca na pasku |
 | Ctrl+, | ustawienia |
 | Ctrl + kółko, Ctrl++ / Ctrl+− / Ctrl+0 | skala interfejsu |
 
 ## Przydatne
 
 - `kmessaging --hidden`: start od razu w zasobniku (np. w autostarcie Plasmy)
-- `whatevrd frontend`: lista frontendów; kmessaging rejestruje się przez wpis
-  `X-Whatevr-Frontend=kmessaging` w pliku `.desktop`, więc demon może go
-  uruchomić po kliknięciu powiadomienia, kiedy aplikacja jest zamknięta
-- `WHATEVR_SOCKET=/ścieżka/do/gniazda`: inne gniazdo demona
+- `KMESSAGING_BRIDGED_SOCKET=/ścieżka/do/gniazda`: inne gniazdo demona
+- `kmessaging-bridged --debug`: szczegółowy dziennik demona (`journalctl --user -u kmessaging-bridged`)
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: zostawia tylko ten koder sprzętowy (programowy zostaje jako zapasowy)
-- `KMESSAGING_START_DAEMON=1`: aplikacja sama uruchamia `whatevrd`, gdy żaden demon nie odpowiada (tak jak w AppImage)
 - `tools/memprofile.fish`: pomiar pamięci (pusta Kirigami vs kmessaging, pmap, heaptrack)
-- `QT_LOGGING_RULES="whatevr.*.debug=true"`: logi protokołu i widoków
+- `QT_LOGGING_RULES="kmessaging.*.debug=true;whatevr.*.debug=true"`: logi protokołu i widoków
 
 ## Budowa
 
 | plik | rola |
 | --- | --- |
-| `src/client.*` | gniazdo, ramki (varint + protobuf), `hello`, żądania po nazwie, routing zdarzeń, uruchamianie dołączonego demona |
+| `src/bridge.*` | `kmessaging-bridged`: gniazdo (linie JSON), każda sieć jako usługa, jej wiersze w formacie aplikacji |
+| `src/telegram*` | Telegram przez TDLib |
+| `bridged/` | `kmessaging-bridged`, demon (Go, AGPL-3.0): konektory mautrix bridgev2 z lokalną stroną Matrix |
 | `src/workspace.*` | karty, grupy, fokus, szkice (zapisywane w `~/.config/kmessaging/workspace.conf`); QML tylko to rysuje |
 | `src/settings.*` | ustawienia (`~/.config/kmessaging/settings.conf`), rozmiary czcionek, kontrast kolorów, Ctrl+kółko |
 | `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
@@ -255,12 +248,12 @@ ustawień systemu. Dostępne: angielski i polski (`kmessaging_pl.ts`).
 | `src/pbconvert.*` | refleksja protobuf ↔ `QVariantMap`, dzięki czemu QML czyta każdy wiersz i wywołuje każdą metodę bez ręcznego mapowania |
 | `src/desktop.*` | KNotification, KStatusNotifierItem, plakietka, schowek, pliki |
 | `qml/` | interfejs Kirigami |
-| `proto/` | kopia `proto/` z whatevr (BSD-3-Clause, `proto/LICENSE.whatevr`), protokół 2 |
+| `proto/` | wiersze, które trzymają widoki, z protokołu whatevr (BSD-3-Clause, `proto/LICENSE.whatevr`) |
 | `translations/` | tłumaczenia (Qt Linguist) |
 | `packaging/`, `docker/` | pakiety Arch, Debian i AppImage (packaging/flatpak/ to stary manifest whatevr-kde, nie jest budowany) |
 
-Przy aktualizacji whatevr do nowszej wersji wystarczy podmienić `proto/whatevr/v2/*.proto`.
-W ramach protokołu 2 schemat tylko rośnie, więc stary frontend dalej działa z nowszym demonem.
+Konektory pochodzą z modułów Go (`bridged/go.mod`); aktualizacja to
+`go get go.mau.fi/mautrix-whatsapp@main go.mau.fi/mautrix-meta@main` w `bridged/`.
 
 ## Zastrzeżenie
 

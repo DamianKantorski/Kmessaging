@@ -77,7 +77,11 @@
 "Couldn't queue your saved history. Leave the PIN empty to try again.\n\nEnter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.": "Nie udało się zaplanować pobrania zapisanej historii. Zostaw PIN pusty, żeby spróbować ponownie.\n\nWpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.",
 "Couldn't restore encrypted history. You can leave the PIN empty to finish signing in.\n\nEnter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.": "Nie udało się przywrócić historii szyfrowanej. Możesz zostawić PIN pusty, żeby dokończyć logowanie.\n\nWpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.",
 "Couldn't save history setup. Leave the PIN empty to retry saving it.\n\nEnter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.": "Nie udało się zapisać ustawień historii. Zostaw PIN pusty, żeby spróbować zapisać ponownie.\n\nWpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.",
-"Couldn't verify your PIN. Messenger reports {attempts} attempts remaining.\n\nEnter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.": ["Nie udało się zweryfikować PIN-u. Messenger podaje, że została {attempts} próba.\n\nWpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.", "Nie udało się zweryfikować PIN-u. Messenger podaje, że zostały {attempts} próby.\n\nWpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.", "Nie udało się zweryfikować PIN-u. Messenger podaje, że zostało {attempts} prób.\n\nWpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii."],
+"Couldn't verify your PIN. Messenger reports {attempts} attempts remaining.\n\nEnter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.": [
+"Nie udało się zweryfikować PIN-u. Messenger podaje, że została {attempts} próba.\n\nWpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.",
+"Nie udało się zweryfikować PIN-u. Messenger podaje, że zostały {attempts} próby.\n\nWpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii.",
+"Nie udało się zweryfikować PIN-u. Messenger podaje, że zostało {attempts} prób.\n\nWpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię czatów szyfrowanych. Zostaw puste, żeby kontynuować bez historii."
+],
 "Restore your encrypted Messenger chat history? You'll need your Messenger secure storage PIN.": "Przywrócić historię czatów szyfrowanych z Messengera? Potrzebny będzie PIN bezpiecznego przechowywania.",
 "Signed in, but Messenger didn't start restoring history for this sign-in. Sign in again to restore encrypted chat history.": "Zalogowano, ale Messenger nie zaczął przywracać historii przy tym logowaniu. Zaloguj się ponownie, żeby przywrócić historię czatów szyfrowanych.",
 "Messenger hasn't confirmed history setup yet. Try again, or skip to finish signing in.": "Messenger nie potwierdził jeszcze ustawień historii. Spróbuj ponownie albo pomiń, żeby dokończyć logowanie.",
@@ -106,7 +110,11 @@
 "Instagram couldn't send another code. Wait before trying again, or use another available method. If it hasn't arrived, go back and choose Resend code.": "Instagram nie mógł wysłać kolejnego kodu. Odczekaj chwilę albo użyj innego dostępnego sposobu. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.",
 "Couldn't confirm whether Instagram sent another code. Check for a message before requesting another.": "Nie wiadomo, czy Instagram wysłał kolejny kod. Sprawdź wiadomości, zanim poprosisz o następny.",
 "Couldn't confirm whether Instagram sent another code. Check for a message before requesting another. If it hasn't arrived, go back and choose Resend code.": "Nie wiadomo, czy Instagram wysłał kolejny kod. Sprawdź wiadomości, zanim poprosisz o następny. Jeśli kod nie dotarł, wróć i wybierz „Wyślij kod ponownie”.",
-"Wait {seconds} seconds before requesting another code. You can still enter a code you've already received.": ["Odczekaj {seconds} sekundę, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.", "Odczekaj {seconds} sekundy, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.", "Odczekaj {seconds} sekund, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz."],
+"Wait {seconds} seconds before requesting another code. You can still enter a code you've already received.": [
+"Odczekaj {seconds} sekundę, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.",
+"Odczekaj {seconds} sekundy, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz.",
+"Odczekaj {seconds} sekund, zanim poprosisz o kolejny kod. Możesz wpisać kod, który już masz."
+],
 "Instagram requires solving a captcha": "Instagram wymaga rozwiązania captcha",
 "Choose where to receive an MFA code": "Wybierz, gdzie wysłać kod weryfikacyjny",
 "Instagram sent a sign-in link by SMS. To use a different verification method, choose Try another way.": "Instagram wysłał link do logowania SMS-em. Żeby użyć innego sposobu weryfikacji, wybierz „Spróbuj inaczej”.",
@@ -153,5 +161,21 @@
 "Complete the Google reCAPTCHA challenge.": "Rozwiąż zadanie Google reCAPTCHA.",
 "Here is a test captcha": "Oto testowa captcha",
 "Enter a six-digit code from your authenticator app": "Wpisz sześciocyfrowy kod z aplikacji uwierzytelniającej",
-"{error}. Enter a six-digit code from your authenticator app": "{error}. Wpisz sześciocyfrowy kod z aplikacji uwierzytelniającej"
+"{error}. Enter a six-digit code from your authenticator app": "{error}. Wpisz sześciocyfrowy kod z aplikacji uwierzytelniającej",
+"Text message": "SMS",
+"Text message to {phone}": "SMS na numer {phone}",
+"Authentication app": "Aplikacja uwierzytelniająca",
+"WhatsApp": "WhatsApp",
+"WhatsApp to {phone}": "WhatsApp na numer {phone}",
+"Choose how you want to get your Instagram verification code.": "Wybierz, jak chcesz dostać kod weryfikacyjny Instagrama.",
+"Instagram couldn't send a code that way right now. Choose another method or try again later.": "Instagram nie może teraz wysłać kodu w ten sposób. Wybierz inną metodę albo spróbuj później.",
+"Your WhatsApp phone number in international format": "Twój numer WhatsAppa w formacie międzynarodowym, np. +48 600 111 222",
+"Phone number": "Numer telefonu",
+"Input your phone number to get a pairing code, to pair the bridge to your WhatsApp account": "Podaj numer telefonu, dostaniesz kod do wpisania w telefonie, który połączy Kmessaging z kontem WhatsApp",
+"Pairing code": "Kod parowania",
+"Scan a QR code to pair the bridge to your WhatsApp account": "Zeskanuj kod QR telefonem, żeby połączyć Kmessaging z kontem WhatsApp",
+"QR": "Kod QR",
+"Input the pairing code in the WhatsApp mobile app to log in": "Wpisz ten kod w aplikacji WhatsApp na telefonie: Ustawienia → Połączone urządzenia → Połącz urządzenie → Połącz za pomocą numeru telefonu",
+"Successfully logged in as {phone}": "Zalogowano jako {phone}",
+"Scan the QR code with the WhatsApp mobile app to log in": "Zeskanuj kod aplikacją WhatsApp na telefonie: Ustawienia → Połączone urządzenia → Połącz urządzenie"
 }

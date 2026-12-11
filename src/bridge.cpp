@@ -767,6 +767,10 @@ QString BridgeClient::previewText(const QString &preview) const
 
     if (preview == u"🚫"_s)
         return tr("This message was deleted");
+    if (preview == u"call:video"_s)
+        return tr("📹 Incoming video call");
+    if (preview.startsWith(u"call:"_s))
+        return tr("📞 Incoming call");
     if (preview == u"unsupported:xma"_s)
         return tr("Unsupported message (a call, perhaps)");
     if (preview.startsWith(u"unsupported:"_s))
@@ -810,7 +814,9 @@ void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
     row->set_muted(muted > QDateTime::currentMSecsSinceEpoch());
     if (row->muted())
         row->set_mute_end_ms(muted);
-    row->set_pinned(str(room, "tags"_L1).contains("m.favourite"_L1));
+    const QStringList tags = str(room, "tags"_L1).split(u',', Qt::SkipEmptyParts);
+    row->set_pinned(tags.contains("m.favourite"_L1));
+    row->set_archived(tags.contains("m.lowpriority"_L1));
 }
 
 std::string BridgeClient::sortKey(const QJsonObject &ev) const
@@ -962,6 +968,28 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
         row->set_text(sd(body));
         row->mutable_text_body();
     } else {
+        // a call (mautrix-whatsapp says so in English): in our words, and
+        // where to answer it
+        const QJsonObject action = obj(c, "com.beeper.action_message"_L1);
+        if (str(action, "type"_L1) == "call"_L1) {
+            const bool video = str(action, "call_type"_L1) == "video"_L1;
+            row->set_text(sd((video ? tr("📹 Incoming video call") : tr("📞 Incoming call")) + u"\n"_s
+                             + tr("Answer it in the %1 app on your phone.").arg(m_display)));
+            row->mutable_text_body();
+            return;
+        }
+        // a WhatsApp poll (mautrix-whatsapp's text with an English note):
+        // the question and its options, voting on the phone
+        const QJsonObject poll = obj(c, "org.matrix.msc3381.poll.start"_L1);
+        if (!poll.isEmpty()) {
+            QString text = u"📊 "_s + str(obj(poll, "question"_L1), "org.matrix.msc1767.text"_L1);
+            for (const QJsonValue &a : poll.value("answers"_L1).toArray())
+                text += u"\n• "_s + str(a.toObject(), "org.matrix.msc1767.text"_L1);
+            text += u"\n\n"_s + tr("A poll: vote in the %1 app on your phone.").arg(m_display);
+            row->set_text(sd(text));
+            row->mutable_text_body();
+            return;
+        }
         // m.text, m.notice, m.emote
         QString text = body;
         if (msgtype == "m.emote"_L1)
@@ -1382,6 +1410,34 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
     } else if (method == "message_revoke"_L1 || method == "message_delete"_L1 || method == "send_cancel"_L1) {
         p.insert("event"_L1, event);
         conn->request(u"redact"_s, p, done);
+    } else if (method == "chat_pin"_L1 || method == "chat_archive"_L1) {
+        const bool pin = method == "chat_pin"_L1;
+        p.insert("tag"_L1, pin ? u"m.favourite"_s : u"m.lowpriority"_s);
+        p.insert("on"_L1, params.value(pin ? u"pinned"_s : u"archived"_s).toBool());
+        conn->request(u"tag"_s, p, done);
+    } else if (method == "chat_mute"_L1) {
+        // muted: for duration_ms, or for good (0)
+        qint64 until = 0;
+        if (params.value(u"muted"_s).toBool()) {
+            const qint64 ms = params.value(u"duration_ms"_s).toLongLong();
+            until = ms > 0 ? QDateTime::currentMSecsSinceEpoch() + ms : -1;
+        }
+        p.insert("until"_L1, until);
+        conn->request(u"mute"_s, p, done);
+    } else if (method == "chat_mark_unread"_L1) {
+        p.insert("unread"_L1, params.value(u"unread"_s, true).toBool());
+        conn->request(u"mark_unread"_s, p, done);
+    } else if (method == "message_forward"_L1) {
+        // to chats of this network only (the dialog offers no others)
+        QJsonArray rooms;
+        for (const QVariant &c : params.value(u"chat_ids"_s).toList()) {
+            const QString id = c.toString();
+            if (id.startsWith(m_prefix + u':'))
+                rooms.append(roomOf(id));
+        }
+        p.insert("event"_L1, event);
+        p.insert("rooms"_L1, rooms);
+        conn->request(u"forward"_s, p, done);
     } else if (method == "search_chats"_L1) {
         if (reply)
             reply({{u"chats"_s, searchChats(params.value(u"query"_s).toString(),
@@ -1582,6 +1638,7 @@ Bridges::Bridges(QObject *parent)
     s_bridges = this;
     if (!BridgedConnection::instance())
         new BridgedConnection(this);
+    m_clients << new BridgeClient(u"whatsapp"_s, u"WhatsApp"_s, u"wa"_s, this);
     m_clients << new BridgeClient(u"messenger"_s, u"Messenger"_s, u"fb"_s, this);
     m_clients << new BridgeClient(u"instagram"_s, u"Instagram"_s, u"ig"_s, this);
     // the made-up network of the daemon's --demo, for tests and screenshots
