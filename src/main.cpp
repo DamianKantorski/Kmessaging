@@ -145,5 +145,14 @@ int main(int argc, char *argv[])
         desktop->raise();
     });
 
-    return app.exec();
+    const int rc = app.exec();
+    // The services keep QML callbacks (QJSValue) of requests still under way;
+    // freed after the engine they would touch its freed heap (a crash on
+    // quit). They go first, while the engine is still there; and before them
+    // the window, whose bindings would otherwise trip over them going.
+    const auto roots = engine.rootObjects();
+    qDeleteAll(roots);
+    delete Bridges::instance();
+    delete TelegramClient::instance();
+    return rc;
 }

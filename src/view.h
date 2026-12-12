@@ -11,6 +11,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QPointer>
 #include <QQmlEngine>
 #include <QQmlParserStatus>
 #include <QSet>
@@ -130,7 +131,8 @@ private:
 
     QString m_service;
     // the service the live subscription is with
-    Service *m_subService = nullptr;
+    // gone first on quit (main() deletes the services before the engine)
+    QPointer<Service> m_subService;
     QString m_view;
     QVariantMap m_params;
     int m_limit = 0;

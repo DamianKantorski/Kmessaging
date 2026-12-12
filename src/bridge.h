@@ -37,6 +37,7 @@ public:
     using Callback = std::function<void(const QJsonObject &result, const QJsonObject &error)>;
 
     explicit BridgedConnection(QObject *parent = nullptr);
+    ~BridgedConnection() override;
     static BridgedConnection *instance();
 
     bool isUp() const { return m_up; }
@@ -249,6 +250,7 @@ class Bridges : public QObject
 public:
     // no default argument: QML has to come through create() and share this instance
     explicit Bridges(QObject *parent);
+    ~Bridges() override;
     static Bridges *create(QQmlEngine *engine, QJSEngine *);
     static Bridges *instance();
 

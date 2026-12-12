@@ -90,11 +90,13 @@ Q_SIGNALS:
 
 private:
     void updateTray();
+    void setTrayToolTip(const QString &subTitle);
     void setWindowLoaded(bool on);
     void windowVisibilityChanged();
 
     QPointer<QWindow> m_window;
     KStatusNotifierItem *m_tray = nullptr;
+    bool m_byName = true;   // tray icons by name (Plasma) or as pictures
     int m_unread = 0;
     bool m_windowLoaded = true;
     // raise() came while there was no window: done once it is there

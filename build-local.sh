@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Buduje lokalnie pakiety do wydania, do dist/:
-#   dist/kmessaging_<wersja>_amd64.deb             Debian 13+/Ubuntu 25.04+  (Docker: Debian 13, glibc 2.41)
+#   dist/kmessaging_<wersja>_amd64.deb             Debian 13+/Ubuntu 25.04+  (Docker: Debian 13, glibc 2.41;
+#                                                  z gałęzi dev: kmessaging-dev_<wersja>, ./build-local.sh deb)
 #   dist/Kmessaging-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.41 (Docker: Debian 13;
 #                                                  z gałęzi dev: Kmessaging-dev-<wersja>, ./build-local.sh appimage)
 #   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS (z gałęzi dev: kmessaging-dev-…, na Archu/CachyOS natywnie, gdzie indziej Docker: archlinux:latest)
@@ -20,19 +21,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 # wersja rozwojowa (gałąź dev, KMESSAGING_DEV domyślnie ON): pakiet Arch
-# kmessaging-dev i AppImage Kmessaging-dev (na żądanie); .deb powstaje z
-# wersji stabilnej (gałąź main)
+# kmessaging-dev, a na żądanie .deb kmessaging-dev i AppImage Kmessaging-dev
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
 if [[ "$DEV" == ON ]]; then TARGETS="${*:-arch}"; else TARGETS="${*:-deb appimage arch}"; fi
 for t in $TARGETS; do
     [[ "$t" =~ ^(deb|appimage|arch|arch-v3)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, arch-v3)" >&2; exit 1; }
 done
 has() { [[ " $TARGETS " == *" $1 "* ]]; }
-if [[ "$DEV" == ON ]] && has deb; then
-    echo "BŁĄD: wersja rozwojowa (gałąź dev) nie ma pakietu .deb: ./build-local.sh arch appimage" >&2
-    echo "      .deb buduje się z gałęzi main" >&2
-    exit 1
-fi
 
 # Arch natywnie, gdy host ma pacmana i makepkg (Arch, CachyOS, Manjaro…)
 ARCH_NATIVE=0
@@ -60,7 +55,9 @@ fi
 
 mkdir -p build-dist dist
 # dist/ zawiera tylko wynik bieżącego budowania danego celu (starsze wersje są na GitHub Releases)
-has deb      && rm -f dist/*.deb dist/*.deb.sha256
+# .deb tylko tej odmiany: stabilny kmessaging_<wersja>, rozwojowy kmessaging-dev_<wersja>
+if [[ "$DEV" == ON ]]; then debs="kmessaging-dev_*"; else debs="kmessaging_*"; fi
+has deb      && rm -f dist/$debs.deb dist/$debs.deb.sha256
 # AppImage tylko tej odmiany: stabilny Kmessaging-<wersja>, rozwojowy Kmessaging-dev-<wersja>
 if [[ "$DEV" == ON ]]; then appimg="Kmessaging-dev-*"; else appimg="Kmessaging-[0-9]*"; fi
 has appimage && rm -f dist/$appimg.AppImage dist/$appimg.AppImage.sha256

@@ -18,6 +18,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QImage>
 #include <QImageReader>
 #include <QLocale>
@@ -30,6 +31,21 @@
 
 namespace {
 const QString kIcon = QStringLiteral(KMESSAGING_APPID);
+const QString kUnreadIcon = QStringLiteral(KMESSAGING_APPID "-unread");
+
+// Plasma finds the icons by name (and themes may restyle them). Other trays
+// (Cinnamon's, GNOME's extensions) look the name up in their own theme, which
+// knows nothing of an AppImage's icons: they get the picture itself.
+bool trayByName()
+{
+    return qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("KDE"), Qt::CaseInsensitive)
+        && qEnvironmentVariableIsEmpty("APPIMAGE");
+}
+
+QIcon trayIcon(const QString &name)
+{
+    return QIcon(QStringLiteral(":/appicons/%1.svg").arg(name));
+}
 }
 
 Desktop::Desktop(QObject *parent)
@@ -38,8 +54,12 @@ Desktop::Desktop(QObject *parent)
     m_tray = new KStatusNotifierItem(QStringLiteral("kmessaging"), this);
     m_tray->setCategory(KStatusNotifierItem::Communications);
     m_tray->setTitle(QStringLiteral("Kmessaging"));
-    m_tray->setIconByName(kIcon);
-    m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"), QString());
+    m_byName = trayByName();
+    if (m_byName)
+        m_tray->setIconByName(kIcon);
+    else
+        m_tray->setIconByPixmap(trayIcon(kIcon));
+    setTrayToolTip(QString());
     m_tray->setStatus(KStatusNotifierItem::Active);
     connect(m_tray, &KStatusNotifierItem::quitRequested, this, &Desktop::quitRequested);
     // with a window the icon shows and hides it by itself; without one it
@@ -125,7 +145,7 @@ void Desktop::setUnread(int n)
     QDBusMessage msg = QDBusMessage::createSignal(QStringLiteral("/io/github/damiankantorski/kmessaging"),
                                                   QStringLiteral("com.canonical.Unity.LauncherEntry"),
                                                   QStringLiteral("Update"));
-    msg << QStringLiteral("application://io.github.damiankantorski.kmessaging.desktop")
+    msg << QStringLiteral("application://" KMESSAGING_APPID ".desktop")
         << QVariantMap{{QStringLiteral("count"), qint64(n)}, {QStringLiteral("count-visible"), n > 0}};
     QDBusConnection::sessionBus().send(msg);
     Q_EMIT unreadChanged();
@@ -137,13 +157,23 @@ void Desktop::updateTray()
         return;
     if (m_unread > 0) {
         m_tray->setStatus(KStatusNotifierItem::NeedsAttention);
-        m_tray->setAttentionIconByName(QStringLiteral(KMESSAGING_APPID "-unread"));
-        m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"),
-                           tr("%n unread message(s)", "", m_unread));
+        if (m_byName)
+            m_tray->setAttentionIconByName(kUnreadIcon);
+        else
+            m_tray->setAttentionIconByPixmap(trayIcon(kUnreadIcon));
+        setTrayToolTip(tr("%n unread message(s)", "", m_unread));
     } else {
         m_tray->setStatus(KStatusNotifierItem::Active);
-        m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"), QString());
+        setTrayToolTip(QString());
     }
+}
+
+void Desktop::setTrayToolTip(const QString &subTitle)
+{
+    if (m_byName)
+        m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"), subTitle);
+    else
+        m_tray->setToolTip(trayIcon(kIcon), QStringLiteral("Kmessaging"), subTitle);
 }
 
 void Desktop::notify(const QVariantMap &row)

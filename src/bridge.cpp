@@ -111,6 +111,17 @@ BridgedConnection::BridgedConnection(QObject *parent)
     QTimer::singleShot(0, this, &BridgedConnection::tryConnect);
 }
 
+BridgedConnection::~BridgedConnection()
+{
+    if (s_connection == this)
+        s_connection = nullptr;
+    // the answers that never came: their callbacks may hold QML functions,
+    // which have to go before the engine does (main() deletes us first)
+    m_pending.clear();
+    disconnect(&m_socket, nullptr, this, nullptr);
+    m_socket.abort();
+}
+
 BridgedConnection *BridgedConnection::instance()
 {
     return s_connection;
@@ -1727,6 +1738,15 @@ Bridges::Bridges(QObject *parent)
     // the made-up network of the daemon's --demo, for tests and screenshots
     if (qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_DEMO") == 1)
         m_clients << new BridgeClient(u"demo"_s, u"Demo"_s, u"demo"_s, this);
+}
+
+Bridges::~Bridges()
+{
+    // nothing finds the networks any more while they go
+    if (s_bridges == this)
+        s_bridges = nullptr;
+    const auto clients = std::exchange(m_clients, {});
+    qDeleteAll(clients);
 }
 
 Bridges *Bridges::create(QQmlEngine *engine, QJSEngine *)

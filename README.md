@@ -176,9 +176,10 @@ its own program name, menu entry and icon (DEV badge), and its own daemon,
 `kmessaging-dev-bridged` (data in `~/.local/share/kmessaging-dev-bridged`, so
 WhatsApp, Messenger and Instagram are logged in separately). The two apps
 share the settings and Telegram's data, and don't run at once.
-`./build-local.sh` builds its Arch package; `./build-local.sh appimage` builds
+`./build-local.sh` builds its Arch package; `./build-local.sh deb appimage`
+builds `kmessaging-dev_<version>_amd64.deb` and
 `Kmessaging-dev-<version>-x86_64.AppImage` in Docker (Debian 13), as for the
-stable AppImage. The flavour is the default of the `KMESSAGING_DEV` option in
+stable ones. The flavour is the default of the `KMESSAGING_DEV` option in
 `CMakeLists.txt` (ON on `dev`, OFF on `main`); `./build-local.sh` and the
 `PKGBUILD` follow it.
 
