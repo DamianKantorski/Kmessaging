@@ -78,6 +78,10 @@ Client::Client(QObject *parent)
 
 Client::~Client()
 {
+    // the socket, a member, would report its closing to us half gone
+    disconnect(&m_sock, nullptr, this, nullptr);
+    m_sock.abort();
+    m_pending.clear();
     stopDaemon();
     if (s_instance == this)
         s_instance = nullptr;
