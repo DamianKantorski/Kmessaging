@@ -1,12 +1,12 @@
 # Plan
 
-## 0.3 (gałąź `dev`)
+## 0.3 — wydana (gałąź `main`)
 
-- WhatsApp przez `kmessaging-bridged` (mautrix-whatsapp) zamiast whatevrd — zrobione, do sprawdzenia na koncie
-- pakiet `kmessaging-dev` obok `kmessaging`, z własnym demonem — zrobione
-- „pisze…” w szyfrowanych czatach Messengera — zrobione, do sprawdzenia
+WhatsApp przez `kmessaging-bridged` zamiast whatevrd, pakiet `kmessaging-dev` obok stabilnego,
+„pisze…” w szyfrowanych czatach Messengera. Do sprawdzenia na prawdziwych kontach: WhatsApp
+przez mostek, gwiazdki, „usuń u mnie”, obecność.
 
-## Po 0.3
+## 0.4 (gałąź `dev`): Session
 
 - **Session** ([libsession](https://github.com/session-foundation/libsession)): biblioteka w
   aplikacji, jak TDLib dla Telegrama (klasa usługi na wzór `TelegramClient`, własny wątek), jako
