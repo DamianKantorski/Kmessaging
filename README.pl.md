@@ -270,7 +270,7 @@ Używasz na własne ryzyko.
 
 ## Licencja
 
-BSD-3-Clause, patrz `LICENSE`. Demon `kmessaging-bridged` (`bridged/`) jest na
+GPL-3.0-or-later, patrz `LICENSE` (wydania do 0.2.0 były na BSD-3-Clause). Demon `kmessaging-bridged` (`bridged/`) jest na
 licencji AGPL-3.0-or-later, jak konektory mautrix-meta, z którymi jest budowany. Dane emotek: emojibase (MIT) na bazie Unicode CLDR. Katalog `proto/` to kopia schematu z
 [whatevr](https://github.com/codelif/whatevr) na tej samej licencji
 (`proto/LICENSE.whatevr`).

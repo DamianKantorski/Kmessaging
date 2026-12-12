@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.damiankantorski.kmessaging</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>BSD-3-Clause AND MPL-2.0 AND MIT AND BSL-1.0 AND AGPL-3.0-or-later</project_license>
+  <project_license>GPL-3.0-or-later AND BSD-3-Clause AND MPL-2.0 AND MIT AND BSL-1.0 AND AGPL-3.0-or-later</project_license>
 
   <name>Kmessaging</name>
   <summary>WhatsApp, Telegram, Messenger and Instagram in one native KDE app</summary>

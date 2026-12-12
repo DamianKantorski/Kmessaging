@@ -32,7 +32,7 @@ _tdkey=$_tdcommit-plain
 # x86_64_v3: ./build-local.sh arch-v3 (CachyOS and others whose pacman accepts it)
 arch=(x86_64 x86_64_v3 aarch64)
 url="https://github.com/DamianKantorski/Kmessaging"
-license=(BSD-3-Clause BSL-1.0 AGPL-3.0-or-later)
+license=(GPL-3.0-or-later BSD-3-Clause BSL-1.0 AGPL-3.0-or-later)
 depends=(
   glibc libjpeg-turbo
   qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie
