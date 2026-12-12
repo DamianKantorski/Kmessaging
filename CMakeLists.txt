@@ -158,6 +158,18 @@ qt_add_resources(kmessaging "backgrounds"
     FILES assets/backgrounds/blekitny.jpg assets/backgrounds/mietowy.jpg
           assets/backgrounds/grafitowy.jpg assets/backgrounds/gory.jpg
 )
+# the tray icons, as pixmaps for trays that can't find ours by name (an
+# AppImage on Cinnamon, ...)
+if(KMESSAGING_DEV)
+    set(KM_ICONDIR packaging/dev)
+else()
+    set(KM_ICONDIR packaging)
+endif()
+qt_add_resources(kmessaging "appicons"
+    PREFIX "/appicons"
+    BASE ${KM_ICONDIR}
+    FILES ${KM_ICONDIR}/${KM_APPID}.svg ${KM_ICONDIR}/${KM_APPID}-unread.svg
+)
 qt_add_resources(kmessaging "emoji"
     PREFIX "/emoji"
     BASE assets

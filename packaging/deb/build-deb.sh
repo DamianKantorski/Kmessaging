@@ -47,7 +47,7 @@ qml="qml6-module-org-kde-kirigami, qml6-module-org-kde-prison, qml6-module-org-k
 qml6-module-org-kde-sonnet, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, \
 qml6-module-qtquick-dialogs, qml6-module-qtquick-window, qml6-module-qtquick-templates, \
 qml6-module-qtqml-workerscript, qml6-module-qtmultimedia, qml6-module-qt-labs-lottieqt, qt6-image-formats-plugins, qt6-svg-plugins, \
-sonnet6-plugins, breeze-icon-theme"
+sonnet6-plugins, breeze-icon-theme, qt6-xdgdesktopportal-platformtheme"
 
 size="$(du -sk --apparent-size "$PKG" | cut -f1)"
 cat > "$PKG/DEBIAN/control" <<CTRL

@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         xz-utils zstd file patchelf dpkg-dev fakeroot desktop-file-utils squashfs-tools appstream \
         qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev \
         qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools qt6-multimedia-dev qt6-wayland \
-        qt6-image-formats-plugins qt6-svg-plugins \
+        qt6-image-formats-plugins qt6-svg-plugins qt6-xdgdesktopportal-platformtheme \
         libkirigami-dev libkf6notifications-dev libkf6statusnotifieritem-dev libkf6windowsystem-dev \
         libkf6dbusaddons-dev libkf6sonnet-dev libkf6prison-dev \
         qml6-module-org-kde-kirigami qml6-module-org-kde-prison qml6-module-org-kde-desktop \

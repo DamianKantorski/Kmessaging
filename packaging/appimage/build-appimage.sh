@@ -42,7 +42,9 @@ copy "$QT_PLUGINS/multimedia" plugins
 # okna plików i jasny/ciemny wygląd z pulpitu przez XDG Desktop Portal (poza
 # Plasmą; AppRun go wybiera)
 [[ -f "$QT_PLUGINS/platformthemes/libqxdgdesktopportal.so" ]] \
-    && { mkdir -p "$APPDIR/usr/plugins/platformthemes"; cp -a "$QT_PLUGINS/platformthemes/libqxdgdesktopportal.so" "$APPDIR/usr/plugins/platformthemes/"; }
+    || fail "brak wtyczki libqxdgdesktopportal.so (pakiet qt6-xdgdesktopportal-platformtheme; przebuduj obraz Dockera)"
+mkdir -p "$APPDIR/usr/plugins/platformthemes"
+cp -a "$QT_PLUGINS/platformthemes/libqxdgdesktopportal.so" "$APPDIR/usr/plugins/platformthemes/"
 copy /usr/share/icons/breeze share/icons
 copy /usr/share/icons/breeze-dark share/icons
 
