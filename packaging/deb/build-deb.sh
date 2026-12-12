@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pakiet Debian/Ubuntu: dist/kmessaging_<wersja>_amd64.deb z build-dist/stage
-# (packaging/linux/build-stage.sh). Biblioteki z Debiana 13 (Qt 6.8, KF 6.13):
+# (packaging/linux/build-stage.sh); z gałęzi dev: kmessaging-dev_<wersja>_amd64.deb,
+# instalowany obok stabilnego (własny program, demon i usługa). Biblioteki z Debiana 13 (Qt 6.8, KF 6.13):
 # działa na Debianie 13 i nowszych oraz Ubuntu 25.04 i nowszych.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -11,16 +12,23 @@ trap 'fail "przerwano w linii $LINENO: $BASH_COMMAND"' ERR
 
 WORK="$ROOT/build-dist"
 VERSION="$(cat "$WORK/VERSION")"
-PKG="$WORK/deb/kmessaging_${VERSION}_amd64"
+if [[ "$(cat "$WORK/FLAVOUR" 2>/dev/null)" == ON ]]; then
+    NAME=kmessaging-dev BRIDGED=kmessaging-dev-bridged
+    SUMMARY="WhatsApp, Telegram, Messenger and Instagram for KDE Plasma (development version)"
+else
+    NAME=kmessaging BRIDGED=kmessaging-bridged
+    SUMMARY="WhatsApp, Telegram, Messenger and Instagram for KDE Plasma"
+fi
+PKG="$WORK/deb/${NAME}_${VERSION}_amd64"
 DIST="$ROOT/dist"
-[[ -x "$WORK/stage/usr/bin/kmessaging" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
+[[ -x "$WORK/stage/usr/bin/$NAME" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
 
 log "deb: składanie $VERSION"
 rm -rf "$WORK/deb"   # also older versions' trees
 mkdir -p "$PKG/DEBIAN" "$DIST"
 cp -a "$WORK/stage/." "$PKG/"
 # Debian: licencje w /usr/share/doc/<pakiet>/copyright
-doc="$PKG/usr/share/doc/kmessaging"
+doc="$PKG/usr/share/doc/$NAME"
 mkdir -p "$doc"
 {
     echo "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/"
@@ -40,8 +48,8 @@ rm -rf "$PKG/usr/share/licenses"
 # (ładowane w czasie działania, shlibdeps ich nie widzi)
 tmp="$(mktemp -d)"
 mkdir -p "$tmp/debian"
-printf 'Source: kmessaging\n\nPackage: kmessaging\nArchitecture: amd64\n' > "$tmp/debian/control"
-shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/kmessaging" "$PKG/usr/bin/whatevrd" "$PKG/usr/bin/kmessaging-bridged" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+printf 'Source: %s\n\nPackage: %s\nArchitecture: amd64\n' "$NAME" "$NAME" > "$tmp/debian/control"
+shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/$NAME" "$PKG/usr/bin/$BRIDGED" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
 rm -rf "$tmp"
 qml="qml6-module-org-kde-kirigami, qml6-module-org-kde-prison, qml6-module-org-kde-desktop, \
 qml6-module-org-kde-sonnet, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, \
@@ -51,7 +59,7 @@ sonnet6-plugins, breeze-icon-theme, qt6-xdgdesktopportal-platformtheme"
 
 size="$(du -sk --apparent-size "$PKG" | cut -f1)"
 cat > "$PKG/DEBIAN/control" <<CTRL
-Package: kmessaging
+Package: $NAME
 Version: $VERSION
 Architecture: amd64
 Maintainer: Damian Kantorski <noreply@github.com>
@@ -59,35 +67,29 @@ Installed-Size: $size
 Depends: $shlibs, $qml
 Recommends: ffmpeg, qt6-wayland
 Suggests: hunspell-pl, hunspell-en-us
-Provides: whatevrd, kmessaging-bridged
+Provides: $BRIDGED
 Section: net
 Priority: optional
 Homepage: https://github.com/DamianKantorski/Kmessaging
-Description: WhatsApp, Telegram, Messenger and Instagram for KDE Plasma
- A native messaging client written in Qt, QML and Kirigami. WhatsApp goes
- through the whatevrd daemon (built on whatsmeow), linked to your phone as a
- companion device; Telegram through TDLib; Messenger and Instagram through
- the kmessaging-bridged daemon (mautrix-meta connectors). Unofficial, not
- affiliated with WhatsApp, Telegram or Meta.
+Description: $SUMMARY
+ A native messaging client written in Qt, QML and Kirigami. WhatsApp,
+ Messenger and Instagram go through the kmessaging-bridged daemon (the
+ mautrix-whatsapp and mautrix-meta connectors; WhatsApp linked to your phone
+ as a companion device), Telegram through TDLib. Unofficial, not affiliated
+ with WhatsApp, Telegram or Meta.
 CTRL
-# demon jako usługa użytkownika (gniazdo), włączona dla wszystkich kont
+# demon: usługa użytkownika, którą uruchamia aplikacja (bez włączania dla
+# wszystkich kont); whatevrd z wersji do 0.2 już niepotrzebny
 cat > "$PKG/DEBIAN/postinst" <<'SH'
 #!/bin/sh
 set -e
 if [ "$1" = configure ] && command -v systemctl >/dev/null; then
-    systemctl --global enable whatevrd.socket >/dev/null 2>&1 || true
-fi
-SH
-cat > "$PKG/DEBIAN/prerm" <<'SH'
-#!/bin/sh
-set -e
-if [ "$1" = remove ] && command -v systemctl >/dev/null; then
     systemctl --global disable whatevrd.socket >/dev/null 2>&1 || true
 fi
 SH
-chmod 755 "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/prerm"
+chmod 755 "$PKG/DEBIAN/postinst"
 
-out="$DIST/kmessaging_${VERSION}_amd64.deb"
+out="$DIST/${NAME}_${VERSION}_amd64.deb"
 dpkg-deb --root-owner-group -Zxz --build "$PKG" "$out" > /dev/null
 (cd "$DIST" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
 log "deb: $out"

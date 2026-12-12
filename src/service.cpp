@@ -1,10 +1,8 @@
 #include "service.h"
 
 #include "bridge.h"
-#include "client.h"
 #include "telegram.h"
 
-#include <QRegularExpression>
 
 #include <QJSEngine>
 #include <QRandomGenerator>
@@ -13,8 +11,7 @@ Service *Service::byName(const QString &name)
 {
     if (name == telegram)
         return TelegramClient::instance();
-    if (name == whatsapp)
-        return Client::instance();
+    // WhatsApp too goes through kmessaging-bridged
     if (Bridges *b = Bridges::instance())
         return b->client(name);
     return nullptr;
@@ -27,13 +24,9 @@ QString Service::nameForId(const QString &id)
     if (Bridges *b = Bridges::instance())
         if (BridgeClient *c = b->forId(id))
             return c->network();
-    // WhatsApp's IDs have no network prefix, but a JID can hold a colon
-    // ("48600111222:12@s.whatsapp.net", a device). An unknown prefix of
-    // letters ("xy:...") is another network's: unavailable, not WhatsApp's
-    static const QRegularExpression foreign(QStringLiteral("^[a-z][a-z0-9_-]*:"));
-    if (foreign.match(id).hasMatch())
-        return {};
-    return QString(whatsapp);
+    // an id of no network this app has (a whatevrd WhatsApp id of 0.2, in a
+    // tab or draft kept from then)
+    return {};
 }
 
 QString Service::nameForParams(const QVariantMap &params)
@@ -66,7 +59,7 @@ double Messenger::callOn(const QString &service, const QString &method, const QV
     return 0;
 }
 
-QString Messenger::newKey() const
+QString Messenger::makeKey()
 {
     const quint64 a = QRandomGenerator::system()->generate64();
     const quint64 b = QRandomGenerator::system()->generate64();

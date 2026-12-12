@@ -16,21 +16,21 @@
     <p>
       A native multi-protocol messenger written in Qt, QML and Kirigami, with
       WhatsApp, Telegram, Messenger and Instagram side by side, each with its
-      own chat list. It talks to WhatsApp through whatevrd, a small daemon
-      built on the whatsmeow library, as a companion device linked to your
-      phone; to Telegram through TDLib, Telegram's own client library; and to
-      Messenger and Instagram through kmessaging-bridged, which runs the
-      mautrix-meta connectors locally. No browser engine and no bridge server:
+      own chat list. It talks to Telegram through TDLib, Telegram's own client
+      library, and to WhatsApp, Messenger and Instagram through
+      kmessaging-bridged, a small daemon that runs the mautrix-whatsapp and
+      mautrix-meta connectors locally; WhatsApp as a companion device linked
+      to your phone. No browser engine and no bridge server:
       your messages go straight between this computer and the service.
     </p>
     <p xml:lang="pl">
       Natywny komunikator dla wielu usług napisany w Qt, QML i Kirigami:
       WhatsApp, Telegram, Messenger i Instagram obok siebie, każdy z własną
-      listą czatów. Z WhatsAppem łączy się przez whatevrd, mały demon oparty na
-      bibliotece whatsmeow, jako urządzenie połączone z telefonem; z
-      Telegramem przez TDLib, oficjalną bibliotekę klienta Telegrama; z
-      Messengerem i Instagramem przez kmessaging-bridged, który uruchamia
-      lokalnie konektory mautrix-meta. Bez silnika przeglądarki i bez serwera
+      listą czatów. Z Telegramem łączy się przez TDLib, oficjalną bibliotekę
+      klienta Telegrama, a z WhatsAppem, Messengerem i Instagramem przez
+      kmessaging-bridged, mały demon uruchamiający lokalnie konektory
+      mautrix-whatsapp i mautrix-meta; z WhatsAppem jako urządzenie połączone
+      z telefonem. Bez silnika przeglądarki i bez serwera
       pośredniczącego: wiadomości idą wprost między tym komputerem a usługą.
     </p>
     <p>Features:</p>
@@ -121,6 +121,13 @@
   </categories>
 
   <releases>
+    <release version="0.3.0" date="2026-12-12">
+      <description>
+        <p>WhatsApp through kmessaging-bridged too (the mautrix-whatsapp connector), in place of whatevrd: link the account again with a QR code or a pairing code. Stars, delete for me, online status and new chats by phone number.</p>
+        <p>Pin, mute and archive chats; forward messages on Messenger and Instagram too; typing in Messenger's encrypted chats.</p>
+        <p>A clean quit; Breeze icons, a tray icon and the desktop's file dialogs outside Plasma. Now under GPL-3.0-or-later.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-11">
       <description>
         <p>Messenger and Instagram, through the new kmessaging-bridged daemon (mautrix-meta connectors, no Matrix server): encrypted chats with their history, new chats and groups, link cards.</p>

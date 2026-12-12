@@ -12,9 +12,13 @@ FocusScope {
     id: page
 
     required property string chatId
-    // a network through kmessaging-bridged (Messenger, ...): no forwarding,
-    // stars or deleting for oneself there (yet)
+    // a network through kmessaging-bridged (WhatsApp, Messenger, ...)
     readonly property bool bridged: Bridges.client(Messenger.serviceOf(chatId)) !== null
+    // what this chat's network can do beyond the common things ("star", ...)
+    function canDo(feature) {
+        const c = Bridges.client(Messenger.serviceOf(chatId));
+        return !c || c.can(feature);
+    }
     required property bool focused
     property bool inGroup: false
     readonly property var chat: chatView.object
@@ -378,7 +382,7 @@ FocusScope {
         QQC2.MenuItem {
             text: qsTr("Forward…")
             icon.name: "mail-forward"
-            visible: !messageMenu.m.revoked && !messageMenu.unsent && !page.bridged
+            visible: !messageMenu.m.revoked && !messageMenu.unsent
             height: visible ? implicitHeight : 0
             onTriggered: forwardDialog.forward(messageMenu.m)
         }
@@ -410,7 +414,7 @@ FocusScope {
         QQC2.MenuItem {
             text: messageMenu.m.starred ? qsTr("Unstar") : qsTr("Star")
             icon.name: "starred-symbolic"
-            visible: !page.bridged
+            visible: page.canDo("star")
             height: visible ? implicitHeight : 0
             onTriggered: Messenger.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
         }
@@ -432,7 +436,7 @@ FocusScope {
         QQC2.MenuItem {
             text: qsTr("Delete for me")
             icon.name: "edit-delete"
-            visible: !messageMenu.unsent && !page.bridged
+            visible: !messageMenu.unsent && page.canDo("delete_for_me")
             height: visible ? implicitHeight : 0
             onTriggered: Messenger.call("message_delete", {message_id: messageMenu.m.id})
         }
@@ -447,7 +451,7 @@ FocusScope {
 
     ForwardDialog {
         id: forwardDialog
-        chats: page.chatId.startsWith("tg:") ? root.app.tgChatsView : root.app.chatsView
+        chats: root.app.chatsFor(Messenger.serviceOf(page.chatId))
         onForwarded: n => root.showPassiveNotification(n > 1 ? qsTr("Forwarded to %1 chats").arg(n) : qsTr("Forwarded"))
         onFailed: text => root.showError(qsTr("Could not forward: %1").arg(text))
     }

@@ -230,3 +230,96 @@ func (c *Connector) SetRoomName(ctx context.Context, roomID id.RoomID, name stri
 	go c.Bridge.QueueMatrixEvent(c.Log.WithContext(context.Background()), evt)
 	return nil
 }
+
+// Forward sends a stored message again, into another room: its content as
+// it stands now (the newest edit), without reply or edit relations. Media
+// keeps its mxc:// URI, which the store still holds.
+func (c *Connector) Forward(ctx context.Context, eventID, toRoom string) (id.EventID, error) {
+	e, err := c.Store.Event(ctx, eventID)
+	if err != nil {
+		return "", err
+	} else if e == nil || e.Redacted {
+		return "", fmt.Errorf("no such message %s", eventID)
+	}
+	raw := e.Content
+	if len(e.Edited) > 0 {
+		raw = e.Edited
+	}
+	var content map[string]any
+	if err = json.Unmarshal(raw, &content); err != nil {
+		return "", err
+	}
+	if nc, ok := content["m.new_content"].(map[string]any); ok {
+		content = nc
+	}
+	delete(content, "m.relates_to")
+	delete(content, "m.new_content")
+	evtType := event.EventMessage
+	if e.Type == event.EventSticker.Type {
+		evtType = event.EventSticker
+	} else if e.Type != event.EventMessage.Type {
+		return "", fmt.Errorf("%s can't be forwarded", e.Type)
+	}
+	return c.queue(ctx, id.RoomID(toRoom), evtType, content, true)
+}
+
+// SetAccountData: the user's own settings of a room (tags, mute, marked
+// unread), as a Matrix client puts them in its account data. The store gets
+// them at once; the bridge passes them on to the network.
+func (c *Connector) SetAccountData(ctx context.Context, roomID string, evtType event.Type, content any) error {
+	r, err := c.Store.Room(ctx, roomID)
+	if err != nil {
+		return err
+	} else if r == nil {
+		return fmt.Errorf("no such room %s", roomID)
+	}
+	raw, err := json.Marshal(content)
+	if err != nil {
+		return err
+	}
+	evt := &event.Event{
+		ID:        newEventID(c.Server),
+		RoomID:    id.RoomID(roomID),
+		Sender:    c.MeMXID(),
+		Type:      evtType,
+		Timestamp: time.Now().UnixMilli(),
+	}
+	evt.Type.Class = event.AccountDataEventType
+	evt.Content.VeryRaw = raw
+	if err = evt.Content.ParseRaw(evt.Type); err != nil {
+		return err
+	}
+	switch v := evt.Content.Parsed.(type) {
+	case *event.TagEventContent:
+		tags := make([]string, 0, len(v.Tags))
+		for t := range v.Tags {
+			tags = append(tags, string(t))
+		}
+		err = c.Store.SetRoomField(ctx, roomID, "tags", joinTags(tags))
+	case *event.BeeperMuteEventContent:
+		until := v.MutedUntil
+		if until < 0 {
+			until = event.MutedForever.UnixMilli()
+		}
+		err = c.Store.SetRoomField(ctx, roomID, "muted_until", until)
+	case *event.MarkedUnreadEventContent:
+		err = c.Store.SetRoomField(ctx, roomID, "marked_unread", b2i(v.Unread))
+	}
+	if err != nil {
+		return err
+	}
+	c.notifyRoom(ctx, roomID)
+	go c.Bridge.QueueMatrixEvent(c.Log.WithContext(context.Background()), evt)
+	return nil
+}
+
+func joinTags(tags []string) string {
+	out := ""
+	for i, t := range tags {
+		if i > 0 {
+			out += ","
+		}
+		out += t
+	}
+	return out
+}

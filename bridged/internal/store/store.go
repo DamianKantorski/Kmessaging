@@ -76,6 +76,10 @@ CREATE TABLE IF NOT EXISTS kv (
 	key   TEXT PRIMARY KEY,
 	value TEXT NOT NULL
 );
+-- messages the user starred (WhatsApp); the network keeps them too
+CREATE TABLE IF NOT EXISTS starred (
+	event_id TEXT PRIMARY KEY
+);
 `
 
 type Store struct {
@@ -653,4 +657,53 @@ func (s *Store) DMRooms(ctx context.Context) (map[string]string, error) {
 		out[user] = room
 	}
 	return out, rows.Err()
+}
+
+// SetStarred marks a message starred or not
+func (s *Store) SetStarred(ctx context.Context, eventID string, starred bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var err error
+	if starred {
+		_, err = s.db.ExecContext(ctx, `INSERT INTO starred (event_id) VALUES (?) ON CONFLICT DO NOTHING`, eventID)
+	} else {
+		_, err = s.db.ExecContext(ctx, `DELETE FROM starred WHERE event_id = ?`, eventID)
+	}
+	return err
+}
+
+func (s *Store) Starred(ctx context.Context, eventID string) bool {
+	var n int
+	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM starred WHERE event_id = ?`, eventID).Scan(&n)
+	return n > 0
+}
+
+// DeleteEvent takes a message out of the store (deleted for me): it, its
+// reactions and edits, and its star; the room's count follows
+func (s *Store) DeleteEvent(ctx context.Context, id, me string) (*Event, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	e, err := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventCols+` FROM event WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		_ = tx.Rollback()
+		return nil, nil
+	} else if err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	for _, q := range []string{`DELETE FROM event WHERE relates = ?`, `DELETE FROM event WHERE id = ?`, `DELETE FROM starred WHERE event_id = ?`} {
+		if _, err = tx.ExecContext(ctx, q, id); err != nil {
+			_ = tx.Rollback()
+			return nil, err
+		}
+	}
+	if err = recountTx(ctx, tx, e.RoomID, me); err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	return e, tx.Commit()
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -35,6 +36,9 @@ type Network struct {
 	Store  *store.Store
 	User   *bridgev2.User
 	Log    zerolog.Logger
+
+	presenceOnce sync.Once
+	presence     *presenceWatch
 }
 
 func (n *Network) Start(ctx context.Context, dataDir string, notifier mx.Notifier, log zerolog.Logger) error {

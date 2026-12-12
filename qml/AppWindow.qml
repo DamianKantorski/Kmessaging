@@ -17,15 +17,13 @@ Kirigami.ApplicationWindow {
     readonly property bool sidebarFolded: Workspace.sidebarCollapsed
                                           || (width < Kirigami.Units.gridUnit * 42 && Workspace.count > 0)
     readonly property bool wide: width > Kirigami.Units.gridUnit * 40
-    readonly property var connection: app.connection
-    readonly property bool loggedIn: app.loggedIn
-    // chat id -> TypingRow, for the list and the chat header, both services
+    // chat id -> TypingRow, for the list and the chat header, every service
     readonly property var typing: app.typing
-    readonly property bool onTelegram: Settings.currentService === "telegram"
-    // a network through kmessaging-bridged (Messenger, ...), or null
+    // a network through kmessaging-bridged (WhatsApp, Messenger, ...), or
+    // null for Telegram
     readonly property var bridge: Bridges.client(Settings.currentService)
     // the service on show needs a login (or isn't there at all)
-    readonly property bool needsLogin: bridge ? !bridge.ready : onTelegram ? !Telegram.ready : !root.loggedIn
+    readonly property bool needsLogin: bridge ? !bridge.ready : !Telegram.ready
 
     title: "Kmessaging"
     minimumWidth: Kirigami.Units.gridUnit * 20
@@ -57,9 +55,7 @@ Kirigami.ApplicationWindow {
             // the services, one above the other; each has its own list
             ServiceRail {
                 Layout.fillHeight: true
-                whatsappUnread: app.waUnread
                 telegramUnread: Telegram.unread
-                whatsappReady: root.loggedIn
                 telegramReady: Telegram.ready
             }
             Kirigami.Separator {
@@ -75,8 +71,7 @@ Kirigami.ApplicationWindow {
                     spacing: 0
 
                     StackLayout {
-                        currentIndex: root.bridge ? 2 + Bridges.names.indexOf(Settings.currentService)
-                                                  : root.onTelegram ? 1 : 0
+                        currentIndex: root.bridge ? 1 + Bridges.names.indexOf(Settings.currentService) : 0
                         Layout.fillHeight: true
                         Layout.fillWidth: false
                         Layout.preferredWidth: root.sidebarFolded
@@ -84,12 +79,6 @@ Kirigami.ApplicationWindow {
                                                : Kirigami.Units.gridUnit * 21
                         Behavior on Layout.preferredWidth {
                             NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.InOutQuad }
-                        }
-                        ChatListPane {
-                            service: "whatsapp"
-                            title: "WhatsApp"
-                            chats: app.chatsView
-                            collapsed: root.sidebarFolded
                         }
                         ChatListPane {
                             service: "telegram"
@@ -123,7 +112,7 @@ Kirigami.ApplicationWindow {
                     anchors.fill: parent
                     z: 1000
                     active: root.needsLogin
-                    sourceComponent: root.bridge ? bridgeLogin : root.onTelegram ? telegramLogin : whatsappLogin
+                    sourceComponent: root.bridge ? bridgeLogin : telegramLogin
                 }
             }
         }
@@ -178,9 +167,6 @@ Kirigami.ApplicationWindow {
         showPassiveNotification(text, "long");
     }
 
-    onActiveChanged: app.sendSession()
-    onVisibleChanged: app.sendSession()
-
     onClosing: close => {
         if (Desktop.trayAvailable) {
             close.accepted = false;
@@ -207,33 +193,6 @@ Kirigami.ApplicationWindow {
 
 
     Component {
-        id: whatsappLogin
-        Rectangle {
-            color: Kirigami.Theme.backgroundColor
-            Kirigami.Theme.colorSet: Kirigami.Theme.Window
-            Kirigami.Theme.inherit: false
-
-            Loader {
-                anchors.fill: parent
-                active: Client.connected && root.connection.state === "CONNECTION_STATE_NEED_LOGIN"
-                sourceComponent: LoginPage {}
-            }
-
-            Kirigami.PlaceholderMessage {
-                anchors.centerIn: parent
-                width: parent.width - Kirigami.Units.gridUnit * 4
-                visible: !Client.connected || root.connection.state === undefined
-                         || root.connection.state === "CONNECTION_STATE_STARTING"
-                icon.name: Client.connected ? "network-connect" : "network-disconnect"
-                text: Client.connected ? qsTr("Starting whatevrd…") : qsTr("Not connected to whatevrd")
-                explanation: Client.connected ? "" :
-                    qsTr("Start the daemon with:\nsystemctl --user enable --now whatevrd.socket\n\nSocket: %1\n%2")
-                        .arg(Client.socketPath).arg(Client.lastError)
-            }
-        }
-    }
-
-    Component {
         id: telegramLogin
         Rectangle {
             color: Kirigami.Theme.backgroundColor
@@ -251,29 +210,6 @@ Kirigami.ApplicationWindow {
             BridgeLoginPage {
                 anchors.fill: parent
                 client: root.bridge
-            }
-        }
-    }
-
-    // a status line while whatsapp itself is unreachable
-    footer: QQC2.ToolBar {
-        visible: root.loggedIn && root.connection.state !== "CONNECTION_STATE_ONLINE"
-        contentItem: RowLayout {
-            QQC2.BusyIndicator {
-                running: parent.visible && root.connection.state === "CONNECTION_STATE_CONNECTING"
-                Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                Layout.preferredWidth: Layout.preferredHeight
-            }
-            QQC2.Label {
-                Layout.fillWidth: true
-                text: root.connection.detail || qsTr("Not connected to WhatsApp")
-                elide: Text.ElideRight
-            }
-            QQC2.Button {
-                visible: root.connection.can_reconnect === true
-                text: qsTr("Reconnect")
-                icon.name: "view-refresh"
-                onClicked: Client.call("daemon_reconnect")
             }
         }
     }

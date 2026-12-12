@@ -69,7 +69,9 @@ public:
     Q_INVOKABLE double callOn(const QString &service, const QString &method, const QVariantMap &params = {},
                               const QJSValue &callback = QJSValue());
     Q_INVOKABLE QString serviceOf(const QString &id) const { return Service::nameForId(id); }
-    Q_INVOKABLE QString newKey() const;
+    Q_INVOKABLE QString newKey() const { return makeKey(); }
+    // a fresh key for a send (its echo is matched by it)
+    static QString makeKey();
     // each service's own colour: the rail, chat tabs and chat headers
     Q_INVOKABLE static QColor colorOf(const QString &service);
     Q_INVOKABLE static QColor colorForId(const QString &id) { return colorOf(Service::nameForId(id)); }

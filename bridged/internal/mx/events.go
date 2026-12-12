@@ -229,6 +229,12 @@ func previewOf(e *store.Event) string {
 	if kind := unsupportedKind(content); kind != "" {
 		return "unsupported:" + kind
 	}
+	var action struct {
+		Action *event.BeeperActionMessage `json:"com.beeper.action_message"`
+	}
+	if json.Unmarshal(content, &action) == nil && action.Action != nil && action.Action.Type == event.BeeperActionMessageCall {
+		return "call:" + string(action.Action.CallType)
+	}
 	body := m.Body
 	if i := strings.IndexByte(body, '\n'); i >= 0 {
 		body = body[:i]
@@ -293,6 +299,7 @@ type EventRow struct {
 	ReadByAll        bool              `json:"read,omitempty"`
 	SenderAvatarPath string            `json:"sender_avatar_path,omitempty"`
 	MediaPath        string            `json:"media_path,omitempty"`
+	Starred          bool              `json:"starred,omitempty"`
 	// what the connector couldn't show: "xma" or "other" (unsupportedKind)
 	Unsupported string          `json:"unsupported,omitempty"`
 	ThumbPath   string          `json:"thumb_path,omitempty"`
@@ -321,6 +328,7 @@ func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
 	}
 	row.SenderAvatarPath = c.localPath(ctx, row.SenderAvatar)
 	row.Unsupported = unsupportedKind(e.Content)
+	row.Starred = c.Store.Starred(ctx, e.ID)
 	var media struct {
 		URL  string `json:"url"`
 		Info struct {
@@ -398,4 +406,18 @@ func (c *Connector) notifyRoom(ctx context.Context, roomID string) {
 		return
 	}
 	c.Notifier.Notify(Update{"update": "room", "network": c.Network, "room": c.RoomRow(ctx, r)})
+}
+
+// NotifyEvent: a message changed outside the bridge (starred)
+func (c *Connector) NotifyEvent(ctx context.Context, eventID string) { c.notifyEvent(ctx, eventID) }
+
+// RemoveEvent: a message deleted for me, out of the store and the app's view
+func (c *Connector) RemoveEvent(ctx context.Context, eventID string) error {
+	e, err := c.Store.DeleteEvent(ctx, eventID, string(c.MeMXID()))
+	if err != nil || e == nil {
+		return err
+	}
+	c.Notifier.Notify(Update{"update": "event_removed", "network": c.Network, "room": e.RoomID, "event": eventID})
+	c.notifyRoom(ctx, e.RoomID)
+	return nil
 }

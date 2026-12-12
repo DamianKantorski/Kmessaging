@@ -45,7 +45,6 @@ Item {
         enabled: page.showArchived || page.filter !== "CHAT_FILTER_ALL" || page.folderId > 0
     }
 
-    NewChatDialog { id: newChatDialog }
     TelegramNewChatDialog { id: tgNewChatDialog }
     BridgeNewChatDialog {
         id: bridgeNewChatDialog
@@ -55,10 +54,8 @@ Item {
     function openNewChat() {
         if (page.bridge)
             bridgeNewChatDialog.open();
-        else if (page.service === "telegram")
-            tgNewChatDialog.open();
         else
-            newChatDialog.open();
+            tgNewChatDialog.open();
     }
 
     Shortcut {

@@ -11,34 +11,6 @@
             <numerusform>W jednej karcie mieści się najwyżej %n czatów</numerusform>
         </translation>
     </message>
-    <message>
-        <source>Starting whatevrd…</source>
-        <translation>Uruchamianie whatevrd…</translation>
-    </message>
-    <message>
-        <source>Not connected to whatevrd</source>
-        <translation>Brak połączenia z whatevrd</translation>
-    </message>
-    <message>
-        <source>Start the daemon with:
-systemctl --user enable --now whatevrd.socket
-
-Socket: %1
-%2</source>
-        <translation>Uruchom demona poleceniem:
-systemctl --user enable --now whatevrd.socket
-
-Gniazdo: %1
-%2</translation>
-    </message>
-    <message>
-        <source>Not connected to WhatsApp</source>
-        <translation>Brak połączenia z WhatsApp</translation>
-    </message>
-    <message>
-        <source>Reconnect</source>
-        <translation>Połącz ponownie</translation>
-    </message>
 </context>
 <context>
     <name>Autostart</name>
@@ -129,6 +101,14 @@ Gniazdo: %1
         <translation>Naklejka</translation>
     </message>
     <message>
+        <source>📹 Incoming video call</source>
+        <translation>📹 Połączenie wideo przychodzące</translation>
+    </message>
+    <message>
+        <source>📞 Incoming call</source>
+        <translation>📞 Połączenie przychodzące</translation>
+    </message>
+    <message>
         <source>Unsupported message (a call, perhaps)</source>
         <translation>Nieobsługiwana wiadomość (pewnie połączenie)</translation>
     </message>
@@ -147,6 +127,14 @@ Gniazdo: %1
     <message>
         <source>This message isn&apos;t supported here. Open the %1 app on your phone to see it.</source>
         <translation>Ta wiadomość nie jest tu obsługiwana. Zobaczysz ją w aplikacji %1 na telefonie.</translation>
+    </message>
+    <message>
+        <source>Answer it in the %1 app on your phone.</source>
+        <translation>Odbierzesz je w aplikacji %1 na telefonie.</translation>
+    </message>
+    <message>
+        <source>A poll: vote in the %1 app on your phone.</source>
+        <translation>Ankieta: zagłosujesz w aplikacji %1 na telefonie.</translation>
     </message>
     <message>
         <source>No such chat</source>
@@ -434,6 +422,26 @@ systemctl --user enable --now kmessaging-bridged</translation>
     <message>
         <source>The verification code for your Instagram account.</source>
         <translation>Kod weryfikacyjny Twojego konta na Instagramie.</translation>
+    </message>
+    <message>
+        <source>Text message</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Text message to {phone}</source>
+        <translation>SMS na numer {phone}</translation>
+    </message>
+    <message>
+        <source>Authentication app</source>
+        <translation>Aplikacja uwierzytelniająca</translation>
+    </message>
+    <message>
+        <source>WhatsApp</source>
+        <translation>WhatsApp</translation>
+    </message>
+    <message>
+        <source>WhatsApp to {phone}</source>
+        <translation>WhatsApp na numer {phone}</translation>
     </message>
     <message>
         <source>Login method</source>
@@ -760,8 +768,40 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Instagram nie zwrócił danych zabezpieczeń potrzebnych do kontynuacji. Spróbuj ponownie.</translation>
     </message>
     <message>
-        <source>This Instagram login session expired. Start the login again.</source>
-        <translation>Ta sesja logowania do Instagrama wygasła. Zacznij logowanie od nowa.</translation>
+        <source>Your WhatsApp phone number in international format</source>
+        <translation>Twój numer WhatsAppa w formacie międzynarodowym, np. +48 600 111 222</translation>
+    </message>
+    <message>
+        <source>Phone number</source>
+        <translation>Numer telefonu</translation>
+    </message>
+    <message>
+        <source>Input your phone number to get a pairing code, to pair the bridge to your WhatsApp account</source>
+        <translation>Podaj numer telefonu, dostaniesz kod do wpisania w telefonie, który połączy Kmessaging z kontem WhatsApp</translation>
+    </message>
+    <message>
+        <source>Pairing code</source>
+        <translation>Kod parowania</translation>
+    </message>
+    <message>
+        <source>Scan a QR code to pair the bridge to your WhatsApp account</source>
+        <translation>Zeskanuj kod QR telefonem, żeby połączyć Kmessaging z kontem WhatsApp</translation>
+    </message>
+    <message>
+        <source>QR</source>
+        <translation>Kod QR</translation>
+    </message>
+    <message>
+        <source>Input the pairing code in the WhatsApp mobile app to log in</source>
+        <translation>Wpisz ten kod w aplikacji WhatsApp na telefonie: Ustawienia → Połączone urządzenia → Połącz urządzenie → Połącz za pomocą numeru telefonu</translation>
+    </message>
+    <message>
+        <source>Successfully logged in as {phone}</source>
+        <translation>Zalogowano jako {phone}</translation>
+    </message>
+    <message>
+        <source>Scan the QR code with the WhatsApp mobile app to log in</source>
+        <translation>Zeskanuj kod aplikacją WhatsApp na telefonie: Ustawienia → Połączone urządzenia → Połącz urządzenie</translation>
     </message>
     <message>
         <source>Instagram didn&apos;t accept that username or password. Check your credentials and try again.</source>
@@ -856,6 +896,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wpisz kod weryfikacyjny wysłany przez Instagram na Twój e-mail.</translation>
     </message>
     <message>
+        <source>Choose how you want to get your Instagram verification code.</source>
+        <translation>Wybierz, jak chcesz dostać kod weryfikacyjny Instagrama.</translation>
+    </message>
+    <message>
         <source>Enter the verification code to continue creating the Instagram messaging session.</source>
         <translation>Wpisz kod weryfikacyjny, żeby dokończyć tworzenie sesji wiadomości Instagrama.</translation>
     </message>
@@ -870,6 +914,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The request did not complete on this device. Enter a fresh verification code and try again.</source>
         <translation>Żądanie nie zakończyło się na tym urządzeniu. Wpisz nowy kod weryfikacyjny i spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Instagram couldn&apos;t send a code that way right now. Choose another method or try again later.</source>
+        <translation>Instagram nie może teraz wysłać kodu w ten sposób. Wybierz inną metodę albo spróbuj później.</translation>
     </message>
     <message>
         <source>Enter the verification code Instagram sent to your phone by SMS.</source>
@@ -1539,41 +1587,7 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
-    <name>LoginPage</name>
-    <message>
-        <source>Link with your phone</source>
-        <translation>Połącz z telefonem</translation>
-    </message>
-    <message>
-        <source>On your phone open WhatsApp → Settings → Linked devices → Link a device and scan the code.</source>
-        <translation>Na telefonie otwórz WhatsApp → Ustawienia → Połączone urządzenia → Połącz urządzenie i zeskanuj kod.</translation>
-    </message>
-    <message>
-        <source>Pairing…</source>
-        <translation>Parowanie…</translation>
-    </message>
-    <message>
-        <source>Pairing failed.</source>
-        <translation>Parowanie nie powiodło się.</translation>
-    </message>
-    <message>
-        <source>The code refreshes automatically.</source>
-        <translation>Kod odświeża się automatycznie.</translation>
-    </message>
-</context>
-<context>
-    <name>Main</name>
-    <message>
-        <source>Error (%1): %2</source>
-        <translation>Błąd (%1): %2</translation>
-    </message>
-</context>
-<context>
     <name>MediaViewer</name>
-    <message>
-        <source>Could not play: %1</source>
-        <translation>Nie udało się odtworzyć: %1</translation>
-    </message>
     <message>
         <source>Could not save the file</source>
         <translation>Nie udało się zapisać pliku</translation>
@@ -1636,41 +1650,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
             <numerusform>%n strony</numerusform>
             <numerusform>%n stron</numerusform>
         </translation>
-    </message>
-</context>
-<context>
-    <name>NewChatDialog</name>
-    <message>
-        <source>New chat</source>
-        <translation>Nowy czat</translation>
-    </message>
-    <message>
-        <source>That doesn&apos;t look like a phone number.</source>
-        <translation>To nie wygląda na numer telefonu.</translation>
-    </message>
-    <message>
-        <source>Could not check the number.</source>
-        <translation>Nie udało się sprawdzić numeru.</translation>
-    </message>
-    <message>
-        <source>+%1 has no WhatsApp account.</source>
-        <translation>Numer +%1 nie ma konta WhatsApp.</translation>
-    </message>
-    <message>
-        <source>Could not open the chat.</source>
-        <translation>Nie udało się otworzyć czatu.</translation>
-    </message>
-    <message>
-        <source>A phone number with its country code, e.g. +44 7700 900123.</source>
-        <translation>Numer telefonu z kierunkowym kraju. Dziewięć cyfr bez kierunkowego to numer polski (+48).</translation>
-    </message>
-    <message>
-        <source>e.g. +44 7700 900123</source>
-        <translation>np. +48 600 123 456</translation>
-    </message>
-    <message>
-        <source>Open chat</source>
-        <translation>Otwórz czat</translation>
     </message>
 </context>
 <context>

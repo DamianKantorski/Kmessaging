@@ -39,10 +39,8 @@ QQC2.Control {
         composer.replyTo = null;
         focusInput();
     }
-    // the microphone: a voice message, sent when stopped. WhatsApp's need a
-    // whatevrd that sends voice messages (0.9.1.2, the Kmessaging fork); an
-    // older one would send the recording as a file
-    readonly property bool voiceAvailable: telegram || (chatId !== "" && Client.daemonVersion !== "" && Client.daemonAtLeast("0.9.1.2"))
+    // the microphone: a voice message, sent when stopped
+    readonly property bool voiceAvailable: chatId !== ""
     readonly property bool voiceMode: voiceAvailable && !composer.readOnly && !composer.editing
                                       && input.length === 0 && composer.attachments.length === 0
     VoiceRecorder {

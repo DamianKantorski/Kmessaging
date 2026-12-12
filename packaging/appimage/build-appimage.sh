@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# AppImage: dist/Kmessaging-<wersja>-x86_64.AppImage z build-dist/stage.
+# AppImage: dist/Kmessaging-<wersja>-x86_64.AppImage z build-dist/stage
+# (wersja rozwojowa: dist/Kmessaging-dev-<wersja>-x86_64.AppImage).
 # Zawiera Qt 6.8, KDE Frameworks 6.13 i moduły QML z Debiana 13 (glibc 2.41),
-# więc działa na systemach z glibc >= 2.41. Demony (whatevrd,
-# kmessaging-bridged) uruchamia sama aplikacja, chyba że odpowiadają już te z systemd.
+# więc działa na systemach z glibc >= 2.41. Demona kmessaging-bridged
+# uruchamia sama aplikacja, chyba że odpowiada już ten z systemd.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -12,14 +13,19 @@ trap 'fail "przerwano w linii $LINENO: $BASH_COMMAND"' ERR
 
 WORK="$ROOT/build-dist"
 VERSION="$(cat "$WORK/VERSION")"
-ID=io.github.damiankantorski.kmessaging
+if [[ "$(cat "$WORK/FLAVOUR" 2>/dev/null)" == ON ]]; then
+    EXE=kmessaging-dev BRIDGED=kmessaging-dev-bridged NAME=Kmessaging-dev
+else
+    EXE=kmessaging BRIDGED=kmessaging-bridged NAME=Kmessaging
+fi
+ID=io.github.damiankantorski.$EXE
 APPDIR="$WORK/AppDir"
 DIST="$ROOT/dist"
 QT_LIB="$(dirname "$(dirname "$(qtpaths6 --query QT_INSTALL_PLUGINS)")")"   # /usr/lib/x86_64-linux-gnu
 QT_QML="$(qtpaths6 --query QT_INSTALL_QML)"
 QT_PLUGINS="$(qtpaths6 --query QT_INSTALL_PLUGINS)"
 export APPIMAGE_EXTRACT_AND_RUN=1
-[[ -x "$WORK/stage/usr/bin/kmessaging" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
+[[ -x "$WORK/stage/usr/bin/$EXE" ]] || fail "brak build-dist/stage — najpierw packaging/linux/build-stage.sh"
 
 log "AppImage: AppDir $VERSION"
 rm -rf "$APPDIR"
@@ -59,16 +65,17 @@ for so in "$APPDIR"/usr/plugins/kf6/*/*.so "$APPDIR"/usr/plugins/kf6/kirigami/*/
     [[ -f "$so" ]] && extra_libs+=(--deploy-deps-only "$so")
 done
 linuxdeploy-x86_64.AppImage --appdir "$APPDIR" \
-    -e "$APPDIR/usr/bin/kmessaging" -e "$APPDIR/usr/bin/whatevrd" -e "$APPDIR/usr/bin/kmessaging-bridged" "${extra_libs[@]}" \
+    -e "$APPDIR/usr/bin/$EXE" -e "$APPDIR/usr/bin/$BRIDGED" "${extra_libs[@]}" \
     -d "$APPDIR/usr/share/applications/$ID.desktop" -i "$APPDIR/usr/share/icons/hicolor/scalable/apps/$ID.svg" \
     --plugin qt > "$WORK/linuxdeploy.log" 2>&1 || { tail -40 "$WORK/linuxdeploy.log"; fail "linuxdeploy"; }
 
 # AppRun: linuxdeploy-plugin-qt nie robi zaczepów dla Qt 6 (AppRun to samo
 # dowiązanie do programu), więc własny skrypt ze środowiskiem.
 rm -f "$APPDIR/AppRun"
-install -m755 packaging/appimage/AppRun "$APPDIR/AppRun"
+sed "s|/usr/bin/kmessaging\"|/usr/bin/$EXE\"|" packaging/appimage/AppRun > "$APPDIR/AppRun"
+chmod 755 "$APPDIR/AppRun"
 
-out="$DIST/Kmessaging-$VERSION-x86_64.AppImage"
+out="$DIST/$NAME-$VERSION-x86_64.AppImage"
 rm -f "$out"
 ARCH=x86_64 VERSION="$VERSION" appimagetool-x86_64.AppImage --no-appstream "$APPDIR" "$out" > "$WORK/appimagetool.log" 2>&1 \
     || { tail -20 "$WORK/appimagetool.log"; fail "appimagetool"; }
