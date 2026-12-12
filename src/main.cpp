@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QPalette>
 #include <QCommandLineParser>
 #include <QIcon>
 #include <QLibraryInfo>
@@ -74,6 +75,16 @@ int main(int argc, char *argv[])
 
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+
+    // Outside Plasma (Cinnamon, GNOME, ...) the system's icon theme lacks most
+    // of the names the window asks for (its buttons would show cut text):
+    // Breeze, light or dark after the palette. The AppImage carries it, the
+    // .deb asks for it. Any icon the theme at hand lacks comes from Breeze.
+    if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
+        const bool dark = QGuiApplication::palette().window().color().lightness() < 128;
+        QIcon::setThemeName(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze"));
+    }
+    QIcon::setFallbackThemeName(QStringLiteral("breeze"));
 
     QCommandLineParser parser;
     parser.addHelpOption();

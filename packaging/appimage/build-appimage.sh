@@ -43,6 +43,10 @@ copy "$QT_PLUGINS/kf6/kirigami" plugins/kf6
 copy "$QT_PLUGINS/kf6/sonnet" plugins/kf6
 copy "$QT_PLUGINS/kf6/kwindowsystem" plugins/kf6
 copy "$QT_PLUGINS/multimedia" plugins
+# ikony Breeze: poza Plasmą motyw systemu nie ma większości nazw, o które
+# pyta okno (aplikacja wybiera Breeze sama, gdy pulpit to nie KDE)
+copy /usr/share/icons/breeze share/icons
+copy /usr/share/icons/breeze-dark share/icons
 
 export QMAKE=/usr/lib/qt6/bin/qmake
 export QML_SOURCES_PATHS="$ROOT/qml:$QT_QML/org/kde/desktop"
