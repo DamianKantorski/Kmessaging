@@ -23,8 +23,13 @@ class Stickers : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
+    // Qt Lottie draws Telegram's stickers whole: from Qt 6.10 (6.8, as in
+    // Debian 13 and the AppImage, lacks their precomp and null layers and
+    // draws scraps); without it the still picture stays
+    Q_PROPERTY(bool lottiePlays READ lottiePlays CONSTANT)
 
 public:
+    static bool lottiePlays();
     explicit Stickers(QObject *parent = nullptr);
 
     // file url of the unpacked JSON of a .tgs, "" when it can't be read

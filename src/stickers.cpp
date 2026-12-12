@@ -1,5 +1,8 @@
 #include "stickers.h"
 
+#include <QLibraryInfo>
+#include <QVersionNumber>
+
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -169,4 +172,10 @@ void Stickers::startNext()
         p->setProperty("withVpx", true);
         p->start(ffmpeg, head + QStringList{u"-c:v"_s, u"libvpx-vp9"_s} + common);
     }
+}
+
+bool Stickers::lottiePlays()
+{
+    static const bool ok = QLibraryInfo::version() >= QVersionNumber(6, 10);
+    return ok;
 }

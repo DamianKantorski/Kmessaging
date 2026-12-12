@@ -11,4 +11,11 @@ export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/s
 export QT_PLUGIN_PATH="$APPDIR/usr/plugins"
 export QML_IMPORT_PATH="$APPDIR/usr/qml"
 unset QML2_IMPORT_PATH QT_QUICK_CONTROLS_STYLE_PATH
+# poza Plasmą (Cinnamon, GNOME, ...): okna wyboru plików pulpitu i jego
+# jasny/ciemny wygląd przez XDG Desktop Portal, zamiast okien Qt
+case "${XDG_CURRENT_DESKTOP:-}" in
+    *KDE*) ;;
+    *) [ -z "${QT_QPA_PLATFORMTHEME:-}" ] && [ -f "$APPDIR/usr/plugins/platformthemes/libqxdgdesktopportal.so" ] \
+           && export QT_QPA_PLATFORMTHEME=xdgdesktopportal ;;
+esac
 exec "$APPDIR/usr/bin/kmessaging" "$@"
