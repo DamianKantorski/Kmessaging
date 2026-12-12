@@ -45,6 +45,11 @@ optdepends=(
   'noto-fonts-emoji: kolorowe emotki'
 )
 makedepends=(cmake extra-cmake-modules ninja qt6-tools go python gcc git gperf)
+# Session (dev): libsession-util, built in (packaging/libsession.sh), on these
+if [[ "$_dev" == ON ]]; then
+  depends+=(libsodium libvips libheif gnutls nettle libngtcp2 libevent zstd)
+  pkgdesc="${pkgdesc/ and Instagram/, Instagram and Session}"
+fi
 # whatevrd (WhatsApp until 0.2) is no longer needed; its packages may stay
 conflicts=(whatevr-kde)
 # no -g, no LTO: debug info and fat LTO objects made TDLib's static libraries
@@ -93,11 +98,18 @@ build() {
     fi
   fi
 
+  # Session's libsession-util (dev): its source, kept beside TDLib's when
+  # there is a cache; without one CMake fetches it into the build tree
+  local session=()
+  if [[ "$_dev" == ON && -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
+    session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$_root/packaging/libsession.sh" "$KMESSAGING_TDLIB_CACHE/libsession-src")")
+  fi
+
   # the frontend, from this repository
   cmake -B "$srcdir/build" -S "$_root" -G Ninja \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release \
-    -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV="$_dev"
+    -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV="$_dev" "${session[@]}"
   cmake --build "$srcdir/build"
 }
 

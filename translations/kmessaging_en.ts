@@ -78,6 +78,16 @@ Enter your Messenger secure storage PIN to restore encrypted chat history. Leave
     </message>
 </context>
 <context>
+    <name>SessionClient</name>
+    <message numerus="yes">
+        <source>📷 %n photo(s)</source>
+        <translation>
+            <numerusform>📷 %n photo</numerusform>
+            <numerusform>📷 %n photos</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>TabItem</name>
     <message numerus="yes">
         <source>Group of %n chat(s)</source>

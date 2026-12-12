@@ -8,6 +8,23 @@ przez mostek, gwiazdki, „usuń u mnie”, obecność.
 
 ## 0.4 (gałąź `dev`): Session
 
+Stan: pierwszy etap zrobiony, do sprawdzenia na prawdziwej sieci. libsession-util z gałęzi `dev`
+ma już cały klient (`session::client::Client`: baza SQLite, rozmowy, wiadomości, załączniki,
+sieć przez onion requests), więc warstwy sieciowej z session-desktop nie trzeba przepisywać.
+Kmessaging tylko tłumaczy jego rozmowy i wiadomości na wiersze widoków (`src/session.cpp`).
+
+- zrobione: konto (nowe, z hasła odzyskiwania), rozmowy 1:1, tekst, pliki, odpowiedzi, usuwanie,
+  przekazywanie, przypinanie, wyciszanie, powiadomienia, nowy czat po Session ID
+- dalej: grupy i społeczności (gdy libsession je doda: `Group`/`Community` są jeszcze puste),
+  reakcje, „pisze…”, zdjęcie profilowe, wiadomości znikające w interfejsie, prośby o wiadomość
+  jako osobna lista
+- do pilnowania: libsession `dev` nie ma jeszcze wydania; commit przypięty w
+  `packaging/libsession.sh`, aktualizacje świadomie
+- sieć libsession to QUIC (UDP) do węzłów: zapora blokująca UDP albo jądro bez IPv6 może ją
+  zatrzymać
+
+### Pierwotny plan
+
 - **Session** ([libsession](https://github.com/session-foundation/libsession)): biblioteka w
   aplikacji, jak TDLib dla Telegrama (klasa usługi na wzór `TelegramClient`, własny wątek), jako
   kolejna usługa na pasku. Mniej kodu niż osobny demon: bez protokołu na gnieździe, usługi systemd

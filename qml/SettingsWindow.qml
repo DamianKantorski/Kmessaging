@@ -797,11 +797,114 @@ QQC2.ApplicationWindow {
                     }
                 }
                 Kirigami.PromptDialog {
+                    // in this window, not the main one Kirigami would pick
+                    parent: dialog.overlay
                     id: logoutConfirm
                     title: qsTr("Log out of Telegram?")
                     subtitle: qsTr("This computer stops receiving your Telegram messages; its chats and files are deleted here.")
                     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                     onAccepted: Telegram.logOut()
+                }
+
+                // ------------------------------------------------- Session
+                Kirigami.Heading {
+                    level: 4
+                    text: "Session"
+                    visible: SessionNet.available
+                    Layout.topMargin: Kirigami.Units.largeSpacing
+                }
+                Kirigami.Separator { Layout.fillWidth: true; visible: SessionNet.available }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    visible: SessionNet.available && !SessionNet.ready
+                    text: qsTr("No account on this computer.")
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    visible: SessionNet.ready
+                    columns: 2
+                    columnSpacing: Kirigami.Units.largeSpacing
+                    QQC2.Label { text: qsTr("Name:") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        QQC2.TextField {
+                            id: sessionName
+                            Layout.fillWidth: true
+                            text: SessionNet.displayName
+                            maximumLength: 100
+                            onAccepted: SessionNet.setDisplayName(text)
+                        }
+                        QQC2.Button {
+                            text: qsTr("Save")
+                            enabled: sessionName.text.trim() !== SessionNet.displayName && sessionName.text.trim() !== ""
+                            onClicked: SessionNet.setDisplayName(sessionName.text)
+                        }
+                    }
+                    QQC2.Label { text: qsTr("Session ID:") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: SessionNet.sessionId
+                            font.family: "monospace"
+                            wrapMode: Text.WrapAnywhere
+                        }
+                        QQC2.ToolButton {
+                            icon.name: "edit-copy"
+                            display: QQC2.AbstractButton.IconOnly
+                            text: qsTr("Copy")
+                            QQC2.ToolTip.text: text
+                            QQC2.ToolTip.visible: hovered
+                            onClicked: Desktop.copyText(SessionNet.sessionId)
+                        }
+                    }
+                }
+                RowLayout {
+                    visible: SessionNet.ready
+                    QQC2.Button {
+                        text: qsTr("Show recovery password")
+                        icon.name: "password-show-on"
+                        onClicked: {
+                            recoveryDialog.words = SessionNet.recoveryPassword();
+                            recoveryDialog.open();
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    QQC2.Button {
+                        text: qsTr("Log out")
+                        icon.name: "system-log-out"
+                        onClicked: sessionLogoutConfirm.open()
+                    }
+                }
+                Kirigami.PromptDialog {
+                    // in this window, not the main one Kirigami would pick
+                    parent: dialog.overlay
+                    id: recoveryDialog
+                    property string words: ""
+                    title: qsTr("Recovery password")
+                    subtitle: words !== ""
+                        ? qsTr("These words are your account: with them, anyone can read your messages. Keep them somewhere safe, and use them to bring the account back on another device.") + "\n\n" + words
+                        : qsTr("The recovery password is hidden on this device.")
+                    standardButtons: Kirigami.Dialog.Close
+                    customFooterActions: [
+                        Kirigami.Action {
+                            text: qsTr("Copy")
+                            icon.name: "edit-copy"
+                            enabled: recoveryDialog.words !== ""
+                            onTriggered: Desktop.copyText(recoveryDialog.words)
+                        }
+                    ]
+                    onClosed: words = ""
+                }
+                Kirigami.PromptDialog {
+                    // in this window, not the main one Kirigami would pick
+                    parent: dialog.overlay
+                    id: sessionLogoutConfirm
+                    title: qsTr("Log out of Session?")
+                    subtitle: qsTr("This computer forgets the account: its chats and messages here are deleted. Without the recovery password the account cannot be brought back.")
+                    standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                    onAccepted: SessionNet.logout()
                 }
                 }
             }

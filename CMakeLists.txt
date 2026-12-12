@@ -93,6 +93,72 @@ protobuf_generate(TARGET whatevr_proto LANGUAGE cpp
                   PROTOC_OUT_DIR ${PROTO_OUT})
 set_target_properties(whatevr_proto PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# --- Session: libsession-util, built from its source tree into the app, as
+# TDLib is linked in. packaging/libsession.sh fetches the tree (the commit we
+# build with, its submodules, our patches): by itself into the build folder,
+# or give one made before with KMESSAGING_LIBSESSION_SOURCE. Without Session
+# (KMESSAGING_SESSION off) the app has no Session tab.
+option(KMESSAGING_SESSION "Session through libsession-util" ${KMESSAGING_DEV})
+set(KMESSAGING_LIBSESSION_SOURCE "" CACHE PATH "libsession-util's source tree, from packaging/libsession.sh")
+if(KMESSAGING_SESSION)
+    set(_ls "${KMESSAGING_LIBSESSION_SOURCE}")
+    if(NOT _ls)
+        set(_ls "${CMAKE_BINARY_DIR}/libsession-src")
+        execute_process(COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/packaging/libsession.sh" "${_ls}"
+                        RESULT_VARIABLE _rc OUTPUT_QUIET)
+        if(_rc)
+            message(FATAL_ERROR "Session: packaging/libsession.sh could not fetch libsession-util "
+                "(or configure with -DKMESSAGING_SESSION=OFF)")
+        endif()
+    endif()
+    if(NOT EXISTS "${_ls}/CMakeLists.txt")
+        message(FATAL_ERROR "Session: no libsession-util in ${_ls} (packaging/libsession.sh <folder>)")
+    endif()
+    # its protobuf code made by the protoc of the app's protobuf: the code in
+    # its tree is for protobuf 3.21's headers only
+    get_target_property(_protoc protobuf::protoc IMPORTED_LOCATION_RELEASE)
+    if(NOT _protoc)
+        get_target_property(_protoc protobuf::protoc IMPORTED_LOCATION_NOCONFIG)
+    endif()
+    if(NOT _protoc)
+        get_target_property(_protoc protobuf::protoc LOCATION)
+    endif()
+    execute_process(COMMAND "${_protoc}" --version OUTPUT_VARIABLE _protoc_version OUTPUT_STRIP_TRAILING_WHITESPACE)
+    set(_stamp "${_ls}/proto/.kmessaging-protoc")
+    set(_made "")
+    if(EXISTS "${_stamp}")
+        file(READ "${_stamp}" _made)
+    endif()
+    if(NOT _made STREQUAL _protoc_version)
+        execute_process(COMMAND "${_protoc}" --cpp_out=. SessionProtos.proto WebSocketResources.proto
+                        WORKING_DIRECTORY "${_ls}/proto" RESULT_VARIABLE _rc)
+        if(_rc)
+            message(FATAL_ERROR "Session: ${_protoc} could not make libsession-util's protobuf code")
+        endif()
+        file(WRITE "${_stamp}" "${_protoc_version}")
+    endif()
+    # the system's libraries where it has them (vips, gnutls, ngtcp2,
+    # protobuf: the app's own); what it lacks, built in
+    set(WITH_TESTS OFF CACHE BOOL "" FORCE)
+    set(LIBSESSION_INSTALL OFF CACHE BOOL "" FORCE)
+    set(USE_LTO OFF CACHE BOOL "")
+    set(SESSION_ENABLE_JPEGLI OFF CACHE BOOL "")
+    set(BUILD_STATIC_sqlite3mc ON CACHE BOOL "")
+    # static, into the app (its fmt and spdlog too), and no Qt in there: no moc
+    set(BUILD_SHARED_LIBS OFF)
+    set(CMAKE_AUTOMOC OFF)
+    set(CMAKE_AUTOUIC OFF)
+    set(CMAKE_AUTORCC OFF)
+    add_subdirectory("${_ls}" libsession EXCLUDE_FROM_ALL SYSTEM)
+    unset(BUILD_SHARED_LIBS)
+    set(CMAKE_AUTOMOC ON)
+    set(CMAKE_AUTOUIC ON)
+    set(CMAKE_AUTORCC ON)
+    message(STATUS "Session: libsession-util from ${_ls}, protobuf code by ${_protoc_version}")
+else()
+    message(STATUS "Session: off")
+endif()
+
 # --- the app
 qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
@@ -117,6 +183,7 @@ qt_add_qml_module(kmessaging
         src/thumbnails.h src/thumbnails.cpp
         src/pbconvert.h src/pbconvert.cpp
         src/service.h src/service.cpp
+        src/session.h src/session.cpp
         src/telegram.h src/telegram_p.h src/telegram.cpp src/telegram_auth.cpp src/telegram_chats.cpp
         src/telegram_files.cpp src/telegram_messages.cpp src/telegram_views.cpp src/telegram_methods.cpp
         src/stickers.h src/stickers.cpp
@@ -150,6 +217,8 @@ qt_add_qml_module(kmessaging
         qml/AudioPlayer.qml
         qml/Avatar.qml
         qml/TelegramNewChatDialog.qml
+        qml/SessionLoginPage.qml
+        qml/SessionNewChatDialog.qml
         qml/Helpers.js
 )
 
@@ -185,6 +254,10 @@ target_link_libraries(kmessaging PRIVATE
     KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::DBusAddons
     ZLIB::ZLIB
 )
+if(KMESSAGING_SESSION)
+    target_link_libraries(kmessaging PRIVATE libsession::client)
+    target_compile_definitions(kmessaging PRIVATE KMESSAGING_SESSION)
+endif()
 if(KMESSAGING_TDLIB_STATIC)
     target_link_libraries(kmessaging PRIVATE Td::TdJsonStatic)
 else()

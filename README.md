@@ -183,6 +183,16 @@ stable ones. The flavour is the default of the `KMESSAGING_DEV` option in
 `CMakeLists.txt` (ON on `dev`, OFF on `main`); `./build-local.sh` and the
 `PKGBUILD` follow it.
 
+The development version also has **Session** (0.4, in progress), through
+[libsession-util](https://github.com/session-foundation/libsession-util)'s
+client in the app, as Telegram goes through TDLib: a new account or one
+restored from its recovery password, one-to-one chats with text, files, voice
+messages and replies, a new chat by Session ID. Groups and communities show up
+read-only for now. libsession-util is built into the app from a pinned commit
+of its `dev` branch (`packaging/libsession.sh`; CMake fetches it by itself), on
+the system's libsodium, libvips, libheif, gnutls, ngtcp2 and libevent. Its
+network is QUIC (UDP) to Session's service nodes.
+
 ## Building by hand
 
 Go (for `kmessaging-bridged`), TDLib (AUR `telegram-tdlib`, or built from source
@@ -204,6 +214,12 @@ cmake --build build
 
 With TDLib somewhere else: `-DTd_DIR=<prefix>/lib/cmake/Td`; to link it
 statically as the release packages do, add `-DKMESSAGING_TDLIB_STATIC=ON`.
+
+Session (on by default on `dev`) needs `libsodium libvips libheif gnutls nettle
+libngtcp2 libevent zstd` and fetches libsession-util at configure time; give a
+copy fetched before with `-DKMESSAGING_LIBSESSION_SOURCE=<dir>` (from
+`packaging/libsession.sh <dir>`), or leave Session out with
+`-DKMESSAGING_SESSION=OFF`.
 
 Without installing, everything works except notifications (KNotification needs
 the installed `kmessaging.notifyrc`) and the application icon.
@@ -253,6 +269,7 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 | --- | --- |
 | `src/bridge.*` | `kmessaging-bridged`: the socket (JSON lines), each network as a service, its rows in the app's format |
 | `src/telegram*` | Telegram through TDLib |
+| `src/session.*` | Session through libsession-util's client (dev) |
 | `bridged/` | `kmessaging-bridged`, the daemon (Go, AGPL-3.0): mautrix bridgev2 connectors with a local Matrix side |
 | `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/kmessaging/workspace.conf`); QML only draws it |
 | `src/settings.*` | settings (`~/.config/kmessaging/settings.conf`), font sizes, colour contrast, Ctrl+wheel |

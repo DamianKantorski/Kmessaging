@@ -30,9 +30,20 @@ log "kmessaging-bridged $VERSION: kompilacja"
  go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$VERSION" \
     -o "$WORK/$BRIDGED" ./cmd/kmessaging-bridged)
 
+# Session (wersja rozwojowa): libsession-util wbudowany; źródła w cache.
+# Debian 13 ma za stare libsodium (1.0.18) i ngtcp2 (1.11): te dwie budują
+# się statycznie, reszta (vips, libheif, gnutls, libevent) z systemu
+session=()
+if [[ "$DEV" == ON ]]; then
+    log "libsession-util: źródła"
+    session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$ROOT/packaging/libsession.sh" "$WORK/cache/libsession-src")"
+             -DBUILD_STATIC_libsodium=ON -DBUILD_STATIC_libngtcp2=ON)
+fi
+
 log "kmessaging $VERSION: kompilacja"
 cmake -S "$ROOT" -B "$WORK/app" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-    -DCMAKE_PREFIX_PATH="/opt/protobuf;/opt/tdlib" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV=$DEV -Wno-dev > "$WORK/cmake.log" || { cat "$WORK/cmake.log"; fail "cmake"; }
+    -DCMAKE_PREFIX_PATH="/opt/protobuf;/opt/tdlib" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV=$DEV \
+    "${session[@]}" -Wno-dev > "$WORK/cmake.log" || { cat "$WORK/cmake.log"; fail "cmake"; }
 cmake --build "$WORK/app"
 
 log "instalacja do $STAGE"

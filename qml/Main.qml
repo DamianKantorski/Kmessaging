@@ -40,12 +40,16 @@ QtObject {
     readonly property int bridgeUnread: Bridges.names.reduce((n, name) => n + Bridges.client(name).unread, 0)
     onBridgeUnreadChanged: updateUnread()
     function updateUnread() {
-        Desktop.unread = Telegram.unread + bridgeUnread;
+        Desktop.unread = Telegram.unread + bridgeUnread + SessionNet.unread;
     }
 
     // a service's chat list (the View), for the forward dialog
     function chatsFor(service) {
-        return service === "telegram" ? tgChats : (bridgeChats[Bridges.names.indexOf(service)] || null);
+        if (service === "telegram")
+            return tgChats;
+        if (service === "session")
+            return sessionChats;
+        return bridgeChats[Bridges.names.indexOf(service)] || null;
     }
 
     // each bridged network's chat list, typing and notifications
@@ -165,8 +169,32 @@ QtObject {
         NotificationFeed {
             service: "telegram"
             enabled: Telegram.ready
+        },
+
+        // Session: libsession in the app
+        Connections {
+            target: SessionNet
+            function onUnreadChanged() { app.updateUnread() }
+            // logged out: its tabs and drafts go with the account
+            function onReadyChanged() {
+                if (!SessionNet.ready)
+                    Workspace.resetService("session");
+            }
+        },
+        View {
+            id: sessionChats
+            service: "session"
+            view: "chats"
+            params: ({filter: "CHAT_FILTER_ALL"})
+            limit: 500
+            enabled: SessionNet.ready
+        },
+        NotificationFeed {
+            service: "session"
+            enabled: SessionNet.ready
         }
     ]
+    readonly property View sessionChatsView: sessionChats
     // Telegram's chat list, for the window's pane
     readonly property View tgChatsView: tgChats
 

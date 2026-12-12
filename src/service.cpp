@@ -1,6 +1,7 @@
 #include "service.h"
 
 #include "bridge.h"
+#include "session.h"
 #include "telegram.h"
 
 
@@ -11,6 +12,8 @@ Service *Service::byName(const QString &name)
 {
     if (name == telegram)
         return TelegramClient::instance();
+    if (name == SessionClient::name)
+        return SessionClient::instance();
     // WhatsApp too goes through kmessaging-bridged
     if (Bridges *b = Bridges::instance())
         return b->client(name);
@@ -21,6 +24,8 @@ QString Service::nameForId(const QString &id)
 {
     if (id.startsWith(QLatin1String("tg:")))
         return QString(telegram);
+    if (id.startsWith(QLatin1String("se:")))
+        return QString(SessionClient::name);
     if (Bridges *b = Bridges::instance())
         if (BridgeClient *c = b->forId(id))
             return c->network();
@@ -73,7 +78,22 @@ QColor Messenger::colorOf(const QString &service)
         {QStringLiteral("telegram"),  QColor(0x2a, 0x8f, 0xd6)},
         {QStringLiteral("messenger"), QColor(0x8a, 0x3f, 0xfc)},
         {QStringLiteral("instagram"), QColor(0xd6, 0x29, 0x76)},
+        {QStringLiteral("session"),   QColor(0x00, 0xb8, 0x6b)},
         {QStringLiteral("demo"),      QColor(0x7f, 0x8c, 0x8d)},
     };
     return colors.value(service, QColor(0x25, 0xa3, 0x5a));
+}
+
+bool Messenger::can(const QString &service, const QString &feature) const
+{
+    if (service == SessionClient::name)
+        return SessionClient::instance() && SessionClient::instance()->can(feature);
+    // the bridged networks: WhatsApp's extras by name, the common things all
+    static const QStringList bridgeExtras{QStringLiteral("star"), QStringLiteral("delete_for_me"),
+                                          QStringLiteral("played"), QStringLiteral("presence")};
+    if (Bridges *b = Bridges::instance())
+        if (BridgeClient *c = b->client(service))
+            return !bridgeExtras.contains(feature) || c->can(feature);
+    // Telegram has them all
+    return true;
 }

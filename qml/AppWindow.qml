@@ -23,7 +23,8 @@ Kirigami.ApplicationWindow {
     // null for Telegram
     readonly property var bridge: Bridges.client(Settings.currentService)
     // the service on show needs a login (or isn't there at all)
-    readonly property bool needsLogin: bridge ? !bridge.ready : !Telegram.ready
+    readonly property bool isSession: Settings.currentService === "session"
+    readonly property bool needsLogin: isSession ? !SessionNet.ready : bridge ? !bridge.ready : !Telegram.ready
 
     title: "Kmessaging"
     minimumWidth: Kirigami.Units.gridUnit * 20
@@ -71,7 +72,9 @@ Kirigami.ApplicationWindow {
                     spacing: 0
 
                     StackLayout {
-                        currentIndex: root.bridge ? 1 + Bridges.names.indexOf(Settings.currentService) : 0
+                        // Telegram, the bridged networks, Session
+                        currentIndex: root.isSession ? 1 + Bridges.names.length
+                                      : root.bridge ? 1 + Bridges.names.indexOf(Settings.currentService) : 0
                         Layout.fillHeight: true
                         Layout.fillWidth: false
                         Layout.preferredWidth: root.sidebarFolded
@@ -97,6 +100,12 @@ Kirigami.ApplicationWindow {
                                 collapsed: root.sidebarFolded
                             }
                         }
+                        ChatListPane {
+                            service: "session"
+                            title: "Session"
+                            chats: app.sessionChatsView
+                            collapsed: root.sidebarFolded
+                        }
                     }
                     Kirigami.Separator {
                         Layout.fillHeight: true
@@ -112,7 +121,7 @@ Kirigami.ApplicationWindow {
                     anchors.fill: parent
                     z: 1000
                     active: root.needsLogin
-                    sourceComponent: root.bridge ? bridgeLogin : telegramLogin
+                    sourceComponent: root.isSession ? sessionLogin : root.bridge ? bridgeLogin : telegramLogin
                 }
             }
         }
@@ -199,6 +208,17 @@ Kirigami.ApplicationWindow {
             Kirigami.Theme.colorSet: Kirigami.Theme.Window
             Kirigami.Theme.inherit: false
             TelegramLoginPage {
+                anchors.fill: parent
+            }
+        }
+    }
+    Component {
+        id: sessionLogin
+        Rectangle {
+            color: Kirigami.Theme.backgroundColor
+            Kirigami.Theme.colorSet: Kirigami.Theme.Window
+            Kirigami.Theme.inherit: false
+            SessionLoginPage {
                 anchors.fill: parent
             }
         }

@@ -16,8 +16,7 @@ FocusScope {
     readonly property bool bridged: Bridges.client(Messenger.serviceOf(chatId)) !== null
     // what this chat's network can do beyond the common things ("star", ...)
     function canDo(feature) {
-        const c = Bridges.client(Messenger.serviceOf(chatId));
-        return !c || c.can(feature);
+        return Messenger.can(Messenger.serviceOf(chatId), feature);
     }
     required property bool focused
     property bool inGroup: false
@@ -357,8 +356,10 @@ FocusScope {
             }
             background: Item {}
             enabled: !messageMenu.m.revoked
+            visible: page.canDo("react")
+            height: visible ? implicitHeight : 0
         }
-        QQC2.MenuSeparator {}
+        QQC2.MenuSeparator { visible: page.canDo("react") }
         QQC2.MenuItem {
             text: qsTr("Reply")
             icon.name: "mail-reply-sender"

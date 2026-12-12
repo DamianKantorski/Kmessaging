@@ -10,12 +10,14 @@ Rectangle {
 
     property int telegramUnread: 0
     property bool telegramReady: false
+    // Session (libsession, in the app), at the end
     // the order down the rail: WhatsApp, Telegram, then the other networks
     // of kmessaging-bridged (Messenger, Instagram, ...)
     readonly property var services: {
         const b = Bridges.names;
         const first = b.indexOf("whatsapp") >= 0 ? ["whatsapp"] : [];
-        return first.concat(["telegram"], b.filter(n => n !== "whatsapp"));
+        const rest = first.concat(["telegram"], b.filter(n => n !== "whatsapp"));
+        return SessionNet.available ? rest.concat(["session"]) : rest;
     }
 
     Kirigami.Theme.colorSet: Kirigami.Theme.Header
@@ -123,8 +125,10 @@ Rectangle {
             model: rail.services
             delegate: ServiceButton {
                 required property string modelData
-                // through kmessaging-bridged, or Telegram (TDLib, in the app)
-                readonly property var client: Bridges.client(modelData)
+                // through kmessaging-bridged, or Telegram (TDLib, in the
+                // app), or Session (libsession, in the app)
+                readonly property bool isSession: modelData === "session"
+                readonly property var client: isSession ? SessionNet : Bridges.client(modelData)
                 service: modelData
                 label: client ? client.display : "Telegram"
                 tint: Messenger.colorOf(modelData)

@@ -46,6 +46,7 @@ Item {
     }
 
     TelegramNewChatDialog { id: tgNewChatDialog }
+    SessionNewChatDialog { id: sessionNewChatDialog }
     BridgeNewChatDialog {
         id: bridgeNewChatDialog
         client: page.bridge
@@ -54,6 +55,8 @@ Item {
     function openNewChat() {
         if (page.bridge)
             bridgeNewChatDialog.open();
+        else if (page.service === "session")
+            sessionNewChatDialog.open();
         else
             tgNewChatDialog.open();
     }
