@@ -283,7 +283,7 @@ permanent account ban. Use at your own risk.
 
 ## License
 
-BSD-3-Clause, see `LICENSE`. The `kmessaging-bridged` daemon (`bridged/`) is
+GPL-3.0-or-later, see `LICENSE` (releases up to 0.2.0 were BSD-3-Clause). The `kmessaging-bridged` daemon (`bridged/`) is
 AGPL-3.0-or-later, like the mautrix-meta connectors it is built with. Emoji data: emojibase (MIT), based on Unicode CLDR.
 The `proto/` directory is a copy of the schema from
 [whatevr](https://github.com/codelif/whatevr) under the same license
