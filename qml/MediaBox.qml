@@ -106,7 +106,7 @@ Item {
         Loader {
             id: lottieLoader
             anchors.fill: parent
-            active: box.playable && box.message.sticker.lottie && box.mayAnimate
+            active: box.playable && box.message.sticker.lottie && box.mayAnimate && Stickers.lottiePlays
             source: "LottieSticker.qml"
             onLoaded: {
                 item.once = box.isEmoji;

@@ -98,7 +98,7 @@ QQC2.Popup {
         // a Lottie sticker plays once, then stays still
         Loader {
             anchors.fill: parent
-            active: !!prev.item.preview_lottie && prev.path !== ""
+            active: !!prev.item.preview_lottie && prev.path !== "" && Stickers.lottiePlays
             source: "LottieSticker.qml"
             onLoaded: {
                 item.once = true;
@@ -130,11 +130,15 @@ QQC2.Popup {
         QQC2.TabBar {
             Layout.fillWidth: true
             currentIndex: picker.current === "gifs" ? 1 : 0
+            // baselineOffset: Kirigami's style 6.13 reads it from a
+            // contentItem it leaves null (an error in the log)
             QQC2.TabButton {
+                baselineOffset: 0
                 text: qsTr("Stickers")
                 onClicked: if (picker.current === "gifs") picker.show("recent")
             }
             QQC2.TabButton {
+                baselineOffset: 0
                 text: qsTr("GIFs")
                 onClicked: picker.show("gifs")
             }
