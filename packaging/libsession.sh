@@ -30,6 +30,12 @@ if [[ "$(git -C "$DIR" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$COM
     rm -f "$DIR/.kmessaging-patched"
 fi
 git -C "$DIR" submodule update -q --init --recursive --depth 1
+# a fetch broken off half-way (Ctrl+C) leaves a submodule with its files
+# deleted from the index and the tree: each back to its commit (on a whole
+# one nothing is written, so nothing is compiled again), then the ones that
+# brought back their own submodules
+git -C "$DIR" submodule foreach --quiet --recursive 'git reset -q --hard HEAD'
+git -C "$DIR" submodule update -q --init --recursive --depth 1
 
 # the patches, once per checkout (and again when they change)
 want="$COMMIT $(cat "$ROOT"/packaging/libsession/*.patch | sha256sum | cut -d' ' -f1)"
