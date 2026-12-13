@@ -11,7 +11,7 @@
 | ![Pojedynczy czat](docs/screenshot-chat.png) | ![Ustawienia](docs/screenshot-settings.png) | ![Wybór emotek](docs/screenshot-emoji.png) |
 
 Natywny komunikator dla KDE Plasma obsługujący kilka usług: **WhatsApp,
-Telegram, Messenger i Instagram** w jednej aplikacji Qt 6 + Kirigami (C++/QML),
+Telegram, Messenger, Instagram i Session** w jednej aplikacji Qt 6 + Kirigami (C++/QML),
 bez silnika przeglądarki i bez serwera pośredniczącego. Każda usługa to
 zakładka na lewej krawędzi z własną listą czatów; otwarte czaty ze wszystkich
 dzielą karty i grupy po prawej.
@@ -28,6 +28,16 @@ dzielą karty i grupy po prawej.
   [mautrix-meta](https://github.com/mautrix/meta) (bridgev2) bez serwera
   Matrix; ich „strona Matrix” to lokalna baza, którą aplikacja czyta przez
   gniazdo uniksowe. Dane w `~/.local/share/kmessaging-bridged`.
+- **Session** działa przez klienta z
+  [libsession-util](https://github.com/session-foundation/libsession-util),
+  wbudowanego w aplikację tak jak TDLib: nowe konto albo przywrócone z hasła
+  odzyskiwania, rozmowy jeden na jeden z tekstem, zdjęciami, plikami,
+  wiadomościami głosowymi i odpowiedziami, nowy czat po Session ID. Grupy i
+  społeczności są na razie tylko do odczytu. Dane, zaszyfrowane, w
+  `~/.local/share/kmessaging/session`. libsession-util jest budowany z
+  przypiętego commita gałęzi `dev` (`packaging/libsession.sh`; CMake pobiera
+  go sam) na systemowych libsodium, libvips, libheif, gnutls, ngtcp2 i
+  libevent. Sieć to QUIC (UDP) do węzłów Session.
 
 Kmessaging wyrósł z [whatevr-kde](https://github.com/DamianKantorski/whatevr-kde).
 
@@ -242,7 +252,7 @@ ustawień systemu. Dostępne: angielski i polski (`kmessaging_pl.ts`).
 | --- | --- |
 | `src/bridge/` | `kmessaging-bridged`: gniazdo (linie JSON), każda sieć jako usługa, jej wiersze w formacie aplikacji |
 | `src/telegram/` | Telegram przez TDLib |
-| `src/session/` | Session przez klienta libsession-util (wersja rozwojowa) |
+| `src/session/` | Session przez klienta libsession-util |
 | `bridged/` | `kmessaging-bridged`, demon (Go, AGPL-3.0): konektory mautrix bridgev2 z lokalną stroną Matrix |
 | `src/workspace.*` | karty, grupy, fokus, szkice (zapisywane w `~/.config/kmessaging/workspace.conf`); QML tylko to rysuje |
 | `src/settings.*` | ustawienia (`~/.config/kmessaging/settings.conf`), rozmiary czcionek, kontrast kolorów, Ctrl+kółko |

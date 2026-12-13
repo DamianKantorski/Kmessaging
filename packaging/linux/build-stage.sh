@@ -30,15 +30,12 @@ log "kmessaging-bridged $VERSION: kompilacja"
  go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$VERSION" \
     -o "$WORK/$BRIDGED" ./cmd/kmessaging-bridged)
 
-# Session (wersja rozwojowa): libsession-util wbudowany; źródła w cache.
+# Session: libsession-util wbudowany; źródła w cache.
 # Debian 13 ma za stare libsodium (1.0.18) i ngtcp2 (1.11): te dwie budują
 # się statycznie, reszta (vips, libheif, gnutls, libevent) z systemu
-session=()
-if [[ "$DEV" == ON ]]; then
-    log "libsession-util: źródła"
-    session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$ROOT/packaging/libsession.sh" "$WORK/cache/libsession-src")"
-             -DBUILD_STATIC_libsodium=ON -DBUILD_STATIC_libngtcp2=ON)
-fi
+log "libsession-util: źródła"
+session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$ROOT/packaging/libsession.sh" "$WORK/cache/libsession-src")"
+         -DBUILD_STATIC_libsodium=ON -DBUILD_STATIC_libngtcp2=ON)
 
 log "kmessaging $VERSION: kompilacja"
 cmake -S "$ROOT" -B "$WORK/app" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \

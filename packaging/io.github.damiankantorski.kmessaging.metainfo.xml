@@ -5,8 +5,8 @@
   <project_license>GPL-3.0-or-later AND BSD-3-Clause AND MPL-2.0 AND MIT AND BSL-1.0 AND AGPL-3.0-or-later</project_license>
 
   <name>Kmessaging</name>
-  <summary>WhatsApp, Telegram, Messenger and Instagram in one native KDE app</summary>
-  <summary xml:lang="pl">WhatsApp, Telegram, Messenger i Instagram w jednej natywnej aplikacji KDE</summary>
+  <summary>WhatsApp, Telegram, Messenger, Instagram and Session in one native KDE app</summary>
+  <summary xml:lang="pl">WhatsApp, Telegram, Messenger, Instagram i Session w jednej natywnej aplikacji KDE</summary>
 
   <developer id="io.github.damiankantorski">
     <name>Damian Kantorski</name>
@@ -15,9 +15,10 @@
   <description>
     <p>
       A native multi-protocol messenger written in Qt, QML and Kirigami, with
-      WhatsApp, Telegram, Messenger and Instagram side by side, each with its
-      own chat list. It talks to Telegram through TDLib, Telegram's own client
-      library, and to WhatsApp, Messenger and Instagram through
+      WhatsApp, Telegram, Messenger, Instagram and Session side by side, each
+      with its own chat list. It talks to Telegram through TDLib, Telegram's
+      own client library, to Session through libsession-util's client, and to
+      WhatsApp, Messenger and Instagram through
       kmessaging-bridged, a small daemon that runs the mautrix-whatsapp and
       mautrix-meta connectors locally; WhatsApp as a companion device linked
       to your phone. No browser engine and no bridge server:
@@ -25,9 +26,10 @@
     </p>
     <p xml:lang="pl">
       Natywny komunikator dla wielu usług napisany w Qt, QML i Kirigami:
-      WhatsApp, Telegram, Messenger i Instagram obok siebie, każdy z własną
-      listą czatów. Z Telegramem łączy się przez TDLib, oficjalną bibliotekę
-      klienta Telegrama, a z WhatsAppem, Messengerem i Instagramem przez
+      WhatsApp, Telegram, Messenger, Instagram i Session obok siebie, każdy z
+      własną listą czatów. Z Telegramem łączy się przez TDLib, oficjalną
+      bibliotekę klienta Telegrama, z Session przez klienta libsession-util, a
+      z WhatsAppem, Messengerem i Instagramem przez
       kmessaging-bridged, mały demon uruchamiający lokalnie konektory
       mautrix-whatsapp i mautrix-meta; z WhatsAppem jako urządzenie połączone
       z telefonem. Bez silnika przeglądarki i bez serwera
@@ -121,6 +123,13 @@
   </categories>
 
   <releases>
+    <release version="0.4.0" date="2026-12-13">
+      <description>
+        <p>Session, through libsession-util's client in the app: a new account or one restored from its recovery password, one-to-one chats with text, pictures (HEIC from iPhones too), GIFs, files, voice messages and replies, profile pictures, a new chat by Session ID.</p>
+        <p>Settings → Storage: a disk limit for the cache and Telegram's files, and Clear cache.</p>
+        <p>Emoji: Right Shift + Up opens the picker on the recent ones, arrows pick, Enter or Tab inserts; Down lets go of a hint. Paste pictures from the context menu; smoother bubble edges; a chat scroll bar that keeps still while dragged.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-12">
       <description>
         <p>WhatsApp through kmessaging-bridged too (the mautrix-whatsapp connector), in place of whatevrd: link the account again with a QR code or a pairing code. Stars, delete for me, online status and new chats by phone number.</p>

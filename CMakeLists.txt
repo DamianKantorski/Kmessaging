@@ -98,7 +98,7 @@ set_target_properties(whatevr_proto PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # build with, its submodules, our patches): by itself into the build folder,
 # or give one made before with KMESSAGING_LIBSESSION_SOURCE. Without Session
 # (KMESSAGING_SESSION off) the app has no Session tab.
-option(KMESSAGING_SESSION "Session through libsession-util" ${KMESSAGING_DEV})
+option(KMESSAGING_SESSION "Session through libsession-util" ON)
 set(KMESSAGING_LIBSESSION_SOURCE "" CACHE PATH "libsession-util's source tree, from packaging/libsession.sh")
 if(KMESSAGING_SESSION)
     set(_ls "${KMESSAGING_LIBSESSION_SOURCE}")
