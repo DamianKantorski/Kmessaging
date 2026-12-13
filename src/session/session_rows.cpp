@@ -4,9 +4,53 @@
 
 #include <QDateTime>
 #include <QFileInfo>
+#include <QImageReader>
+#include <QMimeDatabase>
 
 using namespace Qt::StringLiterals;
 using namespace sess;
+
+namespace sess {
+
+QString attachmentMime(const sc::Attachment &a, const QString &path)
+{
+    const QString given = a.content_type ? qs(*a.content_type).toLower().trimmed() : QString();
+    if (!given.isEmpty() && given != "application/octet-stream"_L1)
+        return given;
+    QMimeDatabase db;
+    QMimeType t;
+    if (QFileInfo::exists(path))
+        t = db.mimeTypeForFile(path, QMimeDatabase::MatchContent);
+    if ((!t.isValid() || t.isDefault()) && a.filename)
+        t = db.mimeTypeForFile(qs(*a.filename), QMimeDatabase::MatchExtension);
+    return t.isValid() && !t.isDefault() ? t.name() : given;
+}
+
+bool shownAsPicture(const QString &mime)
+{
+    static const QList<QByteArray> readable = QImageReader::supportedMimeTypes();
+    // an SVG could be anything (and libsession keeps it a file too)
+    return mime.startsWith("image/"_L1) && mime != "image/svg+xml"_L1 && readable.contains(mime.toLatin1());
+}
+
+bool fetchedItself(const sc::Message &m, const QString &path)
+{
+    if (m.attachments.empty() || m.deleted || QFileInfo::exists(path))
+        return false;
+    const sc::Attachment &a = m.attachments.front();
+    if (a.voice_message || a.availability == sc::AttachmentAvailability::not_found
+        || a.availability == sc::AttachmentAvailability::unreadable)
+        return false;
+    if (a.size && *a.size > 25 * 1024 * 1024)
+        return false;
+    if (m.gallery_viewable)
+        return true;
+    // no type given: fetched to see what it is (a picture, most likely)
+    const QString mime = attachmentMime(a, path);
+    return mime.isEmpty() || mime == "application/octet-stream"_L1 || shownAsPicture(mime);
+}
+
+} // namespace sess
 
 namespace {
 
@@ -35,18 +79,19 @@ QString attachmentLabel(const sc::Message &m)
                                         .filenames = {a.filename.value_or("")},
                                         .outgoing = m.outgoing,
                                         .voice_message = a.voice_message,
-                                        .all_images = m.gallery_viewable});
+                                        .all_images = m.gallery_viewable
+                                                      || (m.attachments.size() == 1
+                                                          && shownAsPicture(attachmentMime(a, QString())))});
 }
 
 // the row's arm for a file: what the bubble draws it as
-v2::Media *mediaArm(const sc::Message &m, const sc::Attachment &a, v2::MessageRow *row)
+v2::Media *mediaArm(const sc::Attachment &a, const QString &mime, v2::MessageRow *row)
 {
-    const QString mime = a.content_type ? qs(*a.content_type) : QString();
     if (a.voice_message) {
         row->mutable_voice()->set_played(true);
         return row->mutable_voice()->mutable_media();
     }
-    if (mime.startsWith("image/"_L1) && m.gallery_viewable)
+    if (shownAsPicture(mime))
         return mime == "image/gif"_L1 ? row->mutable_gif()->mutable_media() : row->mutable_image()->mutable_media();
     if (mime.startsWith("video/"_L1))
         return row->mutable_video()->mutable_media();
@@ -183,15 +228,18 @@ void SessionClient::fillMedia(const sc::Message &m, v2::MessageRow *row) const
 {
     // the first file in the message's own bubble; the rest are named below it
     const sc::Attachment &a = m.attachments.front();
-    v2::Media *media = mediaArm(m, a, row);
-    media->set_mime(sd(a.content_type ? qs(*a.content_type) : QString()));
+    const QString path = d->filePath(m.id, a);
+    const QString mime = attachmentMime(a, path);
+    if (a.content_type && mime != qs(*a.content_type))
+        qCDebug(lcSession) << "attachment" << m.id << "given as" << qs(*a.content_type) << "is" << mime;
+    v2::Media *media = mediaArm(a, mime, row);
+    media->set_mime(sd(mime));
     if (a.width)
         media->set_width(*a.width);
     if (a.height)
         media->set_height(*a.height);
     if (a.size)
         media->set_size_bytes(quint64(std::max<int64_t>(0, *a.size)));
-    const QString path = d->filePath(m.id, a);
     if (QFileInfo::exists(path))
         media->set_path(sd(path));
     else if (d->fetching.contains(QString::number(m.id) + u"/0"_s))

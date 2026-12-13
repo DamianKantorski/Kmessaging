@@ -24,7 +24,9 @@ Item {
     readonly property bool effectRunning: effectPath !== ""
     // scrolled away or the window left: the effect goes with it
     onVisibleNowChanged: if (!visibleNow) effectPath = ""
-    readonly property bool isVideo: H.isVideo(kind)
+    // a GIF file plays in the bubble itself, like a sticker
+    readonly property bool gifFile: H.isGifFile(message)
+    readonly property bool isVideo: H.isVideo(kind) && !gifFile
     readonly property bool hasFile: !!media.path
     // a sticker that is a Lottie or a WebM: its still picture under the animation
     readonly property bool playable: isSticker && !!message.sticker && !!message.sticker.animated && hasFile
@@ -35,7 +37,8 @@ Item {
     // or it would show through a sticker's transparent parts
     readonly property bool animating: (lottieLoader.item && lottieLoader.item.playing) || animated.status === Image.Ready
     // what AnimatedImage plays: the file, or (WebM) its converted copy
-    readonly property string animUrl: stickerTick >= 0 && playable && !message.sticker.lottie && mayAnimate
+    readonly property string animUrl: gifFile ? (hasFile && visibleNow ? Desktop.fileUrl(media.path) : "")
+                                      : stickerTick >= 0 && playable && !message.sticker.lottie && mayAnimate
                                       ? Stickers.animatedUrl(media.path) : ""
     // bumped when a conversion finishes, to ask again
     property int stickerTick: 0
@@ -89,14 +92,15 @@ Item {
             visible: source.toString() !== ""
             // WhatsApp's animated WebP as it is; Telegram's WebM converted
             source: box.animUrl
-            fillMode: Image.PreserveAspectFit
+            fillMode: box.gifFile ? Image.PreserveAspectCrop : Image.PreserveAspectFit
             // no frame cache: with it every sticker keeps all its frames
             // decoded at full size (a 512 px, 60-frame one is ~60 MB), and
             // they are decoded at the size they are drawn at
             cache: false
-            // (stickers are square; a box would stretch frames to fill it)
-            sourceSize.width: Math.ceil(Math.min(width, height) * Screen.devicePixelRatio)
-            sourceSize.height: Math.ceil(Math.min(width, height) * Screen.devicePixelRatio)
+            // (stickers are square; a box would stretch frames to fill it;
+            // a GIF's box has the GIF's own shape)
+            sourceSize.width: Math.ceil((box.gifFile ? width : Math.min(width, height)) * Screen.devicePixelRatio)
+            sourceSize.height: Math.ceil((box.gifFile ? height : Math.min(width, height)) * Screen.devicePixelRatio)
             // only animated while somebody can see it
             playing: box.visibleNow
         }

@@ -160,6 +160,19 @@ inline bool isMuted(const sc::AnyConversation &c)
         || c.notifications() == session::config::notify_mode::disabled;
 }
 
+// ---------------------------------------------------------------- files
+
+// what a file is: its content type, or, when the sender gave none (or only
+// "application/octet-stream", as Session for iOS does for a pasted
+// picture), what the downloaded file or its name says it is
+QString attachmentMime(const sc::Attachment &a, const QString &path);
+// whether a file is drawn in the bubble as a picture (any image Qt reads,
+// not only the ones libsession calls gallery_viewable)
+bool shownAsPicture(const QString &mime);
+// whether a message's first file is fetched without a click: a picture (or
+// what may be one) not too big
+bool fetchedItself(const sc::Message &m, const QString &path);
+
 } // namespace sess
 
 struct SessionClient::Impl {

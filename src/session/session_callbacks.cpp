@@ -68,9 +68,16 @@ void SessionClient::putMessages(const std::vector<sc::Message> &msgs, bool added
     const qint64 recent = QDateTime::currentMSecsSinceEpoch() - 5 * 60 * 1000;
     for (const sc::Message &m : msgs) {
         const QString convo = qs(m.conversation.to_string());
+        bool shown = false;
         for (Sub &s : m_subs)
-            if (s.kind == "messages"_L1 && s.chat == convo)
+            if (s.kind == "messages"_L1 && s.chat == convo) {
                 sendMessage(s, m);
+                shown = true;
+            }
+        // what comes in while its chat is open: its picture fetched too,
+        // as for the history (it used to wait for a click)
+        if (shown && !m.attachments.empty() && fetchedItself(m, d->filePath(m.id, m.attachments.front())))
+            fetchFile(m.id, 0, nullptr);
         // a popup for what has just come in
         if (added && !m.outgoing && !m.deleted && !m_notified.contains(m.id) && msOf(m.timestamp) > recent) {
             m_notified.insert(m.id);
