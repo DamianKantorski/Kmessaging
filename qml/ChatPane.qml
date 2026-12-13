@@ -702,13 +702,7 @@ FocusScope {
                 id: transcript
                 anchors.fill: parent
 
-                QQC2.ScrollBar.vertical: ThinScrollBar {
-                    parent: transcript
-                    z: 1
-                    x: transcript.mirrored ? 0 : transcript.width - width
-                    y: transcript.topPadding
-                    height: transcript.availableHeight
-                }
+                QQC2.ScrollBar.vertical.policy: QQC2.ScrollBar.AlwaysOff
 
                 ListView {
                     id: list
@@ -835,6 +829,53 @@ FocusScope {
                     }
                 }
             }
+
+            // not tied to the list's pixels: bubbles differ in height and
+            // are built only near the screen, so the list's content height
+            // is a guess that changes with every bubble built, and a bar
+            // following it grew, shrank and jumped under the mouse. Here
+            // the bar follows the list's pixels only while left alone;
+            // dragged, it keeps its size and picks a message by its place
+            // among all of them
+            ThinScrollBar {
+                id: chatBar
+                z: 1
+                orientation: Qt.Vertical
+                x: transcript.mirrored ? 0 : transcript.width - width
+                y: transcript.topPadding
+                height: transcript.availableHeight
+                // set from the list, not by a hand on the bar
+                property bool syncing: false
+                function follow() {
+                    if (pressed)
+                        return;
+                    syncing = true;
+                    size = list.visibleArea.heightRatio;
+                    position = list.visibleArea.yPosition;
+                    syncing = false;
+                }
+                onPositionChanged: {
+                    if (syncing || !pressed || list.count === 0)
+                        return;
+                    const room = Math.max(0.0001, 1 - size);
+                    const f = Math.max(0, Math.min(1, position / room));
+                    // top of the bar the oldest, bottom the newest (row 0)
+                    if (f >= 0.999)
+                        list.positionViewAtBeginning();
+                    else if (f <= 0.001)
+                        list.positionViewAtEnd();
+                    else
+                        list.positionViewAtIndex(Math.round((1 - f) * (list.count - 1)), ListView.Center);
+                }
+                onPressedChanged: if (!pressed) Qt.callLater(follow)
+                Connections {
+                    target: list
+                    function onContentYChanged() { chatBar.follow() }
+                    function onContentHeightChanged() { chatBar.follow() }
+                    function onHeightChanged() { chatBar.follow() }
+                }
+            }
+
         }
 
         Composer {
