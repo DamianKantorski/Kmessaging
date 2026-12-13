@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.4.0 LANGUAGES CXX)
+project(kmessaging VERSION 0.5.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -9,7 +9,7 @@ project(kmessaging VERSION 0.4.0 LANGUAGES CXX)
 # the two apps never run at once. The packaging
 # (packaging/arch/PKGBUILD, build-local.sh) follows this default: it is the
 # one line the two branches keep different.
-option(KMESSAGING_DEV "Build the development flavour (kmessaging-dev)" OFF)
+option(KMESSAGING_DEV "Build the development flavour (kmessaging-dev)" ON)
 if(KMESSAGING_DEV)
     set(KM_EXE kmessaging-dev)
     # its own daemon, data and accounts, beside the stable app's
