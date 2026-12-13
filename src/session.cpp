@@ -412,7 +412,9 @@ void SessionClient::accountReady()
         namespace opt = session::network::opt;
         const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/session-network"_s;
         QDir().mkpath(cache);
-        auto &net = core.make_network(opt::cache_directory{std::filesystem::path(sd(cache))});
+        // mainnet with its seed nodes: without them nothing is ever found
+        auto &net = core.make_network(opt::netid::mainnet(),
+                                      opt::cache_directory{std::filesystem::path(sd(cache))});
         QPointer<SessionClient> self(this);
         net.on_status_changed = [self](session::network::ConnectionStatus st) {
             QMetaObject::invokeMethod(QCoreApplication::instance(), [self, st] {
