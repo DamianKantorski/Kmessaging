@@ -230,8 +230,12 @@ void SessionClient::fillMedia(const sc::Message &m, v2::MessageRow *row) const
     const sc::Attachment &a = m.attachments.front();
     const QString path = d->filePath(m.id, a);
     const QString mime = attachmentMime(a, path);
-    if (a.content_type && mime != qs(*a.content_type))
-        qCDebug(lcSession) << "attachment" << m.id << "given as" << qs(*a.content_type) << "is" << mime;
+    // what a file that is not a picture to libsession turned out to be
+    if (!m.gallery_viewable && !a.voice_message)
+        qCDebug(lcSession) << "attachment" << m.id << "type" << (a.content_type ? qs(*a.content_type) : u"(none)"_s)
+                           << "name" << (a.filename ? qs(*a.filename) : u"(none)"_s)
+                           << "availability" << int(a.availability) << "file" << QFileInfo::exists(path)
+                           << "is" << mime << "picture" << shownAsPicture(mime);
     v2::Media *media = mediaArm(a, mime, row);
     media->set_mime(sd(mime));
     if (a.width)

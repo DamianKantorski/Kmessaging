@@ -104,6 +104,7 @@ void SessionClient::fetchFile(qint64 messageId, int index, Reply reply)
                         reply({}, errorMap(errorText(data.error())));
                 } else {
                     QFile f(d->filePath(messageId, msg.attachments[size_t(index)]));
+                    qCDebug(lcSession) << "attachment" << messageId << index << "fetched:" << data->size() << "bytes";
                     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
                         f.write(reinterpret_cast<const char *>(data->data()), qint64(data->size()));
                     if (reply)
