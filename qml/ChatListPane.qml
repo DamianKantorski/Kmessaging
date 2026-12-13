@@ -177,6 +177,14 @@ Item {
             }
         }
 
+        // Session: its network is reached through a path of nodes, which
+        // takes a while; until then nothing comes or goes
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.service === "session" && !page.collapsed && SessionNet.ready && !SessionNet.online
+            type: SessionNet.error ? Kirigami.MessageType.Error : Kirigami.MessageType.Information
+            text: SessionNet.error || qsTr("Connecting to the Session network…")
+        }
         QQC2.ToolBar {
             visible: !page.collapsed
             Layout.fillWidth: true

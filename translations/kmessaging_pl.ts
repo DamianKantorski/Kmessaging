@@ -1038,6 +1038,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Zwiń listę do awatarów (Ctrl+B)</translation>
     </message>
     <message>
+        <source>Connecting to the Session network…</source>
+        <translation>Łączenie z siecią Session…</translation>
+    </message>
+    <message>
         <source>Search chats…</source>
         <translation>Szukaj czatów…</translation>
     </message>
@@ -1701,11 +1705,19 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
     <message numerus="yes">
         <source>📷 %n photo(s)</source>
-        <translation><numerusform>📷 %n zdjęcie</numerusform><numerusform>📷 %n zdjęcia</numerusform><numerusform>📷 %n zdjęć</numerusform></translation>
+        <translation>
+            <numerusform>📷 %n zdjęcie</numerusform>
+            <numerusform>📷 %n zdjęcia</numerusform>
+            <numerusform>📷 %n zdjęć</numerusform>
+        </translation>
     </message>
     <message>
         <source>📷 Photo</source>
         <translation>📷 Zdjęcie</translation>
+    </message>
+    <message>
+        <source>Note to Self</source>
+        <translation>Notatka do siebie</translation>
     </message>
     <message>
         <source>You</source>

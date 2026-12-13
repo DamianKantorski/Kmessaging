@@ -4,6 +4,7 @@
 #include <session/client.hpp>
 #include <session/network/network_opt.hpp>
 #include <session/network/session_network.hpp>
+#include <session/logging.hpp>
 #endif
 
 #include "session.h"
@@ -28,6 +29,9 @@
 #include <algorithm>
 
 Q_LOGGING_CATEGORY(lcSession, "kmessaging.session", QtInfoMsg)
+// libsession's own log (its network, its database): warnings, everything
+// with QT_LOGGING_RULES="kmessaging.session.lib.debug=true"
+Q_LOGGING_CATEGORY(lcSessionLib, "kmessaging.session.lib", QtInfoMsg)
 
 namespace v2 = whatevr::v2;
 using namespace Qt::StringLiterals;
@@ -267,6 +271,22 @@ void SessionClient::openClient()
 {
     if (d->client)
         return;
+    static bool logging = false;
+    if (!logging) {
+        logging = true;
+        // from libsession's threads: Qt's logging takes it from any
+        session::add_logger([](std::string_view msg, std::string_view cat, session::LogLevel level) {
+            const QString line = qs(cat) + u": "_s + qs(msg).trimmed();
+            if (level >= session::LogLevel::warn)
+                qCWarning(lcSessionLib).noquote() << line;
+            else if (level >= session::LogLevel::info)
+                qCInfo(lcSessionLib).noquote() << line;
+            else
+                qCDebug(lcSessionLib).noquote() << line;
+        });
+        session::logger_reset_level(lcSessionLib().isDebugEnabled() ? session::LogLevel::debug
+                                                                    : session::LogLevel::warn);
+    }
     QDir().mkpath(m_dir);
     QFile::setPermissions(m_dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     QDir().mkpath(d->filesDir);
@@ -396,8 +416,11 @@ void SessionClient::accountReady()
         QPointer<SessionClient> self(this);
         net.on_status_changed = [self](session::network::ConnectionStatus st) {
             QMetaObject::invokeMethod(QCoreApplication::instance(), [self, st] {
-                if (self)
-                    self->setOnline(st == session::network::ConnectionStatus::connected);
+                if (!self)
+                    return;
+                static const char *names[] = {"unknown", "connecting", "connected", "disconnected"};
+                qCInfo(lcSession) << "network:" << names[std::clamp(int(st), 0, 3)];
+                self->setOnline(st == session::network::ConnectionStatus::connected);
             }, Qt::QueuedConnection);
         };
     } catch (const std::exception &e) {
@@ -590,7 +613,10 @@ void SessionClient::fillChat(const void *convo, v2::ChatRow *row) const
     const auto &c = *static_cast<const sc::AnyConversation *>(convo);
     const QString id = qs(c.id().to_string());
     row->set_id(sd(chatKey(id)));
-    row->set_name(sd(c.display_name().empty() ? shortId(id) : qs(c.display_name())));
+    if (id == m_sessionId)
+        row->set_name(sd(tr("Note to Self")));
+    else
+        row->set_name(sd(c.display_name().empty() ? shortId(id) : qs(c.display_name())));
     if (c.dm()) {
         row->set_type(v2::CHAT_TYPE_DIRECT);
     } else {
