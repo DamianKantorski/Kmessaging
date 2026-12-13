@@ -1,0 +1,119 @@
+From 2f1444733de80020c4f8ef76dd0217609906b16f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 14 Dec 2026 00:32:00 +0100
+Subject: [PATCH] client: send unsend requests to our own swarm too
+
+delete_message_everywhere sent its UnsendRequest only to the recipient,
+and removed our own swarm's copy of the message.  That keeps the message
+from devices of ours that have not fetched it yet, but one that already
+has -- a phone the conversation was read on -- keeps it: nothing tells it
+otherwise.  Session's other clients send the request to their own swarm as
+well, which is also how this client learns of a deletion made on another
+device (_on_unsend_request honours a request from ourselves).
+
+Now the request goes to the recipient and to our own swarm; for a note to
+self, whose only swarm is our own, it goes there once (before, it was not
+sent at all).
+---
+ include/session/client.hpp      |  5 +++--
+ src/client/client.cpp           | 12 ++++++++--
+ tests/test_client/receiving.cpp | 40 +++++++++++++++++++++++++++++++++
+ 3 files changed, 53 insertions(+), 4 deletions(-)
+
+diff --git a/include/session/client.hpp b/include/session/client.hpp
+index 8fce81c..34b574b 100644
+--- a/include/session/client.hpp
++++ b/include/session/client.hpp
+@@ -319,8 +319,9 @@ class Client {
+ 
+     /// Deletes a message we sent, here and everywhere else it reached.
+     ///
+-    /// Does everything `delete_message` does, and then two things more: removes our own swarm's
+-    /// copy — the one our other devices read — and asks the recipient to remove theirs.
++    /// Does everything `delete_message` does, and then three things more: removes our own swarm's
++    /// copy — the one our other devices read — asks the recipient to remove theirs, and asks our
++    /// own other devices to remove the copies they already fetched.
+     ///
+     /// **Only for messages we sent.** Not a policy choice: an unsend request is honoured only from
+     /// the message's author or from one of your own devices, so asking a stranger to delete their
+diff --git a/src/client/client.cpp b/src/client/client.cpp
+index 64715d1..b7f34d5 100644
+--- a/src/client/client.cpp
++++ b/src/client/client.cpp
+@@ -2954,7 +2954,13 @@ bool Client::_delete_message_everywhere(int64_t message_id) {
+ 
+     // Best effort, and deliberately not waited on: there is no acknowledgement, and a recipient may
+     // be offline, or running something that ignores this entirely.
+-    if (recipient && core.network() && !is_me(*recipient)) {
++    //
++    // To the recipient, and to our own swarm as well.  Deleting our swarm's copy above stops it
++    // reaching a device that has not fetched it yet, but one that already has -- the phone the
++    // message was read on -- keeps its copy until it is told otherwise, and this request is how it
++    // is told: it arrives from us, which `_on_unsend_request` honours, and Session's other clients
++    // send it the same way.  A note to self has only the one swarm, so only the one request.
++    if (recipient && core.network()) {
+         auto now = clock_now_ms();
+         SessionProtos::Content content;
+         content.set_sigtimestamp(static_cast<uint64_t>(epoch_ms(now)));
+@@ -2968,7 +2974,9 @@ bool Client::_delete_message_everywhere(int64_t message_id) {
+ 
+         // Registered rather than fired blind: Core reports on every send, and a status for an id
+         // nobody claims would sit in _early_status for the life of the process.
+-        _quiet_sends.insert(core.send_dm(*recipient, content, now));
++        if (!is_me(*recipient))
++            _quiet_sends.insert(core.send_dm(*recipient, content, now));
++        _quiet_sends.insert(core.send_dm(core.globals.session_id(), content, now));
+     }
+ 
+     return true;
+diff --git a/tests/test_client/receiving.cpp b/tests/test_client/receiving.cpp
+index 82c744a..a2fa171 100644
+--- a/tests/test_client/receiving.cpp
++++ b/tests/test_client/receiving.cpp
+@@ -852,3 +852,43 @@ TEST_CASE("Client: a sender's picture arrives with their message", "[client][rec
+         CHECK(entry->profile_picture.key == key);
+     }
+ }
++
++TEST_CASE(
++        "Client: deleting for everyone tells the recipient and our other devices",
++        "[client][messages][delete]") {
++    TempClient c;
++    auto* net = attach_mock_network(c->core);
++
++    constexpr auto peer =
++            "05fe94b7ad4b7f1cc1bb92671f1f0d243f226e115b33770465e82b503fc3e96e1f"_hex_b;
++    TestHelper::seed_pfs_nak(c->core, peer);
++    TestHelper::seed_pfs_nak(c->core, own_sid(*c));
++
++    auto id = c->send_message(ConversationId::dm(peer), {.body = "oops"}, await);
++    REQUIRE(accept_stores(*net) == 2);
++    net->sent_requests.clear();
++
++    CHECK(c->delete_message_everywhere(id, await));
++
++    // One unsend request to the recipient's swarm and one to our own: a device of ours that already
++    // fetched the message keeps it until it is told, and deleting our swarm's copy tells nobody.
++    std::multiset<std::string> to;
++    for (const auto* r : stores(*net))
++        to.insert(store_body(*r)["pubkey"].get<std::string>());
++    CHECK(to == std::multiset<std::string>{oxenc::to_hex(peer), oxenc::to_hex(own_sid(*c))});
++}
++
++TEST_CASE("Client: deleting a note to self for everyone tells our other devices once", "[client][messages][delete]") {
++    TempClient c;
++    auto* net = attach_mock_network(c->core);
++    TestHelper::seed_pfs_nak(c->core, own_sid(*c));
++
++    auto id = c->send_message(ConversationId::dm(own_sid(*c)), {.body = "note"}, await);
++    REQUIRE(accept_stores(*net) == 1);
++    net->sent_requests.clear();
++
++    CHECK(c->delete_message_everywhere(id, await));
++    auto sent = stores(*net);
++    REQUIRE(sent.size() == 1);
++    CHECK(store_body(*sent[0])["pubkey"].get<std::string>() == oxenc::to_hex(own_sid(*c)));
++}
+-- 
+2.43.0
+
