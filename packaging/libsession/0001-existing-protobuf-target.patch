@@ -1,0 +1,16 @@
+diff --git a/external/CMakeLists.txt b/external/CMakeLists.txt
+index ea60dcc..e1ddb0a 100644
+--- a/external/CMakeLists.txt
++++ b/external/CMakeLists.txt
+@@ -119,7 +119,10 @@ set(protobuf_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+ set(protobuf_ABSL_PROVIDER "module" CACHE STRING "" FORCE)
+ set(protobuf_BUILD_PROTOC_BINARIES OFF CACHE BOOL "")
+ set(protobuf_BUILD_PROTOBUF_BINARIES ON CACHE BOOL "" FORCE)
+-sessiondep_or_submodule(protobuf-lite 3.21 protobuf protobuf::libprotobuf-lite)
++# an app that builds us in may have found its protobuf already: that one
++if(NOT TARGET protobuf::libprotobuf-lite)
++    sessiondep_or_submodule(protobuf-lite 3.21 protobuf protobuf::libprotobuf-lite)
++endif()
+ 
+ 
+ # Force a static libzstd: we want semi-stable compressed output, which means we want all session

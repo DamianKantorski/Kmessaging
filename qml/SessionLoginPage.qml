@@ -1,0 +1,147 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import Kmessaging
+
+// Session has no login: an account is a key made here, or brought back from
+// its recovery password (13 words, shown in Session's settings).
+Item {
+    id: page
+
+    // "choose", "create" or "restore"
+    property string mode: "choose"
+
+    ColumnLayout {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - Kirigami.Units.gridUnit * 4, Kirigami.Units.gridUnit * 26)
+        spacing: Kirigami.Units.largeSpacing
+
+        Kirigami.Heading {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: "Session"
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            visible: !SessionNet.available
+            text: qsTr("This build of Kmessaging has no Session (built without libsession-util).")
+        }
+
+        // ------------------------------------------------ what to do
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: SessionNet.available && page.mode === "choose"
+            spacing: Kirigami.Units.largeSpacing
+            QQC2.Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: qsTr("Messages without a phone number: your account is a key on this computer, and your Session ID is what others write to.")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.8)
+            }
+            QQC2.Button {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+                text: qsTr("Create an account")
+                icon.name: "list-add-user"
+                onClicked: { page.mode = "create"; nameField.forceActiveFocus(); }
+            }
+            QQC2.Button {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+                text: qsTr("I have an account")
+                icon.name: "document-import"
+                onClicked: { page.mode = "restore"; wordsField.forceActiveFocus(); }
+            }
+        }
+
+        // ------------------------------------------------ a new account
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: SessionNet.available && page.mode === "create"
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("Your name, as others see it. You can change it later.")
+            }
+            QQC2.TextField {
+                id: nameField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Display name")
+                maximumLength: 100
+                enabled: !SessionNet.busy
+                onAccepted: createButton.clicked()
+            }
+        }
+
+        // ------------------------------------------------ an existing one
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: SessionNet.available && page.mode === "restore"
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("Your recovery password: the 13 words in Session's settings, under Recovery Password.")
+            }
+            QQC2.TextArea {
+                id: wordsField
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 4
+                wrapMode: TextEdit.Wrap
+                placeholderText: qsTr("thirteen words, separated by spaces")
+                enabled: !SessionNet.busy
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("Your contacts and conversations come back from the network; earlier messages do not.")
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                font: Kirigami.Theme.smallFont
+            }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            visible: SessionNet.error !== ""
+            text: SessionNet.error
+            color: Kirigami.Theme.negativeTextColor
+        }
+
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            visible: SessionNet.available && page.mode !== "choose"
+            QQC2.Button {
+                text: qsTr("Back")
+                icon.name: "go-previous"
+                enabled: !SessionNet.busy
+                onClicked: page.mode = "choose"
+            }
+            QQC2.Button {
+                id: createButton
+                visible: page.mode === "create"
+                text: qsTr("Create")
+                icon.name: "dialog-ok"
+                enabled: !SessionNet.busy && nameField.text.trim().length > 0
+                onClicked: SessionNet.createAccount(nameField.text)
+            }
+            QQC2.Button {
+                visible: page.mode === "restore"
+                text: qsTr("Restore")
+                icon.name: "dialog-ok"
+                enabled: !SessionNet.busy && wordsField.text.trim().split(/\s+/).length >= 12
+                onClicked: SessionNet.restoreAccount(wordsField.text)
+            }
+        }
+        QQC2.BusyIndicator {
+            Layout.alignment: Qt.AlignHCenter
+            visible: SessionNet.busy
+            running: visible
+        }
+    }
+}

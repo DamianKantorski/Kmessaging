@@ -11,7 +11,7 @@
 | ![Single chat](docs/screenshot-chat.png) | ![Settings](docs/screenshot-settings.png) | ![Emoji picker](docs/screenshot-emoji.png) |
 
 A native multi-protocol messenger for KDE Plasma: **WhatsApp, Telegram,
-Messenger and Instagram** in one Qt 6 + Kirigami (C++/QML) app, no browser
+Messenger, Instagram and Session** in one Qt 6 + Kirigami (C++/QML) app, no browser
 engine and no bridge server. Each service is a tab down the left edge with its
 own chat list; open chats from all of them share the tabs and groups on the
 right.
@@ -28,6 +28,16 @@ right.
   [mautrix-meta](https://github.com/mautrix/meta) bridge (bridgev2) running
   without a Matrix server, their "Matrix side" being a local database the app
   reads over a Unix socket. Data in `~/.local/share/kmessaging-bridged`.
+- **Session** goes through the client in
+  [libsession-util](https://github.com/session-foundation/libsession-util),
+  built into the app as TDLib is: a new account or one restored from its
+  recovery password, one-to-one chats with text, pictures, files, voice
+  messages and replies, a new chat by Session ID. Groups and communities show
+  up read-only for now. Data, encrypted, in `~/.local/share/kmessaging/session`.
+  libsession-util is built from a pinned commit of its `dev` branch
+  (`packaging/libsession.sh`; CMake fetches it by itself), on the system's
+  libsodium, libvips, libheif, gnutls, ngtcp2 and libevent. Its network is
+  QUIC (UDP) to Session's service nodes.
 
 Kmessaging grew out of [whatevr-kde](https://github.com/DamianKantorski/whatevr-kde).
 
@@ -83,7 +93,7 @@ The rest of this file describes what the services share, as WhatsApp has it.
 - interface scaling on the fly: Ctrl + mouse wheel, Ctrl + plus / minus, Ctrl + 0
 - KDE spell checking (Sonnet): underlines, suggestions and the language in the right-click menu; dictionaries come from hunspell packages (e.g. `hunspell-en_us`, `hunspell-pl`)
 - emoji: a picker with categories and search in English and Polish, recently used, any emoji as a reaction ("+" in the message menu)
-- emoji suggestions while typing: a strip above the message field for the word being typed ("love" → 🥰😍…), and a lookup after a colon (":heart", ":joy"); Tab inserts, after ":" also Enter and the arrow keys
+- emoji suggestions while typing: a strip above the message field for the word being typed ("love" → 🥰😍…), and a lookup after a colon (":heart", ":joy"); Tab inserts, after ":" also Enter and the arrow keys; ↓ lets go of the word, and moving the cursor over words shows none; Right Shift+↑ opens the emoji picker for the keyboard (recently used first, type to search, arrows, Enter or Tab)
 - message drafts survive closing the app (cleared on logout); the app starts with no tabs open
 - new chat ("+" button or Ctrl+N): your contacts, or a phone number
 - chat list: unread, pinned, muted, "typing…", people/groups filter, archive, search
@@ -183,6 +193,7 @@ stable ones. The flavour is the default of the `KMESSAGING_DEV` option in
 `CMakeLists.txt` (ON on `dev`, OFF on `main`); `./build-local.sh` and the
 `PKGBUILD` follow it.
 
+
 ## Building by hand
 
 Go (for `kmessaging-bridged`), TDLib (AUR `telegram-tdlib`, or built from source
@@ -204,6 +215,12 @@ cmake --build build
 
 With TDLib somewhere else: `-DTd_DIR=<prefix>/lib/cmake/Td`; to link it
 statically as the release packages do, add `-DKMESSAGING_TDLIB_STATIC=ON`.
+
+Session (on by default) needs `libsodium libvips libheif gnutls nettle
+libngtcp2 libevent zstd` and fetches libsession-util at configure time; give a
+copy fetched before with `-DKMESSAGING_LIBSESSION_SOURCE=<dir>` (from
+`packaging/libsession.sh <dir>`), or leave Session out with
+`-DKMESSAGING_SESSION=OFF`.
 
 Without installing, everything works except notifications (KNotification needs
 the installed `kmessaging.notifyrc`) and the application icon.
@@ -240,7 +257,7 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 
 ## Useful
 
-- `kmessaging --hidden`: start straight in the tray; Settings → Startup sets this up with the desktop session
+- `kmessaging --hidden`: start straight in the tray; Settings → Autostart sets this up with the desktop session
 - `KMESSAGING_BRIDGED_SOCKET=/path/to/socket`: a different daemon socket
 - `kmessaging-bridged --debug`: the daemon's debug log (`journalctl --user -u kmessaging-bridged`)
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
@@ -251,8 +268,9 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 
 | file | role |
 | --- | --- |
-| `src/bridge.*` | `kmessaging-bridged`: the socket (JSON lines), each network as a service, its rows in the app's format |
-| `src/telegram*` | Telegram through TDLib |
+| `src/bridge/` | `kmessaging-bridged`: the socket (JSON lines), each network as a service, its rows in the app's format |
+| `src/telegram/` | Telegram through TDLib (`telegram_p.h`: what its files share) |
+| `src/session/` | Session through libsession-util's client: `session_account` (account, network), `session_callbacks` (libsession's changes), `session_rows` (rows), `session_views`, `session_methods` (one member per method, in a table), `session_media` (files, pictures), `session_jpeg` (HEIC as JPEG through libvips), `session_p.h` (shared, libsession's headers); `session_off.cpp` when built without it |
 | `bridged/` | `kmessaging-bridged`, the daemon (Go, AGPL-3.0): mautrix bridgev2 connectors with a local Matrix side |
 | `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/kmessaging/workspace.conf`); QML only draws it |
 | `src/settings.*` | settings (`~/.config/kmessaging/settings.conf`), font sizes, colour contrast, Ctrl+wheel |

@@ -70,11 +70,19 @@ QQC2.Control {
     }
     // the word an emoji hint is for (":query" for a lookup), "" for none
     property string dismissedHint: ""
+    // hints follow typing: the cursor where the last keystroke left it.
+    // Moved elsewhere (arrows, a click) it passes words by without a strip
+    // taking the arrows; ↓ lets go of the word being typed too
+    property int hintCursor: -1
     readonly property string hintWord: {
-        if (!Settings.emojiHints || composer.readOnly || !input.activeFocus)
+        if (!Settings.emojiHints || composer.readOnly || !input.activeFocus
+                || input.cursorPosition !== hintCursor)
             return "";
         const w = EmojiModel.hintWord(input.text.substring(0, input.cursorPosition));
         return w === dismissedHint ? "" : w;
+    }
+    function releaseHint() {
+        hintCursor = -1;
     }
     function applyHint(e) {
         // the word typed so far ("serc", or ":serce" for a lookup) becomes the emoji
@@ -362,7 +370,11 @@ QQC2.Control {
                     id: emojiPicker
                     y: -height - Kirigami.Units.smallSpacing
                     onPicked: e => composer.insertEmoji(e)
-                    onClosed: composer.focusInput()
+                    onClosed: {
+                        composer.focusInput();
+                        // no hint for what the picker just put in
+                        Qt.callLater(composer.releaseHint);
+                    }
                 }
             }
 
@@ -436,11 +448,58 @@ QQC2.Control {
                     // being written in runs the highlighter
                     Kirigami.SpellCheck.enabled: Settings.spellcheck && !composer.readOnly
                                                  && (activeFocus || length > 0)
-                    onTextChanged: if (length > 0 && activeFocus) composer.typed()
+                    onTextChanged: {
+                        if (length > 0 && activeFocus)
+                            composer.typed();
+                        // after the cursor has moved with the text
+                        Qt.callLater(() => composer.hintCursor = input.activeFocus ? input.cursorPosition : -1);
+                    }
+                    // the right Shift held (its key code: 62 under X11 and
+                    // Wayland alike), for Right Shift+↑
+                    property bool rightShift: false
+                    Keys.onReleased: event => {
+                        if (event.key === Qt.Key_Shift)
+                            rightShift = false;
+                    }
+
+                    // The style's context menu asks canPaste and calls
+                    // paste(): with a picture in the clipboard (a
+                    // screenshot) Paste is there too, and adds it as a file
+                    readonly property bool canPaste: !readOnly && (Desktop.clipboardHasImage || clipboardText.length > 0)
+                    property string clipboardText: ""
+                    Connections {
+                        target: Desktop
+                        function onClipboardChanged() { input.clipboardText = Desktop.clipboardText() }
+                    }
+                    Component.onCompleted: clipboardText = Desktop.clipboardText()
+                    function paste() {
+                        const img = Desktop.clipboardImageToFile();
+                        if (img) {
+                            composer.addFiles([img]);
+                            return;
+                        }
+                        const t = Desktop.clipboardText();
+                        if (!t)
+                            return;
+                        if (selectedText.length > 0)
+                            remove(selectionStart, selectionEnd);
+                        insert(cursorPosition, t);
+                    }
                     Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Shift) {
+                            rightShift = event.nativeScanCode === 62;
+                            return;
+                        }
+                        // Right Shift+↑: the emoji picker, for the keyboard
+                        // (recently used first, type to search)
+                        if (event.key === Qt.Key_Up && rightShift && (event.modifiers & Qt.ShiftModifier)) {
+                            event.accepted = true;
+                            emojiPicker.openForKeys();
+                            return;
+                        }
                         // the emoji hints get the keys they need first; ←/→
-                        // pick an emoji while the strip shows (Esc gives them
-                        // back to the cursor), Shift/Ctrl+arrows still edit
+                        // pick an emoji while the strip shows (Esc or ↓ give
+                        // them back to the cursor), Shift/Ctrl+arrows still edit
                         if (hints.visible) {
                             const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
                             if ((event.key === Qt.Key_Tab) || (enter && hints.lookup)) {
@@ -453,6 +512,8 @@ QQC2.Control {
                                 hints.move(-1); event.accepted = true; return;
                             } else if (event.key === Qt.Key_Escape) {
                                 composer.dismissedHint = composer.hintWord; event.accepted = true; return;
+                            } else if (event.key === Qt.Key_Down && !(event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier))) {
+                                composer.releaseHint(); event.accepted = true; return;
                             }
                         }
                         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)

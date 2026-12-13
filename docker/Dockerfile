@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtmultimedia qml6-module-qt-labs-lottieqt \
         qml6-module-qt-labs-folderlistmodel qml6-module-qtquick-shapes qml6-module-qt5compat-graphicaleffects \
         sonnet6-plugins breeze-icon-theme libjpeg-dev libturbojpeg0-dev zlib1g-dev gperf libssl-dev \
+        libvips-dev libheif-dev libgnutls28-dev nettle-dev libevent-dev libzstd-dev autoconf automake libtool \
     && rm -rf /var/lib/apt/lists/*
 
 # Go z go.dev: demon wymaga nowszego niż golang-go z Debiana (1.24)

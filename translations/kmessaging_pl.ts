@@ -1038,6 +1038,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Zwiń listę do awatarów (Ctrl+B)</translation>
     </message>
     <message>
+        <source>Connecting to the Session network…</source>
+        <translation>Łączenie z siecią Session…</translation>
+    </message>
+    <message>
         <source>Search chats…</source>
         <translation>Szukaj czatów…</translation>
     </message>
@@ -1454,12 +1458,12 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Emotki:</translation>
     </message>
     <message>
-        <source>Tab/Enter inserts, ←/→ selects, Esc closes</source>
-        <translation>Tab/Enter wstawia, ←/→ wybiera, Esc zamyka</translation>
+        <source>Tab/Enter inserts, ←/→ selects, ↓ lets go, Esc closes</source>
+        <translation>Tab/Enter wstawia, ←/→ wybiera, ↓ puszcza, Esc zamyka</translation>
     </message>
     <message>
-        <source>Tab replaces the word, ←/→ selects, Esc closes</source>
-        <translation>Tab zamienia słowo, ←/→ wybiera, Esc zamyka</translation>
+        <source>Tab replaces the word, ←/→ selects, ↓ lets go, Esc closes</source>
+        <translation>Tab zamienia słowo, ←/→ wybiera, ↓ puszcza, Esc zamyka</translation>
     </message>
 </context>
 <context>
@@ -1682,6 +1686,175 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>SessionClient</name>
+    <message>
+        <source>Session&apos;s database could not be opened: %1</source>
+        <translation>Nie można otworzyć bazy danych Session: %1</translation>
+    </message>
+    <message>
+        <source>Session&apos;s network could not be started: %1</source>
+        <translation>Nie można uruchomić sieci Session: %1</translation>
+    </message>
+    <message>
+        <source>That is not a recovery password: it is 13 words, as Session shows them</source>
+        <translation>To nie jest hasło odzyskiwania: to 13 słów, tak jak pokazuje je Session</translation>
+    </message>
+    <message>
+        <source>🎤 Voice message</source>
+        <translation>🎤 Wiadomość głosowa</translation>
+    </message>
+    <message numerus="yes">
+        <source>📷 %n photo(s)</source>
+        <translation>
+            <numerusform>📷 %n zdjęcie</numerusform>
+            <numerusform>📷 %n zdjęcia</numerusform>
+            <numerusform>📷 %n zdjęć</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>📷 Photo</source>
+        <translation>📷 Zdjęcie</translation>
+    </message>
+    <message>
+        <source>Note to Self</source>
+        <translation>Notatka do siebie</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Ty</translation>
+    </message>
+    <message>
+        <source>The file to send is gone</source>
+        <translation>Pliku do wysłania już nie ma</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Nie wysłano</translation>
+    </message>
+    <message>
+        <source>The original message is not here</source>
+        <translation>Oryginalnej wiadomości tu nie ma</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Plik</translation>
+    </message>
+    <message>
+        <source>The file is no longer on the server</source>
+        <translation>Pliku nie ma już na serwerze</translation>
+    </message>
+    <message>
+        <source>The file cannot be read</source>
+        <translation>Nie można odczytać pliku</translation>
+    </message>
+    <message>
+        <source>Also attached (open Session to see them): %1</source>
+        <translation>Załączone też (zobaczysz je w Session): %1</translation>
+    </message>
+    <message>
+        <source>No such message</source>
+        <translation>Nie ma takiej wiadomości</translation>
+    </message>
+    <message>
+        <source>No such chat</source>
+        <translation>Nie ma takiego czatu</translation>
+    </message>
+    <message>
+        <source>Not logged in</source>
+        <translation>Nie zalogowano</translation>
+    </message>
+    <message>
+        <source>Not logged in to Session</source>
+        <translation>Nie zalogowano do Session</translation>
+    </message>
+    <message>
+        <source>A Session ID is 66 characters, starting with 05</source>
+        <translation>Session ID ma 66 znaków i zaczyna się od 05</translation>
+    </message>
+    <message>
+        <source>Could not start the chat</source>
+        <translation>Nie udało się rozpocząć czatu</translation>
+    </message>
+    <message>
+        <source>Session can&apos;t do this yet</source>
+        <translation>Session jeszcze tego nie potrafi</translation>
+    </message>
+</context>
+<context>
+    <name>SessionLoginPage</name>
+    <message>
+        <source>This build of Kmessaging has no Session (built without libsession-util).</source>
+        <translation>Ta wersja Kmessaging nie ma Session (zbudowana bez libsession-util).</translation>
+    </message>
+    <message>
+        <source>Messages without a phone number: your account is a key on this computer, and your Session ID is what others write to.</source>
+        <translation>Wiadomości bez numeru telefonu: Twoje konto to klucz na tym komputerze, a Session ID to adres, na który inni piszą.</translation>
+    </message>
+    <message>
+        <source>Create an account</source>
+        <translation>Utwórz konto</translation>
+    </message>
+    <message>
+        <source>I have an account</source>
+        <translation>Mam już konto</translation>
+    </message>
+    <message>
+        <source>Your name, as others see it. You can change it later.</source>
+        <translation>Twoja nazwa, którą widzą inni. Możesz ją później zmienić.</translation>
+    </message>
+    <message>
+        <source>Display name</source>
+        <translation>Nazwa wyświetlana</translation>
+    </message>
+    <message>
+        <source>Your recovery password: the 13 words in Session&apos;s settings, under Recovery Password.</source>
+        <translation>Twoje hasło odzyskiwania: 13 słów z ustawień Session, w części Hasło odzyskiwania.</translation>
+    </message>
+    <message>
+        <source>thirteen words, separated by spaces</source>
+        <translation>trzynaście słów oddzielonych spacjami</translation>
+    </message>
+    <message>
+        <source>Your contacts and conversations come back from the network; earlier messages do not.</source>
+        <translation>Kontakty i rozmowy wrócą z sieci; wcześniejsze wiadomości nie.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Wstecz</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Utwórz</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Przywróć</translation>
+    </message>
+</context>
+<context>
+    <name>SessionNewChatDialog</name>
+    <message>
+        <source>New Session chat</source>
+        <translation>Nowy czat Session</translation>
+    </message>
+    <message>
+        <source>Their Session ID: 66 characters starting with 05, in their Session app under their name.</source>
+        <translation>Session ID tej osoby: 66 znaków zaczynających się od 05, w jej aplikacji Session pod jej nazwą.</translation>
+    </message>
+    <message>
+        <source>Not a Session ID yet (%1 of 66 characters)</source>
+        <translation>To jeszcze nie Session ID (%1 z 66 znaków)</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+    <message>
+        <source>Start chat</source>
+        <translation>Rozpocznij czat</translation>
+    </message>
+</context>
+<context>
     <name>Settings</name>
     <message>
         <source>Mint</source>
@@ -1819,12 +1992,16 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Pisanie</translation>
     </message>
     <message>
-        <source>Startup</source>
-        <translation>Uruchamianie</translation>
+        <source>Autostart</source>
+        <translation>Autostart</translation>
     </message>
     <message>
         <source>Accounts</source>
         <translation>Konta</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Pamięć</translation>
     </message>
     <message>
         <source>Preview:</source>
@@ -2121,6 +2298,102 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>This computer stops receiving your Telegram messages; its chats and files are deleted here.</source>
         <translation>Ten komputer przestanie odbierać Twoje wiadomości z Telegrama; czaty i pliki zostaną tu usunięte.</translation>
+    </message>
+    <message>
+        <source>No account on this computer.</source>
+        <translation>Brak konta na tym komputerze.</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Nazwa:</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Zapisz</translation>
+    </message>
+    <message>
+        <source>Session ID:</source>
+        <translation>Session ID:</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiuj</translation>
+    </message>
+    <message>
+        <source>Show recovery password</source>
+        <translation>Pokaż hasło odzyskiwania</translation>
+    </message>
+    <message>
+        <source>Recovery password</source>
+        <translation>Hasło odzyskiwania</translation>
+    </message>
+    <message>
+        <source>These words are your account: with them, anyone can read your messages. Keep them somewhere safe, and use them to bring the account back on another device.</source>
+        <translation>Te słowa to Twoje konto: kto je zna, może czytać Twoje wiadomości. Trzymaj je w bezpiecznym miejscu i użyj ich, by przywrócić konto na innym urządzeniu.</translation>
+    </message>
+    <message>
+        <source>The recovery password is hidden on this device.</source>
+        <translation>Hasło odzyskiwania jest ukryte na tym urządzeniu.</translation>
+    </message>
+    <message>
+        <source>Log out of Session?</source>
+        <translation>Wylogować z Session?</translation>
+    </message>
+    <message>
+        <source>This computer forgets the account: its chats and messages here are deleted. Without the recovery password the account cannot be brought back.</source>
+        <translation>Ten komputer zapomni konto: czaty i wiadomości zostaną tu usunięte. Bez hasła odzyskiwania konta nie da się przywrócić.</translation>
+    </message>
+    <message>
+        <source>Disk space</source>
+        <translation>Miejsce na dysku</translation>
+    </message>
+    <message>
+        <source>App cache:</source>
+        <translation>Pamięć podręczna aplikacji:</translation>
+    </message>
+    <message>
+        <source>Telegram&apos;s files:</source>
+        <translation>Pliki Telegrama:</translation>
+    </message>
+    <message>
+        <source>not logged in</source>
+        <translation>nie zalogowano</translation>
+    </message>
+    <message>
+        <source>Accounts&apos; data:</source>
+        <translation>Dane kont:</translation>
+    </message>
+    <message>
+        <source>The cache (previews, thumbnails, stickers, attachments) and Telegram&apos;s files can be fetched again, so they can be limited and cleared. The accounts&apos; data can&apos;t: the message databases and the photos and files from WhatsApp, Messenger and Instagram, kept as they arrived. It is counted here, never deleted.</source>
+        <translation>Pamięć podręczną (podglądy, miniatury, naklejki, załączniki) i pliki Telegrama da się pobrać ponownie, więc można je ograniczać i czyścić. Danych kont nie: to bazy wiadomości oraz zdjęcia i pliki z WhatsAppa, Messengera i Instagrama, zapisane w chwili, gdy przyszły. Są tu tylko liczone, nigdy usuwane.</translation>
+    </message>
+    <message>
+        <source>Limit</source>
+        <translation>Limit</translation>
+    </message>
+    <message>
+        <source>Keep the cache and Telegram&apos;s files under</source>
+        <translation>Ogranicz pamięć podręczną i pliki Telegrama do</translation>
+    </message>
+    <message>
+        <source>GB</source>
+        <translation>GB</translation>
+    </message>
+    <message>
+        <source>Checked now and every few hours; what has not been used for the longest goes first. Files used in the last hour stay.</source>
+        <translation>Sprawdzane od razu i co kilka godzin; najpierw znika to, czego najdłużej nie używano. Pliki użyte w ostatniej godzinie zostają.</translation>
+    </message>
+    <message>
+        <source>Clear cache</source>
+        <translation>Wyczyść pamięć podręczną</translation>
+    </message>
+    <message>
+        <source>Clear the cache?</source>
+        <translation>Wyczyścić pamięć podręczną?</translation>
+    </message>
+    <message>
+        <source>Previews, thumbnails, stickers and Telegram&apos;s downloaded files are deleted; they are fetched again when shown. Messages and the accounts stay.</source>
+        <translation>Podglądy, miniatury, naklejki i pobrane pliki Telegrama zostaną usunięte; pobiorą się ponownie, gdy będą potrzebne. Wiadomości i konta zostają.</translation>
     </message>
 </context>
 <context>

@@ -69,6 +69,8 @@ public:
     Q_INVOKABLE double callOn(const QString &service, const QString &method, const QVariantMap &params = {},
                               const QJSValue &callback = QJSValue());
     Q_INVOKABLE QString serviceOf(const QString &id) const { return Service::nameForId(id); }
+    // what a service does beyond the common things ("star", "media", ...)
+    Q_INVOKABLE bool can(const QString &service, const QString &feature) const;
     Q_INVOKABLE QString newKey() const { return makeKey(); }
     // a fresh key for a send (its echo is matched by it)
     static QString makeKey();

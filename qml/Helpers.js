@@ -78,6 +78,15 @@ function isVideo(kind) {
     return kind === "video" || kind === "gif" || kind === "video_note";
 }
 
+// a GIF that is a real GIF file (Session's), not Telegram's or WhatsApp's
+// MP4: drawn as a picture that moves, not played as a video
+function isGifFile(message) {
+    if (!message || message.body_case !== "gif")
+        return false;
+    const m = mediaOf(message) || {};
+    return m.mime === "image/gif";
+}
+
 function canEdit(item, now) {
     if (!item || !item.id)
         return false;

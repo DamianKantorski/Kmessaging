@@ -191,9 +191,22 @@ QQC2.ApplicationWindow {
         {name: qsTr("Appearance"), icon: "preferences-desktop-theme-global"},
         {name: qsTr("Messages"), icon: "mail-message"},
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
-        {name: qsTr("Startup"), icon: "system-run"},
-        {name: qsTr("Accounts"), icon: "system-users"}
+        {name: qsTr("Autostart"), icon: "system-run"},
+        {name: qsTr("Accounts"), icon: "system-users"},
+        {name: qsTr("Storage"), icon: "drive-harddisk"}
     ]
+
+    FontMetrics { id: categoryFont; font: categoryProbe.font }
+    QQC2.ItemDelegate {
+        id: categoryProbe
+        visible: false
+        display: QQC2.AbstractButton.TextUnderIcon
+        icon.name: "system-run"
+        icon.width: Kirigami.Units.iconSizes.medium
+        icon.height: Kirigami.Units.iconSizes.medium
+        text: dialog.categories.reduce((a, c) =>
+            categoryFont.advanceWidth(c.name) > categoryFont.advanceWidth(a) ? c.name : a, "")
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -202,7 +215,10 @@ QQC2.ApplicationWindow {
         // the categories, as in qBittorrent's or Dolphin's settings
         QQC2.ScrollView {
             Layout.fillHeight: true
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+            // as wide as the longest name or the icon, whichever is wider,
+            // measured on a delegate like the real ones
+            Layout.preferredWidth: categoryProbe.implicitWidth + Kirigami.Units.smallSpacing * 2
+                                   + (QQC2.ScrollBar.vertical.visible ? QQC2.ScrollBar.vertical.width : 0)
             QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
             ListView {
                 id: categoryList
@@ -745,7 +761,7 @@ QQC2.ApplicationWindow {
                 // ------------------------------------------------------ startup
                 Kirigami.Heading {
                     level: 4
-                    text: qsTr("Startup")
+                    text: qsTr("Autostart")
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
 
@@ -797,12 +813,213 @@ QQC2.ApplicationWindow {
                     }
                 }
                 Kirigami.PromptDialog {
+                    // in this window, not the main one Kirigami would pick
+                    parent: dialog.overlay
                     id: logoutConfirm
                     title: qsTr("Log out of Telegram?")
                     subtitle: qsTr("This computer stops receiving your Telegram messages; its chats and files are deleted here.")
                     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                     onAccepted: Telegram.logOut()
                 }
+
+                // ------------------------------------------------- Session
+                Kirigami.Heading {
+                    level: 4
+                    text: "Session"
+                    visible: SessionNet.available
+                    Layout.topMargin: Kirigami.Units.largeSpacing
+                }
+                Kirigami.Separator { Layout.fillWidth: true; visible: SessionNet.available }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    visible: SessionNet.available && !SessionNet.ready
+                    text: qsTr("No account on this computer.")
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    visible: SessionNet.ready
+                    columns: 2
+                    columnSpacing: Kirigami.Units.largeSpacing
+                    QQC2.Label { text: qsTr("Name:") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        QQC2.TextField {
+                            id: sessionName
+                            Layout.fillWidth: true
+                            text: SessionNet.displayName
+                            maximumLength: 100
+                            onAccepted: SessionNet.setDisplayName(text)
+                        }
+                        QQC2.Button {
+                            text: qsTr("Save")
+                            enabled: sessionName.text.trim() !== SessionNet.displayName && sessionName.text.trim() !== ""
+                            onClicked: SessionNet.setDisplayName(sessionName.text)
+                        }
+                    }
+                    QQC2.Label { text: qsTr("Session ID:") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: SessionNet.sessionId
+                            font.family: "monospace"
+                            wrapMode: Text.WrapAnywhere
+                        }
+                        QQC2.ToolButton {
+                            icon.name: "edit-copy"
+                            display: QQC2.AbstractButton.IconOnly
+                            text: qsTr("Copy")
+                            QQC2.ToolTip.text: text
+                            QQC2.ToolTip.visible: hovered
+                            onClicked: Desktop.copyText(SessionNet.sessionId)
+                        }
+                    }
+                }
+                RowLayout {
+                    visible: SessionNet.ready
+                    QQC2.Button {
+                        text: qsTr("Show recovery password")
+                        icon.name: "password-show-on"
+                        onClicked: {
+                            recoveryDialog.words = SessionNet.recoveryPassword();
+                            recoveryDialog.open();
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    QQC2.Button {
+                        text: qsTr("Log out")
+                        icon.name: "system-log-out"
+                        onClicked: sessionLogoutConfirm.open()
+                    }
+                }
+                Kirigami.PromptDialog {
+                    // in this window, not the main one Kirigami would pick
+                    parent: dialog.overlay
+                    id: recoveryDialog
+                    property string words: ""
+                    title: qsTr("Recovery password")
+                    subtitle: words !== ""
+                        ? qsTr("These words are your account: with them, anyone can read your messages. Keep them somewhere safe, and use them to bring the account back on another device.") + "\n\n" + words
+                        : qsTr("The recovery password is hidden on this device.")
+                    standardButtons: Kirigami.Dialog.Close
+                    customFooterActions: [
+                        Kirigami.Action {
+                            text: qsTr("Copy")
+                            icon.name: "edit-copy"
+                            enabled: recoveryDialog.words !== ""
+                            onTriggered: Desktop.copyText(recoveryDialog.words)
+                        }
+                    ]
+                    onClosed: words = ""
+                }
+                Kirigami.PromptDialog {
+                    // in this window, not the main one Kirigami would pick
+                    parent: dialog.overlay
+                    id: sessionLogoutConfirm
+                    title: qsTr("Log out of Session?")
+                    subtitle: qsTr("This computer forgets the account: its chats and messages here are deleted. Without the recovery password the account cannot be brought back.")
+                    standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                    onAccepted: SessionNet.logout()
+                }
+                }
+
+                // ---------------------------------------------------- storage
+                SettingsPage {
+                    id: storagePage
+                    // counted again each time the page is shown
+                    onVisibleChanged: if (visible) Storage.refresh()
+
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Disk space")
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        columns: 2
+                        columnSpacing: Kirigami.Units.largeSpacing
+                        QQC2.Label { text: qsTr("App cache:") }
+                        QQC2.Label {
+                            text: Desktop.formatSize(Storage.cacheBytes)
+                            font.weight: Font.DemiBold
+                        }
+                        QQC2.Label { text: qsTr("Telegram's files:") }
+                        QQC2.Label {
+                            text: Storage.telegramBytes >= 0 ? Desktop.formatSize(Storage.telegramBytes) : qsTr("not logged in")
+                            font.weight: Font.DemiBold
+                        }
+                        QQC2.Label { text: qsTr("Accounts' data:") }
+                        QQC2.Label {
+                            text: Desktop.formatSize(Storage.keptBytes)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("The cache (previews, thumbnails, stickers, attachments) and Telegram's files can be fetched again, so they can be limited and cleared. The accounts' data can't: the message databases and the photos and files from WhatsApp, Messenger and Instagram, kept as they arrived. It is counted here, never deleted.")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
+
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Limit")
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    RowLayout {
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        QQC2.CheckBox {
+                            id: limitOn
+                            text: qsTr("Keep the cache and Telegram's files under")
+                            checked: Settings.cacheLimitMb > 0
+                            onToggled: Settings.cacheLimitMb = checked ? limitGb.value * 1024 : 0
+                        }
+                        QQC2.SpinBox {
+                            id: limitGb
+                            enabled: limitOn.checked
+                            from: 1
+                            to: 1000
+                            editable: true
+                            value: Settings.cacheLimitMb > 0 ? Math.max(1, Math.round(Settings.cacheLimitMb / 1024)) : 5
+                            onValueModified: if (limitOn.checked) Settings.cacheLimitMb = value * 1024
+                        }
+                        QQC2.Label { text: qsTr("GB") }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Checked now and every few hours; what has not been used for the longest goes first. Files used in the last hour stay.")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
+
+                    RowLayout {
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        QQC2.Button {
+                            text: qsTr("Clear cache")
+                            icon.name: "edit-clear-all"
+                            enabled: !Storage.busy
+                            onClicked: clearCacheConfirm.open()
+                        }
+                        QQC2.BusyIndicator {
+                            visible: Storage.busy
+                            running: visible
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                        }
+                    }
+                    Kirigami.PromptDialog {
+                        id: clearCacheConfirm
+                        // in this window, not the main one Kirigami would pick
+                        parent: dialog.overlay
+                        title: qsTr("Clear the cache?")
+                        subtitle: qsTr("Previews, thumbnails, stickers and Telegram's downloaded files are deleted; they are fetched again when shown. Messages and the accounts stay.")
+                        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                        onAccepted: Storage.clearCache()
+                    }
                 }
             }
 

@@ -1,6 +1,7 @@
 #include "view.h"
+#include "session/session.h"
 
-#include "bridge.h"
+#include "bridge/bridge.h"
 
 #include "service.h"
 #include "pbconvert.h"
@@ -43,6 +44,7 @@ void View::componentComplete()
     QStringList names{QString(Service::telegram)};
     if (Bridges *b = Bridges::instance())
         names += b->names();
+    names += QString(SessionClient::name);
     for (const QString &name : std::as_const(names)) {
         if (Service *s = Service::byName(name))
             connect(s, &Service::serviceConnectedChanged, this, [this, s] {

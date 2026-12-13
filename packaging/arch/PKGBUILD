@@ -15,12 +15,12 @@ pkgver="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' "$_root/CMak
 pkgrel=1
 if [[ "$_dev" == ON ]]; then
   pkgname=kmessaging-dev
-  pkgdesc="Kmessaging, development version: WhatsApp, Telegram, Messenger and Instagram in one native KDE app (beside kmessaging)"
+  pkgdesc="Kmessaging, development version: WhatsApp, Telegram, Messenger, Instagram and Session in one native KDE app (beside kmessaging)"
   _bridged=kmessaging-dev-bridged
   install=kmessaging-dev.install
 else
   pkgname=kmessaging
-  pkgdesc="WhatsApp, Telegram, Messenger and Instagram in one native KDE (Qt6/Kirigami) app"
+  pkgdesc="WhatsApp, Telegram, Messenger, Instagram and Session in one native KDE (Qt6/Kirigami) app"
   _bridged=kmessaging-bridged
   install=kmessaging.install
 fi
@@ -45,6 +45,8 @@ optdepends=(
   'noto-fonts-emoji: kolorowe emotki'
 )
 makedepends=(cmake extra-cmake-modules ninja qt6-tools go python gcc git gperf)
+# Session: libsession-util, built in (packaging/libsession.sh), on these
+depends+=(libsodium libvips libheif gnutls nettle libngtcp2 libevent zstd)
 # whatevrd (WhatsApp until 0.2) is no longer needed; its packages may stay
 conflicts=(whatevr-kde)
 # no -g, no LTO: debug info and fat LTO objects made TDLib's static libraries
@@ -93,11 +95,18 @@ build() {
     fi
   fi
 
+  # Session's libsession-util: its source, kept beside TDLib's when there is
+  # a cache; without one CMake fetches it into the build tree
+  local session=()
+  if [[ -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
+    session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$_root/packaging/libsession.sh" "$KMESSAGING_TDLIB_CACHE/libsession-src")")
+  fi
+
   # the frontend, from this repository
   cmake -B "$srcdir/build" -S "$_root" -G Ninja \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release \
-    -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV="$_dev"
+    -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV="$_dev" "${session[@]}"
   cmake --build "$srcdir/build"
 }
 

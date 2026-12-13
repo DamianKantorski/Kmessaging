@@ -272,7 +272,10 @@ Item {
                     // scattered bubbles (Settings.bubbleTilt): each at its own
                     // angle, the same every time it's drawn
                     rotation: bare ? 0 : Settings.tiltFor(del.m.id || "", fitWidth, fitHeight)
-                    antialiasing: rotation !== 0
+                    // smooth rounded corners (a Rectangle with a radius gets
+                    // them by default; this binding had turned them off for
+                    // every bubble that isn't tilted)
+                    antialiasing: true
                     // the room its corners take, kept free above and below
                     readonly property real tiltRoom: Settings.tiltRoom(rotation, fitWidth, fitHeight)
                     // and 3D bubbles a little air between them, for their shadows

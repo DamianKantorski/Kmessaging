@@ -51,6 +51,7 @@ QIcon trayIcon(const QString &name)
 Desktop::Desktop(QObject *parent)
     : QObject(parent)
 {
+    connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &Desktop::clipboardChanged);
     m_tray = new KStatusNotifierItem(QStringLiteral("kmessaging"), this);
     m_tray->setCategory(KStatusNotifierItem::Communications);
     m_tray->setTitle(QStringLiteral("Kmessaging"));
@@ -503,6 +504,23 @@ int Desktop::keyboardModifiers() const
 double Desktop::now() const
 {
     return double(QDateTime::currentMSecsSinceEpoch());
+}
+
+bool Desktop::clipboardHasImage() const
+{
+    const QMimeData *md = QGuiApplication::clipboard()->mimeData();
+    return md && md->hasImage();
+}
+
+bool Desktop::clipboardHasText() const
+{
+    const QMimeData *md = QGuiApplication::clipboard()->mimeData();
+    return md && md->hasText();
+}
+
+QString Desktop::clipboardText() const
+{
+    return QGuiApplication::clipboard()->text();
 }
 
 QString Desktop::clipboardImageToFile() const

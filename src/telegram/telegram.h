@@ -152,6 +152,15 @@ private:
 
     // TDLib
     void send(QJsonObject request, Callback cb = {});
+
+public:
+    // Telegram's downloaded files (Storage): their size, and TDLib's own
+    // clean-up down to maxBytes (0 and everything: all of them). Answers
+    // with the size after, -1 when TDLib isn't running
+    void filesSize(std::function<void(qint64)> done);
+    void trimFiles(qint64 maxBytes, std::function<void(qint64)> done);
+
+private:
     void onReceived(const QByteArray &json);
     void handleUpdate(const QJsonObject &u);
     void onAuthState(const QJsonObject &state);

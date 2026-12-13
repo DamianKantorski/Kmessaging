@@ -26,7 +26,7 @@ import (
 	"github.com/DamianKantorski/kmessaging/bridged/internal/demo"
 )
 
-var version = "0.3.0"
+var version = "0.4.0"
 
 // name: the program's own name, which its data and socket are named after:
 // kmessaging-bridged for the stable app, kmessaging-dev-bridged for the

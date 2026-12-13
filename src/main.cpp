@@ -21,8 +21,10 @@
 
 #include "desktop.h"
 #include "settings.h"
-#include "telegram.h"
-#include "bridge.h"
+#include "telegram/telegram.h"
+#include "bridge/bridge.h"
+#include "session/session.h"
+#include "storage.h"
 #include "thumbnails.h"
 
 int main(int argc, char *argv[])
@@ -103,6 +105,10 @@ int main(int argc, char *argv[])
     new TelegramClient(&app);
     // networks through kmessaging-bridged (WhatsApp, Messenger, Instagram)
     new Bridges(&app);
+    // Session, through libsession-util (when built with it)
+    new SessionClient(&app);
+    // the disk it takes, kept under the limit in the settings
+    new Storage(&app);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
     engine.loadFromModule("Kmessaging", "Main");
@@ -154,5 +160,6 @@ int main(int argc, char *argv[])
     qDeleteAll(roots);
     delete Bridges::instance();
     delete TelegramClient::instance();
+    delete SessionClient::instance();
     return rc;
 }

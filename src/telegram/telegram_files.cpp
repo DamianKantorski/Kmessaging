@@ -196,3 +196,49 @@ void TelegramClient::fillMedia(const QJsonObject &fileObj, v2::Media *media, con
             want(thumbFile, 2);
     }
 }
+
+// ---------------------------------------------------------------- storage
+
+void TelegramClient::filesSize(std::function<void(qint64)> done)
+{
+    if (!m_client || !isConnected()) {
+        done(-1);
+        return;
+    }
+    send(QJsonObject{{"@type"_L1, u"getStorageStatisticsFast"_s}}, [done](const QJsonObject &r) {
+        done(r.value("@type"_L1).toString() == "storageStatisticsFast"_L1
+                 ? qint64(r.value("files_size"_L1).toDouble()) : -1);
+    });
+}
+
+void TelegramClient::trimFiles(qint64 maxBytes, std::function<void(qint64)> done)
+{
+    if (!m_client || !isConnected()) {
+        done(-1);
+        return;
+    }
+    const bool all = maxBytes <= 0;
+    // only the size counts: no age or count limit of TDLib's own (their
+    // defaults would take files of a day or more regardless); a file used
+    // in the last hour stays, unless everything goes
+    send(QJsonObject{
+             {"@type"_L1, u"optimizeStorage"_s},
+             {"size"_L1, double(std::max<qint64>(0, maxBytes))},
+             {"ttl"_L1, all ? 0 : 315360000},
+             {"count"_L1, all ? 0 : 1 << 30},
+             {"immunity_delay"_L1, all ? 0 : 3600},
+             {"file_types"_L1, QJsonArray()},
+             {"chat_ids"_L1, QJsonArray()},
+             {"exclude_chat_ids"_L1, QJsonArray()},
+             {"return_deleted_file_statistics"_L1, false},
+             {"chat_limit"_L1, 0},
+         },
+         [this, done](const QJsonObject &r) {
+             if (r.value("@type"_L1).toString() == "error"_L1) {
+                 qCWarning(lcTg) << "optimizeStorage:" << r.value("message"_L1).toString();
+                 done(-1);
+                 return;
+             }
+             filesSize(done);
+         });
+}

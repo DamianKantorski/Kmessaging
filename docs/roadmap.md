@@ -1,12 +1,35 @@
 # Plan
 
-## 0.3 (gałąź `dev`)
+## 0.5 (gałąź `dev`): Session dalej
 
-- WhatsApp przez `kmessaging-bridged` (mautrix-whatsapp) zamiast whatevrd — zrobione, do sprawdzenia na koncie
-- pakiet `kmessaging-dev` obok `kmessaging`, z własnym demonem — zrobione
-- „pisze…” w szyfrowanych czatach Messengera — zrobione, do sprawdzenia
+Stan po 0.4: pierwszy etap działa na prawdziwej sieci (konto, rozmowy, zdjęcia, GIF-y). libsession-util z gałęzi `dev`
+ma już cały klient (`session::client::Client`: baza SQLite, rozmowy, wiadomości, załączniki,
+sieć przez onion requests), więc warstwy sieciowej z session-desktop nie trzeba przepisywać.
+Kmessaging tylko tłumaczy jego rozmowy i wiadomości na wiersze widoków (`src/session/`).
 
-## Po 0.3
+- zrobione w 0.4: konto (nowe, z hasła odzyskiwania), rozmowy 1:1, tekst, zdjęcia (też HEIC), GIF-y, pliki, zdjęcia profilowe, odpowiedzi, usuwanie,
+  przekazywanie, przypinanie, wyciszanie, powiadomienia, nowy czat po Session ID
+- dalej: grupy i społeczności (gdy libsession je doda: `Group`/`Community` są jeszcze puste),
+  reakcje, „pisze…”, wiadomości znikające w interfejsie, prośby o wiadomość
+  jako osobna lista
+- do pilnowania: libsession `dev` nie ma jeszcze wydania; commit przypięty w
+  `packaging/libsession.sh`, aktualizacje świadomie
+- sieć libsession to QUIC (UDP) do węzłów: zapora blokująca UDP albo jądro bez IPv6 może ją
+  zatrzymać
+
+## 0.4 — wydana (gałąź `main`): Session
+
+Session przez klienta libsession-util, strona ustawień Pamięć, wybór emotek z klawiatury.
+Do sprawdzenia: Session w pakietach .deb i AppImage (zbudowane, nie testowane na prawdziwej sieci),
+HEIC na Debianie (dekoder HEVC dla libheif).
+
+## 0.3 — wydana
+
+WhatsApp przez `kmessaging-bridged` zamiast whatevrd, pakiet `kmessaging-dev` obok stabilnego,
+„pisze…” w szyfrowanych czatach Messengera. Do sprawdzenia na prawdziwych kontach: WhatsApp
+przez mostek, gwiazdki, „usuń u mnie”, obecność.
+
+### Pierwotny plan
 
 - **Session** ([libsession](https://github.com/session-foundation/libsession)): biblioteka w
   aplikacji, jak TDLib dla Telegrama (klasa usługi na wzór `TelegramClient`, własny wątek), jako

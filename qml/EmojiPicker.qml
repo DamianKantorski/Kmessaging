@@ -13,6 +13,16 @@ QQC2.Popup {
 
     // close after one pick (reactions) or stay for more (composer)
     property bool closeOnPick: false
+    // opened from the keyboard (Right Shift+↑ in the composer): the arrows
+    // move through the emoji while the search field keeps the typing,
+    // Enter or Tab takes one and closes
+    property bool keyboardMode: false
+    function openForKeys() {
+        keyboardMode = true;
+        EmojiModel.group = -1;   // recently used
+        open();
+    }
+    onClosed: keyboardMode = false
 
     signal picked(string emoji)
 
@@ -33,13 +43,24 @@ QQC2.Popup {
     onOpened: {
         search.text = "";
         search.forceActiveFocus();
+        grid.currentIndex = grid.count > 0 ? 0 : -1;
+        grid.positionViewAtBeginning();
     }
 
     function pick(e) {
         EmojiModel.markUsed(e);
         picked(e);
-        if (closeOnPick)
+        if (closeOnPick || keyboardMode)
             close();
+    }
+    // the emoji the keys are on (the first when none yet)
+    function pickCurrent() {
+        if (grid.count === 0)
+            return false;
+        if (grid.currentIndex < 0)
+            grid.currentIndex = 0;
+        picker.pick(grid.currentItem.emojiText);
+        return true;
     }
 
     function groupName(id) {
@@ -117,9 +138,35 @@ QQC2.Popup {
                     QQC2.ToolTip.text: qsTr("Search emoji (e.g. heart, cat, smile)…")
                     QQC2.ToolTip.visible: hovered && text.length === 0
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    onTextChanged: EmojiModel.query = text
+                    onTextChanged: {
+                        EmojiModel.query = text;
+                        grid.currentIndex = grid.count > 0 ? 0 : -1;
+                    }
                     Keys.onReturnPressed: if (grid.count > 0) picker.pick(EmojiModel.data(EmojiModel.index(0, 0), Qt.UserRole + 1))
-                    Keys.onDownPressed: grid.forceActiveFocus()
+                    Keys.onPressed: event => {
+                        if (!picker.keyboardMode) {
+                            if (event.key === Qt.Key_Down) {
+                                grid.forceActiveFocus();
+                                event.accepted = true;
+                            }
+                            return;
+                        }
+                        // the arrows walk the grid, the field keeps the typing
+                        switch (event.key) {
+                        case Qt.Key_Left: grid.moveCurrentIndexLeft(); break;
+                        case Qt.Key_Right: grid.moveCurrentIndexRight(); break;
+                        case Qt.Key_Up: grid.moveCurrentIndexUp(); break;
+                        case Qt.Key_Down: grid.moveCurrentIndexDown(); break;
+                        case Qt.Key_Tab:
+                        case Qt.Key_Return:
+                        case Qt.Key_Enter:
+                            picker.pickCurrent();
+                            break;
+                        default:
+                            return;
+                        }
+                        event.accepted = true;
+                    }
                 }
             }
 
@@ -154,7 +201,7 @@ QQC2.Popup {
                         width: grid.cellWidth
                         height: grid.cellHeight
                         padding: 0
-                        highlighted: GridView.isCurrentItem && grid.activeFocus
+                        highlighted: GridView.isCurrentItem && (grid.activeFocus || picker.keyboardMode)
                         // drawn by the colour emoji font at full size, smoothly
                         // scaled, not as a button's small label
                         contentItem: Text {

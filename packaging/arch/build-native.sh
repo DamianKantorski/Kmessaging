@@ -69,7 +69,10 @@ echo "== Arch$( (( V3 )) && echo " x86-64-v3") (natywnie): makepkg z pakietami s
 BUILDDIR="$A/build" SRCDEST="$A/src" PKGDEST="$A/out" \
 GOMODCACHE="$WORK/cache/gomod" KMESSAGING_TDLIB_CACHE="$TD" \
     makepkg --config "$conf" -f --noconfirm --nocheck
-find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey" -exec rm -rf {} +
+# stare wersje TDLib z cache; źródła libsession-util zostają (libsession.sh sam
+# przestawia je na nowy commit), inaczej każde budowanie pobierało je od nowa,
+# a świeże znaczniki czasu plików kompilowały całe libsession jeszcze raz
+find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey" ! -name libsession-src -exec rm -rf {} +
 
 cd "$A/out"
 for f in "$pkgname-$pkgver"-*-"$( (( V3 )) && echo x86_64_v3 || echo x86_64)".pkg.tar.zst; do
