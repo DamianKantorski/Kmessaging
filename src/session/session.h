@@ -27,11 +27,18 @@
 #include <QSet>
 
 #include <memory>
+#include <vector>
 
 namespace whatevr::v2 {
 class ChatRow;
 class MessageRow;
 class ViewUpdate;
+}
+
+namespace session::client {
+class AnyConversation;
+struct Message;
+struct callbacks;
 }
 
 class View;
@@ -111,8 +118,9 @@ Q_SIGNALS:
     void chatStarted(const QString &chatId);
 
 private:
+    // libsession's own (session_p.h), out of this header: QML and the rest
+    // of the app see none of it
     struct Impl;
-    friend struct Impl;
 
     struct Sub {
         quint64 id = 0;
@@ -128,30 +136,70 @@ private:
         qint64 oldestId = 0;
     };
 
+    // the account and the network (session_account.cpp)
     void openClient();
     void closeClient();
     void accountReady();
+    void startNetwork();
+    void loadConversations();
     void setBusy(bool b);
     void setError(const QString &e);
     void setOnline(bool c);
+
+    // what libsession reports (session_callbacks.cpp)
+    session::client::callbacks makeCallbacks();
+    void putConversation(session::client::AnyConversation &&c);
+    void dropConversation(const QString &convo);
+    void replaceConversations(std::vector<session::client::AnyConversation> &&list, bool requests);
+    void putMessages(const std::vector<session::client::Message> &msgs, bool added);
+    void historyReplaced(const QString &convo);
+    void chatsChanged();
     void recountUnread();
 
-    // libsession's types stay out of this header: the AnyConversation and
-    // Message these take come in as void pointers
-    void fillChat(const void *convo, whatevr::v2::ChatRow *row) const;
-    void fillMessage(const void *message, whatevr::v2::MessageRow *row) const;
-    void notify(const void *message);
-    void fetchFile(qint64 messageId, int index, Reply reply);
-    QString pictureOf(const QString &convo) const;
-    void fetchPicture(const QString &convo, const QString &path);
+    // libsession's objects as rows (session_rows.cpp)
+    void fillChat(const session::client::AnyConversation &c, whatevr::v2::ChatRow *row) const;
+    void fillMessage(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
+    void fillSender(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
+    void fillStatus(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
+    void fillReply(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
+    void fillMedia(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
 
+    // the views (session_views.cpp)
     void emitUpdate(Sub &sub, whatevr::v2::ViewUpdate &u);
     void fullChats(Sub &sub);
     void sendChat(Sub &sub);
     void sendSelf(Sub &sub);
+    void sendMessage(Sub &sub, const session::client::Message &m);
     void fetchHistory(quint64 subId, int limit, bool older);
-    void runMethod(const QString &method, const QVariantMap &params, Reply reply);
+    void notify(const session::client::Message &m);
 
+    // files and pictures (session_media.cpp)
+    void fetchFile(qint64 messageId, int index, Reply reply);
+    QString pictureOf(const QString &convo) const;
+    void fetchPicture(const QString &convo, const QString &path);
+
+    // the methods (session_methods.cpp): one member each, found by name
+    using Method = void (SessionClient::*)(const QVariantMap &params, const Reply &reply);
+    static const QHash<QString, Method> &methods();
+    void runMethod(const QString &method, const QVariantMap &params, Reply reply);
+    void sendText(const QVariantMap &params, const Reply &reply);
+    void sendMedia(const QVariantMap &params, const Reply &reply);
+    void markRead(const QVariantMap &params, const Reply &reply);
+    void markUnread(const QVariantMap &params, const Reply &reply);
+    void pinChat(const QVariantMap &params, const Reply &reply);
+    void archiveChat(const QVariantMap &params, const Reply &reply);
+    void muteChat(const QVariantMap &params, const Reply &reply);
+    void deleteMessage(const QVariantMap &params, const Reply &reply);
+    void revokeMessage(const QVariantMap &params, const Reply &reply);
+    void cancelSend(const QVariantMap &params, const Reply &reply);
+    void retrySend(const QVariantMap &params, const Reply &reply);
+    void downloadMedia(const QVariantMap &params, const Reply &reply);
+    void forwardMessage(const QVariantMap &params, const Reply &reply);
+    void startChat(const QVariantMap &params, const Reply &reply);
+    void searchChats(const QVariantMap &params, const Reply &reply);
+    void nothingToDo(const QVariantMap &params, const Reply &reply);
+
+    static SessionClient *s_self;
     std::unique_ptr<Impl> d;
     QString m_dir;
     bool m_ready = false;

@@ -21,9 +21,9 @@
 
 #include "desktop.h"
 #include "settings.h"
-#include "telegram.h"
-#include "bridge.h"
-#include "session.h"
+#include "telegram/telegram.h"
+#include "bridge/bridge.h"
+#include "session/session.h"
 #include "thumbnails.h"
 
 int main(int argc, char *argv[])

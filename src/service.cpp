@@ -1,8 +1,8 @@
 #include "service.h"
 
-#include "bridge.h"
-#include "session.h"
-#include "telegram.h"
+#include "bridge/bridge.h"
+#include "session/session.h"
+#include "telegram/telegram.h"
 
 
 #include <QJSEngine>

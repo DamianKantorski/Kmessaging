@@ -240,8 +240,9 @@ ustawień systemu. Dostępne: angielski i polski (`kmessaging_pl.ts`).
 
 | plik | rola |
 | --- | --- |
-| `src/bridge.*` | `kmessaging-bridged`: gniazdo (linie JSON), każda sieć jako usługa, jej wiersze w formacie aplikacji |
-| `src/telegram*` | Telegram przez TDLib |
+| `src/bridge/` | `kmessaging-bridged`: gniazdo (linie JSON), każda sieć jako usługa, jej wiersze w formacie aplikacji |
+| `src/telegram/` | Telegram przez TDLib |
+| `src/session/` | Session przez klienta libsession-util (wersja rozwojowa) |
 | `bridged/` | `kmessaging-bridged`, demon (Go, AGPL-3.0): konektory mautrix bridgev2 z lokalną stroną Matrix |
 | `src/workspace.*` | karty, grupy, fokus, szkice (zapisywane w `~/.config/kmessaging/workspace.conf`); QML tylko to rysuje |
 | `src/settings.*` | ustawienia (`~/.config/kmessaging/settings.conf`), rozmiary czcionek, kontrast kolorów, Ctrl+kółko |

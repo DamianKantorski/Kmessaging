@@ -1,7 +1,7 @@
 #include "view.h"
-#include "session.h"
+#include "session/session.h"
 
-#include "bridge.h"
+#include "bridge/bridge.h"
 
 #include "service.h"
 #include "pbconvert.h"

@@ -1,0 +1,119 @@
+// Files: attachments fetched (decrypted by libsession) into the files
+// folder, profile pictures as small squares beside them.
+#include "session_p.h"
+
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
+#include <QTimer>
+
+using namespace Qt::StringLiterals;
+using namespace sess;
+
+// A conversation's picture as a file, or "" until there is one: the first
+// ask fetches it (libsession decrypts it and keeps its own cache), and the
+// rows showing it are sent again once it is here.
+QString SessionClient::pictureOf(const QString &convo) const
+{
+    const auto it = d->convos.find(convo);
+    if (it == d->convos.end() && convo == m_sessionId && !convo.isEmpty()) {
+        // our own, with no Note to Self to carry it: from our profile, once a run
+        const QString path = d->filesDir + u"/picture-self.png"_s;
+        if (!d->pictures.contains(path)) {
+            d->pictures.insert(path);
+            auto *self = const_cast<SessionClient *>(this);
+            QTimer::singleShot(0, self, [self, convo, path] { self->fetchPicture(convo, path); });
+        }
+        return QFileInfo::exists(path) ? path : QString();
+    }
+    if (it == d->convos.end() || it->second.picture().url.empty())
+        return {};
+    const QString path = d->picturePath(convo, it->second.picture().url);
+    if (QFileInfo::exists(path))
+        return path;
+    if (!d->pictures.contains(path)) {
+        d->pictures.insert(path);
+        auto *self = const_cast<SessionClient *>(this);
+        QTimer::singleShot(0, self, [self, convo, path] { self->fetchPicture(convo, path); });
+    }
+    return {};
+}
+
+void SessionClient::fetchPicture(const QString &convo, const QString &path)
+{
+    if (!d->client)
+        return;
+    d->client->profile_picture(
+        sc::ConversationId::parse(sd(convo)),
+        [this, convo, path](session::Expected<std::optional<std::vector<std::byte>>> r) {
+            if (!r || !*r) {
+                if (!r)
+                    qCInfo(lcSession) << "no picture for" << convo << errorText(r.error());
+                return;
+            }
+            QImage img;
+            img.loadFromData(reinterpret_cast<const uchar *>((*r)->data()), int((*r)->size()));
+            if (img.isNull()) {
+                qCInfo(lcSession) << "picture for" << convo << "does not decode";
+                return;
+            }
+            // a square, as big as an avatar ever gets
+            img = img.scaled(256, 256, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+            img = img.copy((img.width() - 256) / 2, (img.height() - 256) / 2, 256, 256);
+            if (!img.save(path, "PNG"))
+                return;
+            // everything that shows it
+            for (Sub &s : m_subs) {
+                if (s.kind == "chats"_L1 && m_chatsLoaded)
+                    fullChats(s);
+                else if (s.kind == "chat"_L1 && s.chat == convo)
+                    sendChat(s);
+                else if (s.kind == "self"_L1 && convo == m_sessionId)
+                    sendSelf(s);
+                else if (s.kind == "messages"_L1 && (s.chat == convo || convo == m_sessionId))
+                    fetchHistory(s.id, int(std::max<uint>(s.limit, 60)), false);
+            }
+        });
+}
+
+// fetches an attachment into the files folder, then shows its message again
+void SessionClient::fetchFile(qint64 messageId, int index, Reply reply)
+{
+    const QString key = QString::number(messageId) + u'/' + QString::number(index);
+    if (!d->client || d->fetching.contains(key)) {
+        if (reply)
+            reply({}, {});
+        return;
+    }
+    d->fetching.insert(key);
+    d->client->attachment_data(
+        messageId, size_t(index), nullptr,
+        [this, messageId, index, key, reply](session::Expected<std::vector<std::byte>> data) {
+            d->fetching.remove(key);
+            d->client->message(messageId, [this, messageId, index, data = std::move(data), reply](
+                                              session::Expected<std::optional<sc::Message>> m) {
+                if (!m || !*m || size_t(index) >= (*m)->attachments.size()) {
+                    if (reply)
+                        reply({}, errorMap(tr("No such message"), u"ERROR_CODE_NOT_FOUND"_s));
+                    return;
+                }
+                const sc::Message &msg = **m;
+                if (!data) {
+                    qCInfo(lcSession) << "attachment" << messageId << index << "not fetched:" << errorText(data.error());
+                    if (reply)
+                        reply({}, errorMap(errorText(data.error())));
+                } else {
+                    QFile f(d->filePath(messageId, msg.attachments[size_t(index)]));
+                    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+                        f.write(reinterpret_cast<const char *>(data->data()), qint64(data->size()));
+                    if (reply)
+                        reply({{u"path"_s, f.fileName()}}, {});
+                }
+                // its bubble again, now with the file (or why not)
+                const QString convo = qs(msg.conversation.to_string());
+                for (Sub &s : m_subs)
+                    if (s.kind == "messages"_L1 && s.chat == convo)
+                        sendMessage(s, msg);
+            });
+        });
+}

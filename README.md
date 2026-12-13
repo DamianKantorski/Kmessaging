@@ -267,9 +267,9 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 
 | file | role |
 | --- | --- |
-| `src/bridge.*` | `kmessaging-bridged`: the socket (JSON lines), each network as a service, its rows in the app's format |
-| `src/telegram*` | Telegram through TDLib |
-| `src/session.*` | Session through libsession-util's client (dev) |
+| `src/bridge/` | `kmessaging-bridged`: the socket (JSON lines), each network as a service, its rows in the app's format |
+| `src/telegram/` | Telegram through TDLib (`telegram_p.h`: what its files share) |
+| `src/session/` | Session through libsession-util's client (dev): `session_account` (account, network), `session_callbacks` (libsession's changes), `session_rows` (rows), `session_views`, `session_methods` (one member per method, in a table), `session_media` (files, pictures), `session_p.h` (shared, libsession's headers); `session_off.cpp` when built without it |
 | `bridged/` | `kmessaging-bridged`, the daemon (Go, AGPL-3.0): mautrix bridgev2 connectors with a local Matrix side |
 | `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/kmessaging/workspace.conf`); QML only draws it |
 | `src/settings.*` | settings (`~/.config/kmessaging/settings.conf`), font sizes, colour contrast, Ctrl+wheel |

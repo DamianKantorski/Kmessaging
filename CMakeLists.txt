@@ -167,7 +167,11 @@ qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
 target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
     KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}")
-target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+# the app's own code in src/, each protocol's in a folder of its own:
+# src/telegram (TDLib), src/bridge (kmessaging-bridged), src/session (libsession)
+target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/telegram ${CMAKE_CURRENT_SOURCE_DIR}/src/bridge
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/session)
 
 qt_add_qml_module(kmessaging
     URI Kmessaging
@@ -180,15 +184,16 @@ qt_add_qml_module(kmessaging
         src/outbox.h src/outbox.cpp
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
-        src/bridge.h src/bridge.cpp src/bridge_l10n.inc
+        src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
         src/autostart.h src/autostart.cpp
         src/voicerecorder.h src/voicerecorder.cpp
         src/thumbnails.h src/thumbnails.cpp
         src/pbconvert.h src/pbconvert.cpp
         src/service.h src/service.cpp
-        src/session.h src/session.cpp
-        src/telegram.h src/telegram_p.h src/telegram.cpp src/telegram_auth.cpp src/telegram_chats.cpp
-        src/telegram_files.cpp src/telegram_messages.cpp src/telegram_views.cpp src/telegram_methods.cpp
+        src/session/session.h src/session/session.cpp
+        src/telegram/telegram.h src/telegram/telegram_p.h src/telegram/telegram.cpp
+        src/telegram/telegram_auth.cpp src/telegram/telegram_chats.cpp src/telegram/telegram_files.cpp
+        src/telegram/telegram_messages.cpp src/telegram/telegram_views.cpp src/telegram/telegram_methods.cpp
         src/stickers.h src/stickers.cpp
     QML_FILES
         qml/Main.qml
@@ -258,8 +263,15 @@ target_link_libraries(kmessaging PRIVATE
     ZLIB::ZLIB
 )
 if(KMESSAGING_SESSION)
+    # Session's work: only with libsession (session_off.cpp stands in without it)
+    target_sources(kmessaging PRIVATE
+        src/session/session_p.h src/session/session_account.cpp src/session/session_callbacks.cpp
+        src/session/session_rows.cpp src/session/session_views.cpp src/session/session_methods.cpp
+        src/session/session_media.cpp)
     target_link_libraries(kmessaging PRIVATE libsession::client)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_SESSION)
+else()
+    target_sources(kmessaging PRIVATE src/session/session_off.cpp)
 endif()
 if(KMESSAGING_TDLIB_STATIC)
     target_link_libraries(kmessaging PRIVATE Td::TdJsonStatic)
