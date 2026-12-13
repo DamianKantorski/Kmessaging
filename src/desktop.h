@@ -29,6 +29,8 @@ class Desktop : public QObject
     Q_PROPERTY(bool windowLoaded READ windowLoaded NOTIFY windowLoadedChanged)
     // the system's region as a two-letter code ("PL"), for local phone numbers
     Q_PROPERTY(QString territory READ territory CONSTANT)
+    // the clipboard holds a picture (a screenshot): the composer pastes it as a file
+    Q_PROPERTY(bool clipboardHasImage READ clipboardHasImage NOTIFY clipboardChanged)
 
 public:
     explicit Desktop(QObject *parent = nullptr);
@@ -76,8 +78,12 @@ public:
     Q_INVOKABLE int keyboardModifiers() const;
     // pasted image -> a temp file to send; "" if the clipboard has none
     Q_INVOKABLE QString clipboardImageToFile() const;
+    bool clipboardHasImage() const;
+    Q_INVOKABLE bool clipboardHasText() const;
+    Q_INVOKABLE QString clipboardText() const;
 
 Q_SIGNALS:
+    void clipboardChanged();
     void windowChanged();
     void windowLoadedChanged();
     // the window has just been let go: a moment to give memory back

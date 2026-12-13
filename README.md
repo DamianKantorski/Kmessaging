@@ -83,7 +83,7 @@ The rest of this file describes what the services share, as WhatsApp has it.
 - interface scaling on the fly: Ctrl + mouse wheel, Ctrl + plus / minus, Ctrl + 0
 - KDE spell checking (Sonnet): underlines, suggestions and the language in the right-click menu; dictionaries come from hunspell packages (e.g. `hunspell-en_us`, `hunspell-pl`)
 - emoji: a picker with categories and search in English and Polish, recently used, any emoji as a reaction ("+" in the message menu)
-- emoji suggestions while typing: a strip above the message field for the word being typed ("love" → 🥰😍…), and a lookup after a colon (":heart", ":joy"); Tab inserts, after ":" also Enter and the arrow keys
+- emoji suggestions while typing: a strip above the message field for the word being typed ("love" → 🥰😍…), and a lookup after a colon (":heart", ":joy"); Tab inserts, after ":" also Enter and the arrow keys; ↓ lets go of the word, and moving the cursor over words shows none; Right Shift+↑ opens the emoji picker for the keyboard (recently used first, type to search, arrows, Enter or Tab)
 - message drafts survive closing the app (cleared on logout); the app starts with no tabs open
 - new chat ("+" button or Ctrl+N): your contacts, or a phone number
 - chat list: unread, pinned, muted, "typing…", people/groups filter, archive, search

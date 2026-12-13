@@ -1458,12 +1458,12 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Emotki:</translation>
     </message>
     <message>
-        <source>Tab/Enter inserts, ←/→ selects, Esc closes</source>
-        <translation>Tab/Enter wstawia, ←/→ wybiera, Esc zamyka</translation>
+        <source>Tab/Enter inserts, ←/→ selects, ↓ lets go, Esc closes</source>
+        <translation>Tab/Enter wstawia, ←/→ wybiera, ↓ puszcza, Esc zamyka</translation>
     </message>
     <message>
-        <source>Tab replaces the word, ←/→ selects, Esc closes</source>
-        <translation>Tab zamienia słowo, ←/→ wybiera, Esc zamyka</translation>
+        <source>Tab replaces the word, ←/→ selects, ↓ lets go, Esc closes</source>
+        <translation>Tab zamienia słowo, ←/→ wybiera, ↓ puszcza, Esc zamyka</translation>
     </message>
 </context>
 <context>

@@ -73,8 +73,8 @@ QQC2.Control {
         // how to use the strip, in both modes: without ":" Enter still sends
         QQC2.Label {
             Layout.fillWidth: true
-            text: hints.lookup ? qsTr("Tab/Enter inserts, ←/→ selects, Esc closes")
-                               : qsTr("Tab replaces the word, ←/→ selects, Esc closes")
+            text: hints.lookup ? qsTr("Tab/Enter inserts, ←/→ selects, ↓ lets go, Esc closes")
+                               : qsTr("Tab replaces the word, ←/→ selects, ↓ lets go, Esc closes")
             color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
             font: Kirigami.Theme.smallFont
             elide: Text.ElideRight
