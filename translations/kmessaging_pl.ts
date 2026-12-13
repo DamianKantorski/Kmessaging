@@ -1992,8 +1992,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Pisanie</translation>
     </message>
     <message>
-        <source>Startup</source>
-        <translation>Uruchamianie</translation>
+        <source>Autostart</source>
+        <translation>Autostart</translation>
     </message>
     <message>
         <source>Accounts</source>

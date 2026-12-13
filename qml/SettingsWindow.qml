@@ -191,10 +191,22 @@ QQC2.ApplicationWindow {
         {name: qsTr("Appearance"), icon: "preferences-desktop-theme-global"},
         {name: qsTr("Messages"), icon: "mail-message"},
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
-        {name: qsTr("Startup"), icon: "system-run"},
+        {name: qsTr("Autostart"), icon: "system-run"},
         {name: qsTr("Accounts"), icon: "system-users"},
         {name: qsTr("Storage"), icon: "drive-harddisk"}
     ]
+
+    FontMetrics { id: categoryFont; font: categoryProbe.font }
+    QQC2.ItemDelegate {
+        id: categoryProbe
+        visible: false
+        display: QQC2.AbstractButton.TextUnderIcon
+        icon.name: "system-run"
+        icon.width: Kirigami.Units.iconSizes.medium
+        icon.height: Kirigami.Units.iconSizes.medium
+        text: dialog.categories.reduce((a, c) =>
+            categoryFont.advanceWidth(c.name) > categoryFont.advanceWidth(a) ? c.name : a, "")
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -203,7 +215,10 @@ QQC2.ApplicationWindow {
         // the categories, as in qBittorrent's or Dolphin's settings
         QQC2.ScrollView {
             Layout.fillHeight: true
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+            // as wide as the longest name or the icon, whichever is wider,
+            // measured on a delegate like the real ones
+            Layout.preferredWidth: categoryProbe.implicitWidth + Kirigami.Units.smallSpacing * 2
+                                   + (QQC2.ScrollBar.vertical.visible ? QQC2.ScrollBar.vertical.width : 0)
             QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
             ListView {
                 id: categoryList
@@ -746,7 +761,7 @@ QQC2.ApplicationWindow {
                 // ------------------------------------------------------ startup
                 Kirigami.Heading {
                     level: 4
-                    text: qsTr("Startup")
+                    text: qsTr("Autostart")
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
 
