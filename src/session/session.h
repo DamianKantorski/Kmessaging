@@ -163,6 +163,7 @@ private:
     void fillStatus(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
     void fillReply(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
     void fillMedia(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
+    void fillReactions(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
 
     // the views (session_views.cpp)
     void emitUpdate(Sub &sub, whatevr::v2::ViewUpdate &u);
@@ -194,6 +195,7 @@ private:
     void muteChat(const QVariantMap &params, const Reply &reply);
     void deleteMessage(const QVariantMap &params, const Reply &reply);
     void revokeMessage(const QVariantMap &params, const Reply &reply);
+    void reactMessage(const QVariantMap &params, const Reply &reply);
     void cancelSend(const QVariantMap &params, const Reply &reply);
     void retrySend(const QVariantMap &params, const Reply &reply);
     void downloadMedia(const QVariantMap &params, const Reply &reply);

@@ -179,6 +179,7 @@ void SessionClient::fillMessage(const sc::Message &m, v2::MessageRow *row) const
         return;
     }
     fillReply(m, row);
+    fillReactions(m, row);
     row->set_text(sd(qs(m.body)));
     if (m.attachments.empty())
         row->mutable_text_body();
@@ -194,6 +195,27 @@ void SessionClient::fillSender(const sc::Message &m, v2::MessageRow *row) const
     p->set_name(sd(m.outgoing ? tr("You") : d->convoName(sender)));
     p->set_self(m.outgoing);
     p->set_avatar_path(sd(pictureOf(m.outgoing ? m_sessionId : sender)));
+}
+
+void SessionClient::fillReactions(const sc::Message &m, v2::MessageRow *row) const
+{
+    // a chip per emoji, and who (the tooltip names them)
+    for (const sc::Reaction &r : m.reactions) {
+        auto *rc = row->add_reaction_counts();
+        rc->set_emoji(r.emoji);
+        rc->set_count(uint(r.reactors.size()));
+        rc->set_mine(r.ours);
+        for (const auto &who : r.reactors) {
+            const QString id = hex(who);
+            const bool self = id == m_sessionId;
+            auto *one = row->add_reactions();
+            one->set_emoji(r.emoji);
+            auto *p = one->mutable_sender();
+            p->set_id(sd(chatKey(id)));
+            p->set_self(self);
+            p->set_name(sd(self ? tr("You") : d->convoName(id)));
+        }
+    }
 }
 
 void SessionClient::fillStatus(const sc::Message &m, v2::MessageRow *row) const

@@ -10,8 +10,10 @@ Kmessaging tylko tłumaczy jego rozmowy i wiadomości na wiersze widoków (`src/
 - zrobione w 0.4: konto (nowe, z hasła odzyskiwania), rozmowy 1:1, tekst, zdjęcia (też HEIC), GIF-y, pliki, zdjęcia profilowe, odpowiedzi, usuwanie,
   przekazywanie, przypinanie, wyciszanie, powiadomienia, nowy czat po Session ID
 - dalej: grupy i społeczności (gdy libsession je doda: `Group`/`Community` są jeszcze puste),
-  reakcje, „pisze…”, wiadomości znikające w interfejsie, prośby o wiadomość
+  „pisze…”, wiadomości znikające w interfejsie, prośby o wiadomość
   jako osobna lista
+- reakcje: łatka `packaging/libsession/0002-reactions.patch` (opis PR obok); po przyjęciu upstream
+  łatka znika, a jeśli upstream zrobi je inaczej, trzeba przenieść tabelę `reactions`
 - do pilnowania: libsession `dev` nie ma jeszcze wydania; commit przypięty w
   `packaging/libsession.sh`, aktualizacje świadomie
 - sieć libsession to QUIC (UDP) do węzłów: zapora blokująca UDP albo jądro bez IPv6 może ją

@@ -337,7 +337,7 @@ FocusScope {
                         text: modelData
                         onClicked: {
                             const mine = (messageMenu.m.reaction_counts || []).some(r => r.mine && r.emoji === modelData);
-                            Messenger.call("message_react", {message_id: messageMenu.m.id, emoji: mine ? "" : modelData});
+                            Messenger.call("message_react", {message_id: messageMenu.m.id, emoji: mine ? "" : modelData, toggle: modelData});
                             messageMenu.close();
                         }
                     }

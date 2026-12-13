@@ -75,7 +75,8 @@ Row {
 
             onClicked: Messenger.call("message_react", {
                 message_id: bar.message.id,
-                emoji: chip.modelData.mine ? "" : chip.modelData.emoji
+                emoji: chip.modelData.mine ? "" : chip.modelData.emoji,
+                toggle: chip.modelData.emoji
             })
         }
     }

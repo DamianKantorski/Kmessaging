@@ -679,6 +679,10 @@ message SendCancel {
 message MessageReact {
   string message_id = 1;
   string emoji = 2;
+  // the emoji clicked (a chip, a quick reaction): where a person may keep
+  // several emoji on one message (Session), that one is added or taken back
+  // alone; services with one reaction each go by emoji
+  string toggle = 3;
 }
 
 message MessageEdit {
