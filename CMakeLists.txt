@@ -139,6 +139,9 @@ if(KMESSAGING_SESSION)
     endif()
     # the system's libraries where it has them (vips, gnutls, ngtcp2,
     # protobuf: the app's own); what it lacks, built in
+    # (libsession builds every dependency itself when static, glib among
+    # them: a second glib beside Qt's in one process)
+    set(BUILD_STATIC_DEPS OFF CACHE BOOL "" FORCE)
     set(WITH_TESTS OFF CACHE BOOL "" FORCE)
     set(LIBSESSION_INSTALL OFF CACHE BOOL "" FORCE)
     set(USE_LTO OFF CACHE BOOL "")
