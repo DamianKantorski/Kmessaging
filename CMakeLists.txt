@@ -190,6 +190,7 @@ qt_add_qml_module(kmessaging
         src/thumbnails.h src/thumbnails.cpp
         src/pbconvert.h src/pbconvert.cpp
         src/service.h src/service.cpp
+        src/storage.h src/storage.cpp
         src/session/session.h src/session/session.cpp
         src/telegram/telegram.h src/telegram/telegram_p.h src/telegram/telegram.cpp
         src/telegram/telegram_auth.cpp src/telegram/telegram_chats.cpp src/telegram/telegram_files.cpp

@@ -94,6 +94,7 @@ Settings::Settings(QObject *parent)
     m_spellAutoLanguage = s.value(QStringLiteral("spellAutoLanguage"), false).toBool();
     m_autostartAsked = s.value(QStringLiteral("autostart"), false).toBool();
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
+    m_cacheLimitMb = std::max(0, s.value(QStringLiteral("cacheLimitMb"), 0).toInt());
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
     m_linkPreviews = std::clamp(s.value(QStringLiteral("linkPreviews"), 1).toInt(), 0, 2);
     m_linkPreviewSites = s.value(QStringLiteral("linkPreviewSites")).toStringList();
@@ -137,6 +138,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("spellAutoLanguage"), m_spellAutoLanguage);
     s.setValue(QStringLiteral("autostart"), m_autostartAsked);
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
+    s.setValue(QStringLiteral("cacheLimitMb"), m_cacheLimitMb);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
     s.setValue(QStringLiteral("linkPreviews"), m_linkPreviews);
     s.setValue(QStringLiteral("linkPreviewSites"), m_linkPreviewSites);
@@ -364,6 +366,16 @@ void Settings::setAutostart(bool on)
                               : tr("Could not remove %1").arg(Autostart::entryPath());
     }
     Q_EMIT autostartChanged();
+}
+
+void Settings::setCacheLimitMb(int mb)
+{
+    mb = std::max(0, mb);
+    if (m_cacheLimitMb == mb)
+        return;
+    m_cacheLimitMb = mb;
+    Q_EMIT cacheLimitChanged();
+    scheduleSave();
 }
 
 void Settings::setEmojiHints(bool on)

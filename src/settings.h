@@ -48,6 +48,9 @@ class Settings : public QObject
     Q_PROPERTY(QColor ownBubble READ ownBubble WRITE setOwnBubble NOTIFY bubblesChanged)
     Q_PROPERTY(QColor otherBubble READ otherBubble WRITE setOtherBubble NOTIFY bubblesChanged)
 
+    // the disk the app may fill with what it can fetch again (its cache,
+    // Telegram's files), in MB; 0: no limit (Storage keeps it)
+    Q_PROPERTY(int cacheLimitMb READ cacheLimitMb WRITE setCacheLimitMb NOTIFY cacheLimitChanged)
     Q_PROPERTY(bool spellcheck READ spellcheck WRITE setSpellcheck NOTIFY typingChanged)
     // guess the language of each sentence: Sonnet loads the dictionary of
     // every installed language to do it (hundreds of MB), so off by default
@@ -112,6 +115,8 @@ public:
     void setOtherBubble(const QColor &c);
 
     bool spellcheck() const { return m_spellcheck; }
+    int cacheLimitMb() const { return m_cacheLimitMb; }
+    void setCacheLimitMb(int mb);
     void setSpellcheck(bool on);
     bool spellAutoLanguage() const { return m_spellAutoLanguage; }
     void setSpellAutoLanguage(bool on);
@@ -170,6 +175,7 @@ public:
     Q_INVOKABLE void zoomReset();
 
 Q_SIGNALS:
+    void cacheLimitChanged();
     void currentServiceChanged();
     void backgroundChanged();
     void fontScaleChanged();
@@ -199,6 +205,7 @@ private:
     QColor m_ownBubble;
     QColor m_otherBubble;
     bool m_spellcheck = true;
+    int m_cacheLimitMb = 0;
     bool m_spellAutoLanguage = false;
     // inside Flatpak: what the portal was last asked (nothing to read back)
     bool m_autostartAsked = false;

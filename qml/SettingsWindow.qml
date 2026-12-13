@@ -192,7 +192,8 @@ QQC2.ApplicationWindow {
         {name: qsTr("Messages"), icon: "mail-message"},
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
         {name: qsTr("Startup"), icon: "system-run"},
-        {name: qsTr("Accounts"), icon: "system-users"}
+        {name: qsTr("Accounts"), icon: "system-users"},
+        {name: qsTr("Storage"), icon: "drive-harddisk"}
     ]
 
     RowLayout {
@@ -906,6 +907,104 @@ QQC2.ApplicationWindow {
                     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                     onAccepted: SessionNet.logout()
                 }
+                }
+
+                // ---------------------------------------------------- storage
+                SettingsPage {
+                    id: storagePage
+                    // counted again each time the page is shown
+                    onVisibleChanged: if (visible) Storage.refresh()
+
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Disk space")
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        columns: 2
+                        columnSpacing: Kirigami.Units.largeSpacing
+                        QQC2.Label { text: qsTr("App cache:") }
+                        QQC2.Label {
+                            text: Desktop.formatSize(Storage.cacheBytes)
+                            font.weight: Font.DemiBold
+                        }
+                        QQC2.Label { text: qsTr("Telegram's files:") }
+                        QQC2.Label {
+                            text: Storage.telegramBytes >= 0 ? Desktop.formatSize(Storage.telegramBytes) : qsTr("not logged in")
+                            font.weight: Font.DemiBold
+                        }
+                        QQC2.Label { text: qsTr("Accounts' data:") }
+                        QQC2.Label {
+                            text: Desktop.formatSize(Storage.keptBytes)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("The cache (previews, thumbnails, stickers, attachments) and Telegram's files can be fetched again, so they can be limited and cleared. The accounts' data can't: the message databases and the photos and files from WhatsApp, Messenger and Instagram, kept as they arrived. It is counted here, never deleted.")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
+
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Limit")
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    RowLayout {
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        QQC2.CheckBox {
+                            id: limitOn
+                            text: qsTr("Keep the cache and Telegram's files under")
+                            checked: Settings.cacheLimitMb > 0
+                            onToggled: Settings.cacheLimitMb = checked ? limitGb.value * 1024 : 0
+                        }
+                        QQC2.SpinBox {
+                            id: limitGb
+                            enabled: limitOn.checked
+                            from: 1
+                            to: 1000
+                            editable: true
+                            value: Settings.cacheLimitMb > 0 ? Math.max(1, Math.round(Settings.cacheLimitMb / 1024)) : 5
+                            onValueModified: if (limitOn.checked) Settings.cacheLimitMb = value * 1024
+                        }
+                        QQC2.Label { text: qsTr("GB") }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Checked now and every few hours; what has not been used for the longest goes first. Files used in the last hour stay.")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
+
+                    RowLayout {
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        QQC2.Button {
+                            text: qsTr("Clear cache")
+                            icon.name: "edit-clear-all"
+                            enabled: !Storage.busy
+                            onClicked: clearCacheConfirm.open()
+                        }
+                        QQC2.BusyIndicator {
+                            visible: Storage.busy
+                            running: visible
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                        }
+                    }
+                    Kirigami.PromptDialog {
+                        id: clearCacheConfirm
+                        // in this window, not the main one Kirigami would pick
+                        parent: dialog.overlay
+                        title: qsTr("Clear the cache?")
+                        subtitle: qsTr("Previews, thumbnails, stickers and Telegram's downloaded files are deleted; they are fetched again when shown. Messages and the accounts stay.")
+                        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                        onAccepted: Storage.clearCache()
+                    }
                 }
             }
 

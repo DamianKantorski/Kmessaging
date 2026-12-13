@@ -2000,6 +2000,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Konta</translation>
     </message>
     <message>
+        <source>Storage</source>
+        <translation>Pamięć</translation>
+    </message>
+    <message>
         <source>Preview:</source>
         <translation>Podgląd:</translation>
     </message>
@@ -2338,6 +2342,58 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>This computer forgets the account: its chats and messages here are deleted. Without the recovery password the account cannot be brought back.</source>
         <translation>Ten komputer zapomni konto: czaty i wiadomości zostaną tu usunięte. Bez hasła odzyskiwania konta nie da się przywrócić.</translation>
+    </message>
+    <message>
+        <source>Disk space</source>
+        <translation>Miejsce na dysku</translation>
+    </message>
+    <message>
+        <source>App cache:</source>
+        <translation>Pamięć podręczna aplikacji:</translation>
+    </message>
+    <message>
+        <source>Telegram&apos;s files:</source>
+        <translation>Pliki Telegrama:</translation>
+    </message>
+    <message>
+        <source>not logged in</source>
+        <translation>nie zalogowano</translation>
+    </message>
+    <message>
+        <source>Accounts&apos; data:</source>
+        <translation>Dane kont:</translation>
+    </message>
+    <message>
+        <source>The cache (previews, thumbnails, stickers, attachments) and Telegram&apos;s files can be fetched again, so they can be limited and cleared. The accounts&apos; data can&apos;t: the message databases and the photos and files from WhatsApp, Messenger and Instagram, kept as they arrived. It is counted here, never deleted.</source>
+        <translation>Pamięć podręczną (podglądy, miniatury, naklejki, załączniki) i pliki Telegrama da się pobrać ponownie, więc można je ograniczać i czyścić. Danych kont nie: to bazy wiadomości oraz zdjęcia i pliki z WhatsAppa, Messengera i Instagrama, zapisane w chwili, gdy przyszły. Są tu tylko liczone, nigdy usuwane.</translation>
+    </message>
+    <message>
+        <source>Limit</source>
+        <translation>Limit</translation>
+    </message>
+    <message>
+        <source>Keep the cache and Telegram&apos;s files under</source>
+        <translation>Ogranicz pamięć podręczną i pliki Telegrama do</translation>
+    </message>
+    <message>
+        <source>GB</source>
+        <translation>GB</translation>
+    </message>
+    <message>
+        <source>Checked now and every few hours; what has not been used for the longest goes first. Files used in the last hour stay.</source>
+        <translation>Sprawdzane od razu i co kilka godzin; najpierw znika to, czego najdłużej nie używano. Pliki użyte w ostatniej godzinie zostają.</translation>
+    </message>
+    <message>
+        <source>Clear cache</source>
+        <translation>Wyczyść pamięć podręczną</translation>
+    </message>
+    <message>
+        <source>Clear the cache?</source>
+        <translation>Wyczyścić pamięć podręczną?</translation>
+    </message>
+    <message>
+        <source>Previews, thumbnails, stickers and Telegram&apos;s downloaded files are deleted; they are fetched again when shown. Messages and the accounts stay.</source>
+        <translation>Podglądy, miniatury, naklejki i pobrane pliki Telegrama zostaną usunięte; pobiorą się ponownie, gdy będą potrzebne. Wiadomości i konta zostają.</translation>
     </message>
 </context>
 <context>

@@ -192,6 +192,13 @@ QtObject {
         NotificationFeed {
             service: "session"
             enabled: SessionNet.ready
+        },
+
+        // the disk limit from the settings, kept by Storage
+        Binding {
+            target: Storage
+            property: "limitMb"
+            value: Settings.cacheLimitMb
         }
     ]
     readonly property View sessionChatsView: sessionChats
