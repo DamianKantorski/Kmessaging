@@ -78,6 +78,8 @@ void SessionClient::putMessages(const std::vector<sc::Message> &msgs, bool added
         // as for the history (it used to wait for a click)
         if (shown && !m.attachments.empty() && fetchedItself(m, d->filePath(m.id, m.attachments.front())))
             fetchFile(m.id, 0, nullptr);
+        else if (shown)
+            ensureDisplayCopy(m);
         // a popup for what has just come in
         if (added && !m.outgoing && !m.deleted && !m_notified.contains(m.id) && msOf(m.timestamp) > recent) {
             m_notified.insert(m.id);

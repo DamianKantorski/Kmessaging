@@ -175,6 +175,9 @@ private:
 
     // files and pictures (session_media.cpp)
     void fetchFile(qint64 messageId, int index, Reply reply);
+    // a message's first file, when it is a picture Qt cannot read: its JPEG
+    // copy made (off the GUI thread), then the bubble sent again
+    void ensureDisplayCopy(const session::client::Message &m);
     QString pictureOf(const QString &convo) const;
     void fetchPicture(const QString &convo, const QString &path);
 

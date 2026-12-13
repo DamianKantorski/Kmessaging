@@ -2,13 +2,65 @@
 // folder, profile pictures as small squares beside them.
 #include "session_p.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QPointer>
+#include <QThreadPool>
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
 using namespace sess;
+
+bool sessionJpegCopy(const std::string &from, const std::string &to, std::string &error);
+
+namespace {
+
+// a picture Qt cannot read (HEIC) as a JPEG (session_jpeg.cpp: libvips,
+// kept apart from Qt, whose "signals" glib's headers cannot stand)
+bool jpegCopy(const QString &from, const QString &to)
+{
+    const QString part = to + u".part"_s;
+    std::string error;
+    if (!sessionJpegCopy(QFile::encodeName(from).toStdString(), QFile::encodeName(part).toStdString(), error)) {
+        qCInfo(lcSession) << "no JPEG copy of" << from << qs(error);
+        QFile::remove(part);
+        return false;
+    }
+    QFile::remove(to);
+    return QFile::rename(part, to);
+}
+
+} // namespace
+
+void SessionClient::ensureDisplayCopy(const sc::Message &m)
+{
+    if (m.attachments.empty())
+        return;
+    const QString path = d->filePath(m.id, m.attachments.front());
+    const QString copy = displayCopyPath(path);
+    if (!needsDisplayCopy(attachmentMime(m.attachments.front(), path)) || !QFileInfo::exists(path)
+        || QFileInfo::exists(copy) || d->converting.contains(path))
+        return;
+    d->converting.insert(path);
+    QPointer<SessionClient> self(this);
+    QThreadPool::globalInstance()->start([self, path, copy, msg = m] {
+        const bool ok = jpegCopy(path, copy);
+        QMetaObject::invokeMethod(qApp, [self, path, ok, msg] {
+            if (!self)
+                return;
+            self->d->converting.remove(path);
+            if (ok)
+                qCDebug(lcSession) << "attachment" << msg.id << "shown through" << displayCopyPath(path);
+            // the bubble again: the picture, or (no copy) the file
+            const QString convo = qs(msg.conversation.to_string());
+            for (Sub &s : self->m_subs)
+                if (s.kind == "messages"_L1 && s.chat == convo)
+                    self->sendMessage(s, msg);
+        });
+    });
+}
 
 // A conversation's picture as a file, or "" until there is one: the first
 // ask fetches it (libsession decrypts it and keeps its own cache), and the
@@ -107,8 +159,11 @@ void SessionClient::fetchFile(qint64 messageId, int index, Reply reply)
                     qCDebug(lcSession) << "attachment" << messageId << index << "fetched:" << data->size() << "bytes";
                     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
                         f.write(reinterpret_cast<const char *>(data->data()), qint64(data->size()));
+                    f.close();
                     if (reply)
                         reply({{u"path"_s, f.fileName()}}, {});
+                    if (index == 0)
+                        ensureDisplayCopy(msg);
                 }
                 // its bubble again, now with the file (or why not)
                 const QString convo = qs(msg.conversation.to_string());

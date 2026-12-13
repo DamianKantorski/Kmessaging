@@ -7,6 +7,8 @@
 #include <QImageReader>
 #include <QMimeDatabase>
 
+#include <session/image/probe.hpp>
+
 using namespace Qt::StringLiterals;
 using namespace sess;
 
@@ -33,6 +35,22 @@ bool shownAsPicture(const QString &mime)
     return mime.startsWith("image/"_L1) && mime != "image/svg+xml"_L1 && readable.contains(mime.toLatin1());
 }
 
+bool needsDisplayCopy(const QString &mime)
+{
+    static const QStringList heif{u"image/heic"_s, u"image/heif"_s, u"image/heic-sequence"_s,
+                                  u"image/heif-sequence"_s, u"image/avif"_s};
+    if (!heif.contains(mime) || shownAsPicture(mime))
+        return false;
+    static const bool heic = session::image::can_decode(session::image::Format::heic);
+    static const bool avif = session::image::can_decode(session::image::Format::avif);
+    return mime == "image/avif"_L1 ? avif : heic;
+}
+
+QString displayCopyPath(const QString &path)
+{
+    return path + u".jpg"_s;
+}
+
 bool fetchedItself(const sc::Message &m, const QString &path)
 {
     if (m.attachments.empty() || m.deleted || QFileInfo::exists(path))
@@ -47,7 +65,7 @@ bool fetchedItself(const sc::Message &m, const QString &path)
         return true;
     // no type given: fetched to see what it is (a picture, most likely)
     const QString mime = attachmentMime(a, path);
-    return mime.isEmpty() || mime == "application/octet-stream"_L1 || shownAsPicture(mime);
+    return mime.isEmpty() || mime == "application/octet-stream"_L1 || shownAsPicture(mime) || needsDisplayCopy(mime);
 }
 
 } // namespace sess
@@ -81,7 +99,8 @@ QString attachmentLabel(const sc::Message &m)
                                         .voice_message = a.voice_message,
                                         .all_images = m.gallery_viewable
                                                       || (m.attachments.size() == 1
-                                                          && shownAsPicture(attachmentMime(a, QString())))});
+                                                          && (shownAsPicture(attachmentMime(a, QString()))
+                                                              || needsDisplayCopy(attachmentMime(a, QString()))))});
 }
 
 // the row's arm for a file: what the bubble draws it as
@@ -235,18 +254,28 @@ void SessionClient::fillMedia(const sc::Message &m, v2::MessageRow *row) const
         qCDebug(lcSession) << "attachment" << m.id << "type" << (a.content_type ? qs(*a.content_type) : u"(none)"_s)
                            << "name" << (a.filename ? qs(*a.filename) : u"(none)"_s)
                            << "availability" << int(a.availability) << "file" << QFileInfo::exists(path)
-                           << "is" << mime << "picture" << shownAsPicture(mime);
-    v2::Media *media = mediaArm(a, mime, row);
-    media->set_mime(sd(mime));
+                           << "is" << mime << "picture" << shownAsPicture(mime) << "copy" << needsDisplayCopy(mime);
+    // a HEIC the bubble shows through its JPEG copy: a picture still being
+    // made reads as one still coming
+    const bool copied = needsDisplayCopy(mime);
+    const QString shown = copied ? displayCopyPath(path) : path;
+    const QString shownMime = copied ? u"image/jpeg"_s : mime;
+    v2::Media *media = mediaArm(a, shownMime, row);
+    media->set_mime(sd(shownMime));
     if (a.width)
         media->set_width(*a.width);
     if (a.height)
         media->set_height(*a.height);
+    if (copied && (!a.width || !a.height) && QFileInfo::exists(shown)) {
+        const QSize size = QImageReader(shown).size();
+        media->set_width(size.width());
+        media->set_height(size.height());
+    }
     if (a.size)
         media->set_size_bytes(quint64(std::max<int64_t>(0, *a.size)));
-    if (QFileInfo::exists(path))
-        media->set_path(sd(path));
-    else if (d->fetching.contains(QString::number(m.id) + u"/0"_s))
+    if (QFileInfo::exists(shown))
+        media->set_path(sd(shown));
+    else if (d->fetching.contains(QString::number(m.id) + u"/0"_s) || (copied && QFileInfo::exists(path)))
         media->set_downloading(true);
     else if (a.availability == sc::AttachmentAvailability::not_found)
         media->set_download_error(sd(tr("The file is no longer on the server")));

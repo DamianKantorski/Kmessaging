@@ -172,6 +172,10 @@ bool shownAsPicture(const QString &mime);
 // whether a message's first file is fetched without a click: a picture (or
 // what may be one) not too big
 bool fetchedItself(const sc::Message &m, const QString &path);
+// a HEIF picture (HEIC from an iPhone, AVIF) Qt cannot read but libvips
+// can: shown through a JPEG copy beside it (displayCopyPath)
+bool needsDisplayCopy(const QString &mime);
+QString displayCopyPath(const QString &path);
 
 } // namespace sess
 
@@ -181,6 +185,8 @@ struct SessionClient::Impl {
     std::map<QString, sc::AnyConversation> convos;
     // downloads under way, by "<message>/<index>"
     QSet<QString> fetching;
+    // files whose JPEG copy is being made
+    QSet<QString> converting;
     // profile pictures asked for (or given up on), by their file
     QSet<QString> pictures;
     QString filesDir;

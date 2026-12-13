@@ -268,8 +268,12 @@ if(KMESSAGING_SESSION)
     target_sources(kmessaging PRIVATE
         src/session/session_p.h src/session/session_account.cpp src/session/session_callbacks.cpp
         src/session/session_rows.cpp src/session/session_views.cpp src/session/session_methods.cpp
-        src/session/session_media.cpp)
-    target_link_libraries(kmessaging PRIVATE libsession::client)
+        src/session/session_media.cpp src/session/session_jpeg.cpp)
+    target_link_libraries(kmessaging PRIVATE libsession::client libsession::image)
+    # the libvips libsession uses (the system's): HEIC pictures made JPEG for Qt
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(KMESSAGING_VIPS REQUIRED IMPORTED_TARGET vips)
+    target_link_libraries(kmessaging PRIVATE PkgConfig::KMESSAGING_VIPS)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_SESSION)
 else()
     target_sources(kmessaging PRIVATE src/session/session_off.cpp)
