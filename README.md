@@ -29,7 +29,7 @@ right.
   without a Matrix server, their "Matrix side" being a local database the app
   reads over a Unix socket. Data in `~/.local/share/kmessaging-bridged`.
 - **Session** goes through the client in
-  [libsession-util](https://github.com/session-foundation/libsession-util),
+  [libsession-util](https://github.com/session-foundation/libsession),
   built into the app as TDLib is: a new account or one restored from its
   recovery password, one-to-one chats with text, pictures, files, voice
   messages and replies, a new chat by Session ID. Groups and communities show

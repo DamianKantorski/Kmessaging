@@ -1,13 +1,14 @@
-# Pull request for libsession-util: emoji reactions in the client
+# Pull request for libsession (formerly libsession-util): emoji reactions in the client
 
-`0002-reactions.patch` is a commit for libsession-util's `dev` branch (on
+`0002-reactions.patch` is a commit for libsession's `dev` branch (on
 049be2908b942d538ac9351523a465ba6713f3c8), meant to be offered upstream.
 Kmessaging applies it until upstream has reactions of its own.
 
-To open the PR from a fork of session-foundation/libsession-util:
+To open the PR from a fork of session-foundation/libsession (the repository
+libsession-util was renamed to; the old address redirects):
 
 ```fish
-git clone https://github.com/<you>/libsession-util && cd libsession-util
+git clone https://github.com/<you>/libsession && cd libsession
 git checkout -b client-reactions 049be2908b942d538ac9351523a465ba6713f3c8
 git am path/to/Kmessaging/packaging/libsession/0002-reactions.patch
 git commit --amend --reset-author --no-edit   # as yourself

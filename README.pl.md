@@ -29,7 +29,7 @@ dzielą karty i grupy po prawej.
   Matrix; ich „strona Matrix” to lokalna baza, którą aplikacja czyta przez
   gniazdo uniksowe. Dane w `~/.local/share/kmessaging-bridged`.
 - **Session** działa przez klienta z
-  [libsession-util](https://github.com/session-foundation/libsession-util),
+  [libsession-util](https://github.com/session-foundation/libsession),
   wbudowanego w aplikację tak jak TDLib: nowe konto albo przywrócone z hasła
   odzyskiwania, rozmowy jeden na jeden z tekstem, zdjęciami, plikami,
   wiadomościami głosowymi i odpowiedziami, nowy czat po Session ID. Grupy i
