@@ -142,6 +142,8 @@ private:
     void fillMessage(const void *message, whatevr::v2::MessageRow *row) const;
     void notify(const void *message);
     void fetchFile(qint64 messageId, int index, Reply reply);
+    QString pictureOf(const QString &convo) const;
+    void fetchPicture(const QString &convo, const QString &path);
 
     void emitUpdate(Sub &sub, whatevr::v2::ViewUpdate &u);
     void fullChats(Sub &sub);

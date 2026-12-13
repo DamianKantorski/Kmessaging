@@ -25,6 +25,8 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QCryptographicHash>
+#include <QImage>
 
 #include <algorithm>
 
@@ -133,7 +135,16 @@ struct SessionClient::Impl {
     std::map<QString, sc::AnyConversation> convos;
     // downloads under way, by "<message>/<index>"
     QSet<QString> fetching;
+    // profile pictures asked for (or given up on), by their file
+    QSet<QString> pictures;
     QString filesDir;
+
+    // a picture's file: the conversation, and its url (a new picture, a new file)
+    QString picturePath(const QString &convo, const std::string &url) const
+    {
+        const QByteArray h = QCryptographicHash::hash(QByteArray::fromStdString(url), QCryptographicHash::Sha1).toHex();
+        return filesDir + u"/picture-"_s + convo + u'-' + QString::fromLatin1(h.left(12)) + u".png"_s;
+    }
 
     QString convoName(const QString &convo) const
     {
@@ -615,6 +626,7 @@ void SessionClient::fillChat(const void *convo, v2::ChatRow *row) const
     const auto &c = *static_cast<const sc::AnyConversation *>(convo);
     const QString id = qs(c.id().to_string());
     row->set_id(sd(chatKey(id)));
+    row->set_avatar_path(sd(pictureOf(id)));
     if (id == m_sessionId)
         row->set_name(sd(tr("Note to Self")));
     else
@@ -657,6 +669,7 @@ void SessionClient::fillMessage(const void *message, v2::MessageRow *row) const
     p->set_id(sd(chatKey(sender)));
     p->set_name(sd(m.outgoing ? tr("You") : d->convoName(sender)));
     p->set_self(m.outgoing);
+    p->set_avatar_path(sd(pictureOf(m.outgoing ? m_sessionId : sender)));
     row->set_from_me(m.outgoing);
     row->set_t_ms(msOf(m.timestamp));
     if (m.send_state) {
@@ -787,6 +800,72 @@ void SessionClient::notify(const void *message)
         n->set_sound(true);
         emitUpdate(sub, u);
     }
+}
+
+// A conversation's picture as a file, or "" until there is one: the first
+// ask fetches it (libsession decrypts it and keeps its own cache), and the
+// rows showing it are sent again once it is here.
+QString SessionClient::pictureOf(const QString &convo) const
+{
+    const auto it = d->convos.find(convo);
+    if (it == d->convos.end() && convo == m_sessionId && !convo.isEmpty()) {
+        // our own, with no Note to Self to carry it: from our profile, once a run
+        const QString path = d->filesDir + u"/picture-self.png"_s;
+        if (!d->pictures.contains(path)) {
+            d->pictures.insert(path);
+            auto *self = const_cast<SessionClient *>(this);
+            QTimer::singleShot(0, self, [self, convo, path] { self->fetchPicture(convo, path); });
+        }
+        return QFileInfo::exists(path) ? path : QString();
+    }
+    if (it == d->convos.end() || it->second.picture().url.empty())
+        return {};
+    const QString path = d->picturePath(convo, it->second.picture().url);
+    if (QFileInfo::exists(path))
+        return path;
+    if (!d->pictures.contains(path)) {
+        d->pictures.insert(path);
+        auto *self = const_cast<SessionClient *>(this);
+        QTimer::singleShot(0, self, [self, convo, path] { self->fetchPicture(convo, path); });
+    }
+    return {};
+}
+
+void SessionClient::fetchPicture(const QString &convo, const QString &path)
+{
+    if (!d->client)
+        return;
+    d->client->profile_picture(
+        sc::ConversationId::parse(sd(convo)),
+        [this, convo, path](session::Expected<std::optional<std::vector<std::byte>>> r) {
+            if (!r || !*r) {
+                if (!r)
+                    qCInfo(lcSession) << "no picture for" << convo << errorText(r.error());
+                return;
+            }
+            QImage img;
+            img.loadFromData(reinterpret_cast<const uchar *>((*r)->data()), int((*r)->size()));
+            if (img.isNull()) {
+                qCInfo(lcSession) << "picture for" << convo << "does not decode";
+                return;
+            }
+            // a square, as big as an avatar ever gets
+            img = img.scaled(256, 256, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+            img = img.copy((img.width() - 256) / 2, (img.height() - 256) / 2, 256, 256);
+            if (!img.save(path, "PNG"))
+                return;
+            // everything that shows it
+            for (Sub &s : m_subs) {
+                if (s.kind == "chats"_L1 && m_chatsLoaded)
+                    fullChats(s);
+                else if (s.kind == "chat"_L1 && s.chat == convo)
+                    sendChat(s);
+                else if (s.kind == "self"_L1 && convo == m_sessionId)
+                    sendSelf(s);
+                else if (s.kind == "messages"_L1 && (s.chat == convo || convo == m_sessionId))
+                    fetchHistory(s.id, int(std::max<uint>(s.limit, 60)), false);
+            }
+        });
 }
 
 // fetches an attachment into the files folder, then shows its message again
@@ -946,6 +1025,7 @@ void SessionClient::sendSelf(Sub &sub)
         auto *row = up->mutable_self();
         row->set_id(sd(chatKey(m_sessionId)));
         row->set_push_name(sd(m_displayName.isEmpty() ? shortId(m_sessionId) : m_displayName));
+        row->set_avatar_path(sd(pictureOf(m_sessionId)));
     }
     u.mutable_ready();
     emitUpdate(sub, u);
@@ -965,6 +1045,8 @@ void SessionClient::recountUnread() {}
 void SessionClient::fillChat(const void *, v2::ChatRow *) const {}
 void SessionClient::fillMessage(const void *, v2::MessageRow *) const {}
 void SessionClient::notify(const void *) {}
+QString SessionClient::pictureOf(const QString &) const { return {}; }
+void SessionClient::fetchPicture(const QString &, const QString &) {}
 void SessionClient::fetchFile(qint64, int, Reply reply)
 {
     if (reply)
