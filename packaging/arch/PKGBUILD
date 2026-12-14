@@ -71,9 +71,12 @@ build() {
   # Without it, everything goes into the build tree.
   local td="$srcdir/tdlib" tdsrc="$srcdir/td" tdbuild="$srcdir/td-build"
   if [[ -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
-    td="$KMESSAGING_TDLIB_CACHE/td-$_tdkey"
-    tdsrc="$KMESSAGING_TDLIB_CACHE/src-$_tdkey"
-    tdbuild="$KMESSAGING_TDLIB_CACHE/build-$_tdkey"
+    # and the flags it was compiled with: a TDLib built for another -march
+    # would carry it into the package
+    local key="$_tdkey-$(printf '%s|%s' "$CXXFLAGS" "$LDFLAGS" | sha1sum | cut -c1-8)"
+    td="$KMESSAGING_TDLIB_CACHE/td-$key"
+    tdsrc="$KMESSAGING_TDLIB_CACHE/src-$key"
+    tdbuild="$KMESSAGING_TDLIB_CACHE/build-$key"
     mkdir -p "$KMESSAGING_TDLIB_CACHE"
   fi
   if [[ ! -f "$td/lib/cmake/Td/TdConfig.cmake" ]]; then
@@ -83,7 +86,8 @@ build() {
       mv "$tdsrc.part" "$tdsrc"
     fi
     cmake -B "$tdbuild" -S "$tdsrc" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_INSTALL_PREFIX="$td.part" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DTD_ENABLE_LTO=OFF
+      -DCMAKE_INSTALL_PREFIX="$td.part" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DTD_ENABLE_LTO=OFF \
+      -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CXXFLAGS"
     cmake --build "$tdbuild" --target tdjson tdjson_static
     rm -rf "$td.part"
     cmake --install "$tdbuild"
@@ -102,8 +106,12 @@ build() {
     session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$_root/packaging/libsession.sh" "$KMESSAGING_TDLIB_CACHE/libsession-src")")
   fi
 
-  # the frontend, from this repository
+  # the frontend, from this repository. The flags given outright, not left to
+  # CMake: it reads CFLAGS only when the build tree is new, and this one is
+  # kept between builds, so flags it first met would stay for good
   cmake -B "$srcdir/build" -S "$_root" -G Ninja \
+    -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
+    -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release \
     -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV="$_dev" "${session[@]}"

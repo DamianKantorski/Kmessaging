@@ -138,14 +138,17 @@ Budowanie potrzebuje dostępu do sieci (moduły Go).
 ./build-local.sh                 # wszystko (Docker albo DOCKER=podman)
 ./build-local.sh deb appimage    # wybrane: deb, appimage, arch
 ./build-local.sh arch            # na Archu/CachyOS bez Dockera, przyrostowo; ARCH_DOCKER=1 wymusza kontener
-./build-local.sh arch-v3         # to samo z -march=x86-64-v3: …-x86_64_v3.pkg.tar.zst dla CachyOS v3 (tylko natywnie)
+./build-local.sh arch-v3         # to samo jako …-x86_64_v3.pkg.tar.zst dla repozytoriów v3 CachyOS (tylko natywnie)
 git push origin main v0.6.6
 ./release.sh v0.6.6              # wymaga gh (gh auth login); opis z docs/release-notes/v0.6.6.md
 ```
 
-Natywny pakiet Arch powstaje z ogólnymi flagami `-march=x86-64` (nie z `-march=x86-64-v3`
-z `makepkg.conf` CachyOS), więc działa na każdym Archu; `KMESSAGING_NATIVE_FLAGS=1` zostawia
-flagi systemowe. Brakujące zależności skrypt wypisuje jako polecenie `pacman`, sam nic nie instaluje.
+Natywny pakiet Arch powstaje dla `x86-64-v3` (Intel od Haswella, 4. generacji, i każdy AMD
+Zen) niezależnie od `makepkg.conf`: w CachyOS `-march` to procesor budującego (znver4/znver5,
+x86-64-v4 z AVX-512), a tak zbudowany pakiet nie ruszyłby na większości innych komputerów.
+Plik wykonywalny jest oznaczony jako wymagający v3, a budowanie przerywa się, gdyby coś w nim
+wymagało więcej. Budowanie w Dockerze zostaje przy ogólnym `x86-64` Archa.
+`KMESSAGING_NATIVE_FLAGS=1` zostawia flagi systemowe. Brakujące zależności skrypt wypisuje jako polecenie `pacman`, sam nic nie instaluje.
 
 Każdy pakiet zawiera też `kmessaging-bridged`. Pakiety .deb i Arch instalują go jako usługę
 systemd użytkownika (`kmessaging-bridged.service`), którą uruchamia aplikacja; AppImage uruchamia

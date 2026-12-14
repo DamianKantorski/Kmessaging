@@ -149,13 +149,16 @@ The build needs network access (Go modules).
 ./build-local.sh                 # everything (Docker, or DOCKER=podman)
 ./build-local.sh deb appimage    # a selection: deb, appimage, arch
 ./build-local.sh arch            # on Arch/CachyOS without Docker, incremental; ARCH_DOCKER=1 forces the container
-./build-local.sh arch-v3         # the same with -march=x86-64-v3: …-x86_64_v3.pkg.tar.zst for CachyOS v3 (native only)
+./build-local.sh arch-v3         # the same, as …-x86_64_v3.pkg.tar.zst for CachyOS v3 repositories (native only)
 git push origin main v0.6.6
 ./release.sh v0.6.6              # needs gh (gh auth login); notes from docs/release-notes/v0.6.6.md
 ```
 
-The native Arch package is built with generic `-march=x86-64` flags (not CachyOS's
-`-march=x86-64-v3` from `makepkg.conf`), so it runs on any Arch; `KMESSAGING_NATIVE_FLAGS=1`
+The native Arch package is built for `x86-64-v3` (Intel from Haswell, 4th generation, and
+every AMD Zen) whatever `makepkg.conf` says: its `-march` is the builder's own CPU on
+CachyOS (znver4/znver5, x86-64-v4 with AVX-512), and a package built that way would not start
+on most other machines. The binary is marked as needing v3, and the build stops if anything
+in it needs more. The Docker build keeps Arch's generic `x86-64`. `KMESSAGING_NATIVE_FLAGS=1`
 keeps the system flags. Missing dependencies are printed as a `pacman` command; the script
 installs nothing itself.
 

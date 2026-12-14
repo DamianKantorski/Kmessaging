@@ -4,8 +4,9 @@
 #                                                  z gałęzi dev: kmessaging-dev_<wersja>, ./build-local.sh deb)
 #   dist/Kmessaging-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.41 (Docker: Debian 13;
 #                                                  z gałęzi dev: Kmessaging-dev-<wersja>, ./build-local.sh appimage)
-#   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS (z gałęzi dev: kmessaging-dev-…, na Archu/CachyOS natywnie, gdzie indziej Docker: archlinux:latest)
-#   dist/kmessaging-<wersja>-1-x86_64_v3.pkg.tar.zst  CachyOS v3, -march=x86-64-v3 (tylko natywnie; cel arch-v3, nie w „wszystko”)
+#   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS (z gałęzi dev: kmessaging-dev-…, na Archu/CachyOS natywnie
+#                                                  dla x86-64-v3: Haswell+ i każdy Zen; gdzie indziej Docker: archlinux:latest, x86-64)
+#   dist/kmessaging-<wersja>-1-x86_64_v3.pkg.tar.zst  to samo jako architektura x86_64_v3 (repozytoria v3 CachyOS; cel arch-v3, nie w „wszystko”)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
 # Użycie:  ./build-local.sh                  # wszystko
