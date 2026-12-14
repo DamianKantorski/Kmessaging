@@ -44,6 +44,8 @@ git -C "$DIR" submodule update -q --init --recursive --depth 1
 want="$COMMIT $(cat "$ROOT"/packaging/libsession/*.patch | sha256sum | cut -d' ' -f1)"
 if [[ "$(cat "$DIR/.kmessaging-patched" 2>/dev/null || true)" != "$want" ]]; then
     git -C "$DIR" checkout -q --force HEAD -- .
+    # and the files an earlier set of patches added: the same patches add them again
+    git -C "$DIR" clean -fdq
     for p in "$ROOT"/packaging/libsession/*.patch; do
         git -C "$DIR" apply "$p"
     done
