@@ -79,6 +79,8 @@ Item {
     readonly property bool system: m.body_case === "system"
     readonly property string kind: m.body_case
     readonly property bool visual: H.isVisual(kind)
+    // a picture's bubble: a photo, a video, or an album of them
+    readonly property bool pictures: visual || kind === "album"
     readonly property bool sticker: kind === "sticker"
     readonly property bool jumbo: kind === "text_body" && !m.reply_to && Desktop.isJumbo(m.text)
     // strings here use qsTranslate with this file's context: qsTr has to work
@@ -236,7 +238,7 @@ Item {
                     readonly property real pad: Kirigami.Units.smallSpacing * 1.5
                     // text gets the roomier sides of a chat bubble; pictures
                     // keep a thin frame
-                    readonly property real padX: del.visual || bare ? pad : Math.round(Settings.chatPixelSize * 0.8)
+                    readonly property real padX: del.pictures || bare ? pad : Math.round(Settings.chatPixelSize * 0.8)
                     readonly property real padY: pad
                     // what the content asks for. Only through Layout.*: the
                     // column lays this out and would overwrite a plain
@@ -252,7 +254,7 @@ Item {
                     Layout.preferredHeight: fitHeight
                     Layout.minimumHeight: fitHeight
                     Layout.maximumHeight: fitHeight
-                    radius: bare ? 0 : del.visual ? Kirigami.Units.cornerRadius * 2 : Math.min(height / 2, del.tailR)
+                    radius: bare ? 0 : del.pictures ? Kirigami.Units.cornerRadius * 2 : Math.min(height / 2, del.tailR)
                     color: bare ? "transparent" : del.bubbleColor
                     // 3D bubbles (Settings.bubbleStyle): lit from above, with a
                     // soft shadow under them. One gradient over the whole bubble
@@ -450,21 +452,10 @@ Item {
                         Loader {
                             active: !del.m.revoked && del.kind === "album"
                             visible: active
-                            sourceComponent: Grid {
-                                columns: 2
-                                spacing: 2
-                                Repeater {
-                                    model: del.m.album ? del.m.album.items : []
-                                    delegate: MediaBox {
-                                        required property var modelData
-                                        message: modelData
-                                        maxWidth: Kirigami.Units.gridUnit * 9
-                                        maxHeight: Kirigami.Units.gridUnit * 9
-                                        implicitWidth: Kirigami.Units.gridUnit * 9
-                                        implicitHeight: Kirigami.Units.gridUnit * 9
-                                        onOpenRequested: msg => del.openMedia(msg)
-                                    }
-                                }
+                            sourceComponent: AlbumGrid {
+                                message: del.m
+                                maxWidth: del.maxBubble - bubble.padX * 2
+                                onOpenRequested: msg => del.openMedia(msg)
                             }
                         }
 
@@ -496,7 +487,7 @@ Item {
                             }
                             visible: plain.length > 0 || del.m.revoked
                             Layout.maximumWidth: del.maxBubble - bubble.padX * 2
-                            Layout.fillWidth: del.visual || del.kind === "document" || del.kind === "voice" || del.kind === "audio"
+                            Layout.fillWidth: del.pictures || del.kind === "document" || del.kind === "voice" || del.kind === "audio"
                             readonly property string body: del.m.revoked ? "<i>" + qsTranslate("MessageDelegate", "🚫 This message was deleted") + "</i>"
                                 : del.kind === "unsupported" ? "<i>" + H.richText(plain, del.linkInk) + "</i>"
                                 : del.m.text_html && plain === del.m.text ? H.styledText(del.m.text_html, del.revealed, del.ink)

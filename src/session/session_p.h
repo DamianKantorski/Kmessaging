@@ -100,15 +100,24 @@ inline QString convoOf(const QString &id)
     return slash < 0 ? id.mid(3) : id.mid(3, slash - 3);
 }
 
-// the message's local id, or -1
+// the message's local id, or -1 ("se:<convo>/<message>", and an album
+// item's "se:<convo>/<message>#<index>")
 inline qint64 messageOf(const QString &id)
 {
     const qsizetype slash = id.lastIndexOf(u'/');
     if (!id.startsWith("se:"_L1) || slash < 0)
         return -1;
+    const qsizetype hash = id.indexOf(u'#', slash);
     bool ok = false;
-    const qint64 n = id.mid(slash + 1).toLongLong(&ok);
+    const qint64 n = id.mid(slash + 1, hash < 0 ? -1 : hash - slash - 1).toLongLong(&ok);
     return ok ? n : -1;
+}
+
+// which of a message's files an album item is (0 for a message itself)
+inline int attachmentOf(const QString &id)
+{
+    const qsizetype hash = id.lastIndexOf(u'#');
+    return hash < 0 ? 0 : id.mid(hash + 1).toInt();
 }
 
 // "05ab12…ef34" for an account with no name yet
@@ -171,7 +180,7 @@ QString attachmentMime(const sc::Attachment &a, const QString &path);
 bool shownAsPicture(const QString &mime);
 // whether a message's first file is fetched without a click: a picture (or
 // what may be one) not too big
-bool fetchedItself(const sc::Message &m, const QString &path);
+bool fetchedItself(const sc::Message &m, size_t index, const QString &path);
 // a HEIF picture (HEIC from an iPhone, AVIF) Qt cannot read but libvips
 // can: shown through a JPEG copy beside it (displayCopyPath)
 bool needsDisplayCopy(const QString &mime);

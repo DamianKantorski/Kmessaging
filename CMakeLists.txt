@@ -178,6 +178,7 @@ qt_add_qml_module(kmessaging
     VERSION 1.0
     SOURCES
         src/view.h src/view.cpp
+        src/messagegroups.h src/messagegroups.cpp
         src/workspace.h src/workspace.cpp
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
@@ -210,6 +211,7 @@ qt_add_qml_module(kmessaging
         qml/TabItem.qml
         qml/MessageDelegate.qml
         qml/MediaBox.qml
+        qml/AlbumGrid.qml
         qml/LottieSticker.qml
         qml/ThinScrollBar.qml
         qml/ServiceRail.qml

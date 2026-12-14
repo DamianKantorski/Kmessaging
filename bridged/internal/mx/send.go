@@ -42,7 +42,7 @@ func (c *Connector) queue(ctx context.Context, roomID id.RoomID, evtType event.T
 	if store {
 		ec := event.Content{VeryRaw: raw}
 		_ = ec.ParseRaw(evtType)
-		if err = c.storeEvent(ctx, evt.ID, roomID, evt.Sender, evtType, &ec, evt.Timestamp, true); err != nil {
+		if err = c.storeEvent(ctx, evt.ID, roomID, evt.Sender, evtType, &ec, evt.Timestamp, true, albumPart{}); err != nil {
 			return "", err
 		}
 		_ = c.Store.SetStatus(ctx, string(evt.ID), "sending", "")

@@ -26,7 +26,12 @@ type relation struct {
 
 // storeEvent keeps an event the bridge sent into a room and tells the app.
 // Edits land on their original, reactions and redactions change their target.
-func (c *Connector) storeEvent(ctx context.Context, evtID id.EventID, roomID id.RoomID, sender id.UserID, evtType event.Type, content *event.Content, ts int64, live bool) error {
+//
+// album: the network message the event is a part of (bridgev2's message ID,
+// for an event that is one of several parts) and its place there, noted in
+// the stored content as "km.album" and "km.album_part" so the app can show
+// the parts as one album, in order.
+func (c *Connector) storeEvent(ctx context.Context, evtID id.EventID, roomID id.RoomID, sender id.UserID, evtType event.Type, content *event.Content, ts int64, live bool, album albumPart) error {
 	if evtType == event.EventRedaction {
 		redacts := ""
 		if red, ok := content.Parsed.(*event.RedactionEventContent); ok {
@@ -48,6 +53,9 @@ func (c *Connector) storeEvent(ctx context.Context, evtID id.EventID, roomID id.
 	raw, err := json.Marshal(content)
 	if err != nil {
 		return err
+	}
+	if evtType == event.EventMessage {
+		raw = withAlbum(raw, album)
 	}
 	var rel relation
 	_ = json.Unmarshal(raw, &rel)
@@ -76,6 +84,25 @@ func (c *Connector) storeEvent(ctx context.Context, evtID id.EventID, roomID id.
 		c.notifyRoom(ctx, string(roomID))
 	}
 	return nil
+}
+
+// withAlbum: the content with "km.album" and "km.album_part" set (a message
+// sent whole leaves it as it is)
+func withAlbum(raw json.RawMessage, album albumPart) json.RawMessage {
+	if album.ID == "" {
+		return raw
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil || fields == nil {
+		return raw
+	}
+	fields["km.album"], _ = json.Marshal(album.ID)
+	fields["km.album_part"], _ = json.Marshal(album.Index)
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return raw
+	}
+	return out
 }
 
 func (c *Connector) redact(ctx context.Context, target id.EventID) {

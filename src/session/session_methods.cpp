@@ -317,7 +317,8 @@ void SessionClient::reactMessage(const QVariantMap &params, const Reply &reply)
 
 void SessionClient::downloadMedia(const QVariantMap &params, const Reply &reply)
 {
-    fetchFile(messageOf(params.value(u"message_id"_s).toString()), params.value(u"index"_s).toInt(), reply);
+    const QString id = params.value(u"message_id"_s).toString();
+    fetchFile(messageOf(id), params.contains(u"index"_s) ? params.value(u"index"_s).toInt() : attachmentOf(id), reply);
 }
 
 void SessionClient::nothingToDo(const QVariantMap &, const Reply &reply)

@@ -55,14 +55,14 @@ FocusScope {
         onObjectChanged: {
             page.markRead();
             // the phone answered: what it sent sits past our window
-            if (!page.chat.loading_older && messages.ready && messages.exhausted && list.wantOlder
-                    && messages.windowSize < 256)
-                messages.extendOlder(Math.min(50, 256 - messages.windowSize));
+            if (!page.chat.loading_older && rows.ready && rows.exhausted && list.wantOlder
+                    && rows.windowSize < 256)
+                rows.extendOlder(Math.min(50, 256 - rows.windowSize));
         }
     }
 
     View {
-        id: messages
+        id: rows
         // the live edge; newest first so the list grows upward from the bottom
         view: "messages"
         params: ({chat_id: page.chatId, latest: {}})
@@ -74,11 +74,18 @@ FocusScope {
             if (page.pendingJump)
                 Qt.callLater(page.tryJump);
             if (viewerLoader.item && viewerLoader.item.message)
-                viewerLoader.item.refresh(byId(viewerLoader.item.message.id));
+                viewerLoader.item.refresh(messages.byId(viewerLoader.item.message.id));
             // a new message or a reaction under the newest: keep the bottom in view
             if (list.wasAtNewest)
                 Qt.callLater(list.positionViewAtBeginning);
         }
+    }
+
+    // what the list shows: the rows, with photos sent together as one album
+    MessageGroups {
+        id: messages
+        source: rows
+        service: Messenger.serviceOf(page.chatId)
     }
 
     // the account itself, for my own picture beside my bubbles
@@ -116,7 +123,7 @@ FocusScope {
 
     // --- read receipts: the newest message we actually see
     function markRead() {
-        if (!messages.ready || messages.count === 0 || !root.active || !root.visible || !page.visible)
+        if (!rows.ready || messages.count === 0 || !root.active || !root.visible || !page.visible)
             return;
         if (!(chat.unread > 0 || chat.marked_unread))
             return;
@@ -134,12 +141,12 @@ FocusScope {
 
     // --- older history: the local store first, then the phone
     function loadOlder() {
-        if (!messages.ready || messages.extending)
+        if (!rows.ready || rows.extending)
             return;
         const cap = 256;
-        if (!messages.exhausted && messages.windowSize < cap) {
-            messages.extendOlder(Math.min(50, cap - messages.windowSize));
-        } else if (messages.exhausted && !chat.history_exhausted && !chat.loading_older) {
+        if (!rows.exhausted && rows.windowSize < cap) {
+            rows.extendOlder(Math.min(50, cap - rows.windowSize));
+        } else if (rows.exhausted && !chat.history_exhausted && !chat.loading_older) {
             Messenger.call("chat_request_older", {chat_id: chatId});
         }
     }
@@ -172,9 +179,9 @@ FocusScope {
         }
         // Telegram's history reaches far back; the daemon's window stops at 256
         const cap = chatId.startsWith("tg:") ? 3000 : 256;
-        if (jumpTries++ < 60 && !messages.exhausted && messages.windowSize < cap) {
-            if (!messages.extending)
-                messages.extendOlder(100);
+        if (jumpTries++ < 60 && !rows.exhausted && rows.windowSize < cap) {
+            if (!rows.extending)
+                rows.extendOlder(100);
         } else {
             pendingJump = "";
             root.showError(qsTr("This message is too far back in the history to show here"));
@@ -314,7 +321,9 @@ FocusScope {
     }
     function showMedia(message) {
         viewerLoader.active = true;
-        viewerLoader.item.show(message);
+        viewerLoader.item.lookup = id => messages.byId(id);
+        // the chat's photos and videos to step through, this one among them
+        viewerLoader.item.show(message, messages.media());
     }
 
     // --- the message menu
@@ -390,9 +399,11 @@ FocusScope {
         QQC2.MenuItem {
             text: qsTr("Download")
             icon.name: "download"
-            visible: !!H.mediaOf(messageMenu.m || {}) && !messageMenu.media.path && !messageMenu.media.downloading
+            visible: (!!H.mediaOf(messageMenu.m || {}) && !messageMenu.media.path && !messageMenu.media.downloading)
+                     || (!!messageMenu.m && messageMenu.m.body_case === "album" && !!messageMenu.m.album
+                         && messageMenu.m.album.items.some(i => { const f = H.mediaOf(i) || {}; return !f.path && !f.downloading; }))
             height: visible ? implicitHeight : 0
-            onTriggered: Messenger.call("media_download", {message_id: messageMenu.m.id})
+            onTriggered: H.mediaIdsOf(messageMenu.m).forEach(id => Messenger.call("media_download", {message_id: id}))
         }
         QQC2.MenuItem {
             text: qsTr("Save as…")
@@ -439,7 +450,7 @@ FocusScope {
             icon.name: "edit-delete"
             visible: !messageMenu.unsent && page.canDo("delete_for_me")
             height: visible ? implicitHeight : 0
-            onTriggered: Messenger.call("message_delete", {message_id: messageMenu.m.id})
+            onTriggered: H.idsOf(messageMenu.m).forEach(id => Messenger.call("message_delete", {message_id: id}))
         }
         QQC2.MenuItem {
             text: qsTr("Delete for everyone")
@@ -471,10 +482,10 @@ FocusScope {
         title: qsTr("Delete for everyone?")
         subtitle: qsTr("The message will disappear for everyone in the chat.")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-        onAccepted: Messenger.call("message_revoke", {message_id: page.menuMessage.id}, (res, err) => {
+        onAccepted: H.idsOf(page.menuMessage).forEach(id => Messenger.call("message_revoke", {message_id: id}, (res, err) => {
             if (err && err.code === "ERROR_CODE_EXPIRED")
                 root.showError(qsTr("It is too late to delete this for everyone"));
-        })
+        }))
     }
 
     FileDialog {
@@ -800,19 +811,19 @@ FocusScope {
                             anchors.horizontalCenter: parent.horizontalCenter
                             QQC2.BusyIndicator {
                                 Layout.alignment: Qt.AlignHCenter
-                                visible: !messages.ready || !!page.chat.loading_older
+                                visible: !rows.ready || !!page.chat.loading_older
                                 running: visible
                             }
                             QQC2.Button {
                                 Layout.alignment: Qt.AlignHCenter
-                                visible: messages.ready && messages.windowSize >= 256 && !messages.exhausted
+                                visible: rows.ready && rows.windowSize >= 256 && !rows.exhausted
                                 text: qsTr("Find older messages by searching")
                                 flat: true
                                 enabled: false
                             }
                             QQC2.Button {
                                 Layout.alignment: Qt.AlignHCenter
-                                visible: messages.ready && messages.exhausted && !page.chat.history_exhausted
+                                visible: rows.ready && rows.exhausted && !page.chat.history_exhausted
                                          && !page.chat.loading_older
                                 text: qsTr("Load older from the phone")
                                 icon.name: "view-history"
@@ -823,7 +834,7 @@ FocusScope {
 
                     Kirigami.PlaceholderMessage {
                         anchors.centerIn: parent
-                        visible: messages.ready && messages.count === 0
+                        visible: rows.ready && messages.count === 0
                         text: qsTr("No messages")
                         icon.name: "dialog-messages"
                     }

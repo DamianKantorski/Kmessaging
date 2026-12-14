@@ -159,6 +159,13 @@ message MessageRow {
   // StyledText (Telegram's entities); spoilers sit between U+0005 n U+0006
   // and U+0007 for the frontend to hide or show
   string text_html = 1001;
+  // Kmessaging only: messages with the same key were sent together as one
+  // album (Telegram's media_album_id; the parts of one Messenger/Instagram
+  // message). The app shows them as one bubble (src/messagegroups.h)
+  string album_key = 1002;
+  // the order within the album where the time does not tell (the parts of
+  // one message all have its time): the part's number, Telegram's id
+  int64 album_order = 1003;
 }
 
 enum MessageStatus {

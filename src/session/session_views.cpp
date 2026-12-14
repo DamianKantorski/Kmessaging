@@ -99,10 +99,7 @@ void SessionClient::fetchHistory(quint64 subId, int limit, bool older)
                 // history is not news
                 m_notified.insert(m.id);
                 // pictures fetched as they come into view
-                if (!m.attachments.empty() && fetchedItself(m, d->filePath(m.id, m.attachments.front())))
-                    fetchFile(m.id, 0, nullptr);
-                else
-                    ensureDisplayCopy(m);
+                fetchPictures(m);
             }
             // newest first: the last is the oldest
             if (!msgs->empty()) {

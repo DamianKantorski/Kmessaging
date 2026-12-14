@@ -34,13 +34,25 @@ bool jpegCopy(const QString &from, const QString &to)
 
 } // namespace
 
-void SessionClient::ensureDisplayCopy(const sc::Message &m)
+void SessionClient::fetchPictures(const sc::Message &m)
 {
-    if (m.attachments.empty())
+    // the one in the bubble, or every one of an album's
+    const size_t n = isAlbum(m) ? m.attachments.size() : std::min<size_t>(m.attachments.size(), 1);
+    for (size_t i = 0; i < n; ++i) {
+        if (fetchedItself(m, i, d->filePath(m.id, m.attachments[i])))
+            fetchFile(m.id, int(i), nullptr);
+        else
+            ensureDisplayCopy(m, i);
+    }
+}
+
+void SessionClient::ensureDisplayCopy(const sc::Message &m, size_t index)
+{
+    if (index >= m.attachments.size())
         return;
-    const QString path = d->filePath(m.id, m.attachments.front());
+    const QString path = d->filePath(m.id, m.attachments[index]);
     const QString copy = displayCopyPath(path);
-    if (!needsDisplayCopy(attachmentMime(m.attachments.front(), path)) || !QFileInfo::exists(path)
+    if (!needsDisplayCopy(attachmentMime(m.attachments[index], path)) || !QFileInfo::exists(path)
         || QFileInfo::exists(copy) || d->converting.contains(path))
         return;
     d->converting.insert(path);
@@ -162,8 +174,7 @@ void SessionClient::fetchFile(qint64 messageId, int index, Reply reply)
                     f.close();
                     if (reply)
                         reply({{u"path"_s, f.fileName()}}, {});
-                    if (index == 0)
-                        ensureDisplayCopy(msg);
+                    ensureDisplayCopy(msg, size_t(index));
                 }
                 // its bubble again, now with the file (or why not)
                 const QString convo = qs(msg.conversation.to_string());

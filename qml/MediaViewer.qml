@@ -6,11 +6,20 @@ import org.kde.kirigami as Kirigami
 import Kmessaging
 import "Helpers.js" as H
 
-// full-window viewer for a picture, or a player for a video
+// full-window viewer for a picture, or a player for a video; with a
+// gallery (the chat's photos and videos, oldest first) the arrows, on the
+// keyboard or at the sides, step through them
 QQC2.Popup {
     id: viewer
 
     property var message: null
+    property var gallery: []
+    property int at: -1
+    // a message's current row by id (the chat's, with its path once it is
+    // downloaded); the gallery is a snapshot
+    property var lookup: null
+    readonly property bool canBack: at > 0
+    readonly property bool canForward: at >= 0 && at < gallery.length - 1
     property url source: ""
     property string streamId: ""
     readonly property string kind: message ? message.body_case : ""
@@ -18,7 +27,24 @@ QQC2.Popup {
     readonly property bool isVideo: H.isVideo(kind) && !gifFile
     readonly property var media: message ? (H.mediaOf(message) || ({})) : ({})
 
-    function show(msg) {
+    function show(msg, list) {
+        gallery = list || [];
+        at = gallery.findIndex(m => m.id === msg.id);
+        load(msg);
+        open();
+    }
+
+    function step(by) {
+        const next = at + by;
+        if (next < 0 || next >= gallery.length)
+            return;
+        at = next;
+        const item = gallery[next];
+        const fresh = lookup ? lookup(item.id) : null;
+        load(fresh && fresh.id ? fresh : item);
+    }
+
+    function load(msg) {
         message = msg;
         streamId = "";
         const m = H.mediaOf(msg) || {};
@@ -40,8 +66,11 @@ QQC2.Popup {
                     Messenger.call("media_download", {message_id: msg.id});
                 }
             });
+        } else {
+            // a picture not downloaded yet: shown once it is
+            source = "";
+            Messenger.call("media_download", {message_id: msg.id});
         }
-        open();
     }
 
     // the row we show may get its path while we're open
@@ -67,6 +96,19 @@ QQC2.Popup {
     onClosed: {
         source = "";
         message = null;
+        gallery = [];
+        at = -1;
+    }
+
+    Shortcut {
+        sequence: "Left"
+        enabled: viewer.opened && viewer.gallery.length > 1
+        onActivated: viewer.step(-1)
+    }
+    Shortcut {
+        sequence: "Right"
+        enabled: viewer.opened && viewer.gallery.length > 1
+        onActivated: viewer.step(1)
     }
 
     FileDialog {
@@ -119,7 +161,42 @@ QQC2.Popup {
                 item.fallbackDuration = Qt.binding(() => viewer.media.duration_ms || 0);
                 item.topInset = Qt.binding(() => topBar.height);
                 item.source = Qt.binding(() => viewer.source);
+                item.arrowsSeek = Qt.binding(() => viewer.gallery.length <= 1);
             }
+        }
+
+        // the gallery's arrows at the sides, and where we are in it
+        Repeater {
+            model: viewer.gallery.length > 1 ? [-1, 1] : []
+            delegate: QQC2.RoundButton {
+                required property int modelData
+                anchors.verticalCenter: parent.verticalCenter
+                x: modelData < 0 ? Kirigami.Units.largeSpacing
+                                 : parent.width - width - Kirigami.Units.largeSpacing
+                width: Kirigami.Units.gridUnit * 3
+                height: width
+                enabled: modelData < 0 ? viewer.canBack : viewer.canForward
+                opacity: enabled ? 0.85 : 0.25
+                icon.name: modelData < 0 ? "go-previous" : "go-next"
+                icon.color: "white"
+                icon.width: Kirigami.Units.iconSizes.medium
+                icon.height: Kirigami.Units.iconSizes.medium
+                text: modelData < 0 ? qsTr("Previous") : qsTr("Next")
+                display: QQC2.AbstractButton.IconOnly
+                background: Rectangle { radius: width / 2; color: Qt.rgba(0, 0, 0, 0.5) }
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: hovered
+                onClicked: viewer.step(modelData)
+            }
+        }
+
+        QQC2.Label {
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottomMargin: Kirigami.Units.largeSpacing
+            visible: viewer.gallery.length > 1 && viewer.at >= 0 && !viewer.isVideo
+            color: "white"
+            text: qsTr("%1 of %2").arg(viewer.at + 1).arg(viewer.gallery.length)
         }
 
         // top: caption and actions

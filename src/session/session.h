@@ -163,6 +163,9 @@ private:
     void fillStatus(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
     void fillReply(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
     void fillMedia(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
+    void fillAttachment(const session::client::Message &m, size_t index, whatevr::v2::MessageRow *row) const;
+    // two or more files, all photos and videos: shown as one album
+    bool isAlbum(const session::client::Message &m) const;
     void fillReactions(const session::client::Message &m, whatevr::v2::MessageRow *row) const;
 
     // the views (session_views.cpp)
@@ -178,7 +181,10 @@ private:
     void fetchFile(qint64 messageId, int index, Reply reply);
     // a message's first file, when it is a picture Qt cannot read: its JPEG
     // copy made (off the GUI thread), then the bubble sent again
-    void ensureDisplayCopy(const session::client::Message &m);
+    void ensureDisplayCopy(const session::client::Message &m, size_t index = 0);
+    // a message's pictures fetched without a click (the bubble's one, or all
+    // of an album's), and their JPEG copies made
+    void fetchPictures(const session::client::Message &m);
     QString pictureOf(const QString &convo) const;
     void fetchPicture(const QString &convo, const QString &path);
 

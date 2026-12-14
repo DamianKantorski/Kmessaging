@@ -1,0 +1,345 @@
+#include "messagegroups.h"
+
+#include <QHash>
+
+#include <algorithm>
+#include <numeric>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+// WhatsApp's apps fold four or more; fewer stay as they came
+constexpr int kImplicitRun = 4;
+// and only photos sent one right after another
+constexpr qint64 kImplicitGapMs = 60'000;
+
+bool isMedia(const QVariantMap &m)
+{
+    const QString kind = m.value(u"body_case"_s).toString();
+    return (kind == "image"_L1 || kind == "video"_L1) && !m.value(u"revoked"_s).toBool();
+}
+
+QString senderOf(const QVariantMap &m)
+{
+    return m.value(u"from_me"_s).toBool() ? u"me"_s : m.value(u"sender"_s).toMap().value(u"id"_s).toString();
+}
+
+bool together(const QVariantMap &a, const QVariantMap &b, bool implicitRuns, bool *explicitKey)
+{
+    if (!isMedia(a) || !isMedia(b) || senderOf(a) != senderOf(b))
+        return false;
+    const QString ka = a.value(u"album_key"_s).toString();
+    const QString kb = b.value(u"album_key"_s).toString();
+    if (!ka.isEmpty() || !kb.isEmpty()) {
+        *explicitKey = true;
+        return ka == kb;
+    }
+    *explicitKey = false;
+    if (!implicitRuns)
+        return false;
+    // a caption or a reply makes a photo a message of its own
+    for (const QVariantMap *m : {&a, &b})
+        if (!m->value(u"text"_s).toString().isEmpty() || !m->value(u"reply_to"_s).toMap().isEmpty())
+            return false;
+    const qint64 gap = qAbs(a.value(u"t_ms"_s).toLongLong() - b.value(u"t_ms"_s).toLongLong());
+    return gap <= kImplicitGapMs;
+}
+
+// one album row out of its members' rows (oldest first)
+QVariantMap albumItem(const QList<QVariantMap> &members)
+{
+    // the newest one's time, status and id: where the bubble sits
+    QVariantMap item = members.last();
+    item[u"body_case"_s] = u"album"_s;
+    item[u"album"_s] = QVariantMap{{u"expected"_s, int(members.size())},
+                                   {u"items"_s, [&] {
+                                        QVariantList l;
+                                        for (const QVariantMap &m : members)
+                                            l << m;
+                                        return l;
+                                    }()}};
+    // the caption is the one a member carries (Telegram: the first)
+    item.remove(u"text"_s);
+    item.remove(u"text_html"_s);
+    for (const QVariantMap &m : members) {
+        if (!m.value(u"text"_s).toString().isEmpty()) {
+            item[u"text"_s] = m.value(u"text"_s);
+            if (m.contains(u"text_html"_s))
+                item[u"text_html"_s] = m.value(u"text_html"_s);
+            break;
+        }
+    }
+    item[u"reply_to"_s] = members.first().value(u"reply_to"_s);
+    // everyone's reactions to any of them, as one row of chips
+    QVariantList counts, reactions;
+    QHash<QString, int> at;
+    QStringList ids;
+    for (const QVariantMap &m : members) {
+        ids << m.value(u"id"_s).toString();
+        for (const QVariant &v : m.value(u"reaction_counts"_s).toList()) {
+            const QVariantMap rc = v.toMap();
+            const QString e = rc.value(u"emoji"_s).toString();
+            if (auto it = at.find(e); it != at.end()) {
+                QVariantMap merged = counts[*it].toMap();
+                merged[u"count"_s] = merged.value(u"count"_s).toInt() + rc.value(u"count"_s).toInt();
+                merged[u"mine"_s] = merged.value(u"mine"_s).toBool() || rc.value(u"mine"_s).toBool();
+                counts[*it] = merged;
+            } else {
+                at.insert(e, int(counts.size()));
+                counts << rc;
+            }
+        }
+        reactions << m.value(u"reactions"_s).toList();
+    }
+    item[u"reaction_counts"_s] = counts;
+    item[u"reactions"_s] = reactions;
+    item[u"album_ids"_s] = ids;
+    return item;
+}
+
+} // namespace
+
+MessageGroups::MessageGroups(QObject *parent)
+    : QAbstractListModel(parent)
+{
+}
+
+int MessageGroups::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : int(m_entries.size());
+}
+
+QVariant MessageGroups::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() >= m_entries.size())
+        return {};
+    const Entry &e = m_entries.at(index.row());
+    switch (role) {
+    case IdRole: return e.id;
+    case ItemRole: return e.item;
+    case IndexRole: return index.row();
+    }
+    return {};
+}
+
+QHash<int, QByteArray> MessageGroups::roleNames() const
+{
+    // the View's names: a delegate cannot tell the two apart
+    return {{IdRole, "rowId"}, {ItemRole, "item"}, {IndexRole, "rowIndex"}};
+}
+
+void MessageGroups::setSource(QAbstractItemModel *s)
+{
+    if (m_source == s)
+        return;
+    for (const auto &c : std::as_const(m_connections))
+        disconnect(c);
+    m_connections.clear();
+    m_source = s;
+    if (s) {
+        // in step at once, not later: the chat pane reads the list right
+        // after the source says it changed (staying at the newest message)
+        auto again = [this] { refresh(); };
+        m_connections << connect(s, &QAbstractItemModel::rowsInserted, this, again)
+                      << connect(s, &QAbstractItemModel::rowsRemoved, this, again)
+                      << connect(s, &QAbstractItemModel::rowsMoved, this, again)
+                      << connect(s, &QAbstractItemModel::dataChanged, this, again)
+                      << connect(s, &QAbstractItemModel::layoutChanged, this, again)
+                      << connect(s, &QAbstractItemModel::modelReset, this, &MessageGroups::reset);
+    }
+    reset();
+    emit sourceChanged();
+}
+
+void MessageGroups::setService(const QString &s)
+{
+    if (m_service == s)
+        return;
+    m_service = s;
+    emit serviceChanged();
+    refresh();
+}
+
+QList<QList<int>> MessageGroups::groups(const QList<QVariantMap> &rows, bool implicitRuns)
+{
+    QList<QList<int>> out;
+    int i = 0;
+    while (i < rows.size()) {
+        QList<int> run{i};
+        bool keyed = false;
+        int j = i + 1;
+        while (j < rows.size()) {
+            bool k = false;
+            if (!together(rows[j - 1], rows[j], implicitRuns, &k))
+                break;
+            keyed = k;
+            run << j++;
+        }
+        // a run without an album key folds only when it is long enough
+        if (run.size() == 1 || (!keyed && run.size() < kImplicitRun)) {
+            for (int r : run)
+                out << QList<int>{r};
+        } else {
+            out << run;
+        }
+        i = j;
+    }
+    return out;
+}
+
+QList<MessageGroups::Entry> MessageGroups::build() const
+{
+    QList<Entry> out;
+    if (!m_source)
+        return out;
+    const QHash<int, QByteArray> names = m_source->roleNames();
+    const int idRole = names.key("rowId", -1);
+    const int itemRole = names.key("item", -1);
+    QList<QVariantMap> rows;
+    QStringList ids;
+    const int n = m_source->rowCount();
+    rows.reserve(n);
+    for (int r = 0; r < n; ++r) {
+        const QModelIndex ix = m_source->index(r, 0);
+        rows << m_source->data(ix, itemRole).toMap();
+        ids << m_source->data(ix, idRole).toString();
+    }
+    for (const QList<int> &g : groups(rows, m_service == "whatsapp"_L1)) {
+        if (g.size() == 1) {
+            out << Entry{ids[g.first()], rows[g.first()], {ids[g.first()]}};
+            continue;
+        }
+        QList<QVariantMap> members;
+        QStringList memberIds;
+        for (int r : g) {
+            members << rows[r];
+            memberIds << ids[r];
+        }
+        // oldest first, and in the sender's order where the time is the
+        // same (the parts of one message)
+        QList<int> order(members.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            const qint64 ta = members[a].value(u"t_ms"_s).toLongLong(), tb = members[b].value(u"t_ms"_s).toLongLong();
+            if (ta != tb)
+                return ta < tb;
+            return members[a].value(u"album_order"_s).toLongLong() < members[b].value(u"album_order"_s).toLongLong();
+        });
+        QList<QVariantMap> sorted;
+        QStringList sortedIds;
+        for (int k : order) {
+            sorted << members[k];
+            sortedIds << memberIds[k];
+        }
+        members = sorted;
+        memberIds = sortedIds;
+        out << Entry{memberIds.last(), albumItem(members), memberIds};
+    }
+    return out;
+}
+
+void MessageGroups::reset()
+{
+    beginResetModel();
+    m_entries = build();
+    endResetModel();
+    emit countChanged();
+}
+
+void MessageGroups::refresh()
+{
+    const QList<Entry> next = build();
+    const qsizetype before = m_entries.size();
+
+    // the same entries at both ends stay (changed ones are reported changed);
+    // what lies between is replaced
+    qsizetype head = 0;
+    while (head < m_entries.size() && head < next.size() && m_entries[head].id == next[head].id)
+        ++head;
+    qsizetype tail = 0;
+    while (tail < m_entries.size() - head && tail < next.size() - head
+           && m_entries[m_entries.size() - 1 - tail].id == next[next.size() - 1 - tail].id)
+        ++tail;
+
+    const qsizetype oldMid = m_entries.size() - head - tail;
+    const qsizetype newMid = next.size() - head - tail;
+    if (oldMid > 0) {
+        beginRemoveRows({}, int(head), int(head + oldMid - 1));
+        m_entries.remove(head, oldMid);
+        endRemoveRows();
+    }
+    if (newMid > 0) {
+        beginInsertRows({}, int(head), int(head + newMid - 1));
+        for (qsizetype k = 0; k < newMid; ++k)
+            m_entries.insert(head + k, next[head + k]);
+        endInsertRows();
+    }
+    for (qsizetype k = 0; k < m_entries.size(); ++k) {
+        if (m_entries[k].item != next[k].item || m_entries[k].members != next[k].members) {
+            m_entries[k] = next[k];
+            emit dataChanged(index(int(k)), index(int(k)));
+        }
+    }
+    if (m_entries.size() != before)
+        emit countChanged();
+}
+
+QVariantMap MessageGroups::get(int row) const
+{
+    if (row < 0 || row >= m_entries.size())
+        return {};
+    return m_entries.at(row).item;
+}
+
+int MessageGroups::indexOf(const QString &id) const
+{
+    for (qsizetype k = 0; k < m_entries.size(); ++k)
+        if (m_entries[k].members.contains(id))
+            return int(k);
+    return -1;
+}
+
+QVariantMap MessageGroups::byId(const QString &id) const
+{
+    for (const Entry &e : m_entries) {
+        if (e.id == id && e.members.size() == 1)
+            return e.item;
+        if (!e.members.contains(id) && e.item.value(u"body_case"_s).toString() != "album"_L1)
+            continue;
+        for (const QVariant &v : e.item.value(u"album"_s).toMap().value(u"items"_s).toList())
+            if (v.toMap().value(u"id"_s).toString() == id)
+                return v.toMap();
+    }
+    return {};
+}
+
+QVariantList MessageGroups::media() const
+{
+    QVariantList out;
+    auto add = [&out](const QVariantMap &m) {
+        const QString kind = m.value(u"body_case"_s).toString();
+        if ((kind == "image"_L1 || kind == "video"_L1 || kind == "gif"_L1) && !m.value(u"revoked"_s).toBool())
+            out << m;
+    };
+    // the entries' order, newest first or oldest first, as the source runs
+    const bool descending = m_entries.size() > 1
+        && m_entries.first().item.value(u"t_ms"_s).toLongLong() > m_entries.last().item.value(u"t_ms"_s).toLongLong();
+    for (const Entry &e : m_entries) {
+        if (e.item.value(u"body_case"_s).toString() == "album"_L1) {
+            // an album's items are oldest first: turned to run with the rest
+            const QVariantList items = e.item.value(u"album"_s).toMap().value(u"items"_s).toList();
+            if (descending)
+                for (auto it = items.crbegin(); it != items.crend(); ++it)
+                    add(it->toMap());
+            else
+                for (const QVariant &v : items)
+                    add(v.toMap());
+        } else {
+            add(e.item);
+        }
+    }
+    if (descending)
+        std::reverse(out.begin(), out.end());
+    return out;
+}

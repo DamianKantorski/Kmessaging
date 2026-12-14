@@ -130,3 +130,16 @@ function newestStored(view) {
 }
 
 var quickReactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+
+// the messages a row stands for: an album folded from several messages
+// (MessageGroups) is all of them, what deleting it deletes
+function idsOf(message) {
+    return message && message.album_ids && message.album_ids.length ? message.album_ids : [message.id];
+}
+
+// the files a row shows: an album's items each, else the row's own
+function mediaIdsOf(message) {
+    if (message && message.body_case === "album" && message.album)
+        return message.album.items.map(m => m.id);
+    return [message.id];
+}

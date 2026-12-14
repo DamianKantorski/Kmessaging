@@ -257,7 +257,11 @@ func (c *Connector) BatchSend(ctx context.Context, roomID id.RoomID, req *mautri
 			ts = time.Now().UnixMilli()
 		}
 		evt.RoomID = roomID
-		if err := c.storeEvent(ctx, evt.ID, roomID, evt.Sender, evt.Type, &evt.Content, ts, false); err != nil {
+		var extra *bridgev2.MatrixSendExtra
+		if i < len(extras) {
+			extra = extras[i]
+		}
+		if err := c.storeEvent(ctx, evt.ID, roomID, evt.Sender, evt.Type, &evt.Content, ts, false, albumOf(extra)); err != nil {
 			return nil, err
 		}
 		resp.EventIDs[i] = evt.ID
