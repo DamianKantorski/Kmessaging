@@ -12,6 +12,17 @@ Item {
     property real maxWidth: Kirigami.Units.gridUnit * 18
     signal openRequested(var msg)
 
+    // the item under a point of the grid (its own coordinates), or null:
+    // what a right click on the bubble is about
+    function itemAt(px, py) {
+        for (let i = 0; i < tiles.count; ++i) {
+            const t = tiles.itemAt(i);
+            if (t && px >= t.x && px < t.x + t.width && py >= t.y && py < t.y + t.height)
+                return items[i];
+        }
+        return null;
+    }
+
     readonly property var items: message.album ? message.album.items : []
     readonly property int shown: Math.min(items.length, 4)
     readonly property int more: items.length - shown
@@ -24,6 +35,7 @@ Item {
     implicitHeight: shown <= 2 ? tile : tile * 2 + gap
 
     Repeater {
+        id: tiles
         model: grid.shown
         delegate: MediaBox {
             id: box
@@ -52,6 +64,25 @@ Item {
                 }
                 // the click falls through to the tile beneath: its picture
                 // opens, and the viewer goes on from there
+            }
+
+            // this one's own reactions (the bubble's chips add up all of them)
+            Rectangle {
+                readonly property var counts: box.message.reaction_counts || []
+                visible: counts.length > 0
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                anchors.margins: Kirigami.Units.smallSpacing
+                width: chips.implicitWidth + Kirigami.Units.smallSpacing * 2
+                height: chips.implicitHeight + 2
+                radius: height / 2
+                color: Qt.rgba(0, 0, 0, 0.55)
+                Text {
+                    id: chips
+                    anchors.centerIn: parent
+                    color: "white"
+                    text: parent.counts.map(r => r.emoji + (r.count > 1 ? " " + r.count : "")).join(" ")
+                }
             }
         }
     }

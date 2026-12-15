@@ -319,11 +319,12 @@ FocusScope {
             onClosed: Qt.callLater(() => viewerLoader.active = false)
         }
     }
-    function showMedia(message) {
+    // items: what the arrows step through -- an album's own photos when it
+    // was opened from one; else the chat's photos and videos
+    function showMedia(message, items) {
         viewerLoader.active = true;
         viewerLoader.item.lookup = id => messages.byId(id);
-        // the chat's photos and videos to step through, this one among them
-        viewerLoader.item.show(message, messages.media());
+        viewerLoader.item.show(message, items || messages.media());
     }
 
     // --- the message menu
@@ -762,6 +763,7 @@ FocusScope {
                             messageMenu.popup();
                         }
                         onOpenMedia: message => page.showMedia(message)
+                        onOpenAlbumMedia: (message, items) => page.showMedia(message, items)
                         onReplyRequested: message => {
                             composer.replyTo = message;
                             composer.editing = null;

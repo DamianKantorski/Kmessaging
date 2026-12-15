@@ -33,6 +33,8 @@ Item {
 
     signal contextMenuRequested(var message, Item at)
     signal openMedia(var message)
+    // a photo of an album: the viewer steps through that album
+    signal openAlbumMedia(var message, var items)
 
     // spoilers shown in this message (their numbers); a reused delegate
     // drops them with the message they belonged to
@@ -337,13 +339,27 @@ Item {
                         }
                     }
 
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: del.contextMenuRequested(del.m, bubble)
+                    // on an album's photo: that one's menu (its own reaction,
+                    // download, deleting it alone); elsewhere the message's
+                    function menuAt(point) {
+                        if (del.kind === "album" && albumLoader.item) {
+                            const p = bubble.mapToItem(albumLoader.item, point.x, point.y);
+                            const one = albumLoader.item.itemAt(p.x, p.y);
+                            if (one) {
+                                del.contextMenuRequested(one, bubble);
+                                return;
+                            }
+                        }
+                        del.contextMenuRequested(del.m, bubble);
                     }
                     TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: eventPoint => bubble.menuAt(eventPoint.position)
+                    }
+                    TapHandler {
+                        id: touchMenu
                         acceptedDevices: PointerDevice.TouchScreen
-                        onLongPressed: del.contextMenuRequested(del.m, bubble)
+                        onLongPressed: bubble.menuAt(touchMenu.point.position)
                     }
 
                     ColumnLayout {
@@ -450,12 +466,13 @@ Item {
                         }
 
                         Loader {
+                            id: albumLoader
                             active: !del.m.revoked && del.kind === "album"
                             visible: active
                             sourceComponent: AlbumGrid {
                                 message: del.m
                                 maxWidth: del.maxBubble - bubble.padX * 2
-                                onOpenRequested: msg => del.openMedia(msg)
+                                onOpenRequested: msg => del.openAlbumMedia(msg, del.m.album.items)
                             }
                         }
 
