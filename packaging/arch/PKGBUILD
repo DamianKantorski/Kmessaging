@@ -106,10 +106,35 @@ build() {
     session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$_root/packaging/libsession.sh" "$KMESSAGING_TDLIB_CACHE/libsession-src")")
   fi
 
+  # build-native.sh with v3 forced: the compiler itself made to target it.
+  # libsession builds its own dependencies (SQLite, zstd, ...) with only -O2,
+  # so they get the compiler's default CPU, and on CachyOS that is x86-64-v4
+  # or znver4/5: SQLite came out with AVX-512 in it. Through these wrappers
+  # every compile gets -march, whatever flags its recipe passes.
+  local compilers=()
+  if [[ -n "${KMESSAGING_ISA_NEEDED:-}" ]]; then
+    local march="-march=x86-64-$KMESSAGING_ISA_NEEDED -mtune=generic"
+    mkdir -p "$srcdir/cc-$KMESSAGING_ISA_NEEDED"
+    printf '#!/bin/sh\nexec /usr/bin/gcc %s "$@"\n' "$march" > "$srcdir/cc-$KMESSAGING_ISA_NEEDED/cc"
+    printf '#!/bin/sh\nexec /usr/bin/g++ %s "$@"\n' "$march" > "$srcdir/cc-$KMESSAGING_ISA_NEEDED/c++"
+    chmod +x "$srcdir/cc-$KMESSAGING_ISA_NEEDED"/{cc,c++}
+    compilers=(-DCMAKE_C_COMPILER="$srcdir/cc-$KMESSAGING_ISA_NEEDED/cc"
+               -DCMAKE_CXX_COMPILER="$srcdir/cc-$KMESSAGING_ISA_NEEDED/c++")
+  fi
+  # the build tree is kept between builds, and the dependencies libsession
+  # built in it stay as first compiled: a tree from other compilers goes
+  local cckey="$(printf '%s' "${compilers[*]}" | cat - "$srcdir"/cc-*/c* 2>/dev/null | sha1sum | cut -c1-8)"
+  if [[ -d "$srcdir/build" && "$(cat "$srcdir/build/.kmessaging-cc" 2>/dev/null)" != "$cckey" ]]; then
+    echo "Kmessaging: new compilers, the build tree is built again" >&2
+    rm -rf "$srcdir/build"
+  fi
+  mkdir -p "$srcdir/build"
+  echo "$cckey" > "$srcdir/build/.kmessaging-cc"
+
   # the frontend, from this repository. The flags given outright, not left to
   # CMake: it reads CFLAGS only when the build tree is new, and this one is
   # kept between builds, so flags it first met would stay for good
-  cmake -B "$srcdir/build" -S "$_root" -G Ninja \
+  cmake -B "$srcdir/build" -S "$_root" -G Ninja "${compilers[@]}" \
     -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
     -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_INSTALL_PREFIX=/usr \
