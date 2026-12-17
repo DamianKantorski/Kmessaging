@@ -312,7 +312,12 @@ bool SessionClient::isAlbum(const sc::Message &m) const
         return false;
     for (const sc::Attachment &a : m.attachments) {
         const QString mime = attachmentMime(a, d->filePath(m.id, a));
-        if (a.voice_message || !(shownAsPicture(mime) || needsDisplayCopy(mime) || mime.startsWith("video/"_L1)))
+        // a file not fetched yet whose type nobody gave (iOS: no name, often
+        // no type) may well be a photo: fetched as one, and the message is
+        // looked at again once it is here
+        const bool unknown = mime.isEmpty() || mime == "application/octet-stream"_L1;
+        if (a.voice_message
+            || !(unknown || shownAsPicture(mime) || needsDisplayCopy(mime) || mime.startsWith("video/"_L1)))
             return false;
     }
     return true;
