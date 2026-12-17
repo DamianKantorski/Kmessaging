@@ -129,4 +129,10 @@ package() {
   install -Dm644 "$_root/LICENSE" "$share/licenses/$pkgname/LICENSE"
   install -Dm644 "$_root/bridged/LICENSE.md" "$share/licenses/$pkgname/LICENSE.kmessaging-bridged"
   install -Dm644 "$srcdir/td/LICENSE_1_0.txt" "$share/licenses/$pkgname/LICENSE.tdlib"
+
+  # build-native.sh: the ISA level the programs say they need, set back to
+  # what our flags built (CachyOS' glibc marks everything linked as v4)
+  if [[ -n "${KMESSAGING_ISA_NEEDED:-}" ]]; then
+    python3 "$_root/packaging/arch/isa-needed.py" "$KMESSAGING_ISA_NEEDED" "$pkgdir"/usr/bin/*
+  fi
 }

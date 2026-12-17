@@ -31,7 +31,7 @@ source PKGBUILD
 V3=0
 [[ "${1:-}" == v3 ]] && V3=1
 
-missing="$(pacman -T base-devel git "${depends[@]}" "${makedepends[@]}" || true)"
+missing="$(pacman -T base-devel git python "${depends[@]}" "${makedepends[@]}" || true)"
 if [[ -n "$missing" ]]; then
     echo "BŁĄD [Arch]: brakuje pakietów do budowania. Zainstaluj je:" >&2
     echo "  sudo pacman -S --needed $(echo $missing)" >&2
@@ -69,6 +69,11 @@ conf="$A/makepkg.conf"
         echo 'LTOFLAGS=""'
         echo 'RUSTFLAGS=""'
         echo 'export GOAMD64=v3'   # demon w Go też
+        # na CachyOS glibc (crt1.o, ...) jest oznaczony jako x86-64-v4, więc
+        # każdy zlinkowany tam program też: package() poprawia to oznaczenie
+        # na v3 (packaging/arch/isa-needed.py), a sprawdzenie niżej patrzy,
+        # czy w kodzie naprawdę nie ma instrukcji AVX-512
+        echo 'export KMESSAGING_ISA_NEEDED=v3'
     fi
     # pakiet tylko do dist/, bez podpisu, bez źródłowego
     echo 'PKGEXT=".pkg.tar.zst"'
@@ -78,19 +83,31 @@ echo "== Arch$( (( V3 )) && echo " x86-64-v3") (natywnie): makepkg z pakietami s
 BUILDDIR="$A/build" SRCDEST="$A/src" PKGDEST="$A/out" \
 GOMODCACHE="$WORK/cache/gomod" KMESSAGING_TDLIB_CACHE="$TD" \
     makepkg --config "$conf" -f --noconfirm --nocheck
-# poziom ISA pliku wykonywalnego: v3 i nie wyżej (gdyby coś wniosło v4, pakiet
-# nie ruszyłby na Haswellu ani na Zen 1–3)
+# poziom ISA programów: oznaczenie v3 i w kodzie żadnych instrukcji AVX-512
+# (rejestry zmm, xmm/ymm16–31, maski k); inaczej pakiet nie ruszyłby na Haswellu ani na Zen 1–3
 if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
     isa="$(mktemp -d)"
     for pkg in "$A"/out/"$pkgname-$pkgver"-*.pkg.tar.zst; do
         [[ "$pkg" == *-debug-* ]] && continue
-        bsdtar -xf "$pkg" -C "$isa" "usr/bin/$pkgname"
-        needed="$(readelf -n "$isa/usr/bin/$pkgname" | sed -n 's/.*x86 ISA needed: *//p')"
-        echo "Arch: $pkgname wymaga: ${needed:-(brak oznaczenia)}"
-        if [[ "$needed" == *x86-64-v4* ]]; then
-            echo "BŁĄD [Arch]: $pkgname wymaga x86-64-v4 (AVX-512); coś zbudowało się flagami z makepkg.conf" >&2
-            exit 1
-        fi
+        bsdtar -xf "$pkg" -C "$isa" usr/bin
+        for bin in "$isa"/usr/bin/*; do
+            name="$(basename "$bin")"
+            needed="$(readelf -n "$bin" | sed -n 's/.*x86 ISA needed: *//p')"
+            echo "Arch: $name wymaga: ${needed:-(brak oznaczenia)}"
+            if [[ "$needed" == *x86-64-v4* ]]; then
+                echo "BŁĄD [Arch]: $name oznaczony jako x86-64-v4 (AVX-512)" >&2
+                exit 1
+            fi
+            # demony w Go mają AVX-512 w środowisku Go (memmove, kryptografia),
+            # wybierane w czasie działania po CPUID; ich poziom ustala GOAMD64=v3
+            [[ "$name" == "$pkgname" ]] || continue
+            avx512="$(objdump -d --no-show-raw-insn "$bin" | grep -cE '%zmm|%[xy]mm(1[6-9]|2[0-9]|3[01])|\{%k[1-7]\}|%k[0-7],' || true)"
+            if (( avx512 > 0 )); then
+                echo "BŁĄD [Arch]: $name zawiera $avx512 instrukcji AVX-512; pierwsze funkcje z nimi:" >&2
+                objdump -d --no-show-raw-insn "$bin" | awk '/^[0-9a-f]+ <.*>:$/{f=$2} /%zmm|%[xy]mm(1[6-9]|2[0-9]|3[01])|\{%k[1-7]\}|%k[0-7],/{print f}' | uniq | head -10 >&2
+                exit 1
+            fi
+        done
     done
     rm -r "$isa"
 fi
