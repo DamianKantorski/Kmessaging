@@ -60,9 +60,14 @@ log "$BRIDGED.exe $VERSION"
  go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.version=$VERSION" \
     -o "$WORK/$BRIDGED.exe" ./cmd/kmessaging-bridged)
 
-# import libraries of MSYS2's GCC runtime, linked ahead of the compiler's
-IMPLIBS=/src/build-dist/cache/msys2-implibs
-python3 packaging/windows/implib.py $SYS/bin "$IMPLIBS" >/dev/null
+# MSYS2's import libraries of its GCC runtime (from the image), linked ahead
+# of the compiler's
+IMPLIBS=$MSYS2/implibs
+if [[ ! -f "$IMPLIBS/libstdc++.dll.a" ]]; then
+    echo "BŁĄD [Windows]: obraz bez $IMPLIBS (bibliotek importu MSYS2); przebuduj obraz:" >&2
+    echo "  docker build -t kmessaging-build:windows -f docker/Dockerfile.windows packaging/windows" >&2
+    exit 1
+fi
 
 # --- the app, with Session's libsession-util built in (its source, with our
 # patches, kept in the cache as for the Linux packages)
@@ -76,12 +81,14 @@ cmake -S . -B "$WORK/build" -G Ninja \
     -DKMESSAGING_HOST_PROTOC="$PROTOC" -DECM_DIR=/usr/share/ECM/cmake >"$WORK/cmake.log" \
     || { tail -30 "$WORK/cmake.log" >&2; exit 1; }
 cmake --build "$WORK/build"
-x86_64-w64-mingw32-strip "$WORK/build/bin/$EXE.exe"
+# the unstripped one stays in the build folder: crash logs name module+offset,
+# its symbols turn them into functions
+x86_64-w64-mingw32-strip -o "$WORK/$EXE.exe" "$WORK/build/bin/$EXE.exe"
 
 # --- one folder with everything
 log "folder"
 APP="$WORK/$BASE"
-python3 packaging/windows/deploy.py --sysroot $SYS --exe "$WORK/build/bin/$EXE.exe" \
+python3 packaging/windows/deploy.py --sysroot $SYS --exe "$WORK/$EXE.exe" \
     --bridged "$WORK/$BRIDGED.exe" --qml qml --notifyrc "$NOTIFYRC" --out "$APP"
 cp LICENSE "$APP/LICENSE.txt"
 

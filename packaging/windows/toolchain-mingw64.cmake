@@ -22,11 +22,14 @@ endif()
 set(MSYS2_PREFIX ${MSYS2_ROOT}/ucrt64)
 
 # MSYS2's GCC runtime (libstdc++, libgcc_s, winpthread) is what the app runs
-# on, so it links to their import libraries (made by implib.py into
-# MSYS2_IMPLIBS), ahead of the compiler's own (build-windows.sh also gives
-# them outright: these only reach a new build folder)
+# on, so it links to their import libraries (MSYS2's own, which the image
+# puts into <MSYS2_ROOT>/implibs), ahead of the compiler's (build-windows.sh
+# also gives them outright: these only reach a new build folder)
 if(NOT DEFINED MSYS2_IMPLIBS)
     set(MSYS2_IMPLIBS "$ENV{MSYS2_IMPLIBS}")
+endif()
+if(NOT MSYS2_IMPLIBS AND EXISTS ${MSYS2_ROOT}/implibs)
+    set(MSYS2_IMPLIBS ${MSYS2_ROOT}/implibs)
 endif()
 if(MSYS2_IMPLIBS)
     set(CMAKE_EXE_LINKER_FLAGS_INIT "-L${MSYS2_IMPLIBS}")

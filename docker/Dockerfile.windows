@@ -45,4 +45,23 @@ RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache; \
 COPY build-nsis.sh /tmp/build-nsis.sh
 RUN bash /tmp/build-nsis.sh /opt/nsis && rm /tmp/build-nsis.sh
 
+# MSYS2's own import libraries of its GCC runtime (libstdc++, libgcc_s,
+# winpthread), taken from its gcc and winpthreads packages, not installed
+# (their headers and start files would mix with Arch's). The app links to
+# them: Arch's import libraries name __cxa_thread_atexit, which MSYS2's
+# libstdc++ does not export, and ones made by dlltool from the DLLs' export
+# tables turn data (typeinfo, vtables) into jump stubs, which crashed
+# exception handling. The same gcc version as the libgcc already installed.
+RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache /opt/msys2/implibs; \
+    M="pacman --config /etc/msys2-pacman.conf --root /opt/msys2 --dbpath /opt/msys2/var/lib/pacman"; \
+    want="$($M -Q $P-libgcc | cut -d' ' -f2)"; \
+    $M --gpgdir /opt/msys2-keyring --cachedir /tmp/msys2-cache --noconfirm -Sddw $P-gcc $P-winpthreads; \
+    got="$(ls /tmp/msys2-cache/$P-gcc-[0-9]*.pkg.tar.zst | sed -E 's/.*-gcc-(.*)-any.pkg.tar.zst/\1/')"; \
+    [ "$got" = "$want" ] || { echo "gcc $got, libgcc $want" >&2; exit 1; }; \
+    bsdtar -xf /tmp/msys2-cache/$P-gcc-*.pkg.tar.zst -C /tmp/msys2-cache ucrt64/lib/libstdc++.dll.a ucrt64/lib/libgcc_s.a; \
+    bsdtar -xf /tmp/msys2-cache/$P-winpthreads-*.pkg.tar.zst -C /tmp/msys2-cache \
+        ucrt64/lib/libwinpthread.dll.a ucrt64/lib/libpthread.dll.a; \
+    mv /tmp/msys2-cache/ucrt64/lib/* /opt/msys2/implibs/; \
+    rm -rf /tmp/msys2-cache
+
 WORKDIR /src

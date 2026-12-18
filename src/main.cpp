@@ -25,6 +25,7 @@
 #include <QFile>
 #include <QMutex>
 #include "singleinstance.h"
+#include "crashlog.h"
 #else
 #include <KDBusService>
 #endif
@@ -52,10 +53,17 @@ void logToFile(QtMsgType, const QMessageLogContext &, const QString &msg)
 void startLog()
 {
     QString path = qEnvironmentVariable("KMESSAGING_LOG");
-    if (path.isEmpty())
+    if (path.isEmpty()) {
+        // a crash says why even without the log
+        installCrashLog(QDir::tempPath() + QStringLiteral("/kmessaging-crash.log"));
         return;
+    }
     if (path == QStringLiteral("1"))
         path = QDir::tempPath() + QStringLiteral("/kmessaging.log");
+    installCrashLog(path);
+    // with the log on, Session's own (libsession's) messages too
+    if (!qEnvironmentVariableIsSet("QT_LOGGING_RULES"))
+        qputenv("QT_LOGGING_RULES", "kmessaging.session*.debug=true");
     s_log = new QFile(path);
     if (s_log->open(QIODevice::WriteOnly | QIODevice::Truncate))
         qInstallMessageHandler(logToFile);
