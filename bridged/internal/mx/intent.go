@@ -13,6 +13,7 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -63,7 +64,7 @@ func (in *Intent) SendMessage(ctx context.Context, roomID id.RoomID, eventType e
 		}
 		return &mautrix.RespSendEvent{EventID: evtID}, nil
 	}
-	if err := in.c.storeEvent(ctx, evtID, roomID, in.mxid, eventType, content, ts, true); err != nil {
+	if err := in.c.storeEvent(ctx, evtID, roomID, in.mxid, eventType, content, ts, true, albumOf(extra)); err != nil {
 		return nil, err
 	}
 	return &mautrix.RespSendEvent{EventID: evtID}, nil
@@ -425,4 +426,27 @@ func b2i(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// albumPart: the network message an event is one part of, and which part
+type albumPart struct {
+	ID    string
+	Index int
+}
+
+// albumOf: the network message an event is a part of, when it is one part
+// of several (bridgev2 gives every part of a message the message's ID and a
+// part ID of its own); empty for a message sent whole. The part's number is
+// the one its ID ends with (mautrix-meta's "attachment_2"), 0 if none
+func albumOf(extra *bridgev2.MatrixSendExtra) albumPart {
+	if extra == nil || extra.MessageMeta == nil || extra.MessageMeta.PartID == "" {
+		return albumPart{}
+	}
+	part := string(extra.MessageMeta.PartID)
+	end := len(part)
+	for end > 0 && part[end-1] >= '0' && part[end-1] <= '9' {
+		end--
+	}
+	n, _ := strconv.Atoi(part[end:])
+	return albumPart{ID: string(extra.MessageMeta.ID), Index: n}
 }

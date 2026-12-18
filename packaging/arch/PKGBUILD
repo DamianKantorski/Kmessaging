@@ -71,9 +71,12 @@ build() {
   # Without it, everything goes into the build tree.
   local td="$srcdir/tdlib" tdsrc="$srcdir/td" tdbuild="$srcdir/td-build"
   if [[ -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
-    td="$KMESSAGING_TDLIB_CACHE/td-$_tdkey"
-    tdsrc="$KMESSAGING_TDLIB_CACHE/src-$_tdkey"
-    tdbuild="$KMESSAGING_TDLIB_CACHE/build-$_tdkey"
+    # and the flags it was compiled with: a TDLib built for another -march
+    # would carry it into the package
+    local key="$_tdkey-$(printf '%s|%s' "$CXXFLAGS" "$LDFLAGS" | sha1sum | cut -c1-8)"
+    td="$KMESSAGING_TDLIB_CACHE/td-$key"
+    tdsrc="$KMESSAGING_TDLIB_CACHE/src-$key"
+    tdbuild="$KMESSAGING_TDLIB_CACHE/build-$key"
     mkdir -p "$KMESSAGING_TDLIB_CACHE"
   fi
   if [[ ! -f "$td/lib/cmake/Td/TdConfig.cmake" ]]; then
@@ -83,7 +86,8 @@ build() {
       mv "$tdsrc.part" "$tdsrc"
     fi
     cmake -B "$tdbuild" -S "$tdsrc" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_INSTALL_PREFIX="$td.part" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DTD_ENABLE_LTO=OFF
+      -DCMAKE_INSTALL_PREFIX="$td.part" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DTD_ENABLE_LTO=OFF \
+      -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CXXFLAGS"
     cmake --build "$tdbuild" --target tdjson tdjson_static
     rm -rf "$td.part"
     cmake --install "$tdbuild"
@@ -102,8 +106,36 @@ build() {
     session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$_root/packaging/libsession.sh" "$KMESSAGING_TDLIB_CACHE/libsession-src")")
   fi
 
-  # the frontend, from this repository
-  cmake -B "$srcdir/build" -S "$_root" -G Ninja \
+  # build-native.sh with v3 forced: the compiler itself made to target it.
+  # libsession builds its own dependencies (SQLite, zstd, ...) with only -O2,
+  # so they get whatever CPU the system compiler defaults to. Through these
+  # wrappers every compile gets -march, whatever flags its recipe passes.
+  local compilers=()
+  if [[ -n "${KMESSAGING_ISA_NEEDED:-}" ]]; then
+    local march="-march=x86-64-$KMESSAGING_ISA_NEEDED -mtune=generic"
+    mkdir -p "$srcdir/cc-$KMESSAGING_ISA_NEEDED"
+    printf '#!/bin/sh\nexec /usr/bin/gcc %s "$@"\n' "$march" > "$srcdir/cc-$KMESSAGING_ISA_NEEDED/cc"
+    printf '#!/bin/sh\nexec /usr/bin/g++ %s "$@"\n' "$march" > "$srcdir/cc-$KMESSAGING_ISA_NEEDED/c++"
+    chmod +x "$srcdir/cc-$KMESSAGING_ISA_NEEDED"/{cc,c++}
+    compilers=(-DCMAKE_C_COMPILER="$srcdir/cc-$KMESSAGING_ISA_NEEDED/cc"
+               -DCMAKE_CXX_COMPILER="$srcdir/cc-$KMESSAGING_ISA_NEEDED/c++")
+  fi
+  # the build tree is kept between builds, and the dependencies libsession
+  # built in it stay as first compiled: a tree from other compilers goes
+  local cckey="$(printf '%s' "${compilers[*]}" | cat - "$srcdir"/cc-*/c* 2>/dev/null | sha1sum | cut -c1-8)"
+  if [[ -d "$srcdir/build" && "$(cat "$srcdir/build/.kmessaging-cc" 2>/dev/null)" != "$cckey" ]]; then
+    echo "Kmessaging: new compilers, the build tree is built again" >&2
+    rm -rf "$srcdir/build"
+  fi
+  mkdir -p "$srcdir/build"
+  echo "$cckey" > "$srcdir/build/.kmessaging-cc"
+
+  # the frontend, from this repository. The flags given outright, not left to
+  # CMake: it reads CFLAGS only when the build tree is new, and this one is
+  # kept between builds, so flags it first met would stay for good
+  cmake -B "$srcdir/build" -S "$_root" -G Ninja "${compilers[@]}" \
+    -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
+    -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release \
     -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV="$_dev" "${session[@]}"
@@ -121,4 +153,10 @@ package() {
   install -Dm644 "$_root/LICENSE" "$share/licenses/$pkgname/LICENSE"
   install -Dm644 "$_root/bridged/LICENSE.md" "$share/licenses/$pkgname/LICENSE.kmessaging-bridged"
   install -Dm644 "$srcdir/td/LICENSE_1_0.txt" "$share/licenses/$pkgname/LICENSE.tdlib"
+
+  # build-native.sh: the ISA level the programs say they need, set back to
+  # what our flags built (CachyOS' glibc marks everything linked as v4)
+  if [[ -n "${KMESSAGING_ISA_NEEDED:-}" ]]; then
+    python3 "$_root/packaging/arch/isa-needed.py" "$KMESSAGING_ISA_NEEDED" "$pkgdir"/usr/bin/*
+  fi
 }

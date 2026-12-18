@@ -203,6 +203,12 @@ void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
     }
     row->set_edited(num(m, "edit_date"_L1) > 0);
     row->set_forwarded(m.contains("forward_info"_L1) && !obj(m, "forward_info"_L1).isEmpty());
+    // photos and videos sent as one album share it (a 64-bit number, as a
+    // string; "0" for none)
+    if (const QString album = m.value("media_album_id"_L1).toVariant().toString(); !album.isEmpty() && album != "0"_L1) {
+        row->set_album_key(album.toStdString());
+        row->set_album_order(qint64(m.value("id"_L1).toDouble()));
+    }
     if (m.value("is_pinned"_L1).toBool())
         row->set_pinned_until_ms(std::numeric_limits<qint64>::max());
 

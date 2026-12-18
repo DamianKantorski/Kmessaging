@@ -123,6 +123,13 @@
   </categories>
 
   <releases>
+    <release version="0.5.0" date="2026-12-18">
+      <description>
+        <p>Albums: photos and videos sent together show as one bubble with a grid, in every service (Telegram albums, Messenger and Instagram messages with several photos, Session messages with several files, runs of photos on WhatsApp), with a menu and reactions for each photo. The viewer steps through the album, or the chat's photos and videos, with the arrow keys.</p>
+        <p>Session: reactions, and delete for everyone that reaches your own other devices too (both through patches to libsession-util meant for upstream).</p>
+        <p>The Arch package built natively always targets x86-64-v3, also on CachyOS.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-13">
       <description>
         <p>Session, through libsession-util's client in the app: a new account or one restored from its recovery password, one-to-one chats with text, pictures (HEIC from iPhones too), GIFs, files, voice messages and replies, profile pictures, a new chat by Session ID.</p>

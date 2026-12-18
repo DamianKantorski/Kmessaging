@@ -433,7 +433,50 @@ func (cl *client) FetchMessages(ctx context.Context, p bridgev2.FetchMessagesPar
 			Timestamp:        start.Add(time.Duration(i) * time.Minute),
 		})
 	}
+	// Marco's photos from Saturday: one message with five pictures, as
+	// Messenger sends an album (a part each)
+	if ch.id == "marco" {
+		if conv := cl.album(ctx, p.Portal, 5); conv != nil {
+			msgs = append(msgs, &bridgev2.BackfillMessage{
+				ConvertedMessage: conv,
+				Sender:           cl.sender("marco"),
+				ID:               networkid.MessageID("marco-album"),
+				Timestamp:        start.Add(time.Duration(len(ch.history)) * time.Minute),
+			})
+		}
+	}
 	return &bridgev2.FetchMessagesResponse{Messages: msgs, HasMore: false, Forward: p.Forward, MarkRead: true}, nil
+}
+
+// album: one message of n pictures (plain colours), a part each
+func (cl *client) album(ctx context.Context, portal *bridgev2.Portal, n int) *bridgev2.ConvertedMessage {
+	colours := []color.RGBA{{0x4c, 0xaf, 0x50, 0xff}, {0x21, 0x96, 0xf3, 0xff}, {0xff, 0x98, 0x00, 0xff},
+		{0x9c, 0x27, 0xb0, 0xff}, {0xf4, 0x43, 0x36, 0xff}}
+	conv := &bridgev2.ConvertedMessage{}
+	for i := 0; i < n; i++ {
+		img := image.NewRGBA(image.Rect(0, 0, 320, 240))
+		for y := 0; y < 240; y++ {
+			for x := 0; x < 320; x++ {
+				img.Set(x, y, colours[i%len(colours)])
+			}
+		}
+		var buf bytes.Buffer
+		if png.Encode(&buf, img) != nil {
+			return nil
+		}
+		name := fmt.Sprintf("saturday-%d.png", i+1)
+		uri, file, err := portal.Bridge.Bot.UploadMedia(ctx, portal.MXID, buf.Bytes(), name, "image/png")
+		if err != nil {
+			return nil
+		}
+		conv.Parts = append(conv.Parts, &bridgev2.ConvertedMessagePart{
+			ID:   networkid.PartID(fmt.Sprintf("attachment_%d", i)),
+			Type: event.EventMessage,
+			Content: &event.MessageEventContent{MsgType: event.MsgImage, Body: name, URL: uri, File: file,
+				Info: &event.FileInfo{MimeType: "image/png", Width: 320, Height: 240, Size: buf.Len()}},
+		})
+	}
+	return conv
 }
 
 func (cl *client) nextID() networkid.MessageID {

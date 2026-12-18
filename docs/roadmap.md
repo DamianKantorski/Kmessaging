@@ -1,17 +1,21 @@
 # Plan
 
-## 0.5 (gałąź `dev`): Session dalej
+## 0.6 (gałąź `dev`): Windows
 
-Stan po 0.4: pierwszy etap działa na prawdziwej sieci (konto, rozmowy, zdjęcia, GIF-y). libsession-util z gałęzi `dev`
-ma już cały klient (`session::client::Client`: baza SQLite, rozmowy, wiadomości, załączniki,
-sieć przez onion requests), więc warstwy sieciowej z session-desktop nie trzeba przepisywać.
-Kmessaging tylko tłumaczy jego rozmowy i wiadomości na wiersze widoków (`src/session/`).
+Port na Windows 10 i nowsze (x64).
 
-- zrobione w 0.4: konto (nowe, z hasła odzyskiwania), rozmowy 1:1, tekst, zdjęcia (też HEIC), GIF-y, pliki, zdjęcia profilowe, odpowiedzi, usuwanie,
-  przekazywanie, przypinanie, wyciszanie, powiadomienia, nowy czat po Session ID
+## 0.5 — wydana (gałąź `main`): albumy, reakcje w Session
+
+Albumy i galeria we wszystkich usługach, reakcje i „usuń u wszystkich” na własnych urządzeniach
+w Session (łatki libsession 0002 i 0003, do zgłoszenia jako PR), pakiet Arch zawsze x86-64-v3.
+
+Session dalej (stan po 0.4: libsession-util z gałęzi `dev` ma cały klient, Kmessaging tłumaczy
+jego rozmowy i wiadomości na wiersze widoków w `src/session/`):
+
 - dalej: grupy i społeczności (gdy libsession je doda: `Group`/`Community` są jeszcze puste),
-  reakcje, „pisze…”, wiadomości znikające w interfejsie, prośby o wiadomość
-  jako osobna lista
+  „pisze…”, wiadomości znikające w interfejsie, prośby o wiadomość jako osobna lista
+- reakcje: po przyjęciu łatki upstream znika; jeśli upstream zrobi je inaczej, trzeba
+  przenieść tabelę `reactions`
 - do pilnowania: libsession `dev` nie ma jeszcze wydania; commit przypięty w
   `packaging/libsession.sh`, aktualizacje świadomie
 - sieć libsession to QUIC (UDP) do węzłów: zapora blokująca UDP albo jądro bez IPv6 może ją

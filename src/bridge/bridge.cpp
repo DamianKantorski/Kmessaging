@@ -932,6 +932,11 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
         q->set_text(sd(previewText(str(reply, "preview"_L1)).left(300)));
     }
 
+    // the parts of one network message (a Messenger or Instagram message
+    // with several photos): the daemon notes the message they came from
+    row->set_album_key(sd(str(obj(ev, "content"_L1), "km.album"_L1)));
+    row->set_album_order(obj(ev, "content"_L1).value("km.album_part"_L1).toInteger());
+
     // the newest text of an edited message
     QJsonObject c = obj(ev, "content"_L1);
     const QJsonObject edited = obj(ev, "edited"_L1);

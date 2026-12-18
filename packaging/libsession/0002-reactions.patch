@@ -1,0 +1,904 @@
+From 1a6803c1ed83ae9c4f613656ba099d57ed7c91dd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 23:50:08 +0100
+Subject: [PATCH] client: emoji reactions
+
+A Reaction (DataMessage.reaction) arriving today has no body and no
+attachments, so it is dropped before anything is stored: reactions sent by
+Session's other clients are lost, and cannot be recovered later from
+message_raw_content either, since nothing reaches it.
+
+Reactions are now kept in their own table, addressed to their target the
+way the wire addresses it (author, sigTimestamp, msgId where set) and
+resolved on read, as replies are: a reaction can arrive before its message.
+A reaction taken back is kept as reacted = 0 and the latest sigTimestamp
+wins, so adds and removes arriving out of order settle on the newest.
+
+- Message::reactions: one Reaction per emoji (emoji, reactors earliest
+  first, whether we are one of them), empty for a deleted message; loaded
+  for a page in one query, like attachments
+- Client::react / unreact(message_id, emoji): recorded at once, reported
+  through messages_updated, and sent to the recipient and, with syncTarget,
+  to our own swarm, untracked like an unsend request; false for a missing
+  or deleted message or a change that changes nothing
+- incoming reactions, ours from other devices included, only into an
+  existing conversation and not from a blocked account; reported as an
+  update to the message(s) they name
+- delete-before (clear_messages) removes the reactions it cuts off
+- schema migration 008_reactions, full_schema.sql in step
+- tests/test_client/reactions.cpp
+---
+ include/session/client.hpp          |  37 ++++
+ include/session/client/message.hpp  |  25 +++
+ src/client/client.cpp               | 304 +++++++++++++++++++++++++-
+ src/client/schema/008_reactions.sql |  11 +
+ src/client/schema/full_schema.sql   |  25 +++
+ tests/CMakeLists.txt                |   1 +
+ tests/test_client/reactions.cpp     | 323 ++++++++++++++++++++++++++++
+ 7 files changed, 725 insertions(+), 1 deletion(-)
+ create mode 100644 src/client/schema/008_reactions.sql
+ create mode 100644 tests/test_client/reactions.cpp
+
+diff --git a/include/session/client.hpp b/include/session/client.hpp
+index 3ce97c9..8fce81c 100644
+--- a/include/session/client.hpp
++++ b/include/session/client.hpp
+@@ -64,6 +64,7 @@ namespace SessionProtos {
+ class Content;
+ class DataExtractionNotification;
+ class UnsendRequest;
++class DataMessage_Reaction;
+ }  // namespace SessionProtos
+ 
+ namespace session::client {
+@@ -340,6 +341,32 @@ class Client {
+     void delete_message_everywhere(int64_t message_id, result_function<bool> cb);
+     bool delete_message_everywhere(int64_t message_id, await_t);
+ 
++    /// Reacts to a message with an emoji, or takes our reaction with it back.
++    ///
++    /// Recorded here at once and reported through `messages_updated`, then sent to the other side
++    /// and to our own swarm, so our other devices show it too.  Like an unsend request it is sent
++    /// and not tracked: a reaction has no delivery state of its own to show, and one that does not
++    /// arrive costs a chip on someone else's screen rather than anything of ours.
++    ///
++    /// Several emoji from one reactor on one message are separate reactions, each added and taken
++    /// back on its own -- which is what Session's other clients do.
++    ///
++    /// Returns false, having done nothing, if there is no such message, it has been deleted, or it
++    /// already stands as asked (reacting twice with the same emoji, or taking back one we never
++    /// gave): nothing is sent for a change that changes nothing.
++    ///
++    /// @throws std::invalid_argument, reported through `cb`, for an empty emoji or one longer than
++    /// `MAX_REACTION_BYTES`, and for a message in a conversation that is not a one-to-one one.
++    void react(int64_t message_id, std::string emoji, result_function<bool> cb);
++    bool react(int64_t message_id, std::string emoji, await_t);
++    void unreact(int64_t message_id, std::string emoji, result_function<bool> cb);
++    bool unreact(int64_t message_id, std::string emoji, await_t);
++
++    /// The longest emoji `react` accepts, in bytes of UTF-8.  Generous: the longest standard emoji
++    /// (a family or a flag sequence with modifiers) is a little over thirty.  It exists so that a
++    /// reaction cannot be used to carry an arbitrary message.
++    static constexpr size_t MAX_REACTION_BYTES = 64;
++
+     /// Shows, or stops showing, a message as a gallery.
+     ///
+     /// Returns false, having done nothing, if the message does not exist or is not
+@@ -812,6 +839,15 @@ class Client {
+     void _delete_contact(const ConversationId& id);
+     bool _delete_message(int64_t message_id, Deletion how_far);
+     bool _delete_message_everywhere(int64_t message_id);
++    bool _react(int64_t message_id, std::string_view emoji, bool add);
++    // Handles an inbound reaction -- ours from another device, or someone else's -- in the
++    // conversation `convo`, from `sender`, stamped `ts`.
++    void _on_reaction(
++            const ConversationId& convo,
++            std::span<const std::byte, 33> sender,
++            bool outgoing,
++            sys_ms ts,
++            const SessionProtos::DataMessage_Reaction& reaction);
+     // Handles an inbound unsend request: finds what it names, if it names exactly one thing we
+     // hold, and deletes it.
+     void _on_unsend_request(
+@@ -988,6 +1024,7 @@ class Client {
+             const std::string& query,
+             const Bind&... bind);
+     void _load_attachments(sqlite::Connection& c, std::vector<Message>& msgs);
++    void _load_reactions(sqlite::Connection& c, std::vector<Message>& msgs);
+     void _load_reply_targets(
+             sqlite::Connection& c, const ConversationId& convo, std::vector<Message>& msgs);
+ 
+diff --git a/include/session/client/message.hpp b/include/session/client/message.hpp
+index 6ea903d..d45c7e0 100644
+--- a/include/session/client/message.hpp
++++ b/include/session/client/message.hpp
+@@ -134,6 +134,24 @@ struct Reply {
+     std::shared_ptr<const Message> message;
+ };
+ 
++/// One emoji's reactions to a message.
++///
++/// Grouped by emoji rather than listed per reactor, because that is the shape every display draws
++/// -- a chip per emoji with a count -- and the shape a tap acts on: whether tapping one adds our
++/// reaction or takes it back is `ours`.
++struct Reaction {
++    /// The emoji, as the reactor sent it.  Not checked against any list: what a client draws for one
++    /// it does not recognise is its own business.
++    std::string emoji;
++
++    /// Who reacted with it, earliest first -- our own account among them when `ours` is set.  The
++    /// count a display shows is the size of this.
++    std::vector<b33> reactors;
++
++    /// Whether we are one of `reactors`.
++    bool ours = false;
++};
++
+ struct Message {
+     /// Client-assigned, database-local message id.  Stable for the life of the message; not the
+     /// swarm hash and not Core's send id.
+@@ -205,6 +223,13 @@ struct Message {
+     /// What this message is a reply to, or unset if it is not one.
+     std::optional<Reply> reply;
+ 
++    /// Emoji reactions to this message, one entry per emoji, in the order each emoji was first
++    /// used.  Empty for a deleted message: whatever was said about it went with it.
++    ///
++    /// A change here -- a reaction added or taken back, by anyone, on any device -- is reported
++    /// through `messages_updated` like any other change to the message.
++    std::vector<Reaction> reactions;
++
+     /// Set once the message has been deleted, saying how far the deletion went.  The row survives
+     /// so that a redelivery cannot resurrect it, and so that a message deleted only here can still
+     /// be deleted everywhere afterwards.
+diff --git a/src/client/client.cpp b/src/client/client.cpp
+index 58e25d8..64715d1 100644
+--- a/src/client/client.cpp
++++ b/src/client/client.cpp
+@@ -330,6 +330,14 @@ static constexpr auto UNREAD = "outgoing = 0 AND deleted IS NULL"sv;
+ // is the application's policy and is about to grow (mutes, requests, tombstones), so a second place
+ // applying it is a second place to get it wrong.
+ static bool delete_messages_before(sqlite::Connection& c, int64_t convo, sys_ms before) {
++    // The reactions to what is about to go, by the same cut: they are keyed by their target's
++    // timestamp, so this needs no join, and it runs whether or not any message is deleted, since a
++    // reaction can be held for a message that never arrived.
++    c.prepared_exec(
++            "DELETE FROM reactions WHERE conversation = ?1 AND target_timestamp < ?2",
++            convo,
++            epoch_ms(before));
++
+     if (c.prepared_exec(
+                 "DELETE FROM messages WHERE conversation = ?1 AND timestamp < ?2",
+                 convo,
+@@ -1143,6 +1151,24 @@ bool Client::delete_message_everywhere(int64_t message_id, await_t) {
+     return call_get([this, message_id] { return _delete_message_everywhere(message_id); });
+ }
+ 
++void Client::react(int64_t message_id, std::string emoji, result_function<bool> cb) {
++    _async([this, message_id, emoji = std::move(emoji)] { return _react(message_id, emoji, true); },
++           std::move(cb));
++}
++
++bool Client::react(int64_t message_id, std::string emoji, await_t) {
++    return call_get([this, message_id, &emoji] { return _react(message_id, emoji, true); });
++}
++
++void Client::unreact(int64_t message_id, std::string emoji, result_function<bool> cb) {
++    _async([this, message_id, emoji = std::move(emoji)] { return _react(message_id, emoji, false); },
++           std::move(cb));
++}
++
++bool Client::unreact(int64_t message_id, std::string emoji, await_t) {
++    return call_get([this, message_id, &emoji] { return _react(message_id, emoji, false); });
++}
++
+ uint64_t Client::attachment_data(
+         int64_t message_id,
+         size_t index,
+@@ -2651,6 +2677,232 @@ void Client::_on_unsend_request(
+         });
+ }
+ 
++// Records one reactor's reaction state for one emoji on one message, last writer wins by the
++// reaction's own timestamp.  Returns whether anything changed: a redelivery, or an add or remove
++// older than what is already recorded, changes nothing.
++static bool store_reaction(
++        sqlite::Connection& c,
++        int64_t convo,
++        int64_t target_author,
++        int64_t target_ts,
++        std::optional<int64_t> target_msgid,
++        int64_t reactor,
++        std::string_view emoji,
++        bool reacted,
++        sys_ms ts) {
++    return c.prepared_exec(
++                   R"(
++        INSERT INTO reactions
++            (conversation, target_author, target_timestamp, target_msgid, reactor, emoji,
++             reacted, timestamp)
++        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
++        ON CONFLICT (conversation, target_author, target_timestamp, reactor, emoji) DO UPDATE
++            SET reacted = excluded.reacted,
++                timestamp = excluded.timestamp,
++                target_msgid = coalesce(excluded.target_msgid, reactions.target_msgid)
++            WHERE excluded.timestamp > reactions.timestamp
++    )",
++                   convo,
++                   target_author,
++                   target_ts,
++                   target_msgid,
++                   reactor,
++                   emoji,
++                   reacted ? 1 : 0,
++                   epoch_ms(ts)) > 0;
++}
++
++// The messages a reaction addressed as `author`/`ts`/`msgid` lands on.  More than one only when a
++// sender without msgIds stamped several in one millisecond, and then it shows on all of them: there
++// is nothing to choose between them by, and a reaction is not worth losing over it.
++static std::vector<int64_t> reaction_targets(
++        sqlite::Connection& c,
++        int64_t convo,
++        int64_t author,
++        int64_t ts,
++        std::optional<int64_t> msgid) {
++    std::vector<int64_t> found;
++    for (auto id : c.prepared_results<int64_t>(
++                 R"(
++        SELECT id FROM messages
++         WHERE conversation = ?1 AND sender = ?2 AND timestamp = ?3
++           AND (?4 IS NULL OR msgid IS NULL OR msgid = ?4)
++    )",
++                 convo,
++                 author,
++                 ts,
++                 msgid))
++        found.push_back(id);
++    return found;
++}
++
++bool Client::_react(int64_t message_id, std::string_view emoji, bool add) {
++    if (emoji.empty())
++        throw std::invalid_argument{"react: the emoji is empty"};
++    if (emoji.size() > MAX_REACTION_BYTES)
++        throw std::invalid_argument{
++                "react: the emoji is {} bytes, more than {}"_format(
++                        emoji.size(), MAX_REACTION_BYTES)};
++
++    auto now = clock_now_ms();
++    auto self = core.globals.session_id();
++
++    std::optional<ConversationId> convo_id;
++    b33 author;
++    int64_t target_ts;
++    std::optional<int64_t> target_msgid;
++    {
++        auto c = core.database().conn();
++        auto tx = c.begin_immediate();
++
++        auto row = c.prepared_maybe_get<
++                int64_t,
++                int64_t,
++                sqlite::blob_guts<b33>,
++                int64_t,
++                std::optional<int64_t>,
++                std::optional<int>>(
++                R"(
++            SELECT m.conversation, m.sender, a.session_id, m.timestamp, m.msgid, m.deleted
++            FROM messages m JOIN accounts a ON a.id = m.sender
++            WHERE m.id = ?
++        )",
++                message_id);
++        if (!row)
++            return false;
++        auto& [convo, sender, sender_id, ts, msgid, deleted] = *row;
++        // Nothing left to react to: the reactions of a deleted message are not shown either.
++        if (deleted)
++            return false;
++
++        convo_id = conversation_id_at(c, convo);
++        if (convo_id->type() != ConversationId::Type::dm)
++            throw std::invalid_argument{
++                    "react: only DM conversations are supported so far (got type {})"_format(
++                            static_cast<int>(convo_id->type()))};
++
++        auto reactor = account_id(c, self);
++        // Asked of the stored state rather than left to the upsert: an add over our own add would
++        // still be newer and so still "change" the row, and would send a second reaction for it.
++        auto current = c.prepared_maybe_get<int>(
++                R"(
++            SELECT reacted FROM reactions
++             WHERE conversation = ? AND target_author = ? AND target_timestamp = ?
++               AND reactor = ? AND emoji = ?
++        )",
++                convo,
++                sender,
++                ts,
++                reactor,
++                emoji);
++        if ((current && *current != 0) == add)
++            return false;
++
++        store_reaction(c, convo, sender, ts, msgid, reactor, emoji, add, now);
++        tx.commit();
++
++        author = sender_id;
++        target_ts = ts;
++        target_msgid = msgid;
++    }
++
++    _emit_messages(false, {message_id});
++
++    SessionProtos::Content content;
++    content.set_sigtimestamp(static_cast<uint64_t>(epoch_ms(now)));
++    content.set_msgid(new_msgid());
++    auto* data = content.mutable_datamessage();
++    data->set_timestamp(static_cast<uint64_t>(epoch_ms(now)));
++    auto* r = data->mutable_reaction();
++    r->set_msgtimestamp(static_cast<uint64_t>(target_ts));
++    r->set_author(oxenc::to_hex(author.begin(), author.end()));
++    r->set_emoji(std::string{emoji});
++    r->set_action(
++            add ? SessionProtos::DataMessage_Reaction::REACT
++                : SessionProtos::DataMessage_Reaction::REMOVE);
++    if (target_msgid)
++        r->set_msgid(*target_msgid);
++
++    // The same two copies an ordinary message has, for the same reason: syncTarget is what tells
++    // our other devices whose conversation a reaction of ours belongs to.  A note to self is one
++    // swarm, so only the copy for it.
++    SessionProtos::Content synced = content;
++    synced.mutable_datamessage()->set_synctarget(oxenc::to_hex(convo_id->session_id()));
++    if (is_me(convo_id->session_id()))
++        _quiet_sends.insert(core.send_dm(self, synced, now));
++    else {
++        _quiet_sends.insert(core.send_dm(convo_id->session_id(), content, now));
++        _quiet_sends.insert(core.send_dm(self, synced, now));
++    }
++    return true;
++}
++
++void Client::_on_reaction(
++        const ConversationId& convo_id,
++        std::span<const std::byte, 33> sender,
++        bool outgoing,
++        sys_ms ts,
++        const SessionProtos::DataMessage_Reaction& reaction) {
++    if (!reaction.has_author() || !reaction.has_msgtimestamp() || !reaction.has_action())
++        return;
++    // A REMOVE needs the emoji as much as a REACT does: it takes back one emoji, not all of them.
++    if (!reaction.has_emoji() || reaction.emoji().empty() ||
++        reaction.emoji().size() > MAX_REACTION_BYTES) {
++        log::warning(cat, "Ignoring a reaction with a missing or oversized emoji");
++        return;
++    }
++    auto author = parse_session_id(reaction.author());
++    if (!author || (*author)[0] != std::byte{0x05}) {
++        log::warning(cat, "Ignoring a reaction with an unparseable author");
++        return;
++    }
++
++    std::vector<int64_t> changed;
++    {
++        auto c = core.database().conn();
++        auto tx = c.begin_immediate();
++
++        // Refused for the same reason a blocked account's message is.
++        if (!outgoing && c.prepared_get<int64_t>(
++                                 R"(
++            SELECT count(*) FROM contacts ct JOIN accounts a ON a.id = ct.account
++            WHERE a.session_id = ? AND ct.blocked
++        )",
++                                 sender) > 0)
++            return;
++
++        // Only into a conversation that exists: a reaction is about a message, and a stranger
++        // reacting to nothing we hold is not a reason to open a message request.
++        auto convo = find_conversation(c, convo_id);
++        if (!convo)
++            return;
++
++        auto target_author = account_id(c, *author);
++        auto target_ts = static_cast<int64_t>(reaction.msgtimestamp());
++        std::optional<int64_t> target_msgid;
++        if (reaction.has_msgid())
++            target_msgid = reaction.msgid();
++
++        if (!store_reaction(
++                    c,
++                    *convo,
++                    target_author,
++                    target_ts,
++                    target_msgid,
++                    account_id(c, sender),
++                    reaction.emoji(),
++                    reaction.action() == SessionProtos::DataMessage_Reaction::REACT,
++                    ts))
++            return;
++
++        changed = reaction_targets(c, *convo, target_author, target_ts, target_msgid);
++        tx.commit();
++    }
++
++    // Possibly nothing: held for a message that has not arrived, it shows once that does.
++    _emit_messages(false, std::move(changed));
++}
++
+ bool Client::_delete_message_everywhere(int64_t message_id) {
+     std::optional<std::string> swarm_hash;
+     std::optional<b33> recipient;
+@@ -3846,6 +4098,47 @@ void Client::_load_attachments(sqlite::Connection& c, std::vector<Message>& msgs
+     }
+ }
+ 
++// Fills in the reactions to every message in `msgs`, in one query for the page as attachments are.
++//
++// Matched the way the reaction addressed its target -- the target's author and timestamp, and its
++// msgId where both sides have one -- which is the `messages_wire_key` lookup the other way round,
++// and served by the reactions table's own key.
++void Client::_load_reactions(sqlite::Connection& c, std::vector<Message>& msgs) {
++    std::unordered_map<int64_t, Message*> by_id;
++    for (auto& m : msgs)
++        if (!m.deleted)
++            by_id.emplace(m.id, &m);
++    if (by_id.empty())
++        return;
++
++    auto st = c.prepared_st(
++            R"(
++        SELECT m.id, r.emoji, ra.session_id
++        FROM messages m
++        JOIN reactions r ON r.conversation = m.conversation AND r.target_author = m.sender
++                        AND r.target_timestamp = m.timestamp
++                        AND (r.target_msgid IS NULL OR m.msgid IS NULL OR r.target_msgid = m.msgid)
++        JOIN accounts ra ON ra.id = r.reactor
++        WHERE m.id IN ({}) AND r.reacted
++        ORDER BY m.id, r.timestamp, r.rowid
++    )"_format(sqlite::placeholders(by_id.size())));
++
++    int n = 1;
++    for (const auto& [id, m] : by_id)
++        st->bind(n++, id);
++
++    for (auto&& [message, emoji, reactor] :
++         sqlite::IterableStatementWrapper<int64_t, std::string, sqlite::blob_guts<b33>>{
++                 std::move(st)}) {
++        auto& reactions = by_id.at(message)->reactions;
++        auto group = std::ranges::find(reactions, emoji, &Reaction::emoji);
++        if (group == reactions.end())
++            group = reactions.insert(reactions.end(), Reaction{.emoji = std::move(emoji)});
++        group->ours = group->ours || is_me(reactor);
++        group->reactors.push_back(reactor);
++    }
++}
++
+ // How many distinct reply targets a page may have before its lookup stops being worth caching a
+ // compiled statement for; see `_load_reply_targets`.
+ static constexpr size_t REPLY_TARGET_CACHE_MAX = 4;
+@@ -3913,6 +4206,7 @@ std::vector<Message> Client::_build_messages(
+     // Done here rather than by each caller so that every path that produces Messages produces whole
+     // ones: a Message with its attachments silently missing is worse than no accessor at all.
+     _load_attachments(c, out);
++    _load_reactions(c, out);
+ 
+     // Only now can the question be answered, since it is about the attachments.  A stored decision
+     // that the current rule no longer supports is dropped rather than honoured -- and dropped in
+@@ -6185,7 +6479,7 @@ void Client::_on_message_received(core::ReceivedMessage&& msg) {
+ 
+     // A message of nothing but files is an ordinary message here: what makes something not history
+     // is having no content of either kind, which is what the callbacks above are.
+-    if (data.body().empty() && data.attachments_size() == 0)
++    if (data.body().empty() && data.attachments_size() == 0 && !data.has_reaction())
+         return;
+ 
+     // A one-to-one message is stored on both participants' swarms, so our own sent messages come
+@@ -6224,6 +6518,14 @@ void Client::_on_message_received(core::ReceivedMessage&& msg) {
+                     ? from_epoch_ms(static_cast<int64_t>(content.sigtimestamp()))
+                     : msg.timestamp;
+ 
++    // A reaction is a change to another message, not history of its own: nothing is stored for it
++    // as a message, so it counts as neither unread nor last activity.  Clients send it without a
++    // body; one that also carried a body would be a message we have no way to show as one.
++    if (data.has_reaction()) {
++        _on_reaction(convo_id, msg.sender_session_id, outgoing, ts, data.reaction());
++        return;
++    }
++
+     // What the sender says about themselves, and when they last changed it.  All three move
+     // together: `profile_updated` is what decides between this and the Contacts config, so applying
+     // a name or a picture without the stamp that justifies it would leave the next comparison
+diff --git a/src/client/schema/008_reactions.sql b/src/client/schema/008_reactions.sql
+new file mode 100644
+index 0000000..1f3096a
+--- /dev/null
++++ b/src/client/schema/008_reactions.sql
+@@ -0,0 +1,11 @@
++CREATE TABLE reactions (
++    conversation INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
++    target_author INTEGER NOT NULL REFERENCES accounts(id),
++    target_timestamp INTEGER NOT NULL,
++    target_msgid INTEGER,
++    reactor INTEGER NOT NULL REFERENCES accounts(id),
++    emoji TEXT NOT NULL,
++    reacted INTEGER NOT NULL,
++    timestamp INTEGER NOT NULL,
++    PRIMARY KEY (conversation, target_author, target_timestamp, reactor, emoji)
++) STRICT;
+diff --git a/src/client/schema/full_schema.sql b/src/client/schema/full_schema.sql
+index 50ecc42..6ddd950 100644
+--- a/src/client/schema/full_schema.sql
++++ b/src/client/schema/full_schema.sql
+@@ -494,3 +494,28 @@ CREATE INDEX message_attachments_url ON message_attachments(url) WHERE url IS NO
+ -- Partial for the same reason as above: most rows are not cached at any given moment, and those
+ -- are never the subject of this question.
+ CREATE INDEX message_attachments_cached ON message_attachments(cached) WHERE cached IS NOT NULL;
++
++-- Emoji reactions to messages: one row per reactor, emoji and message, saying whether that reactor
++-- is now reacting with it.
++--
++-- The target is stored as the wire addresses it -- author and sigTimestamp, plus the sender's
++-- msgId where they set one -- and resolved on read, exactly as a reply's target is and for the
++-- same reason: a reaction can arrive before its message, and the message can later be deleted.
++-- `target_msgid` is not part of the key: a sender predating msgId cannot tell two messages stamped
++-- in the same millisecond apart, so neither can we, and a reaction to one of them shows on both.
++--
++-- A reaction taken back is kept, as `reacted` = 0, rather than deleted.  Reactions are a stream of
++-- adds and removes with no ordering guarantee between them, and `timestamp` -- the sigTimestamp of
++-- the latest one applied -- is what lets an older add arriving late lose to a newer remove instead
++-- of reviving what was withdrawn.  The last writer wins, by the sender's own clock.
++CREATE TABLE reactions (
++    conversation INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
++    target_author INTEGER NOT NULL REFERENCES accounts(id),
++    target_timestamp INTEGER NOT NULL,
++    target_msgid INTEGER,
++    reactor INTEGER NOT NULL REFERENCES accounts(id),
++    emoji TEXT NOT NULL,
++    reacted INTEGER NOT NULL,
++    timestamp INTEGER NOT NULL,
++    PRIMARY KEY (conversation, target_author, target_timestamp, reactor, emoji)
++) STRICT;
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 60972cd..b8b4d4b 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -13,6 +13,7 @@ set(LIB_SESSION_UTESTS_SOURCES
+     test_client/ids_and_schema.cpp
+     test_client/interop_and_threading.cpp
+     test_client/receiving.cpp
++    test_client/reactions.cpp
+     test_client/replies.cpp
+     test_client/requests.cpp
+     test_client/sending.cpp
+diff --git a/tests/test_client/reactions.cpp b/tests/test_client/reactions.cpp
+new file mode 100644
+index 0000000..898d1ad
+--- /dev/null
++++ b/tests/test_client/reactions.cpp
+@@ -0,0 +1,323 @@
++#include "common.hpp"
++
++namespace {
++
++/// Makes the delivered DataMessage a reaction to `author`'s message at `ts`, instead of a message.
++auto reacting(
++        const b33& author,
++        sys_ms ts,
++        std::string emoji,
++        bool add = true,
++        std::optional<int64_t> msgid = std::nullopt) {
++    return [author, ts, emoji = std::move(emoji), add, msgid](SessionProtos::DataMessage& d) {
++        d.clear_body();
++        auto* r = d.mutable_reaction();
++        r->set_msgtimestamp(static_cast<uint64_t>(ts.time_since_epoch().count()));
++        r->set_author(oxenc::to_hex(author.begin(), author.end()));
++        r->set_emoji(emoji);
++        r->set_action(
++                add ? SessionProtos::DataMessage_Reaction::REACT
++                    : SessionProtos::DataMessage_Reaction::REMOVE);
++        if (msgid)
++            r->set_msgid(*msgid);
++    };
++}
++
++/// Delivers a reaction from `from`, stamped `at`, to `author`'s message at `ts`.
++void deliver_reaction(
++        Client& to,
++        const SenderKeys& from,
++        sys_ms at,
++        std::string hash,
++        const b33& author,
++        sys_ms ts,
++        std::string emoji,
++        bool add = true,
++        std::optional<int64_t> msgid = std::nullopt,
++        std::optional<b33> sync_target = std::nullopt) {
++    deliver(to,
++            from,
++            "",
++            at,
++            std::move(hash),
++            "",
++            sync_target,
++            reacting(author, ts, std::move(emoji), add, msgid));
++}
++
++std::vector<Message> history(Client& c, const b33& peer) {
++    return c.conversation(ConversationId::dm(peer), await)->messages(await);
++}
++
++}  // namespace
++
++TEST_CASE("Client: a reaction shows on the message it names", "[client][reactions]") {
++    Recorder r;
++    TempClient c{r.handlers()};
++    SenderKeys peer;
++
++    auto sent = from_epoch_ms(1000);
++    deliver(*c, peer, "lunch?", sent, "h1", "", std::nullopt, nullptr, 7777);
++    sync(*c);
++    r.msg_updated.clear();
++
++    deliver_reaction(*c, peer, from_epoch_ms(2000), "h2", peer.session_id, sent, "👍", true, 7777);
++    sync(*c);
++
++    // Not a message of its own: the history is still the one message.
++    auto msgs = history(*c, peer.session_id);
++    REQUIRE(msgs.size() == 1);
++    REQUIRE(msgs[0].reactions.size() == 1);
++    CHECK(msgs[0].reactions[0].emoji == "👍");
++    CHECK(msgs[0].reactions[0].reactors == std::vector<b33>{peer.session_id});
++    CHECK_FALSE(msgs[0].reactions[0].ours);
++
++    // Reported as a change to that message, carrying the reaction.
++    auto updated = Recorder::messages(r.msg_updated);
++    REQUIRE(updated.size() == 1);
++    CHECK(updated[0].id == msgs[0].id);
++    CHECK(updated[0].reactions.size() == 1);
++
++    // Neither unread nor the conversation's latest: a reaction is not history.
++    auto convo = c->conversation(ConversationId::dm(peer.session_id), await);
++    CHECK(convo->unread() == 1);
++    CHECK(preview_body(*convo) == "lunch?");
++}
++
++TEST_CASE("Client: reactions group by emoji, in the order each was first used", "[client][reactions]") {
++    TempClient c;
++    SenderKeys peer;
++    auto me = self_keys(*c);
++    auto sent = from_epoch_ms(1000);
++    deliver(*c, peer, "the plan", sent, "h1");
++
++    deliver_reaction(*c, peer, from_epoch_ms(2000), "h2", peer.session_id, sent, "🔥");
++    deliver_reaction(*c, peer, from_epoch_ms(2100), "h3", peer.session_id, sent, "👍");
++    // Ours, from another of our devices: the copy on our own swarm, addressed by syncTarget.
++    deliver_reaction(
++            *c,
++            me,
++            from_epoch_ms(2200),
++            "h4",
++            peer.session_id,
++            sent,
++            "🔥",
++            true,
++            std::nullopt,
++            peer.session_id);
++    sync(*c);
++
++    auto msgs = history(*c, peer.session_id);
++    REQUIRE(msgs.size() == 1);
++    const auto& rs = msgs[0].reactions;
++    REQUIRE(rs.size() == 2);
++    CHECK(rs[0].emoji == "🔥");
++    CHECK(rs[0].reactors == std::vector<b33>{peer.session_id, own_sid(*c)});
++    CHECK(rs[0].ours);
++    CHECK(rs[1].emoji == "👍");
++    CHECK(rs[1].reactors == std::vector<b33>{peer.session_id});
++    CHECK_FALSE(rs[1].ours);
++}
++
++TEST_CASE("Client: a reaction arriving before its message shows once it lands", "[client][reactions]") {
++    TempClient c;
++    SenderKeys peer;
++    auto sent = from_epoch_ms(1000);
++
++    // The conversation has to exist for a reaction to be kept at all.
++    deliver(*c, peer, "earlier", from_epoch_ms(500), "h0");
++    deliver_reaction(*c, peer, from_epoch_ms(2000), "h1", peer.session_id, sent, "😂");
++    sync(*c);
++    for (const auto& m : history(*c, peer.session_id))
++        CHECK(m.reactions.empty());
++
++    deliver(*c, peer, "the joke", sent, "h2");
++    sync(*c);
++
++    auto msgs = history(*c, peer.session_id);
++    REQUIRE(msgs.size() == 2);
++    REQUIRE(msgs[0].reactions.size() == 1);
++    CHECK(msgs[0].reactions[0].emoji == "😂");
++}
++
++TEST_CASE("Client: the latest add or remove wins, in whatever order they arrive", "[client][reactions]") {
++    TempClient c;
++    SenderKeys peer;
++    auto sent = from_epoch_ms(1000);
++    deliver(*c, peer, "hm", sent, "h1");
++
++    deliver_reaction(*c, peer, from_epoch_ms(2000), "h2", peer.session_id, sent, "❤️");
++    deliver_reaction(*c, peer, from_epoch_ms(3000), "h3", peer.session_id, sent, "❤️", false);
++    sync(*c);
++    CHECK(history(*c, peer.session_id)[0].reactions.empty());
++
++    // The add again, delivered late -- a redelivery, or a swarm handing things back out of order.
++    // It is older than the removal, so it does not bring the reaction back.
++    deliver_reaction(*c, peer, from_epoch_ms(2500), "h4", peer.session_id, sent, "❤️");
++    sync(*c);
++    CHECK(history(*c, peer.session_id)[0].reactions.empty());
++
++    // A newer one does.
++    deliver_reaction(*c, peer, from_epoch_ms(4000), "h5", peer.session_id, sent, "❤️");
++    sync(*c);
++    REQUIRE(history(*c, peer.session_id)[0].reactions.size() == 1);
++}
++
++TEST_CASE("Client: a redelivered reaction counts once", "[client][reactions]") {
++    TempClient c;
++    SenderKeys peer;
++    auto sent = from_epoch_ms(1000);
++    deliver(*c, peer, "ok", sent, "h1");
++
++    deliver_reaction(*c, peer, from_epoch_ms(2000), "h2", peer.session_id, sent, "👍");
++    deliver_reaction(*c, peer, from_epoch_ms(2000), "h2", peer.session_id, sent, "👍");
++    deliver_reaction(*c, peer, from_epoch_ms(2000), "h3", peer.session_id, sent, "👍");
++    sync(*c);
++
++    auto rs = history(*c, peer.session_id)[0].reactions;
++    REQUIRE(rs.size() == 1);
++    CHECK(rs[0].reactors.size() == 1);
++}
++
++TEST_CASE("Client: a reaction from a stranger opens nothing", "[client][reactions]") {
++    TempClient c;
++    SenderKeys stranger;
++
++    deliver_reaction(
++            *c, stranger, from_epoch_ms(2000), "h1", stranger.session_id, from_epoch_ms(1000), "👋");
++    sync(*c);
++
++    CHECK(c->conversations(await).empty());
++    CHECK(c->message_requests(await).empty());
++}
++
++TEST_CASE("Client: a deleted message shows no reactions", "[client][reactions]") {
++    TempClient c;
++    SenderKeys peer;
++    auto sent = from_epoch_ms(1000);
++    deliver(*c, peer, "regrettable", sent, "h1");
++    deliver_reaction(*c, peer, from_epoch_ms(2000), "h2", peer.session_id, sent, "😬");
++    sync(*c);
++
++    auto id = history(*c, peer.session_id)[0].id;
++    REQUIRE(c->delete_message(id, await));
++
++    auto msg = c->message(id, await);
++    REQUIRE(msg);
++    CHECK(msg->deleted);
++    CHECK(msg->reactions.empty());
++    // Nor can it be reacted to.
++    CHECK_FALSE(c->react(id, "👍", await));
++}
++
++TEST_CASE("Client: reacting records ours at once and sends it", "[client][reactions]") {
++    Recorder r;
++    TempClient c{r.handlers()};
++    auto* net = attach_mock_network(c->core);
++    SenderKeys peer;
++    TestHelper::seed_pfs_nak(c->core, peer.session_id);
++    TestHelper::seed_pfs_nak(c->core, own_sid(*c));
++
++    deliver(*c, peer, "beer?", from_epoch_ms(1000), "h1", "", std::nullopt, nullptr, 4242);
++    sync(*c);
++    auto id = history(*c, peer.session_id)[0].id;
++    r.msg_updated.clear();
++
++    CHECK(c->react(id, "🍺", await));
++
++    auto msg = c->message(id, await);
++    REQUIRE(msg->reactions.size() == 1);
++    CHECK(msg->reactions[0].emoji == "🍺");
++    CHECK(msg->reactions[0].ours);
++    CHECK(msg->reactions[0].reactors == std::vector<b33>{own_sid(*c)});
++
++    auto updated = Recorder::messages(r.msg_updated);
++    REQUIRE(updated.size() == 1);
++    CHECK(updated[0].id == id);
++
++    // One copy for them and one for our own swarm, as for any message of ours.
++    CHECK(stores(*net).size() == 2);
++    accept_stores(*net);
++
++    // Reacting again with the same emoji is not a second reaction, and sends nothing.
++    CHECK_FALSE(c->react(id, "🍺", await));
++    CHECK(stores(*net).empty());
++
++    // A second emoji is.
++    CHECK(c->react(id, "🎉", await));
++    CHECK(c->message(id, await)->reactions.size() == 2);
++    accept_stores(*net);
++
++    CHECK(c->unreact(id, "🍺", await));
++    msg = c->message(id, await);
++    REQUIRE(msg->reactions.size() == 1);
++    CHECK(msg->reactions[0].emoji == "🎉");
++    CHECK(stores(*net).size() == 2);
++    accept_stores(*net);
++
++    // Taking back what is not there changes nothing.
++    CHECK_FALSE(c->unreact(id, "🍺", await));
++    CHECK(stores(*net).empty());
++
++}
++
++TEST_CASE("Client: our own reaction echoed back by our swarm is not doubled", "[client][reactions]") {
++    TempClient c;
++    attach_mock_network(c->core);
++    SenderKeys peer;
++    TestHelper::seed_pfs_nak(c->core, peer.session_id);
++    TestHelper::seed_pfs_nak(c->core, own_sid(*c));
++
++    auto sent = from_epoch_ms(1000);
++    deliver(*c, peer, "hi", sent, "h1");
++    sync(*c);
++    auto id = history(*c, peer.session_id)[0].id;
++    REQUIRE(c->react(id, "👋", await));
++
++    // What our swarm hands back is stamped no later than what we stored, so it changes nothing.
++    deliver_reaction(
++            *c,
++            self_keys(*c),
++            from_epoch_ms(1500),
++            "h2",
++            peer.session_id,
++            sent,
++            "👋",
++            true,
++            std::nullopt,
++            peer.session_id);
++    sync(*c);
++
++    auto rs = c->message(id, await)->reactions;
++    REQUIRE(rs.size() == 1);
++    CHECK(rs[0].reactors == std::vector<b33>{own_sid(*c)});
++}
++
++TEST_CASE("Client: an emoji has to be there, and short", "[client][reactions]") {
++    TempClient c;
++    SenderKeys peer;
++    deliver(*c, peer, "hi", from_epoch_ms(1000), "h1");
++    sync(*c);
++    auto id = history(*c, peer.session_id)[0].id;
++
++    CHECK_THROWS_AS(c->react(id, "", await), std::invalid_argument);
++    CHECK_THROWS_AS(
++            c->react(id, std::string(Client::MAX_REACTION_BYTES + 1, 'x'), await),
++            std::invalid_argument);
++    CHECK_FALSE(c->react(999'999, "👍", await));
++}
++
++TEST_CASE("Client: clearing a conversation clears its reactions", "[client][reactions]") {
++    TempClient c;
++    SenderKeys peer;
++    auto sent = from_epoch_ms(1000);
++    deliver(*c, peer, "old", sent, "h1");
++    deliver_reaction(*c, peer, from_epoch_ms(2000), "h2", peer.session_id, sent, "👍");
++    sync(*c);
++
++    c->conversation(ConversationId::dm(peer.session_id), await)->clear_messages(await);
++    auto rows = c->core.loop().call_get([&] {
++        return c->core.database().conn().prepared_get<int64_t>("SELECT count(*) FROM reactions");
++    });
++    CHECK(rows == 0);
++}
+-- 
+2.43.0
+

@@ -21,6 +21,7 @@ const QHash<QString, SessionClient::Method> &SessionClient::methods()
         {u"chat_mute"_s,          &SessionClient::muteChat},
         {u"message_delete"_s,     &SessionClient::deleteMessage},
         {u"message_revoke"_s,     &SessionClient::revokeMessage},
+        {u"message_react"_s,      &SessionClient::reactMessage},
         {u"send_cancel"_s,        &SessionClient::cancelSend},
         {u"send_retry"_s,         &SessionClient::retrySend},
         {u"media_download"_s,     &SessionClient::downloadMedia},
@@ -276,9 +277,48 @@ void SessionClient::revokeMessage(const QVariantMap &params, const Reply &reply)
     d->client->delete_message_everywhere(messageOf(params.value(u"message_id"_s).toString()), answerBool(reply));
 }
 
+// An emoji (the one clicked, "toggle", else "emoji"): ours with it taken
+// back if we had it, added if not (Session keeps every emoji of a reactor, as
+// its own apps do, rather than one each). No emoji: all of ours taken back.
+void SessionClient::reactMessage(const QVariantMap &params, const Reply &reply)
+{
+    const qint64 id = messageOf(params.value(u"message_id"_s).toString());
+    QString picked = params.value(u"toggle"_s).toString();
+    if (picked.isEmpty())
+        picked = params.value(u"emoji"_s).toString();
+    const std::string emoji = picked.toStdString();
+    d->client->message(id, [this, id, emoji, reply](session::Expected<std::optional<sc::Message>> m) {
+        if (!m || !*m) {
+            if (reply)
+                reply({}, errorMap(tr("No such message"), u"ERROR_CODE_NOT_FOUND"_s));
+            return;
+        }
+        std::vector<std::string> ours;
+        bool had = false;
+        for (const sc::Reaction &r : (*m)->reactions) {
+            if (!r.ours)
+                continue;
+            ours.push_back(r.emoji);
+            had = had || r.emoji == emoji;
+        }
+        if (!emoji.empty()) {
+            if (had)
+                d->client->unreact(id, emoji, answerBool(reply));
+            else
+                d->client->react(id, emoji, answerBool(reply));
+            return;
+        }
+        for (const std::string &e : ours)
+            d->client->unreact(id, e, nullptr);
+        if (reply)
+            reply({}, {});
+    });
+}
+
 void SessionClient::downloadMedia(const QVariantMap &params, const Reply &reply)
 {
-    fetchFile(messageOf(params.value(u"message_id"_s).toString()), params.value(u"index"_s).toInt(), reply);
+    const QString id = params.value(u"message_id"_s).toString();
+    fetchFile(messageOf(id), params.contains(u"index"_s) ? params.value(u"index"_s).toInt() : attachmentOf(id), reply);
 }
 
 void SessionClient::nothingToDo(const QVariantMap &, const Reply &reply)

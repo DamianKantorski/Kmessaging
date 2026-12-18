@@ -15,6 +15,8 @@ Item {
     property bool loop: false
     property real fallbackDuration: 0
     property real topInset: 0
+    // in a gallery the arrows step between pictures: seeking is Shift+arrow
+    property bool arrowsSeek: true
 
     function switchTo(url) {
         const pos = player.position;
@@ -103,11 +105,11 @@ Item {
         onActivated: pane.toggle()
     }
     Shortcut {
-        sequence: "Left"
+        sequence: pane.arrowsSeek ? "Left" : "Shift+Left"
         onActivated: player.position = Math.max(0, player.position - 5000)
     }
     Shortcut {
-        sequence: "Right"
+        sequence: pane.arrowsSeek ? "Right" : "Shift+Right"
         onActivated: player.position = Math.min(player.duration, player.position + 5000)
     }
     Shortcut {

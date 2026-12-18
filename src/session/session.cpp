@@ -50,9 +50,10 @@ bool SessionClient::isSessionId(const QString &text)
 
 bool SessionClient::can(const QString &feature) const
 {
-    // what libsession's client has today: text, files, replies, deleting
+    // what libsession's client has today: text, files, replies, deleting,
+    // reactions (ours: packaging/libsession/0002-reactions.patch)
     static const QStringList features{u"media"_s, u"reply"_s, u"delete_for_me"_s, u"delete_for_everyone"_s,
-                                      u"forward"_s, u"pin"_s, u"mute"_s, u"mark_unread"_s};
+                                      u"forward"_s, u"pin"_s, u"mute"_s, u"mark_unread"_s, u"react"_s};
     return available() && features.contains(feature);
 }
 

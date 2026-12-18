@@ -7,13 +7,18 @@
 # kolejne budowanie kompiluje tylko to, co się zmieniło (bez -C), a TDLib leży
 # skompilowany w build-dist/cache/tdlib, dopóki nie zmieni się _tdcommit.
 #
-# Flagi kompilatora są ogólne (x86-64), a nie z /etc/makepkg.conf: CachyOS
-# ustawia tam -march=x86-64-v3 i pakiet nie ruszyłby na starszym procesorze.
-# Własne: KMESSAGING_NATIVE_FLAGS=1 zostawia flagi z makepkg.conf.
+# Flagi kompilatora nie są z /etc/makepkg.conf: tam bywa -march pod procesor
+# budującego (CachyOS: znver4/znver5, x86-64-v4 z AVX-512), a pakiet ma ruszyć
+# na każdym x86-64-v3, czyli Intel od Haswella (4. generacja) i każdy Zen.
+# C, C++, linker i Go dostają tu x86-64-v3; plik wykonywalny jest oznaczony
+# jako potrzebujący v3 (-z x86-64-v3), więc na starszym procesorze glibc
+# mówi to wprost zamiast paść na nieznanej instrukcji. Po budowaniu skrypt
+# sprawdza to oznaczenie i przerywa, gdyby coś wniosło v4.
+# Własne: KMESSAGING_NATIVE_FLAGS=1 zostawia flagi z makepkg.conf (bez sprawdzania).
 #
-# Z argumentem v3 (./build-local.sh arch-v3): -march=x86-64-v3 (AVX2, Haswell+
-# / Zen+) i architektura pakietu x86_64_v3, jak w repozytoriach v3 CachyOS;
-# pacman na zwykłym Archu go nie zainstaluje. Osobne drzewo i osobny TDLib.
+# Z argumentem v3 (./build-local.sh arch-v3): ten sam kod, ale architektura
+# pakietu x86_64_v3, jak w repozytoriach v3 CachyOS; pacman na zwykłym Archu
+# go nie zainstaluje. Osobne drzewo i osobny TDLib.
 # całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
 {
 set -euo pipefail
@@ -26,7 +31,7 @@ source PKGBUILD
 V3=0
 [[ "${1:-}" == v3 ]] && V3=1
 
-missing="$(pacman -T base-devel git "${depends[@]}" "${makedepends[@]}" || true)"
+missing="$(pacman -T base-devel git python "${depends[@]}" "${makedepends[@]}" || true)"
 if [[ -n "$missing" ]]; then
     echo "BŁĄD [Arch]: brakuje pakietów do budowania. Zainstaluj je:" >&2
     echo "  sudo pacman -S --needed $(echo $missing)" >&2
@@ -52,14 +57,23 @@ conf="$A/makepkg.conf"
     [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/pacman/makepkg.conf" ]] && echo "source ${XDG_CONFIG_HOME:-$HOME/.config}/pacman/makepkg.conf"
     if (( V3 )); then
         echo 'CARCH="x86_64_v3"'
-        echo 'export GOAMD64=v3'   # demon w Go też dla v3
     else
         echo 'CARCH="x86_64"'
     fi
     if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
-        if (( V3 )); then march="-march=x86-64-v3 -mtune=generic"; else march="-march=x86-64 -mtune=generic"; fi
-        echo "CFLAGS=\"$march -O2 -pipe -fno-plt -fexceptions -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security -fstack-clash-protection -fcf-protection\""
+        # wszystko, czym makepkg.conf mógłby przemycić -march: flagi Archa, z v3
+        echo 'CFLAGS="-march=x86-64-v3 -mtune=generic -O2 -pipe -fno-plt -fexceptions -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security -fstack-clash-protection -fcf-protection"'
         echo 'CXXFLAGS="$CFLAGS -Wp,-D_GLIBCXX_ASSERTIONS"'
+        echo 'CPPFLAGS=""'
+        echo 'LDFLAGS="-Wl,-O1 -Wl,--sort-common -Wl,--as-needed -Wl,-z,relro -Wl,-z,now -Wl,-z,pack-relative-relocs -Wl,-z,x86-64-v3"'
+        echo 'LTOFLAGS=""'
+        echo 'RUSTFLAGS=""'
+        echo 'export GOAMD64=v3'   # demon w Go też
+        # na CachyOS glibc (crt1.o, ...) jest oznaczony jako x86-64-v4, więc
+        # każdy zlinkowany tam program też: package() poprawia to oznaczenie
+        # na v3 (packaging/arch/isa-needed.py), a sprawdzenie niżej patrzy,
+        # czy w kodzie naprawdę nie ma instrukcji AVX-512
+        echo 'export KMESSAGING_ISA_NEEDED=v3'
     fi
     # pakiet tylko do dist/, bez podpisu, bez źródłowego
     echo 'PKGEXT=".pkg.tar.zst"'
@@ -69,10 +83,46 @@ echo "== Arch$( (( V3 )) && echo " x86-64-v3") (natywnie): makepkg z pakietami s
 BUILDDIR="$A/build" SRCDEST="$A/src" PKGDEST="$A/out" \
 GOMODCACHE="$WORK/cache/gomod" KMESSAGING_TDLIB_CACHE="$TD" \
     makepkg --config "$conf" -f --noconfirm --nocheck
+# poziom ISA programów: oznaczenie v3 i w kodzie żadnych instrukcji AVX-512
+# (rejestry zmm, xmm/ymm16–31, maski k); inaczej pakiet nie ruszyłby na Haswellu ani na Zen 1–3
+if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
+    isa="$(mktemp -d)"
+    for pkg in "$A"/out/"$pkgname-$pkgver"-*.pkg.tar.zst; do
+        [[ "$pkg" == *-debug-* ]] && continue
+        bsdtar -xf "$pkg" -C "$isa" usr/bin
+        for bin in "$isa"/usr/bin/*; do
+            name="$(basename "$bin")"
+            needed="$(readelf -n "$bin" | sed -n 's/.*x86 ISA needed: *//p')"
+            echo "Arch: $name wymaga: ${needed:-(brak oznaczenia)}"
+            if [[ "$needed" == *x86-64-v4* ]]; then
+                echo "BŁĄD [Arch]: $name oznaczony jako x86-64-v4 (AVX-512)" >&2
+                exit 1
+            fi
+            # demony w Go mają AVX-512 w środowisku Go (memmove, kryptografia),
+            # wybierane w czasie działania po CPUID; ich poziom ustala GOAMD64=v3
+            [[ "$name" == "$pkgname" ]] || continue
+            # w programie przed wycięciem symboli z pakietu (z nazwami funkcji);
+            # funkcje z "avx512" w nazwie to warianty wybierane w czasie działania
+            # po CPUID (szyfry AEGIS w SQLite3MC libsession) i nie liczą się
+            unstripped="$A/build/$pkgname/src/build/bin/$pkgname"
+            [[ -f "$unstripped" ]] || unstripped="$bin"
+            avx512="$(objdump -d --no-show-raw-insn "$unstripped" | awk '
+                /^[0-9a-f]+ <.*>:$/ { f = $2; skip = (tolower(f) ~ /avx512/) }
+                !skip && /%zmm|%[xy]mm(1[6-9]|2[0-9]|3[01])|\{%k[1-7]\}|%k[0-7],/ { c[f]++ }
+                END { for (k in c) print c[k], k }' | sort -rn)"
+            if [[ -n "$avx512" ]]; then
+                echo "BŁĄD [Arch]: $name zawiera instrukcje AVX-512 poza wariantami wybieranymi po CPUID (liczba, funkcja):" >&2
+                head -10 <<< "$avx512" >&2
+                exit 1
+            fi
+        done
+    done
+    rm -r "$isa"
+fi
 # stare wersje TDLib z cache; źródła libsession-util zostają (libsession.sh sam
 # przestawia je na nowy commit), inaczej każde budowanie pobierało je od nowa,
 # a świeże znaczniki czasu plików kompilowały całe libsession jeszcze raz
-find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey" ! -name libsession-src -exec rm -rf {} +
+find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey-*" ! -name libsession-src -exec rm -rf {} +
 
 cd "$A/out"
 for f in "$pkgname-$pkgver"-*-"$( (( V3 )) && echo x86_64_v3 || echo x86_64)".pkg.tar.zst; do

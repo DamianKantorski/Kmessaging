@@ -51,11 +51,11 @@ QString displayCopyPath(const QString &path)
     return path + u".jpg"_s;
 }
 
-bool fetchedItself(const sc::Message &m, const QString &path)
+bool fetchedItself(const sc::Message &m, size_t index, const QString &path)
 {
-    if (m.attachments.empty() || m.deleted || QFileInfo::exists(path))
+    if (index >= m.attachments.size() || m.deleted || QFileInfo::exists(path))
         return false;
-    const sc::Attachment &a = m.attachments.front();
+    const sc::Attachment &a = m.attachments[index];
     if (a.voice_message || a.availability == sc::AttachmentAvailability::not_found
         || a.availability == sc::AttachmentAvailability::unreadable)
         return false;
@@ -179,6 +179,7 @@ void SessionClient::fillMessage(const sc::Message &m, v2::MessageRow *row) const
         return;
     }
     fillReply(m, row);
+    fillReactions(m, row);
     row->set_text(sd(qs(m.body)));
     if (m.attachments.empty())
         row->mutable_text_body();
@@ -194,6 +195,27 @@ void SessionClient::fillSender(const sc::Message &m, v2::MessageRow *row) const
     p->set_name(sd(m.outgoing ? tr("You") : d->convoName(sender)));
     p->set_self(m.outgoing);
     p->set_avatar_path(sd(pictureOf(m.outgoing ? m_sessionId : sender)));
+}
+
+void SessionClient::fillReactions(const sc::Message &m, v2::MessageRow *row) const
+{
+    // a chip per emoji, and who (the tooltip names them)
+    for (const sc::Reaction &r : m.reactions) {
+        auto *rc = row->add_reaction_counts();
+        rc->set_emoji(r.emoji);
+        rc->set_count(uint(r.reactors.size()));
+        rc->set_mine(r.ours);
+        for (const auto &who : r.reactors) {
+            const QString id = hex(who);
+            const bool self = id == m_sessionId;
+            auto *one = row->add_reactions();
+            one->set_emoji(r.emoji);
+            auto *p = one->mutable_sender();
+            p->set_id(sd(chatKey(id)));
+            p->set_self(self);
+            p->set_name(sd(self ? tr("You") : d->convoName(id)));
+        }
+    }
 }
 
 void SessionClient::fillStatus(const sc::Message &m, v2::MessageRow *row) const
@@ -243,15 +265,16 @@ void SessionClient::fillReply(const sc::Message &m, v2::MessageRow *row) const
     }
 }
 
-void SessionClient::fillMedia(const sc::Message &m, v2::MessageRow *row) const
+// one file of a message in a row of its own: the arm its kind takes, and
+// whether it is here, coming or gone
+void SessionClient::fillAttachment(const sc::Message &m, size_t index, v2::MessageRow *row) const
 {
-    // the first file in the message's own bubble; the rest are named below it
-    const sc::Attachment &a = m.attachments.front();
+    const sc::Attachment &a = m.attachments[index];
     const QString path = d->filePath(m.id, a);
     const QString mime = attachmentMime(a, path);
     // what a file that is not a picture to libsession turned out to be
     if (!m.gallery_viewable && !a.voice_message)
-        qCDebug(lcSession) << "attachment" << m.id << "type" << (a.content_type ? qs(*a.content_type) : u"(none)"_s)
+        qCDebug(lcSession) << "attachment" << m.id << index << "type" << (a.content_type ? qs(*a.content_type) : u"(none)"_s)
                            << "name" << (a.filename ? qs(*a.filename) : u"(none)"_s)
                            << "availability" << int(a.availability) << "file" << QFileInfo::exists(path)
                            << "is" << mime << "picture" << shownAsPicture(mime) << "copy" << needsDisplayCopy(mime);
@@ -275,13 +298,55 @@ void SessionClient::fillMedia(const sc::Message &m, v2::MessageRow *row) const
         media->set_size_bytes(quint64(std::max<int64_t>(0, *a.size)));
     if (QFileInfo::exists(shown))
         media->set_path(sd(shown));
-    else if (d->fetching.contains(QString::number(m.id) + u"/0"_s) || (copied && QFileInfo::exists(path)))
+    else if (d->fetching.contains(QString::number(m.id) + u'/' + QString::number(index)) || (copied && QFileInfo::exists(path)))
         media->set_downloading(true);
     else if (a.availability == sc::AttachmentAvailability::not_found)
         media->set_download_error(sd(tr("The file is no longer on the server")));
     else if (a.availability == sc::AttachmentAvailability::unreadable)
         media->set_download_error(sd(tr("The file cannot be read")));
+}
 
+bool SessionClient::isAlbum(const sc::Message &m) const
+{
+    if (m.attachments.size() < 2)
+        return false;
+    for (const sc::Attachment &a : m.attachments) {
+        const QString mime = attachmentMime(a, d->filePath(m.id, a));
+        // a file not fetched yet whose type nobody gave (iOS: no name, often
+        // no type) may well be a photo: fetched as one, and the message is
+        // looked at again once it is here
+        const bool unknown = mime.isEmpty() || mime == "application/octet-stream"_L1;
+        if (a.voice_message
+            || !(unknown || shownAsPicture(mime) || needsDisplayCopy(mime) || mime.startsWith("video/"_L1)))
+            return false;
+    }
+    return true;
+}
+
+void SessionClient::fillMedia(const sc::Message &m, v2::MessageRow *row) const
+{
+    // several photos and videos: one album, an item per file, each with an id
+    // of its own ("<message>#<index>": what downloading one of them names)
+    if (isAlbum(m)) {
+        auto *album = row->mutable_album();
+        album->set_expected(uint(m.attachments.size()));
+        for (size_t i = 0; i < m.attachments.size(); ++i) {
+            auto *item = album->add_items();
+            item->set_id(std::string(row->id()) + '#' + std::to_string(i));
+            item->set_chat_id(row->chat_id());
+            *item->mutable_sender() = row->sender();
+            item->set_from_me(row->from_me());
+            item->set_t_ms(row->t_ms());
+            item->set_status(row->status());
+            fillAttachment(m, i, item);
+        }
+        row->set_fallback(sd(attachmentLabel(m)));
+        return;
+    }
+
+    // otherwise the first file in the message's own bubble; the rest are
+    // named below it
+    fillAttachment(m, 0, row);
     if (m.attachments.size() > 1) {
         QStringList names;
         for (size_t i = 1; i < m.attachments.size(); ++i)
