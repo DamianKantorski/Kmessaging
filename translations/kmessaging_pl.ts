@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE TS>
-<TS version="2.1" language="pl" sourcelanguage="en">
+<TS version="2.1" language="pl_PL" sourcelanguage="en_US">
 <context>
     <name>AppWindow</name>
     <message numerus="yes">
@@ -2001,7 +2001,7 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
     <message>
         <source>Typing</source>
-        <translation>Pisanie</translation>
+        <translation type="unfinished">Pisownia</translation>
     </message>
     <message>
         <source>Autostart</source>
