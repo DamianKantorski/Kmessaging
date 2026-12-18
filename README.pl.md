@@ -32,7 +32,7 @@ dzielą karty i grupy po prawej.
   [libsession-util](https://github.com/session-foundation/libsession),
   wbudowanego w aplikację tak jak TDLib: nowe konto albo przywrócone z hasła
   odzyskiwania, rozmowy jeden na jeden z tekstem, zdjęciami, plikami,
-  wiadomościami głosowymi i odpowiedziami, nowy czat po Session ID. Grupy i
+  wiadomościami głosowymi, odpowiedziami i reakcjami, nowy czat po Session ID. Grupy i
   społeczności są na razie tylko do odczytu. Dane, zaszyfrowane, w
   `~/.local/share/kmessaging/session`. libsession-util jest budowany z
   przypiętego commita gałęzi `dev` (`packaging/libsession.sh`; CMake pobiera
