@@ -101,10 +101,18 @@ if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
             # demony w Go mają AVX-512 w środowisku Go (memmove, kryptografia),
             # wybierane w czasie działania po CPUID; ich poziom ustala GOAMD64=v3
             [[ "$name" == "$pkgname" ]] || continue
-            avx512="$(objdump -d --no-show-raw-insn "$bin" | grep -cE '%zmm|%[xy]mm(1[6-9]|2[0-9]|3[01])|\{%k[1-7]\}|%k[0-7],' || true)"
-            if (( avx512 > 0 )); then
-                echo "BŁĄD [Arch]: $name zawiera $avx512 instrukcji AVX-512; pierwsze funkcje z nimi:" >&2
-                objdump -d --no-show-raw-insn "$bin" | awk '/^[0-9a-f]+ <.*>:$/{f=$2} /%zmm|%[xy]mm(1[6-9]|2[0-9]|3[01])|\{%k[1-7]\}|%k[0-7],/{print f}' | uniq | head -10 >&2
+            # w programie przed wycięciem symboli z pakietu (z nazwami funkcji);
+            # funkcje z "avx512" w nazwie to warianty wybierane w czasie działania
+            # po CPUID (szyfry AEGIS w SQLite3MC libsession) i nie liczą się
+            unstripped="$A/build/$pkgname/src/build/bin/$pkgname"
+            [[ -f "$unstripped" ]] || unstripped="$bin"
+            avx512="$(objdump -d --no-show-raw-insn "$unstripped" | awk '
+                /^[0-9a-f]+ <.*>:$/ { f = $2; skip = (tolower(f) ~ /avx512/) }
+                !skip && /%zmm|%[xy]mm(1[6-9]|2[0-9]|3[01])|\{%k[1-7]\}|%k[0-7],/ { c[f]++ }
+                END { for (k in c) print c[k], k }' | sort -rn)"
+            if [[ -n "$avx512" ]]; then
+                echo "BŁĄD [Arch]: $name zawiera instrukcje AVX-512 poza wariantami wybieranymi po CPUID (liczba, funkcja):" >&2
+                head -10 <<< "$avx512" >&2
                 exit 1
             fi
         done

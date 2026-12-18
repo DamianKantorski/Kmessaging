@@ -108,9 +108,8 @@ build() {
 
   # build-native.sh with v3 forced: the compiler itself made to target it.
   # libsession builds its own dependencies (SQLite, zstd, ...) with only -O2,
-  # so they get the compiler's default CPU, and on CachyOS that is x86-64-v4
-  # or znver4/5: SQLite came out with AVX-512 in it. Through these wrappers
-  # every compile gets -march, whatever flags its recipe passes.
+  # so they get whatever CPU the system compiler defaults to. Through these
+  # wrappers every compile gets -march, whatever flags its recipe passes.
   local compilers=()
   if [[ -n "${KMESSAGING_ISA_NEEDED:-}" ]]; then
     local march="-march=x86-64-$KMESSAGING_ISA_NEEDED -mtune=generic"
