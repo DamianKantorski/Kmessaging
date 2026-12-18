@@ -115,12 +115,7 @@ set_target_properties(whatevr_proto PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # build with, its submodules, our patches): by itself into the build folder,
 # or give one made before with KMESSAGING_LIBSESSION_SOURCE. Without Session
 # (KMESSAGING_SESSION off) the app has no Session tab.
-# (not yet on Windows: libsession's MinGW build is the next step there)
-if(WIN32)
-    option(KMESSAGING_SESSION "Session through libsession-util" OFF)
-else()
-    option(KMESSAGING_SESSION "Session through libsession-util" ON)
-endif()
+option(KMESSAGING_SESSION "Session through libsession-util" ON)
 set(KMESSAGING_LIBSESSION_SOURCE "" CACHE PATH "libsession-util's source tree, from packaging/libsession.sh")
 if(KMESSAGING_SESSION)
     set(_ls "${KMESSAGING_LIBSESSION_SOURCE}")
@@ -174,7 +169,23 @@ if(KMESSAGING_SESSION)
     set(CMAKE_AUTOMOC OFF)
     set(CMAKE_AUTOUIC OFF)
     set(CMAKE_AUTORCC OFF)
+    if(WIN32)
+        # session-router insists on a static link on Windows and then looks
+        # for static libraries only (.a): MSYS2's gnutls, ngtcp2, sodium...
+        # as static archives would need all their own dependencies spelled
+        # out. Its search for "static" libraries made to find the import
+        # libraries (.dll.a) instead: linked to the DLLs, which ship beside
+        # the app anyway.
+        set(STATIC_LINK ON CACHE BOOL "" FORCE)
+        # libstdc++ and libgcc as DLLs, as the rest of the app has them
+        set(STATIC_LIBSTD OFF CACHE BOOL "" FORCE)
+        set(_km_static_suffix "${CMAKE_STATIC_LIBRARY_SUFFIX}")
+        set(CMAKE_STATIC_LIBRARY_SUFFIX ".dll.a")
+    endif()
     add_subdirectory("${_ls}" libsession EXCLUDE_FROM_ALL SYSTEM)
+    if(WIN32)
+        set(CMAKE_STATIC_LIBRARY_SUFFIX "${_km_static_suffix}")
+    endif()
     unset(BUILD_SHARED_LIBS)
     set(CMAKE_AUTOMOC ON)
     set(CMAKE_AUTOUIC ON)
@@ -309,6 +320,15 @@ if(KMESSAGING_SESSION)
         src/session/session_rows.cpp src/session/session_views.cpp src/session/session_methods.cpp
         src/session/session_media.cpp src/session/session_jpeg.cpp)
     target_link_libraries(kmessaging PRIVATE libsession::client libsession::image)
+    if(WIN32)
+        # what session-router's networking calls (if_nametoindex) and does
+        # not name itself
+        # (after the libevent it builds, which calls it: given with that one)
+        target_link_libraries(kmessaging PRIVATE iphlpapi ws2_32)
+        if(TARGET sessiondep_ext_libevent_core)
+            set_property(TARGET sessiondep_ext_libevent_core APPEND PROPERTY INTERFACE_LINK_LIBRARIES iphlpapi ws2_32)
+        endif()
+    endif()
     # the libvips libsession uses (the system's): HEIC pictures made JPEG for Qt
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(KMESSAGING_VIPS REQUIRED IMPORTED_TARGET vips)

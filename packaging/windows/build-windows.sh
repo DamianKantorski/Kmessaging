@@ -3,6 +3,8 @@
 # docker/Dockerfile.windows (./build-local.sh windows):
 #   dist/Kmessaging-<version>-windows-x64-setup.exe   installer (NSIS, per user)
 #   dist/Kmessaging-<version>-windows-x64.zip         portable folder
+# WhatsApp, Messenger and Instagram (kmessaging-bridged), Telegram (TDLib) and
+# Session (libsession-util).
 # (Kmessaging-dev-… from the dev branch), each with its .sha256.
 # Build folders and Go's caches stay in build-dist/windows and build-dist/cache.
 {
@@ -58,9 +60,12 @@ log "$BRIDGED.exe $VERSION"
  go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.version=$VERSION" \
     -o "$WORK/$BRIDGED.exe" ./cmd/kmessaging-bridged)
 
-# --- the app
+# --- the app, with Session's libsession-util built in (its source, with our
+# patches, kept in the cache as for the Linux packages)
 log "$EXE.exe $VERSION"
+LIBSESSION="$(bash packaging/libsession.sh /src/build-dist/cache/libsession-src)"
 cmake -S . -B "$WORK/build" -G Ninja \
+    -DKMESSAGING_LIBSESSION_SOURCE="$LIBSESSION" \
     -DCMAKE_TOOLCHAIN_FILE=packaging/windows/toolchain-mingw64.cmake \
     -DMSYS2_ROOT=$MSYS2 -DCMAKE_BUILD_TYPE=Release \
     -DKMESSAGING_HOST_PROTOC="$PROTOC" -DECM_DIR=/usr/share/ECM/cmake >"$WORK/cmake.log" \

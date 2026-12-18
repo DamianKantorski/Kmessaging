@@ -128,6 +128,9 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_WIN
     // Windows has no icon theme: Breeze comes built in (KF6::BreezeIcons)
     BreezeIcons::initIcons();
+    // libvips (Session's HEIC pictures) finds its modules under VIPSHOME/lib
+    if (qEnvironmentVariableIsEmpty("VIPSHOME"))
+        qputenv("VIPSHOME", QCoreApplication::applicationDirPath().toLocal8Bit());
 #endif
     if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
         const bool dark = QGuiApplication::palette().window().color().lightness() < 128;

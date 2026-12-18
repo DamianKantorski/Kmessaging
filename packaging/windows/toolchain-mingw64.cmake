@@ -7,6 +7,8 @@ set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)
 
 set(MINGW_TRIPLE x86_64-w64-mingw32)
+# libsession's dependency builds (autotools) take the target from this
+set(ARCH_TRIPLET ${MINGW_TRIPLE})
 set(CMAKE_C_COMPILER ${MINGW_TRIPLE}-gcc)
 set(CMAKE_CXX_COMPILER ${MINGW_TRIPLE}-g++)
 set(CMAKE_RC_COMPILER ${MINGW_TRIPLE}-windres)

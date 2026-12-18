@@ -117,6 +117,17 @@ def main():
                 if f.endswith(".dll"):
                     pe.append(dst)
 
+    # libvips' HEIC loader (Session's iPhone pictures): a module it finds
+    # under VIPSHOME (set to the program's folder by main.cpp) /lib
+    libdir = os.path.join(root, "lib")
+    for d in os.listdir(libdir):
+        if d.startswith("vips-modules-"):
+            src = os.path.join(libdir, d, "vips-heif.dll")
+            if os.path.exists(src):
+                dst = os.path.join(out, "lib", d, "vips-heif.dll")
+                copy(src, dst)
+                pe.append(dst)
+
     # the DLLs, through the imports of everything placed so far
     placed = set()
     while pe:

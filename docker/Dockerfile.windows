@@ -27,7 +27,8 @@ RUN set -e; mkdir -p /tmp/kr /opt/msys2/var/lib/pacman; \
     pacman-key --gpgdir /opt/msys2-keyring --updatedb; \
     rm -rf /tmp/kr
 
-# the Windows libraries; their packages' own scripts (MSYS2 shell) not run
+# the Windows libraries (and Session's: libsodium, vips, gnutls, ngtcp2, ...);
+# their packages' own scripts (MSYS2 shell) not run
 RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache; \
     pacman --config /etc/msys2-pacman.conf --root /opt/msys2 --dbpath /opt/msys2/var/lib/pacman \
            --gpgdir /opt/msys2-keyring --cachedir /tmp/msys2-cache --noconfirm --noscriptlet -Sy \
@@ -35,7 +36,8 @@ RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache; \
         $P-qt6-lottie $P-qt6-translations \
         $P-kirigami $P-knotifications $P-kstatusnotifieritem $P-kwindowsystem \
         $P-sonnet $P-prison $P-qqc2-desktop-style $P-breeze-icons \
-        $P-protobuf $P-zlib $P-tdlib $P-ffmpeg; \
+        $P-protobuf $P-zlib $P-tdlib $P-ffmpeg \
+        $P-libsodium $P-libvips $P-libheif $P-gnutls $P-nettle $P-ngtcp2 $P-libevent $P-zstd; \
     pacman --config /etc/msys2-pacman.conf --root /opt/msys2 --dbpath /opt/msys2/var/lib/pacman -Q $P-qt6-base $P-tdlib; \
     rm -rf /tmp/msys2-cache
 
