@@ -42,6 +42,36 @@ def imports_of(path):
     return re.findall(r"DLL Name: (\S+)", out)
 
 
+def symbol_imports(path):
+    """{dll: [names imported by name]}"""
+    out = subprocess.run([OBJDUMP, "-p", path], capture_output=True, text=True, check=True).stdout
+    res, cur = {}, None
+    for line in out.splitlines():
+        m = re.match(r"\s*DLL Name: (\S+)", line)
+        if m:
+            cur = m.group(1).lower()
+            res.setdefault(cur, [])
+            continue
+        if cur:
+            m = re.match(r"\t[0-9a-f]+\s+(?:<none>|\d+)\s+[0-9a-f]+\s+(\S+)$", line)
+            if m:
+                res[cur].append(m.group(1))
+            elif not line.strip():
+                cur = None
+    return res
+
+
+_exports = {}
+
+
+def exports_of(path):
+    if path not in _exports:
+        out = subprocess.run([OBJDUMP, "-p", path], capture_output=True, text=True, check=True).stdout
+        table = out.split("[Ordinal/Name Pointer] Table", 1)[-1]
+        _exports[path] = set(re.findall(r"^\s*\[\s*\d+\]\s+\+base\[\s*\d+\]\s+[0-9a-f]+\s+(\S+)$", table, re.M))
+    return _exports[path]
+
+
 def copy(src, dst):
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     shutil.copy2(src, dst)
@@ -140,6 +170,25 @@ def main():
             dst = os.path.join(out, available[key])
             copy(os.path.join(sysbin, available[key]), dst)
             pe.append(dst)
+
+    # every name the programs and DLLs import from a placed DLL must be one it
+    # exports: Windows refuses to start the app otherwise ("entry point not
+    # found"), which nothing at build time would tell
+    missing = []
+    files = [os.path.join(d, f) for d, _, fs in os.walk(out) for f in fs if f.lower().endswith((".exe", ".dll"))]
+    present = {os.path.basename(f).lower(): f for f in files if os.path.dirname(f) == out}
+    for f in files:
+        for dll, names in symbol_imports(f).items():
+            if dll in present:
+                have = exports_of(present[dll])
+                for n in names:
+                    if n not in have:
+                        missing.append(f"{os.path.relpath(f, out)}: {n} not in {dll}")
+    if missing:
+        print("deploy: BŁĄD: imports the DLLs do not export:", file=sys.stderr)
+        for m in missing[:30]:
+            print("  " + m, file=sys.stderr)
+        sys.exit(1)
 
     # Qt's translations
     trroot = os.path.join(root, "share", "qt6", "translations")

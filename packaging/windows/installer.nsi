@@ -27,6 +27,7 @@ BrandingText "${DISPLAY} ${VERSION}"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${SRC}\LICENSE.txt"
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -36,6 +37,8 @@ BrandingText "${DISPLAY} ${VERSION}"
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Polish"
 
+LangString NotWritable ${LANG_ENGLISH} "This folder needs administrator rights (the installer runs as you). Choose a folder of your own, such as the one proposed."
+LangString NotWritable ${LANG_POLISH} "Ten folder wymaga uprawnień administratora (instalator działa na Twoim koncie). Wybierz własny folder, np. proponowany."
 LangString CloseApp ${LANG_ENGLISH} "${DISPLAY} is running. It will be closed to go on."
 LangString CloseApp ${LANG_POLISH} "${DISPLAY} jest uruchomiony. Zostanie zamknięty, aby kontynuować."
 
@@ -53,8 +56,35 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "GPL-3.0-or-later"
     Sleep 500
 !macroend
 
+; 0 in $0 when this user may write in $INSTDIR (made for the test, and
+; removed again if it is empty)
+Function TestWritable
+    ClearErrors
+    CreateDirectory "$INSTDIR"
+    FileOpen $1 "$INSTDIR\.write-test" w
+    IfErrors 0 +3
+        StrCpy $0 1
+        Goto +4
+    FileClose $1
+    Delete "$INSTDIR\.write-test"
+    StrCpy $0 0
+    RMDir "$INSTDIR"
+FunctionEnd
+
 Function .onInit
     !insertmacro MUI_LANGDLL_DISPLAY
+    ; a folder remembered from an install done as administrator (Program
+    ; Files) is not this user's: the default one instead
+    Call TestWritable
+    StrCmp $0 0 +2
+        StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${DISPLAY}"
+FunctionEnd
+
+Function DirLeave
+    Call TestWritable
+    StrCmp $0 0 +3
+        MessageBox MB_ICONEXCLAMATION|MB_OK "$(NotWritable)"
+        Abort
 FunctionEnd
 
 Section "Install"

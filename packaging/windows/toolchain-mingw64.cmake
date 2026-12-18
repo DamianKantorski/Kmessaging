@@ -21,6 +21,19 @@ if(NOT MSYS2_ROOT)
 endif()
 set(MSYS2_PREFIX ${MSYS2_ROOT}/ucrt64)
 
+# MSYS2's GCC runtime (libstdc++, libgcc_s, winpthread) is what the app runs
+# on, so it links to their import libraries (made by implib.py into
+# MSYS2_IMPLIBS), ahead of the compiler's own (build-windows.sh also gives
+# them outright: these only reach a new build folder)
+if(NOT DEFINED MSYS2_IMPLIBS)
+    set(MSYS2_IMPLIBS "$ENV{MSYS2_IMPLIBS}")
+endif()
+if(MSYS2_IMPLIBS)
+    set(CMAKE_EXE_LINKER_FLAGS_INIT "-L${MSYS2_IMPLIBS}")
+    set(CMAKE_SHARED_LINKER_FLAGS_INIT "-L${MSYS2_IMPLIBS}")
+    set(CMAKE_MODULE_LINKER_FLAGS_INIT "-L${MSYS2_IMPLIBS}")
+endif()
+
 # libraries and CMake packages from the MSYS2 tree (and the compiler's own);
 # programs from the build machine
 set(CMAKE_FIND_ROOT_PATH ${MSYS2_PREFIX} /usr/${MINGW_TRIPLE})

@@ -60,6 +60,10 @@ log "$BRIDGED.exe $VERSION"
  go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.version=$VERSION" \
     -o "$WORK/$BRIDGED.exe" ./cmd/kmessaging-bridged)
 
+# import libraries of MSYS2's GCC runtime, linked ahead of the compiler's
+IMPLIBS=/src/build-dist/cache/msys2-implibs
+python3 packaging/windows/implib.py $SYS/bin "$IMPLIBS" >/dev/null
+
 # --- the app, with Session's libsession-util built in (its source, with our
 # patches, kept in the cache as for the Linux packages)
 log "$EXE.exe $VERSION"
@@ -68,6 +72,7 @@ cmake -S . -B "$WORK/build" -G Ninja \
     -DKMESSAGING_LIBSESSION_SOURCE="$LIBSESSION" \
     -DCMAKE_TOOLCHAIN_FILE=packaging/windows/toolchain-mingw64.cmake \
     -DMSYS2_ROOT=$MSYS2 -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_EXE_LINKER_FLAGS="-L$IMPLIBS" -DCMAKE_SHARED_LINKER_FLAGS="-L$IMPLIBS" \
     -DKMESSAGING_HOST_PROTOC="$PROTOC" -DECM_DIR=/usr/share/ECM/cmake >"$WORK/cmake.log" \
     || { tail -30 "$WORK/cmake.log" >&2; exit 1; }
 cmake --build "$WORK/build"
