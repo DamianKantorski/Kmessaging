@@ -19,6 +19,11 @@
 
 #ifdef Q_OS_WIN
 #include <BreezeIcons>
+#include <KIconTheme>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QMutex>
 #include "singleinstance.h"
 #else
 #include <KDBusService>
@@ -31,6 +36,32 @@
 #include "session/session.h"
 #include "storage.h"
 #include "thumbnails.h"
+
+#ifdef Q_OS_WIN
+namespace {
+// a window program has no console: with KMESSAGING_LOG set, Qt's messages go
+// to that file (or %TEMP%\kmessaging.log when it is just 1)
+QFile *s_log = nullptr;
+void logToFile(QtMsgType, const QMessageLogContext &, const QString &msg)
+{
+    static QMutex lock;
+    QMutexLocker l(&lock);
+    s_log->write(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss.zzz ")).toUtf8() + msg.toUtf8() + "\r\n");
+    s_log->flush();
+}
+void startLog()
+{
+    QString path = qEnvironmentVariable("KMESSAGING_LOG");
+    if (path.isEmpty())
+        return;
+    if (path == QStringLiteral("1"))
+        path = QDir::tempPath() + QStringLiteral("/kmessaging.log");
+    s_log = new QFile(path);
+    if (s_log->open(QIODevice::WriteOnly | QIODevice::Truncate))
+        qInstallMessageHandler(logToFile);
+}
+}
+#endif
 
 int main(int argc, char *argv[])
 {
@@ -51,6 +82,13 @@ int main(int argc, char *argv[])
     if (!qEnvironmentVariableIsSet("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"))
         qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", "");
 
+#ifdef Q_OS_WIN
+    startLog();
+    // Breeze icons with KDE's icon engine (recoloured for dark and light, as
+    // Kirigami expects), and the colour scheme following Windows' mode;
+    // before QApplication
+    KIconTheme::initTheme();
+#endif
     // Kirigami's desktop style needs QApplication (QStyle)
     QApplication app(argc, argv);
     // domain + name make the D-Bus name KDBusService registers: exactly the

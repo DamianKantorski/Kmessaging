@@ -36,7 +36,7 @@ include(KDECMakeSettings)
 # Windows has no icon theme
 if(WIN32)
     find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
-    find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem BreezeIcons)
+    find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem BreezeIcons IconThemes)
 else()
     find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
     find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
@@ -296,7 +296,7 @@ if(WIN32)
     configure_file(packaging/windows/kmessaging.rc.in ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc @ONLY)
     target_sources(kmessaging PRIVATE src/singleinstance.h src/singleinstance.cpp
                                       src/wintaskbar.h src/wintaskbar.cpp ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
-    target_link_libraries(kmessaging PRIVATE KF6::BreezeIcons ole32 uuid)
+    target_link_libraries(kmessaging PRIVATE KF6::BreezeIcons KF6::IconThemes ole32 uuid)
     # a window program: no console beside it
     set_target_properties(kmessaging PROPERTIES WIN32_EXECUTABLE ON)
 else()
