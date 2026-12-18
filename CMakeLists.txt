@@ -31,9 +31,26 @@ list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 
-find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
-find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
+# Windows (packaging/windows, cross-built from Linux): no D-Bus; one instance
+# through a local socket instead of KDBusService, and Breeze built in, as
+# Windows has no icon theme
+if(WIN32)
+    find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
+    find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem BreezeIcons)
+else()
+    find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
+    find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
+endif()
 find_package(Protobuf CONFIG REQUIRED)
+# cross-building: the protobuf found is the target's (protoc.exe); the code is
+# made by the build machine's protoc, given here (the same version, or older)
+set(KMESSAGING_HOST_PROTOC "" CACHE FILEPATH "protoc of the build machine, when cross-building")
+if(CMAKE_CROSSCOMPILING AND KMESSAGING_HOST_PROTOC)
+    set_target_properties(protobuf::protoc PROPERTIES
+        IMPORTED_LOCATION "${KMESSAGING_HOST_PROTOC}"
+        IMPORTED_LOCATION_RELEASE "${KMESSAGING_HOST_PROTOC}"
+        IMPORTED_LOCATION_NOCONFIG "${KMESSAGING_HOST_PROTOC}")
+endif()
 # Telegram: TDLib, through its JSON interface (libtdjson); the release
 # packages link it statically (docker/build-tdlib.sh, packaging/arch/PKGBUILD)
 # (TDLib's version file takes only its exact version, so the minimum is checked here)
@@ -98,7 +115,12 @@ set_target_properties(whatevr_proto PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # build with, its submodules, our patches): by itself into the build folder,
 # or give one made before with KMESSAGING_LIBSESSION_SOURCE. Without Session
 # (KMESSAGING_SESSION off) the app has no Session tab.
-option(KMESSAGING_SESSION "Session through libsession-util" ON)
+# (not yet on Windows: libsession's MinGW build is the next step there)
+if(WIN32)
+    option(KMESSAGING_SESSION "Session through libsession-util" OFF)
+else()
+    option(KMESSAGING_SESSION "Session through libsession-util" ON)
+endif()
 set(KMESSAGING_LIBSESSION_SOURCE "" CACHE PATH "libsession-util's source tree, from packaging/libsession.sh")
 if(KMESSAGING_SESSION)
     set(_ls "${KMESSAGING_LIBSESSION_SOURCE}")
@@ -261,10 +283,25 @@ qt_add_resources(kmessaging "emoji"
 target_link_libraries(kmessaging PRIVATE
     whatevr_proto
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
-    Qt6::Network Qt6::DBus Qt6::Multimedia
-    KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::DBusAddons
+    Qt6::Network Qt6::Multimedia
+    KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem
     ZLIB::ZLIB
 )
+if(WIN32)
+    if(KMESSAGING_DEV)
+        set(KM_WIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/kmessaging-dev.ico")
+    else()
+        set(KM_WIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/kmessaging-stable.ico")
+    endif()
+    configure_file(packaging/windows/kmessaging.rc.in ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc @ONLY)
+    target_sources(kmessaging PRIVATE src/singleinstance.h src/singleinstance.cpp
+                                      src/wintaskbar.h src/wintaskbar.cpp ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
+    target_link_libraries(kmessaging PRIVATE KF6::BreezeIcons ole32 uuid)
+    # a window program: no console beside it
+    set_target_properties(kmessaging PROPERTIES WIN32_EXECUTABLE ON)
+else()
+    target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons)
+endif()
 if(KMESSAGING_SESSION)
     # Session's work: only with libsession (session_off.cpp stands in without it)
     target_sources(kmessaging PRIVATE
@@ -301,7 +338,9 @@ qt_add_translations(TARGETS kmessaging
     LUPDATE_OPTIONS -no-obsolete -locations none)
 
 install(TARGETS kmessaging ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
-if(KMESSAGING_DEV)
+if(WIN32)
+    # the rest of a Windows install is packaging/windows/build-windows.sh's
+elseif(KMESSAGING_DEV)
     install(FILES packaging/dev/${KM_APPID}.desktop DESTINATION ${KDE_INSTALL_APPDIR})
     install(FILES packaging/dev/kmessaging-dev.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
     install(FILES packaging/dev/${KM_APPID}.svg packaging/dev/${KM_APPID}-unread.svg

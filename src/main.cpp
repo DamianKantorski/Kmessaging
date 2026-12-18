@@ -17,7 +17,12 @@
 #endif
 #include <QTimer>
 
+#ifdef Q_OS_WIN
+#include <BreezeIcons>
+#include "singleinstance.h"
+#else
 #include <KDBusService>
+#endif
 
 #include "desktop.h"
 #include "settings.h"
@@ -82,6 +87,10 @@ int main(int argc, char *argv[])
     // of the names the window asks for (its buttons would show cut text):
     // Breeze, light or dark after the palette. The AppImage carries it, the
     // .deb asks for it. Any icon the theme at hand lacks comes from Breeze.
+#ifdef Q_OS_WIN
+    // Windows has no icon theme: Breeze comes built in (KF6::BreezeIcons)
+    BreezeIcons::initIcons();
+#endif
     if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
         const bool dark = QGuiApplication::palette().window().color().lightness() < 128;
         QIcon::setThemeName(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze"));
@@ -97,7 +106,13 @@ int main(int argc, char *argv[])
 
     // one instance; a second start raises the first. kmessaging and
     // kmessaging-dev register the same name, so the other one is raised too
+#ifdef Q_OS_WIN
+    SingleInstance service(QStringLiteral("io.github.damiankantorski.kmessaging"));
+    if (!service.isPrimary())
+        return 0;
+#else
     KDBusService service(KDBusService::Unique);
+#endif
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
@@ -147,9 +162,13 @@ int main(int argc, char *argv[])
 #endif
         });
     });
+#ifdef Q_OS_WIN
+    QObject::connect(&service, &SingleInstance::activateRequested, &app, [desktop] { desktop->raise(); });
+#else
     QObject::connect(&service, &KDBusService::activateRequested, &app, [desktop](const QStringList &, const QString &) {
         desktop->raise();
     });
+#endif
 
     const int rc = app.exec();
     // The services keep QML callbacks (QJSValue) of requests still under way;

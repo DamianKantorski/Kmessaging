@@ -1,5 +1,8 @@
 #include "desktop.h"
 #include "thumbnails.h"
+#ifdef Q_OS_WIN
+#include "wintaskbar.h"
+#endif
 
 #include <QTimeZone>
 
@@ -11,8 +14,10 @@
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
+#ifndef Q_OS_WIN
 #include <QDBusConnection>
 #include <QDBusMessage>
+#endif
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -25,7 +30,11 @@
 #include <QMimeData>
 #include <QMimeDatabase>
 #include <QPixmap>
+#include <QProcess>
 #include <QStandardPaths>
+#ifdef Q_OS_WIN
+#include <QSystemTrayIcon>
+#endif
 #include <QTextBoundaryFinder>
 #include <QWindow>
 
@@ -124,6 +133,11 @@ void Desktop::windowVisibilityChanged()
         m_unloadTimer.start();
     else
         m_unloadTimer.stop();
+#ifdef Q_OS_WIN
+    // a taskbar button made anew has no overlay of its own
+    if (m_window && m_window->isVisible())
+        WinTaskbar::setBadge(m_window, m_unread);
+#endif
 }
 
 void Desktop::setWindowLoaded(bool on)
@@ -143,12 +157,16 @@ void Desktop::setUnread(int n)
     m_unread = n;
     updateTray();
     // the unread badge on the task manager entry
+#ifdef Q_OS_WIN
+    WinTaskbar::setBadge(m_window, n);
+#else
     QDBusMessage msg = QDBusMessage::createSignal(QStringLiteral("/io/github/damiankantorski/kmessaging"),
                                                   QStringLiteral("com.canonical.Unity.LauncherEntry"),
                                                   QStringLiteral("Update"));
     msg << QStringLiteral("application://" KMESSAGING_APPID ".desktop")
         << QVariantMap{{QStringLiteral("count"), qint64(n)}, {QStringLiteral("count-visible"), n > 0}};
     QDBusConnection::sessionBus().send(msg);
+#endif
     Q_EMIT unreadChanged();
 }
 
@@ -184,6 +202,28 @@ void Desktop::notify(const QVariantMap &row)
     const QString messageId = row.value(QStringLiteral("message_id")).toString();
     if (auto old = m_notes.take(id))
         old->close();
+
+#ifdef Q_OS_WIN
+    // KNotifications has no Windows backend here (no SnoreToast in MSYS2's
+    // build): the tray icon's message, which Windows shows as a toast. A click
+    // on it opens the chat of the newest one
+    if (m_tray) {
+        QString body = row.value(QStringLiteral("body")).toString();
+        if (body.isEmpty())
+            body = tr("%n new message(s)", "", row.value(QStringLiteral("count")).toInt());
+        m_toastChat = chatId;
+        if (auto *icon = m_tray->findChild<QSystemTrayIcon *>(); icon && !m_toastHooked) {
+            m_toastHooked = true;
+            connect(icon, &QSystemTrayIcon::messageClicked, this, [this] {
+                raise();
+                if (!m_toastChat.isEmpty())
+                    Q_EMIT notificationActivated(m_toastChat);
+            });
+        }
+        m_tray->showMessage(row.value(QStringLiteral("title")).toString(), body, kIcon, 8000);
+    }
+    return;
+#endif
 
     auto *n = new KNotification(QStringLiteral("message"), KNotification::CloseOnTimeout);
     n->setComponentName(QStringLiteral(KMESSAGING_EXE));   // its .notifyrc
@@ -300,6 +340,11 @@ void Desktop::openFile(const QString &path) const
 
 void Desktop::showInFolder(const QString &path) const
 {
+#ifdef Q_OS_WIN
+    // Explorer with the file selected
+    QProcess::startDetached(QStringLiteral("explorer.exe"),
+                            {QStringLiteral("/select,"), QDir::toNativeSeparators(path)});
+#else
     QDBusMessage m = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.FileManager1"),
                                                     QStringLiteral("/org/freedesktop/FileManager1"),
                                                     QStringLiteral("org.freedesktop.FileManager1"),
@@ -307,6 +352,7 @@ void Desktop::showInFolder(const QString &path) const
     m << QStringList{QUrl::fromLocalFile(path).toString()} << QString();
     if (!QDBusConnection::sessionBus().send(m))
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+#endif
 }
 
 bool Desktop::saveCopy(const QString &path, const QUrl &target) const

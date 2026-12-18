@@ -102,6 +102,11 @@ private:
 
     QPointer<QWindow> m_window;
     KStatusNotifierItem *m_tray = nullptr;
+#ifdef Q_OS_WIN
+    // the chat of the newest toast, and whether its click is listened to
+    QString m_toastChat;
+    bool m_toastHooked = false;
+#endif
     bool m_byName = true;   // tray icons by name (Plasma) or as pictures
     int m_unread = 0;
     bool m_windowLoaded = true;

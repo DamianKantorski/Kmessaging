@@ -1,0 +1,46 @@
+# Kmessaging for Windows, cross-built on Linux (packaging/windows/build-windows.sh).
+# Built with packaging/windows/ as its context (build-local.sh windows).
+#
+# Arch Linux: GCC for MinGW-w64 (UCRT) and the Qt tools of the build machine,
+# and MSYS2's UCRT64 packages (Qt, KDE Frameworks, TDLib, ...) unpacked into
+# /opt/msys2 with pacman, checked against MSYS2's keys. The two Qts must be
+# the same version (moc and qmlcachegen write for their own): build-windows.sh
+# checks it; when they part, rebuild the image (--no-cache) once both have the
+# new one.
+FROM archlinux:latest
+
+RUN pacman -Syu --noconfirm --needed \
+        base-devel cmake ninja git go python zip unzip curl scons \
+        qt6-base qt6-declarative qt6-tools extra-cmake-modules \
+        mingw-w64-gcc \
+    && pacman -Scc --noconfirm
+
+# MSYS2's keys, as the MSYS2-keyring package installs them
+COPY msys2-pacman.conf /etc/msys2-pacman.conf
+ARG MSYS2_KEYRING=https://raw.githubusercontent.com/msys2/MSYS2-keyring/master
+RUN set -e; mkdir -p /tmp/kr /opt/msys2/var/lib/pacman; \
+    for f in msys2.gpg msys2-trusted msys2-revoked; do curl -fsSL -o /tmp/kr/$f $MSYS2_KEYRING/$f; done; \
+    pacman-key --gpgdir /opt/msys2-keyring --init; \
+    pacman-key --gpgdir /opt/msys2-keyring --add /tmp/kr/msys2.gpg; \
+    for k in $(cut -d: -f1 /tmp/kr/msys2-trusted); do pacman-key --gpgdir /opt/msys2-keyring --lsign-key "$k"; done; \
+    gpg --homedir /opt/msys2-keyring --batch --import-ownertrust < /tmp/kr/msys2-trusted; \
+    pacman-key --gpgdir /opt/msys2-keyring --updatedb; \
+    rm -rf /tmp/kr
+
+# the Windows libraries; their packages' own scripts (MSYS2 shell) not run
+RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache; \
+    pacman --config /etc/msys2-pacman.conf --root /opt/msys2 --dbpath /opt/msys2/var/lib/pacman \
+           --gpgdir /opt/msys2-keyring --cachedir /tmp/msys2-cache --noconfirm --noscriptlet -Sy \
+        $P-qt6-base $P-qt6-declarative $P-qt6-svg $P-qt6-imageformats $P-qt6-multimedia \
+        $P-qt6-lottie $P-qt6-translations \
+        $P-kirigami $P-knotifications $P-kstatusnotifieritem $P-kwindowsystem \
+        $P-sonnet $P-prison $P-qqc2-desktop-style $P-breeze-icons \
+        $P-protobuf $P-zlib $P-tdlib $P-ffmpeg; \
+    pacman --config /etc/msys2-pacman.conf --root /opt/msys2 --dbpath /opt/msys2/var/lib/pacman -Q $P-qt6-base $P-tdlib; \
+    rm -rf /tmp/msys2-cache
+
+# NSIS for the installer (no Arch package: built from its sources)
+COPY build-nsis.sh /tmp/build-nsis.sh
+RUN bash /tmp/build-nsis.sh /opt/nsis && rm /tmp/build-nsis.sh
+
+WORKDIR /src

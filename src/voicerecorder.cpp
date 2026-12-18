@@ -1,3 +1,4 @@
+#include "tools.h"
 #include "voicerecorder.h"
 
 #include <QDateTime>
@@ -170,6 +171,6 @@ void VoiceRecorder::deliver()
         ff->deleteLater();
         Q_EMIT finished(file, duration, QString());
     });
-    ff->start(u"ffmpeg"_s, {u"-v"_s, u"error"_s, u"-nostdin"_s, u"-i"_s, file, u"-ac"_s, u"1"_s,
+    ff->start(findTool(u"ffmpeg"_s), {u"-v"_s, u"error"_s, u"-nostdin"_s, u"-i"_s, file, u"-ac"_s, u"1"_s,
                             u"-ar"_s, u"8000"_s, u"-f"_s, u"s16le"_s, u"-"_s});
 }

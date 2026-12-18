@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"sync"
 
 	"github.com/rs/zerolog"
@@ -115,12 +114,10 @@ func (s *Server) cancelAllLogins() {
 }
 
 func (s *Server) Serve(ctx context.Context, path string) error {
-	_ = os.Remove(path)
-	l, err := net.Listen("unix", path)
+	l, err := listen(path)
 	if err != nil {
 		return err
 	}
-	_ = os.Chmod(path, 0o600)
 	go func() {
 		<-ctx.Done()
 		_ = l.Close()

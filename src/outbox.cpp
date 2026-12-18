@@ -1,3 +1,4 @@
+#include "tools.h"
 #include "outbox.h"
 
 #include "service.h"
@@ -46,7 +47,7 @@ QString s_qsvDevice;   // and QSV
 
 QString tool(const QString &name)
 {
-    return QStandardPaths::findExecutable(name);
+    return findTool(name);
 }
 
 // runs a program to its end; false on failure or timeout

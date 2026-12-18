@@ -1,3 +1,4 @@
+#include "tools.h"
 #include "stickers.h"
 
 #include <QLibraryInfo>
@@ -117,7 +118,7 @@ QString Stickers::animatedUrl(const QString &path)
 
 void Stickers::startNext()
 {
-    const QString ffmpeg = QStandardPaths::findExecutable(u"ffmpeg"_s);
+    const QString ffmpeg = findTool(u"ffmpeg"_s);
     while (m_running < kParallel && !m_queue.isEmpty()) {
         const QString src = m_queue.takeFirst();
         if (ffmpeg.isEmpty()) {
