@@ -12,6 +12,7 @@ marked so: whatever the flags of our own code, everything linked there says
 to what the code really needs. build-native.sh checks the code itself for
 AVX-512 instructions afterwards.
 """
+import os
 import struct
 import sys
 
@@ -21,40 +22,45 @@ LEVELS = {"v2": 0x3, "v3": 0x7, "v4": 0xF}  # baseline | v2 | v3 | v4
 
 
 def patch(path, value):
-    with open(path, "r+b") as f:
+    with open(path, "rb") as f:
         data = bytearray(f.read())
-        if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
-            return False  # not 64-bit little-endian ELF
-        shoff, = struct.unpack_from("<Q", data, 0x28)
-        shentsize, shnum = struct.unpack_from("<HH", data, 0x3A)
-        changed = False
-        for i in range(shnum):
-            base = shoff + i * shentsize
-            sh_type, = struct.unpack_from("<I", data, base + 4)
-            if sh_type != 7:  # SHT_NOTE
-                continue
-            off, size = struct.unpack_from("<QQ", data, base + 0x18)
-            pos = off
-            while pos + 12 <= off + size:
-                namesz, descsz, ntype = struct.unpack_from("<III", data, pos)
-                name_end = pos + 12 + ((namesz + 3) & ~3)
-                desc = name_end
-                desc_end = desc + descsz
-                if ntype == NT_GNU_PROPERTY_TYPE_0 and data[pos + 12:pos + 12 + namesz] == b"GNU\0":
-                    p = desc
-                    while p + 8 <= desc_end:
-                        pr_type, pr_datasz = struct.unpack_from("<II", data, p)
-                        if pr_type == GNU_PROPERTY_X86_ISA_1_NEEDED and pr_datasz == 4:
-                            old, = struct.unpack_from("<I", data, p + 8)
-                            if old != value:
-                                struct.pack_into("<I", data, p + 8, value)
-                                changed = True
-                        p += 8 + ((pr_datasz + 7) & ~7)
-                pos = name_end + ((descsz + 7) & ~7 if ntype == NT_GNU_PROPERTY_TYPE_0 else (descsz + 3) & ~3)
-        if changed:
-            f.seek(0)
-            f.write(data)
-        return changed
+    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
+        return False  # not 64-bit little-endian ELF
+    shoff, = struct.unpack_from("<Q", data, 0x28)
+    shentsize, shnum = struct.unpack_from("<HH", data, 0x3A)
+    changed = False
+    for i in range(shnum):
+        base = shoff + i * shentsize
+        sh_type, = struct.unpack_from("<I", data, base + 4)
+        if sh_type != 7:  # SHT_NOTE
+            continue
+        off, size = struct.unpack_from("<QQ", data, base + 0x18)
+        pos = off
+        while pos + 12 <= off + size:
+            namesz, descsz, ntype = struct.unpack_from("<III", data, pos)
+            name_end = pos + 12 + ((namesz + 3) & ~3)
+            desc = name_end
+            desc_end = desc + descsz
+            if ntype == NT_GNU_PROPERTY_TYPE_0 and data[pos + 12:pos + 12 + namesz] == b"GNU\0":
+                p = desc
+                while p + 8 <= desc_end:
+                    pr_type, pr_datasz = struct.unpack_from("<II", data, p)
+                    if pr_type == GNU_PROPERTY_X86_ISA_1_NEEDED and pr_datasz == 4:
+                        old, = struct.unpack_from("<I", data, p + 8)
+                        if old != value:
+                            struct.pack_into("<I", data, p + 8, value)
+                            changed = True
+                    p += 8 + ((pr_datasz + 7) & ~7)
+            pos = name_end + ((descsz + 7) & ~7 if ntype == NT_GNU_PROPERTY_TYPE_0 else (descsz + 3) & ~3)
+    if changed:
+        # a new file put in its place, not written over: a program still
+        # running from the old one ("Text file busy") keeps it
+        tmp = path + ".isa-needed"
+        with open(tmp, "wb") as out:
+            out.write(data)
+        os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+        os.replace(tmp, path)
+    return changed
 
 
 def main():
