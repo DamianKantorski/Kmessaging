@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Kmessaging for Windows (x64, Windows 10 and newer), inside the container of
-# docker/Dockerfile.windows (./build-local.sh windows):
+# docker/Dockerfile.windows (./build-local.sh windows), linked statically: one
+# .exe with Qt, KDE Frameworks, FFmpeg, TDLib and libsession in it (their
+# static builds: MSYS2's and packaging/windows/build-static.sh's), beside the
+# bridge daemon:
 #   dist/Kmessaging-<version>-windows-x64-setup.exe   installer (NSIS, per user)
 #   dist/Kmessaging-<version>-windows-x64.zip         portable folder
 # WhatsApp, Messenger and Instagram (kmessaging-bridged), Telegram (TDLib) and
@@ -21,16 +24,23 @@ VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
 if [[ "$DEV" == ON ]]; then
     EXE=kmessaging-dev BRIDGED=kmessaging-dev-bridged DISPLAY="Kmessaging dev" BASE=Kmessaging-dev
-    NOTIFYRC=packaging/dev/kmessaging-dev.notifyrc ICON=packaging/windows/kmessaging-dev.ico
+    ICON=packaging/windows/kmessaging-dev.ico
 else
     EXE=kmessaging BRIDGED=kmessaging-bridged DISPLAY="Kmessaging" BASE=Kmessaging
-    NOTIFYRC=packaging/kmessaging.notifyrc ICON=packaging/windows/kmessaging-stable.ico
+    ICON=packaging/windows/kmessaging-stable.ico
 fi
 log() { echo "==> Windows: $*"; }
 
+STATIC=/opt/kmstatic
+if [[ ! -f "$STATIC/.done-kf-prison" ]]; then
+    echo "BŁĄD [Windows]: obraz bez bibliotek statycznych ($STATIC); przebuduj obraz:" >&2
+    echo "  docker build -t kmessaging-build:windows -f docker/Dockerfile.windows packaging/windows" >&2
+    exit 1
+fi
+
 # the two Qts: the build machine's tools write for their own version
 qhost="$(sed -nE 's/^set\(PACKAGE_VERSION "([0-9.]+)"\)/\1/p' /usr/lib/cmake/Qt6/Qt6ConfigVersion.cmake)"
-qtarget="$(sed -nE 's/^set\(PACKAGE_VERSION "([0-9.]+)"\)/\1/p' "$SYS/lib/cmake/Qt6/Qt6ConfigVersion.cmake")"
+qtarget="$(sed -nE 's/^set\(PACKAGE_VERSION "([0-9.]+)"\)/\1/p' "$SYS/qt6-static/lib/cmake/Qt6/Qt6ConfigVersion.cmake")"
 if [[ "$qhost" != "$qtarget" ]]; then
     echo "BŁĄD [Windows]: Qt w obrazie $qhost, Qt dla Windows (MSYS2) $qtarget; przebuduj obraz:" >&2
     echo "  docker build --no-cache -t kmessaging-build:windows -f docker/Dockerfile.windows packaging/windows" >&2
@@ -50,24 +60,16 @@ if [[ ! -x "$PROTOC" ]]; then
     rm -rf "$tmp"
 fi
 
-# --- the bridge daemon (Go; SQLite and WebP through cgo, with MinGW)
+# --- the bridge daemon (Go; SQLite and WebP through cgo, with MinGW; the C
+# runtime linked in)
 log "$BRIDGED.exe $VERSION"
 (cd bridged
  export GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++
  export GOMODCACHE=/src/build-dist/cache/gomod GOCACHE=/src/build-dist/cache/gobuild-windows GOFLAGS=-modcacherw
  go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
  # -H windowsgui: started by the app, without a console window of its own
- go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.version=$VERSION" \
+ go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -extldflags=-static -X main.version=$VERSION" \
     -o "$WORK/$BRIDGED.exe" ./cmd/kmessaging-bridged)
-
-# MSYS2's import libraries of its GCC runtime (from the image), linked ahead
-# of the compiler's
-IMPLIBS=$MSYS2/implibs
-if [[ ! -f "$IMPLIBS/libstdc++.dll.a" ]]; then
-    echo "BŁĄD [Windows]: obraz bez $IMPLIBS (bibliotek importu MSYS2); przebuduj obraz:" >&2
-    echo "  docker build -t kmessaging-build:windows -f docker/Dockerfile.windows packaging/windows" >&2
-    exit 1
-fi
 
 # --- the app, with Session's libsession-util built in (its source, with our
 # patches, kept in the cache as for the Linux packages)
@@ -75,9 +77,8 @@ log "$EXE.exe $VERSION"
 LIBSESSION="$(bash packaging/libsession.sh /src/build-dist/cache/libsession-src)"
 cmake -S . -B "$WORK/build" -G Ninja \
     -DKMESSAGING_LIBSESSION_SOURCE="$LIBSESSION" \
-    -DCMAKE_TOOLCHAIN_FILE=packaging/windows/toolchain-mingw64.cmake \
-    -DMSYS2_ROOT=$MSYS2 -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_EXE_LINKER_FLAGS="-L$IMPLIBS" -DCMAKE_SHARED_LINKER_FLAGS="-L$IMPLIBS" \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/packaging/windows/toolchain-mingw64-static.cmake" \
+    -DMSYS2_ROOT=$MSYS2 -DKMSTATIC_PREFIX=$STATIC -DCMAKE_BUILD_TYPE=Release -DKMESSAGING_TDLIB_STATIC=ON \
     -DKMESSAGING_HOST_PROTOC="$PROTOC" -DECM_DIR=/usr/share/ECM/cmake >"$WORK/cmake.log" \
     || { tail -30 "$WORK/cmake.log" >&2; exit 1; }
 cmake --build "$WORK/build"
@@ -85,12 +86,16 @@ cmake --build "$WORK/build"
 # its symbols turn them into functions
 x86_64-w64-mingw32-strip -o "$WORK/$EXE.exe" "$WORK/build/bin/$EXE.exe"
 
-# --- one folder with everything
+# --- the folder: the two programs, nothing else; neither may ask for a DLL
+# that Windows does not have (one from MSYS2's tree would mean a library
+# left dynamic)
 log "folder"
 APP="$WORK/$BASE"
-python3 packaging/windows/deploy.py --sysroot $SYS --exe "$WORK/$EXE.exe" \
-    --bridged "$WORK/$BRIDGED.exe" --qml qml --notifyrc "$NOTIFYRC" --out "$APP"
+rm -rf "$APP"
+mkdir -p "$APP"
+cp "$WORK/$EXE.exe" "$WORK/$BRIDGED.exe" "$APP/"
 cp LICENSE "$APP/LICENSE.txt"
+python3 packaging/windows/check-imports.py --sysroot $SYS "$APP/$EXE.exe" "$APP/$BRIDGED.exe"
 
 name="$BASE-$VERSION-windows-x64"
 # --- the portable zip (the folder in it)

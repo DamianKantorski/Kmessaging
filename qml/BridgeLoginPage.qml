@@ -55,7 +55,10 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 icon.name: "network-disconnect"
                 text: qsTr("The bridge daemon is not running")
-                explanation: qsTr("%1 goes through kmessaging-bridged. Start it with:\nsystemctl --user enable --now kmessaging-bridged")
+                // (on Windows the app starts it itself, there is no systemd)
+                explanation: (Qt.platform.os === "windows"
+                              ? qsTr("%1 goes through kmessaging-bridged, which Kmessaging starts by itself. If this message stays, quit Kmessaging from the tray and start it again.")
+                              : qsTr("%1 goes through kmessaging-bridged. Start it with:\nsystemctl --user enable --now kmessaging-bridged"))
                              .arg(page.client ? page.client.display : "")
             }
 

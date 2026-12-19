@@ -7,8 +7,8 @@
 #   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS (z gałęzi dev: kmessaging-dev-…, na Archu/CachyOS natywnie
 #                                                  dla x86-64-v3: Haswell+ i każdy Zen; gdzie indziej Docker: archlinux:latest, x86-64)
 #   dist/kmessaging-<wersja>-1-x86_64_v3.pkg.tar.zst  to samo jako architektura x86_64_v3 (repozytoria v3 CachyOS; cel arch-v3, nie w „wszystko”)
-#   dist/Kmessaging-<wersja>-windows-x64-setup.exe  Windows 10+ x64: instalator (Docker: Arch + MinGW + MSYS2;
-#   dist/Kmessaging-<wersja>-windows-x64.zip        wersja przenośna; z gałęzi dev: Kmessaging-dev-…; cel windows)
+#   dist/Kmessaging-<wersja>-windows-x64-setup.exe  Windows 10+ x64: instalator; aplikacja to jeden statyczny .exe (Docker: Arch + MinGW
+#   dist/Kmessaging-<wersja>-windows-x64.zip        + MSYS2 + własne statyczne FFmpeg/KF6); wersja przenośna; z gałęzi dev: Kmessaging-dev-…; cel windows)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
 # Użycie:  ./build-local.sh                  # wszystko
@@ -104,8 +104,9 @@ if has arch-v3; then
 fi
 
 if has windows; then
-    # the image: MinGW, Qt's tools and MSYS2's Windows libraries (a few GB,
-    # built once; packaging/windows/ is its context)
+    # the image: MinGW, Qt's tools, MSYS2's static Windows libraries and the
+    # ones build-static.sh builds (a few GB and about an hour, once;
+    # packaging/windows/ is its context)
     WIMAGE="kmessaging-build:windows"
     "$ENGINE" build --network "$NET" -t "$WIMAGE" -f docker/Dockerfile.windows packaging/windows
     win_opts=()

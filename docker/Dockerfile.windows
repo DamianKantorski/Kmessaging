@@ -2,11 +2,12 @@
 # Built with packaging/windows/ as its context (build-local.sh windows).
 #
 # Arch Linux: GCC for MinGW-w64 (UCRT) and the Qt tools of the build machine,
-# and MSYS2's UCRT64 packages (Qt, KDE Frameworks, TDLib, ...) unpacked into
-# /opt/msys2 with pacman, checked against MSYS2's keys. The two Qts must be
-# the same version (moc and qmlcachegen write for their own): build-windows.sh
-# checks it; when they part, rebuild the image (--no-cache) once both have the
-# new one.
+# MSYS2's UCRT64 packages (static Qt, TDLib, codecs, ...) unpacked into
+# /opt/msys2 with pacman, checked against MSYS2's keys, and the rest built
+# from sources into /opt/kmstatic (packaging/windows/build-static.sh): the
+# app links all of it statically. The two Qts must be the same version (moc
+# and qmlcachegen write for their own): build-windows.sh checks it; when they
+# part, rebuild the image (--no-cache) once both have the new one.
 FROM archlinux:latest
 
 RUN pacman -Syu --noconfirm --needed \
@@ -27,41 +28,44 @@ RUN set -e; mkdir -p /tmp/kr /opt/msys2/var/lib/pacman; \
     pacman-key --gpgdir /opt/msys2-keyring --updatedb; \
     rm -rf /tmp/kr
 
-# the Windows libraries (and Session's: libsodium, vips, gnutls, ngtcp2, ...);
-# their packages' own scripts (MSYS2 shell) not run
+# the static libraries the app links (MSYS2 builds each package with its
+# static archive beside the DLL): TDLib, protobuf, Session's (libsodium,
+# gnutls, ngtcp2, utf8proc...), FFmpeg's codecs (x264, libvpx, libwebp,
+# dav1d, opus, oneVPL; NVENC's and AMF's headers), libvips' (glib, libexif,
+# lcms2, libde265...) and what MSYS2's static Qt links (freetype, harfbuzz,
+# libpng, libjpeg-turbo...); their packages' own scripts (MSYS2 shell) not run
 RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache; \
     pacman --config /etc/msys2-pacman.conf --root /opt/msys2 --dbpath /opt/msys2/var/lib/pacman \
            --gpgdir /opt/msys2-keyring --cachedir /tmp/msys2-cache --noconfirm --noscriptlet -Sy \
-        $P-qt6-base $P-qt6-declarative $P-qt6-svg $P-qt6-imageformats $P-qt6-multimedia \
-        $P-qt6-lottie $P-qt6-translations \
-        $P-kirigami $P-knotifications $P-kstatusnotifieritem $P-kwindowsystem \
-        $P-sonnet $P-prison $P-qqc2-desktop-style $P-breeze-icons \
-        $P-protobuf $P-zlib $P-tdlib $P-ffmpeg \
-        $P-libsodium $P-libvips $P-libheif $P-gnutls $P-nettle $P-ngtcp2 $P-libevent $P-zstd; \
-    pacman --config /etc/msys2-pacman.conf --root /opt/msys2 --dbpath /opt/msys2/var/lib/pacman -Q $P-qt6-base $P-tdlib; \
+        $P-protobuf $P-zlib $P-tdlib $P-openssl \
+        $P-libsodium $P-gnutls $P-nettle $P-ngtcp2 $P-libevent $P-zstd $P-libutf8proc \
+        $P-libx264 $P-libvpx $P-libwebp $P-dav1d $P-opus $P-libvpl $P-ffnvcodec-headers $P-amf-headers \
+        $P-glib2 $P-expat $P-libexif $P-lcms2 $P-libde265 $P-libjpeg-turbo $P-libpng \
+        $P-freetype $P-harfbuzz $P-graphite2 $P-brotli $P-bzip2 $P-pcre2 $P-libb2 $P-libgomp $P-vulkan-headers; \
     rm -rf /tmp/msys2-cache
 
 # NSIS for the installer (no Arch package: built from its sources)
 COPY build-nsis.sh /tmp/build-nsis.sh
 RUN bash /tmp/build-nsis.sh /opt/nsis && rm /tmp/build-nsis.sh
 
-# MSYS2's own import libraries of its GCC runtime (libstdc++, libgcc_s,
-# winpthread), taken from its gcc and winpthreads packages, not installed
-# (their headers and start files would mix with Arch's). The app links to
-# them: Arch's import libraries name __cxa_thread_atexit, which MSYS2's
-# libstdc++ does not export, and ones made by dlltool from the DLLs' export
-# tables turn data (typeinfo, vtables) into jump stubs, which crashed
-# exception handling. The same gcc version as the libgcc already installed.
-RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache /opt/msys2/implibs; \
+# MSYS2's static Qt (qt6-static, the same version as the build machine's),
+# without its Windows programs (bin/, 1.9 GB: Qt's tools are the build
+# machine's), checked against MSYS2's keys like the rest
+RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache; \
     M="pacman --config /etc/msys2-pacman.conf --root /opt/msys2 --dbpath /opt/msys2/var/lib/pacman"; \
-    want="$($M -Q $P-libgcc | cut -d' ' -f2)"; \
-    $M --gpgdir /opt/msys2-keyring --cachedir /tmp/msys2-cache --noconfirm -Sddw $P-gcc $P-winpthreads; \
-    got="$(ls /tmp/msys2-cache/$P-gcc-[0-9]*.pkg.tar.zst | sed -E 's/.*-gcc-(.*)-any.pkg.tar.zst/\1/')"; \
-    [ "$got" = "$want" ] || { echo "gcc $got, libgcc $want" >&2; exit 1; }; \
-    bsdtar -xf /tmp/msys2-cache/$P-gcc-*.pkg.tar.zst -C /tmp/msys2-cache ucrt64/lib/libstdc++.dll.a ucrt64/lib/libgcc_s.a; \
-    bsdtar -xf /tmp/msys2-cache/$P-winpthreads-*.pkg.tar.zst -C /tmp/msys2-cache \
-        ucrt64/lib/libwinpthread.dll.a ucrt64/lib/libpthread.dll.a; \
-    mv /tmp/msys2-cache/ucrt64/lib/* /opt/msys2/implibs/; \
+    $M --gpgdir /opt/msys2-keyring --cachedir /tmp/msys2-cache --noconfirm -Sddw $P-qt6-static; \
+    bsdtar -xf /tmp/msys2-cache/$P-qt6-static-*.pkg.tar.zst -C /opt/msys2 --exclude 'ucrt64/qt6-static/bin/*' ucrt64/qt6-static; \
     rm -rf /tmp/msys2-cache
+
+# what packaging/windows/build-static.sh builds with on this machine: NASM
+# (FFmpeg), Meson and GLib's tools (libvips), Qt's shader compiler
+# (Kirigami, Qt Multimedia), KConfig's code generator
+RUN pacman -S --noconfirm --needed nasm meson glib2-devel qt6-shadertools kconfig && pacman -Scc --noconfirm
+
+# the libraries MSYS2 has no static build of (FFmpeg as the app uses it, Qt
+# Multimedia's FFmpeg backend, libvips with HEIC, the KDE Frameworks...),
+# into /opt/kmstatic: the longest step, once per image
+COPY build-static.sh pkg-config-static toolchain-mingw64-static.cmake static-suffixes.cmake /opt/kmstatic-src/
+RUN bash /opt/kmstatic-src/build-static.sh /opt/kmstatic && rm -rf /tmp/kmstatic-build
 
 WORKDIR /src

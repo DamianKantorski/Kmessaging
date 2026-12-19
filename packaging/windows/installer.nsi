@@ -89,9 +89,26 @@ FunctionEnd
 
 Section "Install"
     !insertmacro CloseRunning
-    ; what an older version left that this one no longer has
-    RMDir /r "$INSTDIR\qml"
-    RMDir /r "$INSTDIR\plugins"
+    ; what an older version left that this one no longer has: up to 0.6 the
+    ; app came as a folder of DLLs, now it is one .exe (only over our own
+    ; earlier install, so a folder shared with others is left alone)
+    IfFileExists "$INSTDIR\${EXE}.exe" 0 fresh
+        RMDir /r "$INSTDIR\qml"
+        RMDir /r "$INSTDIR\plugins"
+        RMDir /r "$INSTDIR\data"
+        RMDir /r "$INSTDIR\lib"
+        RMDir /r "$INSTDIR\translations"
+        Delete "$INSTDIR\qt.conf"
+        Delete "$INSTDIR\ffmpeg.exe"
+        Delete "$INSTDIR\ffprobe.exe"
+        Delete "$INSTDIR\Qt6*.dll"
+        Delete "$INSTDIR\KF6*.dll"
+        Delete "$INSTDIR\lib*.dll"
+        Delete "$INSTDIR\av*.dll"
+        Delete "$INSTDIR\sw*.dll"
+        Delete "$INSTDIR\tdjson.dll"
+        Delete "$INSTDIR\zlib1.dll"
+    fresh:
     SetOutPath "$INSTDIR"
     File /r "${SRC}\*.*"
 

@@ -19,13 +19,25 @@
 
 #ifdef Q_OS_WIN
 #include <BreezeIcons>
-#include <KIconTheme>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QMutex>
 #include "singleinstance.h"
 #include "crashlog.h"
+#ifdef KMESSAGING_WINDOWS_STATIC
+// the one .exe: Sonnet's Windows spell checker, linked in as a plugin
+#include <QtPlugin>
+#include <QtQml/qqmlextensionplugin.h>
+Q_IMPORT_PLUGIN(ISpellCheckerClient)
+// and the QML modules of qqc2-desktop-style, Sonnet and Prison (Qt's and
+// Kirigami's import themselves)
+Q_IMPORT_QML_PLUGIN(org_kde_desktopPlugin)
+Q_IMPORT_QML_PLUGIN(org_kde_desktop_privatePlugin)
+Q_IMPORT_QML_PLUGIN(org_kde_qqc2desktopstyle_privatePlugin)
+Q_IMPORT_QML_PLUGIN(org_kde_sonnetPlugin)
+Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
+#endif
 #else
 #include <KDBusService>
 #endif
@@ -92,10 +104,6 @@ int main(int argc, char *argv[])
 
 #ifdef Q_OS_WIN
     startLog();
-    // Breeze icons with KDE's icon engine (recoloured for dark and light, as
-    // Kirigami expects), and the colour scheme following Windows' mode;
-    // before QApplication
-    KIconTheme::initTheme();
 #endif
     // Kirigami's desktop style needs QApplication (QStyle)
     QApplication app(argc, argv);
@@ -122,7 +130,9 @@ int main(int argc, char *argv[])
         if (t->load(QLocale(), QStringLiteral("kmessaging"), QStringLiteral("_"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(t);
         auto *qt = new QTranslator(&app);
-        if (qt->load(QLocale(), QStringLiteral("qt"), QStringLiteral("_"), QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+        // (the Windows .exe carries Qt's own under :/i18n)
+        if (qt->load(QLocale(), QStringLiteral("qt"), QStringLiteral("_"), QLibraryInfo::path(QLibraryInfo::TranslationsPath))
+            || qt->load(QLocale(), QStringLiteral("qtbase"), QStringLiteral("_"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(qt);
     }
 
@@ -134,11 +144,9 @@ int main(int argc, char *argv[])
     // Breeze, light or dark after the palette. The AppImage carries it, the
     // .deb asks for it. Any icon the theme at hand lacks comes from Breeze.
 #ifdef Q_OS_WIN
-    // Windows has no icon theme: Breeze comes built in (KF6::BreezeIcons)
+    // Windows has no icon theme: Breeze (light and dark) comes built in
+    // (KF6::BreezeIcons), picked below like on other desktops
     BreezeIcons::initIcons();
-    // libvips (Session's HEIC pictures) finds its modules under VIPSHOME/lib
-    if (qEnvironmentVariableIsEmpty("VIPSHOME"))
-        qputenv("VIPSHOME", QCoreApplication::applicationDirPath().toLocal8Bit());
 #endif
     if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
         const bool dark = QGuiApplication::palette().window().color().lightness() < 128;

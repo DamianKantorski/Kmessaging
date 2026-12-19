@@ -152,6 +152,10 @@
         <translation>Demon mostków nie działa</translation>
     </message>
     <message>
+        <source>%1 goes through kmessaging-bridged, which Kmessaging starts by itself. If this message stays, quit Kmessaging from the tray and start it again.</source>
+        <translation>%1 działa przez kmessaging-bridged, który Kmessaging uruchamia sam. Jeśli ten komunikat nie znika, zakończ Kmessaging z zasobnika i uruchom go ponownie.</translation>
+    </message>
+    <message>
         <source>%1 goes through kmessaging-bridged. Start it with:
 systemctl --user enable --now kmessaging-bridged</source>
         <translation>%1 działa przez kmessaging-bridged. Uruchom go poleceniem:
@@ -1414,6 +1418,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>Desktop</name>
+    <message>
+        <source>Open Kmessaging</source>
+        <translation>Otwórz Kmessaging</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Zakończ</translation>
+    </message>
     <message numerus="yes">
         <source>%n unread message(s)</source>
         <translation>

@@ -31,12 +31,13 @@ list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 
-# Windows (packaging/windows, cross-built from Linux): no D-Bus; one instance
-# through a local socket instead of KDBusService, and Breeze built in, as
-# Windows has no icon theme
+# Windows (packaging/windows, cross-built from Linux, one static .exe): no
+# D-Bus; one instance through a local socket instead of KDBusService, Breeze
+# built in, as Windows has no icon theme, and Qt's tray icon and its
+# messages instead of KStatusNotifierItem and KNotifications
 if(WIN32)
     find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
-    find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem BreezeIcons IconThemes)
+    find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami BreezeIcons Sonnet Config Prison)
 else()
     find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
     find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
@@ -55,6 +56,13 @@ endif()
 # packages link it statically (docker/build-tdlib.sh, packaging/arch/PKGBUILD)
 # (TDLib's version file takes only its exact version, so the minimum is checked here)
 find_package(Td REQUIRED)
+if(KMESSAGING_WINDOWS_STATIC)
+    # MSYS2's protobuf and abseil packages describe their DLLs: their
+    # static archives instead (TDLib's static targets need nothing)
+    include(packaging/windows/static-imports.cmake)
+    # (and Qt's harfbuzz, which MSYS2's package gives as its DLL)
+    km_link_statically(protobuf::libprotobuf protobuf::libprotobuf-lite harfbuzz::harfbuzz)
+endif()
 # .tgs stickers are gzipped JSON
 find_package(ZLIB REQUIRED)
 # FFmpeg's libraries: the outbox's videos, animated stickers, voice waveforms
@@ -175,22 +183,13 @@ if(KMESSAGING_SESSION)
     set(CMAKE_AUTOUIC OFF)
     set(CMAKE_AUTORCC OFF)
     if(WIN32)
-        # session-router insists on a static link on Windows and then looks
-        # for static libraries only (.a): MSYS2's gnutls, ngtcp2, sodium...
-        # as static archives would need all their own dependencies spelled
-        # out. Its search for "static" libraries made to find the import
-        # libraries (.dll.a) instead: linked to the DLLs, which ship beside
-        # the app anyway.
+        # session-router links statically on Windows, as the whole app does
+        # (MSYS2's static gnutls, ngtcp2, sodium..., with what they need from
+        # pkg-config --static)
         set(STATIC_LINK ON CACHE BOOL "" FORCE)
-        # libstdc++ and libgcc as DLLs, as the rest of the app has them
-        set(STATIC_LIBSTD OFF CACHE BOOL "" FORCE)
-        set(_km_static_suffix "${CMAKE_STATIC_LIBRARY_SUFFIX}")
-        set(CMAKE_STATIC_LIBRARY_SUFFIX ".dll.a")
+        set(STATIC_LIBSTD ON CACHE BOOL "" FORCE)
     endif()
     add_subdirectory("${_ls}" libsession EXCLUDE_FROM_ALL SYSTEM)
-    if(WIN32)
-        set(CMAKE_STATIC_LIBRARY_SUFFIX "${_km_static_suffix}")
-    endif()
     unset(BUILD_SHARED_LIBS)
     set(CMAKE_AUTOMOC ON)
     set(CMAKE_AUTOUIC ON)
@@ -301,7 +300,6 @@ target_link_libraries(kmessaging PRIVATE
     whatevr_proto
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
     Qt6::Network Qt6::Multimedia
-    KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem
     ZLIB::ZLIB
     PkgConfig::KMESSAGING_FFMPEG
 )
@@ -315,11 +313,58 @@ if(WIN32)
     target_sources(kmessaging PRIVATE src/singleinstance.h src/singleinstance.cpp
                                       src/wintaskbar.h src/wintaskbar.cpp
                                       src/crashlog.h src/crashlog.cpp ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
-    target_link_libraries(kmessaging PRIVATE KF6::BreezeIcons KF6::IconThemes ole32 uuid)
+    target_link_libraries(kmessaging PRIVATE KF6::BreezeIcons ole32 uuid)
     # a window program: no console beside it
     set_target_properties(kmessaging PROPERTIES WIN32_EXECUTABLE ON)
+    # everything in the one .exe: Qt's plugins (Windows platform, image
+    # formats, FFmpeg media backend), the QML modules the QML imports
+    # (Qt's, Kirigami, qqc2-desktop-style, Sonnet, Prison) and Qt's own
+    # translations
+    # (no TIFF and other rare image formats: libtiff would bring its own
+    # compressors along; no QML debugger)
+    qt_import_plugins(kmessaging INCLUDE_BY_TYPE multimedia Qt6::QFFmpegMediaPlugin
+        EXCLUDE Qt6::QTiffPlugin Qt6::QICNSPlugin Qt6::QTgaPlugin Qt6::QWbmpPlugin
+        EXCLUDE_BY_TYPE qmltooling)
+    target_sources(kmessaging PRIVATE src/winstatic.cpp)
+    # Windows' libraries the static archives call into, last on the line,
+    # after all of them (libcrypto's sockets and certificate store,
+    # freetype's bzip2, abseil's stack symbols, harfbuzz's graphite2 and
+    # Uniscribe)
+    string(APPEND CMAKE_CXX_STANDARD_LIBRARIES " -lgraphite2 -lbz2 -lcrypt32 -lws2_32 -lbcrypt -liphlpapi -ldbghelp -lrpcrt4 -lusp10")
+    # the QML modules of the KDE Frameworks built for it; qml/StaticImports.qml
+    # names those the app's QML does not import itself (the style, loaded
+    # by name)
+    set_property(TARGET kmessaging APPEND PROPERTY QT_QML_IMPORT_PATH "${KMSTATIC_PREFIX}/lib/qml")
+    # qqc2-desktop-style's, Sonnet's and Prison's QML plugins have no CMake
+    # targets of their own (Kirigami's do): made here under the names their
+    # qmldir gives, linked whole, as their QML and resources register
+    # themselves when loaded
+    set(_km_qml_deps_org_kde_desktop KF6::KirigamiPlatform KF6::ConfigGui Qt6::QuickControls2)
+    set(_km_qml_deps_org_kde_desktop_private KF6::KirigamiPlatform Qt6::QuickControls2)
+    set(_km_qml_deps_qqc2desktopstyleplugin KF6::KirigamiPlatform KF6::ConfigCore Qt6::Widgets Qt6::QuickControls2)
+    # (with Sonnet's spell checker on Windows' own, ISpellChecker, a static
+    # plugin too, before the library both call into)
+    set(_km_qml_deps_sonnetquickplugin "${KMSTATIC_PREFIX}/lib/plugins/kf6/sonnet/libsonnet_ispellchecker.a"
+        KF6::SonnetCore Qt6::Quick ole32)
+    set(_km_qml_deps_prisonquickplugin KF6::Prison Qt6::Quick)
+    foreach(_m org_kde_desktop org_kde_desktop_private qqc2desktopstyleplugin sonnetquickplugin prisonquickplugin)
+        add_library(${_m} INTERFACE IMPORTED)
+        set_target_properties(${_m} PROPERTIES INTERFACE_LINK_LIBRARIES
+            "$<LINK_LIBRARY:WHOLE_ARCHIVE,${KMSTATIC_PREFIX}/lib/lib${_m}.a>;${_km_qml_deps_${_m}}")
+        # (Qt links only plugins that come with an init object; main.cpp
+        # imports these by their class names)
+        target_link_libraries(kmessaging PRIVATE ${_m})
+    endforeach()
+    qt_import_qml_plugins(kmessaging PATH_TO_SCAN ${CMAKE_CURRENT_SOURCE_DIR}/qml)
+    target_compile_definitions(kmessaging PRIVATE KMESSAGING_WINDOWS_STATIC)
+    file(GLOB _qt_qm "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_*.qm")
+    list(FILTER _qt_qm INCLUDE REGEX "qtbase_(pl|en)\\.qm$")
+    if(_qt_qm)
+        qt_add_resources(kmessaging qt_translations PREFIX /i18n BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}" FILES ${_qt_qm})
+    endif()
 else()
-    target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons)
+    target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons
+        KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem)
 endif()
 if(KMESSAGING_SESSION)
     # Session's work: only with libsession (session_off.cpp stands in without it)
