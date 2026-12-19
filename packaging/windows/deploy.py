@@ -31,8 +31,8 @@ EXTRA_QML = [
     "QtQuick/Controls/Basic", "QtQuick/Controls/Fusion", "QtQuick/Controls/impl",
     "QtQuick/Templates", "QtQml/WorkerScript",
 ]
-# extra programs of the sysroot: ffmpeg and ffprobe for videos and voice notes
-EXTRA_EXES = ["ffmpeg.exe", "ffprobe.exe"]
+# extra programs of the sysroot (FFmpeg is in the app as libraries now)
+EXTRA_EXES = []
 # Qt's own translations, for its dialogs
 LANGS = ["pl"]
 

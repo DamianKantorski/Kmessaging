@@ -57,6 +57,11 @@ endif()
 find_package(Td REQUIRED)
 # .tgs stickers are gzipped JSON
 find_package(ZLIB REQUIRED)
+# FFmpeg's libraries: the outbox's videos, animated stickers, voice waveforms
+# (src/media.cpp); no ffmpeg program needed
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(KMESSAGING_FFMPEG REQUIRED IMPORTED_TARGET
+    libavformat>=61 libavcodec>=61 libavfilter>=10 libavutil>=59 libswresample>=5)
 if(Td_VERSION VERSION_LESS 1.8.30)
     message(FATAL_ERROR "TDLib ${Td_VERSION} is too old, 1.8.30 or newer is needed")
 endif()
@@ -216,6 +221,7 @@ qt_add_qml_module(kmessaging
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
         src/outbox.h src/outbox.cpp
+        src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
         src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
@@ -297,6 +303,7 @@ target_link_libraries(kmessaging PRIVATE
     Qt6::Network Qt6::Multimedia
     KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem
     ZLIB::ZLIB
+    PkgConfig::KMESSAGING_FFMPEG
 )
 if(WIN32)
     if(KMESSAGING_DEV)

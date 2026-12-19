@@ -91,7 +91,7 @@ Dalsza część pliku opisuje to, co usługi mają wspólne, tak jak ma to Whats
 - rozmowa: tekst z formatowaniem WhatsApp (`*pogrubienie*`, `_kursywa_`, `~przekreślenie~`, `` `kod` ``), linki, podgląd linków, odpowiedzi (cytaty), przekazane, wiadomości systemowe, separatory dni
 - zdjęcia (miniatura → pobranie → pełny podgląd), filmy (odtwarzacz QtMultimedia, odtwarzanie strumieniowe w trakcie pobierania, przewijanie, pełny ekran), GIF-y, naklejki, albumy
 - pliki: wysyłanie (spinacz, przeciągnij i upuść, Ctrl+V obrazka ze schowka), opcja „wyślij jako plik”, pobieranie, „Zapisz jako…”, „Pokaż w folderze”
-- jakość wysyłanych zdjęć i filmów, jak w aplikacji na telefon: **Standardowa** (zdjęcia do 4 MP, filmy 720p), **HD** (12 MP, 1080p) albo **Oryginał** (pliki bez zmian, filmy tylko przepakowane do MP4); domyślna w ustawieniach, do zmiany przy każdej wysyłce. Zdjęcia idą jako JPEG, filmy jako H.264 + AAC w MP4 przez ffmpeg, pierwszym działającym koderem sprzętowym (NVIDIA NVENC, Intel Quick Sync, VA-API dla Intela i AMD), a bez nich przez x264; gdy koder odmówi przeliczenia pliku, bierze go następny; pliki mieszczące się w limicie idą bez zmian. Podczas przeliczania filmu widać pasek postępu z przyciskiem anulowania
+- jakość wysyłanych zdjęć i filmów, jak w aplikacji na telefon: **Standardowa** (zdjęcia do 4 MP, filmy 720p), **HD** (12 MP, 1080p) albo **Oryginał** (pliki bez zmian, filmy tylko przepakowane do MP4); domyślna w ustawieniach, do zmiany przy każdej wysyłce. Zdjęcia idą jako JPEG, filmy jako H.264 + AAC w MP4 przez biblioteki FFmpeg (wbudowane w aplikację, bez programu ffmpeg), pierwszym działającym koderem sprzętowym (NVIDIA NVENC, AMD AMF, Intel Quick Sync, VA-API dla Intela i AMD), a bez nich przez x264; gdy koder odmówi przeliczenia pliku, bierze go następny; pliki mieszczące się w limicie idą bez zmian. Podczas przeliczania filmu widać pasek postępu z przyciskiem anulowania
 - wiadomości głosowe i audio: odtwarzanie z falą dźwięku, znacznik „odsłuchano”
 - reakcje: szybkie reakcje z menu, chipy pod dymkiem (kliknięcie swojej cofa ją)
 - edycja wiadomości (menu albo strzałka w górę w pustym polu), usuwanie dla wszystkich
@@ -193,7 +193,7 @@ Go (dla `kmessaging-bridged`), TDLib (AUR `telegram-tdlib` albo ze źródeł jak
 ```fish
 sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
-    qqc2-desktop-style sonnet protobuf qt6-tools cmake extra-cmake-modules ninja gperf
+    qqc2-desktop-style sonnet protobuf ffmpeg qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib
 (cd bridged && go build -o ../build/kmessaging-bridged ./cmd/kmessaging-bridged)
 ```
@@ -260,7 +260,8 @@ ustawień systemu. Dostępne: angielski i polski (`kmessaging_pl.ts`).
 | `src/workspace.*` | karty, grupy, fokus, szkice (zapisywane w `~/.config/kmessaging/workspace.conf`); QML tylko to rysuje |
 | `src/settings.*` | ustawienia (`~/.config/kmessaging/settings.conf`), rozmiary czcionek, kontrast kolorów, Ctrl+kółko |
 | `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
-| `src/outbox.*` | wysyłanie plików: zmniejszanie zdjęć, przeliczanie filmów (ffmpeg), kolejka, postęp |
+| `src/outbox.*` | wysyłanie plików: zmniejszanie zdjęć, przeliczanie filmów (`media.*`), kolejka, postęp |
+| `src/media.*` | biblioteki FFmpeg: badanie plików, przepakowanie i przeliczanie (kodery sprzętowe), naklejki WebM na WebP, fale wiadomości głosowych |
 | `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) wkompilowane w program |
 | `src/view.*` | widok demona jako `QAbstractListModel` (subskrypcja, upsert/remove, sortowanie po kluczu demona, `extend`) |
 | `src/pbconvert.*` | refleksja protobuf ↔ `QVariantMap`, dzięki czemu QML czyta każdy wiersz i wywołuje każdą metodę bez ręcznego mapowania |

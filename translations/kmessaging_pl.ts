@@ -2244,8 +2244,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Koder wideo: sprawdzanie…</translation>
     </message>
     <message>
-        <source>Video encoder: none (install ffmpeg); videos are sent as they are</source>
-        <translation>Koder wideo: brak (zainstaluj ffmpeg); filmy są wysyłane bez zmian</translation>
+        <source>Video encoder: none (no H.264 encoder in FFmpeg); videos are sent as they are</source>
+        <translation>Koder wideo: brak (FFmpeg bez kodera H.264); filmy są wysyłane bez zmian</translation>
     </message>
     <message>
         <source>Video encoder: %1</source>

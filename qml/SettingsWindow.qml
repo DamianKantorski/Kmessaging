@@ -697,11 +697,11 @@ QQC2.ApplicationWindow {
                     Component.onCompleted: Outbox.probeVideoEncoder()
                     // the encoders that work here, tried in this order
                     readonly property var names: ({
-                        "NVENC": "NVIDIA NVENC", "QSV": "Intel Quick Sync (QSV)", "VA-API": "VA-API",
+                        "NVENC": "NVIDIA NVENC", "AMF": "AMD AMF", "QSV": "Intel Quick Sync (QSV)", "VA-API": "VA-API",
                         "x264": qsTr("x264 (software)"), "OpenH264": "OpenH264"
                     })
                     text: !Outbox.videoEncodersProbed ? qsTr("Video encoder: checking…")
-                        : Outbox.videoEncoders.length === 0 ? qsTr("Video encoder: none (install ffmpeg); videos are sent as they are")
+                        : Outbox.videoEncoders.length === 0 ? qsTr("Video encoder: none (no H.264 encoder in FFmpeg); videos are sent as they are")
                         : Outbox.videoEncoders.length === 1 ? qsTr("Video encoder: %1").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
                         : qsTr("Video encoder: %1, then %2").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
                               .arg(Outbox.videoEncoders.slice(1).map(e => names[e] || e).join(", "))

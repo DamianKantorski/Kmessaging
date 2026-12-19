@@ -1,5 +1,6 @@
-#include "tools.h"
 #include "voicerecorder.h"
+
+#include "media.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -7,7 +8,9 @@
 #include <QAudioDevice>
 #include <QMediaDevices>
 #include <QMediaFormat>
-#include <QProcess>
+#include <QCoreApplication>
+#include <QPointer>
+#include <QThreadPool>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -148,8 +151,8 @@ void VoiceRecorder::setError(const QString &e)
     Q_EMIT errorChanged();
 }
 
-// the file is written: its waveform from ffmpeg (decoded to s16 mono at
-// 8 kHz), then out; without ffmpeg it goes without one
+// the file is written: its waveform from FFmpeg's libraries (decoded to s16
+// mono at 8 kHz, on a worker thread), then out; unreadable, it goes without one
 void VoiceRecorder::deliver()
 {
     const QString path = m_path;
@@ -157,20 +160,12 @@ void VoiceRecorder::deliver()
     // the file the recorder chose (it may add an extension of its own)
     const QString actual = m_recorder.actualLocation().toLocalFile();
     const QString file = actual.isEmpty() ? path : actual;
-    auto *ff = new QProcess(this);
-    connect(ff, &QProcess::finished, this, [this, ff, file, duration] {
-        const QString wave = ff->exitStatus() == QProcess::NormalExit && ff->exitCode() == 0
-                                 ? packWaveform(ff->readAllStandardOutput())
-                                 : QString();
-        ff->deleteLater();
-        Q_EMIT finished(file, duration, wave);
+    QPointer<VoiceRecorder> self(this);
+    QThreadPool::globalInstance()->start([self, file, duration] {
+        const QString wave = packWaveform(media::decodeAudio(file, 8000));
+        QMetaObject::invokeMethod(qApp, [self, file, duration, wave] {
+            if (self)
+                Q_EMIT self->finished(file, duration, wave);
+        });
     });
-    connect(ff, &QProcess::errorOccurred, this, [this, ff, file, duration](QProcess::ProcessError e) {
-        if (e != QProcess::FailedToStart)
-            return;
-        ff->deleteLater();
-        Q_EMIT finished(file, duration, QString());
-    });
-    ff->start(findTool(u"ffmpeg"_s), {u"-v"_s, u"error"_s, u"-nostdin"_s, u"-i"_s, file, u"-ac"_s, u"1"_s,
-                            u"-ar"_s, u"8000"_s, u"-f"_s, u"s16le"_s, u"-"_s});
 }

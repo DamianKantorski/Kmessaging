@@ -2,7 +2,7 @@
 //
 // Telegram's come as Lottie (.tgs: gzipped JSON) or as WebM video, often with
 // an alpha channel. A Lottie one is unpacked to plain JSON for Qt Lottie; a
-// WebM one is turned once by ffmpeg into an animated WebP (alpha kept, at
+// WebM one is turned once by FFmpeg's libraries (media.h) into an animated WebP (alpha kept, at
 // most 320 px), which AnimatedImage plays like WhatsApp's own. Both are kept
 // in the cache (cache/stickers), keyed by the source file.
 //
@@ -15,8 +15,6 @@
 #include <QQmlEngine>
 #include <QSet>
 #include <QStringList>
-
-class QProcess;
 
 class Stickers : public QObject
 {
@@ -44,6 +42,7 @@ Q_SIGNALS:
 private:
     QString cached(const QString &path, const QString &ext) const;
     void startNext();
+    void converted(const QString &src, bool ok, const QString &error);
 
     QStringList m_queue;
     QSet<QString> m_failed;
