@@ -232,6 +232,7 @@ build_kf() { # <name> <sha256> [cmake args...]
     # written on Windows, where file names ignore case: MinGW's headers are
     # lower case
     { grep -rlZ '<Windows.h>' "$src" || true; } | xargs -0 -r sed -i 's/<Windows.h>/<windows.h>/'
+    [[ "$name" == breeze-icons ]] && breeze_dark_resource "$src"
     cmake_build "$src" "$WORK/$name" "${KF_HOST[@]}" -DBUILD_QCH=OFF -DBUILD_EXAMPLES=OFF "$@"
     rm -rf "$src" "$WORK/$name"
     stamp "kf-$name"
@@ -251,6 +252,46 @@ build_ecm() {
     cmake --install "$WORK/ecm" >/dev/null
     rm -rf "$src" "$WORK/ecm"
     stamp ecm
+}
+
+# Breeze's library packs only the light theme (KDE recolours it through
+# KIconThemes, which the static build leaves out): breeze-dark in it too,
+# made of the dark copies its build generates anyway (the rest falls back
+# to breeze through the theme's Inherits), under /icons/breeze-dark
+breeze_dark_resource() { # <breeze-icons source>
+    local src=$1
+    # the resource list its build checks against (light and dark icons
+    # together, the same name twice): each name once, the dark copy where
+    # there is one, the dark theme's index
+    cat > "$src/icons/dark-qrc.awk" <<'AWK'
+/<file alias=/ {
+    match($0, /alias="[^"]*"/); a = substr($0, RSTART + 7, RLENGTH - 8)
+    if ($0 ~ /\/icons-dark\//) dark[a] = $0
+    else if (!(a in light)) light[a] = $0
+    next
+}
+END {
+    print "<!DOCTYPE RCC><RCC version=\"1.0\">"; print "<qresource>"
+    for (a in light) if (!(a in dark)) print light[a]
+    for (a in dark) print dark[a]
+    print "</qresource>"; print "</RCC>"
+}
+AWK
+    cat >> "$src/icons/CMakeLists.txt" <<'CMAKE'
+
+# Kmessaging (static Windows build): breeze-dark in the library as well
+if(WITH_ICONS_LIBRARY)
+    set(RESOURCE_FILE_DARK ${CMAKE_CURRENT_BINARY_DIR}/breeze-icons-dark.qrc)
+    add_custom_command(OUTPUT ${RESOURCE_FILE_DARK}
+        COMMAND awk -f ${CMAKE_CURRENT_SOURCE_DIR}/dark-qrc.awk ${RESOURCE_FILE}.dark.dummy > ${RESOURCE_FILE_DARK}
+        DEPENDS ${RESOURCE_FILE} ${CMAKE_CURRENT_SOURCE_DIR}/dark-qrc.awk)
+    qt_add_big_resources(kbreezeicons_dark_SRCS ${RESOURCE_FILE_DARK} OPTIONS --root /icons/breeze-dark)
+    target_sources(KF6BreezeIcons PRIVATE ${kbreezeicons_dark_SRCS})
+endif()
+CMAKE
+    # registered with the light one by BreezeIcons::initIcons()
+    sed -i 's/^\(\s*\)Q_INIT_RESOURCE(breeze_icons);/&\n\1Q_INIT_RESOURCE(breeze_icons_dark);/' "$src/icons/breezeicons.cpp"
+    grep -q 'Q_INIT_RESOURCE(breeze_icons_dark)' "$src/icons/breezeicons.cpp"
 }
 
 # Breeze's two build tools (the dark copies of the icons, the resource list),

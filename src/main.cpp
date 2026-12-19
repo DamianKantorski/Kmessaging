@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QPalette>
+#include <QStyleHints>
 #include <QCommandLineParser>
 #include <QIcon>
 #include <QLibraryInfo>
@@ -149,8 +150,16 @@ int main(int argc, char *argv[])
     BreezeIcons::initIcons();
 #endif
     if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
-        const bool dark = QGuiApplication::palette().window().color().lightness() < 128;
-        QIcon::setThemeName(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze"));
+        // the system's light or dark mode (Windows' too), else the palette;
+        // again when the mode changes
+        const auto pickIcons = [] {
+            const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
+            const bool dark = scheme == Qt::ColorScheme::Dark
+                || (scheme == Qt::ColorScheme::Unknown && QGuiApplication::palette().window().color().lightness() < 128);
+            QIcon::setThemeName(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze"));
+        };
+        pickIcons();
+        QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, &app, pickIcons);
     }
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
 
