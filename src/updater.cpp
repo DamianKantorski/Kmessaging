@@ -535,31 +535,17 @@ bool Updater::install(bool restart)
     if (target != self)
         QFile::remove(self);
     qCInfo(lcUpdate) << target << "is now" << m_version;
-    if (restart) {
-        // the new one once this one is gone (one instance at a time)
-        // (without what this AppImage's start set up: it points into its
-        // mount, gone with it)
-        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-        const QString mount = qEnvironmentVariable("APPDIR");
-        for (const QString &key : env.keys()) {
-            if (key == "APPDIR"_L1 || key == "APPIMAGE"_L1 || key == "ARGV0"_L1 || key == "OWD"_L1
-                || (!mount.isEmpty() && env.value(key).contains(mount)))
-                env.remove(key);
-        }
-        QProcess p;
-        p.setProgram(u"/bin/sh"_s);
-        p.setArguments({u"-c"_s, u"while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\""_s, u"sh"_s,
-                        QString::number(QCoreApplication::applicationPid()), target});
-        p.setProcessEnvironment(env);
-        p.setWorkingDirectory(QDir::homePath());
-        p.startDetached();
-    }
+    if (restart)
+        startAfterExit(target);
     return true;
 #endif
 }
 
 // ---------------------------------------------------------------------------
-// this app after the other flavour went over to it
+// the accounts of the bridge daemon (WhatsApp, Messenger, Instagram) between
+// the two flavours: taken over after an update moved the app over, or
+// imported by hand (Settings > Updates: the Arch and .deb packages of the two
+// install side by side, with no update between them)
 
 namespace {
 
@@ -568,10 +554,33 @@ QString otherBridged()
     return QString(kOther.exe) + u"-bridged"_s;
 }
 
-// the other flavour's bridge daemon stopped: its database is moved next
-void stopOtherBridged()
+QString bridgedDir(const QString &name)
 {
-    const QString name = otherBridged();
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/"_s + name;
+}
+
+// a daemon's folder with an account in it: a network's database
+bool hasAccounts(const QString &dir)
+{
+    const QStringList nets = QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &n : nets) {
+        if (QFileInfo::exists(dir + u"/"_s + n + u"/bridge.db"_s) || QFileInfo::exists(dir + u"/"_s + n + u"/store.db"_s))
+            return true;
+    }
+    return false;
+}
+
+// "import-from-<exe>": asked in the settings, done at the next start, before
+// the daemon is started
+QString importMarker(QLatin1StringView fromExe)
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/import-from-"_s + fromExe;
+}
+
+// a bridge daemon stopped (this flavour's too: it may still run from before,
+// holding its database)
+void stopBridged(const QString &name)
+{
 #ifdef Q_OS_WIN
     QProcess p;
     p.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *a) { a->flags |= CREATE_NO_WINDOW; });
@@ -579,8 +588,9 @@ void stopOtherBridged()
     p.waitForFinished(10000);
 #else
     // (a systemd user service, as the .deb/Arch packages install it)
-    QProcess::execute(u"systemctl"_s, {u"--user"_s, u"stop"_s, name + u".service"_s});
-    // started by the AppImage: found by its name, this user's only
+    if (!QStandardPaths::findExecutable(u"systemctl"_s).isEmpty())
+        QProcess::execute(u"systemctl"_s, {u"--user"_s, u"stop"_s, name + u".service"_s});
+    // started by the AppImage, or by hand: found by its name, this user's only
     QList<pid_t> pids;
     const QStringList procs = QDir(u"/proc"_s).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString &d : procs) {
@@ -606,33 +616,51 @@ void stopOtherBridged()
 #endif
 }
 
+// the other daemon's folder becomes this one's; what this one had is kept
+// aside (<folder>.before-<date>), not deleted
+bool moveAccounts()
+{
+    stopBridged(otherBridged());
+    stopBridged(QStringLiteral(KMESSAGING_BRIDGED));
+    const QString from = bridgedDir(otherBridged());
+    const QString to = bridgedDir(QStringLiteral(KMESSAGING_BRIDGED));
+    if (!QFileInfo::exists(from))
+        return false;
+    if (QFileInfo::exists(to)) {
+        const QString aside = to + u".before-"_s + QDateTime::currentDateTime().toString(u"yyyyMMdd-HHmmss"_s);
+        if (!QDir().rename(to, aside)) {
+            qCWarning(lcUpdate) << "could not move" << to << "aside";
+            return false;
+        }
+        qCInfo(lcUpdate) << "kept" << to << "as" << aside;
+    }
+    if (!QDir().rename(from, to)) {
+        qCWarning(lcUpdate) << "could not move" << from << "to" << to;
+        return false;
+    }
+    qCInfo(lcUpdate) << "moved" << from << "to" << to;
+    return true;
+}
+
 } // namespace
 
 void Updater::takeOverFromOther()
 {
+    // asked by hand in the settings: the accounts only
+    const QString import = importMarker(kOther.exe);
+    if (QFile::exists(import)) {
+        qCInfo(lcUpdate) << "importing the accounts of" << kOther.exe;
+        moveAccounts();
+        QFile::remove(import);
+    }
+
     const QString marker = movedMarker(kOther.exe);
     if (!QFile::exists(marker))
         return;
     qCInfo(lcUpdate) << "taking over from" << kOther.exe;
-    stopOtherBridged();
-
     // WhatsApp, Messenger and Instagram: the other daemon's accounts become
-    // this one's (Telegram, Session and the settings are shared already).
-    // What this flavour had from before is kept aside, not deleted.
-    const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-    const QString from = data + u"/"_s + otherBridged();
-    const QString to = data + u"/"_s + QStringLiteral(KMESSAGING_BRIDGED);
-    if (QFileInfo::exists(from)) {
-        if (QFileInfo::exists(to)) {
-            const QString aside = to + u".before-"_s + QDateTime::currentDateTime().toString(u"yyyyMMdd-HHmmss"_s);
-            if (QDir().rename(to, aside))
-                qCInfo(lcUpdate) << "kept" << to << "as" << aside;
-        }
-        if (QDir().rename(from, to))
-            qCInfo(lcUpdate) << "moved" << from << "to" << to;
-        else
-            qCWarning(lcUpdate) << "could not move" << from << "to" << to;
-    }
+    // this one's (Telegram, Session and the settings are shared already)
+    moveAccounts();
 
     // starting with the desktop: now this app
 #ifdef Q_OS_WIN
@@ -651,4 +679,61 @@ void Updater::takeOverFromOther()
     }
 #endif
     QFile::remove(marker);
+}
+
+QString Updater::otherName() const
+{
+    return QString(kOther.display);
+}
+
+bool Updater::otherHasAccounts() const
+{
+    return hasAccounts(bridgedDir(otherBridged()));
+}
+
+bool Updater::hasOwnAccounts() const
+{
+    return hasAccounts(bridgedDir(QStringLiteral(KMESSAGING_BRIDGED)));
+}
+
+void Updater::importOtherAccounts()
+{
+    if (!otherHasAccounts())
+        return;
+    const QString marker = importMarker(kOther.exe);
+    QDir().mkpath(QFileInfo(marker).absolutePath());
+    QFile f(marker);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        qCWarning(lcUpdate) << "could not write" << marker << f.errorString();
+        return;
+    }
+    f.write(QByteArray(KMESSAGING_VERSION "\n"));
+    f.close();
+    // done at the next start, before this flavour's daemon is started
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    startAfterExit(appImage.isEmpty() ? QCoreApplication::applicationFilePath() : appImage);
+    QCoreApplication::quit();
+}
+
+void Updater::startAfterExit(const QString &program)
+{
+    // (the new one waits for this one to be gone, --after: one instance at a
+    // time; without what an AppImage's start set up, which points into its
+    // mount, gone with it)
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    const QString mount = qEnvironmentVariable("APPDIR");
+    if (!mount.isEmpty()) {
+        for (const QString &key : env.keys()) {
+            if (key == "APPDIR"_L1 || key == "APPIMAGE"_L1 || key == "ARGV0"_L1 || key == "OWD"_L1
+                || env.value(key).contains(mount))
+                env.remove(key);
+        }
+    }
+    QProcess p;
+    p.setProgram(program);
+    p.setArguments({u"--after"_s, QString::number(QCoreApplication::applicationPid())});
+    p.setProcessEnvironment(env);
+    p.setWorkingDirectory(QDir::homePath());
+    if (!p.startDetached())
+        qCWarning(lcUpdate) << "could not start" << program << "again";
 }

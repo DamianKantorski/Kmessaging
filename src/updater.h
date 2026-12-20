@@ -49,6 +49,11 @@ class Updater : public QObject
     // what was found: a development version; the other flavour
     Q_PROPERTY(bool availableDev READ availableDev NOTIFY stateChanged)
     Q_PROPERTY(bool switching READ switching NOTIFY stateChanged)
+    // the other flavour's bridge daemon accounts (WhatsApp, Messenger,
+    // Instagram) on this computer, to import by hand (Settings > Updates)
+    Q_PROPERTY(QString otherName READ otherName CONSTANT)
+    Q_PROPERTY(bool otherHasAccounts READ otherHasAccounts NOTIFY accountsChanged)
+    Q_PROPERTY(bool hasOwnAccounts READ hasOwnAccounts NOTIFY accountsChanged)
 
 public:
     enum State { Idle, Checking, UpToDate, Downloading, Verifying, Ready, Failed };
@@ -79,6 +84,17 @@ public:
     // one (its bridge daemon's accounts, its autostart entry)
     static void takeOverFromOther();
 
+    QString otherName() const;
+    bool otherHasAccounts() const;
+    bool hasOwnAccounts() const;
+    // looked at again (the settings page shown)
+    Q_INVOKABLE void refreshAccounts() { Q_EMIT accountsChanged(); }
+    // the other flavour's accounts made this one's (this one's kept aside),
+    // at once: the app starts again for it
+    Q_INVOKABLE void importOtherAccounts();
+    // `program --after <this pid>`: started again once this one is gone
+    static void startAfterExit(const QString &program);
+
     // look now (and download what is found), automatic or not
     Q_INVOKABLE void check();
     // quit, put the update in and start the new version
@@ -87,6 +103,7 @@ public:
 Q_SIGNALS:
     void automaticChanged();
     void devChannelChanged();
+    void accountsChanged();
     void stateChanged();
     void progressChanged();
 

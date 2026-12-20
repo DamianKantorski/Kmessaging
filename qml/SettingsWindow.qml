@@ -1166,6 +1166,44 @@ QQC2.ApplicationWindow {
                     url: Updater.releaseUrl
                     text: qsTr("What's new in %1").arg(Updater.availableVersion)
                 }
+
+                // ------------------------------- the other flavour's accounts
+                Kirigami.Heading {
+                    level: 4
+                    text: qsTr("Accounts from %1").arg(Updater.otherName)
+                    Layout.topMargin: Kirigami.Units.largeSpacing * 2
+                }
+                Kirigami.Separator { Layout.fillWidth: true }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    wrapMode: Text.Wrap
+                    text: Updater.otherHasAccounts
+                          ? qsTr("%1 has WhatsApp, Messenger or Instagram accounts on this computer. They can be moved to this version; Telegram, Session and the settings are shared by both already.").arg(Updater.otherName)
+                          : qsTr("%1 has no WhatsApp, Messenger or Instagram accounts on this computer.").arg(Updater.otherName)
+                }
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: Updater.otherHasAccounts && Updater.hasOwnAccounts
+                    type: Kirigami.MessageType.Warning
+                    text: qsTr("This version has accounts of its own: they are set aside (kept in a folder beside, not deleted) and replaced by those of %1.").arg(Updater.otherName)
+                }
+                QQC2.Button {
+                    visible: Updater.otherHasAccounts
+                    text: qsTr("Move the accounts here and restart")
+                    icon.name: "document-import"
+                    onClicked: importConfirm.open()
+                }
+                Kirigami.PromptDialog {
+                    id: importConfirm
+                    parent: dialog.overlay
+                    title: qsTr("Move the accounts from %1?").arg(Updater.otherName)
+                    subtitle: qsTr("Kmessaging closes, the accounts are moved and it starts again. %1 will then have no WhatsApp, Messenger or Instagram accounts.").arg(Updater.otherName)
+                    standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                    onAccepted: Updater.importOtherAccounts()
+                }
+                // looked at again each time the page is shown
+                onVisibleChanged: if (visible) Updater.refreshAccounts()
                 }
             }
 

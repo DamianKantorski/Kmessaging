@@ -40,9 +40,17 @@ Q_IMPORT_QML_PLUGIN(org_kde_qqc2desktopstyle_privatePlugin)
 Q_IMPORT_QML_PLUGIN(org_kde_sonnetPlugin)
 Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #else
 #include <KDBusService>
+#include <cerrno>
+#include <csignal>
+#include <unistd.h>
 #endif
+#include <QThread>
 
 #include "desktop.h"
 #include "settings.h"
@@ -176,7 +184,24 @@ int main(int argc, char *argv[])
     parser.addVersionOption();
     QCommandLineOption hidden(QStringLiteral("hidden"), QStringLiteral("Start in the tray without a window."));
     parser.addOption(hidden);
+    // started again by itself (an update, accounts imported): first the old
+    // one has to be gone, it holds the one-instance name
+    QCommandLineOption after(QStringLiteral("after"), QStringLiteral("Wait for this process to end first."),
+                             QStringLiteral("pid"));
+    after.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(after);
     parser.process(app);
+    if (const qint64 pid = parser.value(after).toLongLong(); pid > 0) {
+#ifdef Q_OS_WIN
+        if (HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, DWORD(pid))) {
+            WaitForSingleObject(h, 30000);
+            CloseHandle(h);
+        }
+#else
+        for (int i = 0; i < 300 && (::kill(pid_t(pid), 0) == 0 || errno == EPERM); ++i)
+            QThread::msleep(100);
+#endif
+    }
 
     // one instance; a second start raises the first. kmessaging and
     // kmessaging-dev register the same name, so the other one is raised too
