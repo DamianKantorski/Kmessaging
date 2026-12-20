@@ -209,6 +209,13 @@ endif()
 # checked with, packaging/update-pubkey.txt (packaging/update-key.sh makes the
 # pair once; release.sh signs with the private half). Without it the app
 # does not update itself.
+# (Windows: MSYS2's static libcrypto; set here, not in the toolchain file,
+# which the Docker image's static libraries are built with: a change there
+# would rebuild them all)
+if(KMESSAGING_WINDOWS_STATIC)
+    set(OPENSSL_USE_STATIC_LIBS TRUE)
+    set(OPENSSL_ROOT_DIR ${MSYS2_PREFIX})
+endif()
 find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
 set(KM_UPDATE_PUBKEY "")
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/update-pubkey.txt")
