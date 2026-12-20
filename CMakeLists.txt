@@ -327,11 +327,7 @@ if(WIN32)
         EXCLUDE Qt6::QTiffPlugin Qt6::QICNSPlugin Qt6::QTgaPlugin Qt6::QWbmpPlugin
         EXCLUDE_BY_TYPE qmltooling)
     target_sources(kmessaging PRIVATE src/winstatic.cpp)
-    # Windows' libraries the static archives call into, last on the line,
-    # after all of them (libcrypto's sockets and certificate store,
-    # freetype's bzip2, abseil's stack symbols, harfbuzz's graphite2 and
-    # Uniscribe)
-    string(APPEND CMAKE_CXX_STANDARD_LIBRARIES " -lgraphite2 -lbz2 -lcrypt32 -lws2_32 -lbcrypt -liphlpapi -ldbghelp -lrpcrt4 -lusp10")
+    # (Windows' own libraries after all the archives: static-suffixes.cmake)
     # the QML modules of the KDE Frameworks built for it; qml/StaticImports.qml
     # names those the app's QML does not import itself (the style, loaded
     # by name)
