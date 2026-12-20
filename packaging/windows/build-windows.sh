@@ -71,7 +71,8 @@ log "$BRIDGED.exe $VERSION"
  go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -extldflags=-static -X main.version=$VERSION" \
     -o "$WORK/$BRIDGED.exe" ./cmd/kmessaging-bridged)
 
-# --- the app, with Session's libsession-util built in (its source, with our
+# --- the app (the flavour given each time: the build folder is shared by
+# both branches, and CMake would keep the one it saw first), with Session's libsession-util built in (its source, with our
 # patches, kept in the cache as for the Linux packages)
 log "$EXE.exe $VERSION"
 LIBSESSION="$(bash packaging/libsession.sh /src/build-dist/cache/libsession-src)"
@@ -79,7 +80,7 @@ cmake -S . -B "$WORK/build" -G Ninja \
     -DKMESSAGING_LIBSESSION_SOURCE="$LIBSESSION" \
     -DCMAKE_TOOLCHAIN_FILE="$PWD/packaging/windows/toolchain-mingw64-static.cmake" \
     -DMSYS2_ROOT=$MSYS2 -DKMSTATIC_PREFIX=$STATIC -DCMAKE_BUILD_TYPE=Release -DKMESSAGING_TDLIB_STATIC=ON \
-    -DKMESSAGING_HOST_PROTOC="$PROTOC" -DECM_DIR=/usr/share/ECM/cmake >"$WORK/cmake.log" \
+    -DKMESSAGING_HOST_PROTOC="$PROTOC" -DECM_DIR=/usr/share/ECM/cmake -DKMESSAGING_DEV=$DEV >"$WORK/cmake.log" \
     || { tail -30 "$WORK/cmake.log" >&2; exit 1; }
 cmake --build "$WORK/build"
 # the unstripped one stays in the build folder: crash logs name module+offset,
