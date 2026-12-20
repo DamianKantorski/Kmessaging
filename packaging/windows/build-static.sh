@@ -67,17 +67,56 @@ cmake_build() { # <source> <build> [cmake args...]
     cmake --install "$bld" >/dev/null
 }
 
+# where else a source can be had: the same path on mirrors of the project's
+# own download server (download.kde.org and download.qt.io send each request
+# to some mirror, which may be down)
+mirrors_of() { # <url> -> the url, then the mirrors' urls
+    local url=$1 m
+    echo "$url"
+    case "$url" in
+        https://download.kde.org/*)
+            for m in https://cdn.download.kde.org https://mirror.netcologne.de/kde https://ftp.gwdg.de/pub/linux/kde \
+                     https://kde.mirror.garr.it/kde/ftp https://mirrors.mit.edu/kde https://mirrors.ocf.berkeley.edu/kde; do
+                echo "$m/${url#https://download.kde.org/}"
+            done ;;
+        https://download.qt.io/*)
+            for m in https://ftp.fau.de/qtproject https://mirror.netcologne.de/qtproject https://mirrors.dotsrc.org/qtproject \
+                     https://mirrors.ocf.berkeley.edu/qt; do
+                echo "$m/${url#https://download.qt.io/}"
+            done ;;
+        https://repo.msys2.org/*)
+            for m in https://mirror.msys2.org https://mirror.yandex.ru/mirrors/msys2; do
+                echo "$m/${url#https://repo.msys2.org/}"
+            done ;;
+        https://ffmpeg.org/*)
+            echo "https://www.ffmpeg.org/${url#https://ffmpeg.org/}" ;;
+    esac
+}
+
 fetch() { # <url> <sha256> -> path of the file in the work folder
-    local url=$1 sum=$2 f="$WORK/$(basename "$1")"
-    if [[ ! -f "$f" ]] || ! echo "$sum  $f" | sha256sum -c --quiet 2>/dev/null; then
-        curl -fsSL -o "$f.part" "$url" || { echo "BŁĄD [static]: nie pobrano $url" >&2; exit 1; }
+    local url=$1 sum=$2 f="$WORK/$(basename "$1")" u
+    if [[ -f "$f" ]] && { [[ "$sum" == - ]] || echo "$sum  $f" | sha256sum -c --quiet 2>/dev/null; }; then
+        echo "$f"
+        return
+    fi
+    # each address in turn until one gives the file with the right sum
+    for u in $(mirrors_of "$url"); do
+        rm -f "$f.part"
+        if ! curl -fsSL --connect-timeout 20 --retry 2 --retry-delay 3 -o "$f.part" "$u"; then
+            echo "==> static: nie pobrano $u, następny serwer" >&2
+            continue
+        fi
+        if [[ "$sum" != - ]] && ! echo "$sum  $f.part" | sha256sum -c --quiet 2>/dev/null; then
+            echo "==> static: zła suma sha256 z $u, następny serwer" >&2
+            continue
+        fi
         mv "$f.part" "$f"
-    fi
-    if [[ "$sum" != - ]] && ! echo "$sum  $f" | sha256sum -c --quiet; then
-        echo "BŁĄD [static]: zła suma sha256 $f ($(sha256sum "$f" | cut -d' ' -f1))" >&2
-        exit 1
-    fi
-    echo "$f"
+        echo "$f"
+        return
+    done
+    rm -f "$f.part"
+    echo "BŁĄD [static]: nie pobrano $(basename "$url") z żadnego serwera" >&2
+    exit 1
 }
 
 unpack() { # <archive> -> the folder it holds
