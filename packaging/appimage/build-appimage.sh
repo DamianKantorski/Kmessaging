@@ -62,9 +62,9 @@ vipsmod="$(ls -d "$LIBDIR"/vips-modules-* 2>/dev/null | sort -V | tail -1)"
 [[ -d "$LIBDIR/libheif/plugins" ]] || fail "brak wtyczek libheif w $LIBDIR/libheif/plugins (pakiet libheif-plugin-libde265; przebuduj obraz Dockera)"
 mkdir -p "$APPDIR/usr/lib/x86_64-linux-gnu/$(basename "$vipsmod")" "$APPDIR/usr/lib/libheif"
 cp -a "$vipsmod/vips-heif.so" "$APPDIR/usr/lib/x86_64-linux-gnu/$(basename "$vipsmod")/"
-# (libvips składa folder modułów z VIPSHOME jako <VIPSHOME>/lib/x86_64-linux-gnu
-# albo <VIPSHOME>/lib, zależnie od wersji: oba)
-ln -sfn "x86_64-linux-gnu/$(basename "$vipsmod")" "$APPDIR/usr/lib/$(basename "$vipsmod")"
+# (libvips szuka modułów w <VIPSHOME>/x86_64-linux-gnu/vips-modules-X.Y:
+# do VIPSHOME dokleja ostatni człon swojego libdir z czasu budowania, więc
+# AppRun ustawia VIPSHOME=$APPDIR/usr/lib)
 cp -a "$LIBDIR/libheif/plugins" "$APPDIR/usr/lib/libheif/"
 
 # ikony Breeze: poza Plasmą motyw systemu nie ma większości nazw, o które
