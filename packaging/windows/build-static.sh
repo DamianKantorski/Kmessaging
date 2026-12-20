@@ -335,6 +335,7 @@ build_kf6() {
 FFMPEG_SHA=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 # Qt Multimedia's FFmpeg backend names Windows' library "Dwmapi" (as on
 # Windows, where case does not matter); MinGW's is libdwmapi.a
+mkdir -p "$PREFIX/lib"
 ln -sf "/usr/$T/lib/libdwmapi.a" "$PREFIX/lib/libDwmapi.a"
 
 PARTS="${STATIC_ONLY:-ffmpeg qtmultimedia qrencode heif vips kf6}"
