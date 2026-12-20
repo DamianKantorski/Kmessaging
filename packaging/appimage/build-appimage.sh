@@ -51,6 +51,22 @@ copy "$QT_PLUGINS/multimedia" plugins
 for d in wayland-graphics-integration-client wayland-shell-integration wayland-decoration-client; do
     [[ -d "$QT_PLUGINS/$d" ]] && copy "$QT_PLUGINS/$d" plugins
 done
+# HEIC (zdjęcia z iPhone'a w Session): libvips ma czytnik HEIF jako moduł
+# ładowany w czasie działania (vips-modules-*/vips-heif.so, szukany względem
+# VIPSHOME, które ustawia AppRun), a libheif dekoduje przez swoje wtyczki
+# (LIBHEIF_PLUGIN_PATH); linuxdeploy nie widzi ani jednego, ani drugiego.
+# Tylko HEIF: inne moduły vips (ImageMagick, PDF...) ciągnęłyby dużo bibliotek.
+LIBDIR=/usr/lib/x86_64-linux-gnu
+vipsmod="$(ls -d "$LIBDIR"/vips-modules-* 2>/dev/null | sort -V | tail -1)"
+[[ -f "$vipsmod/vips-heif.so" ]] || fail "brak $LIBDIR/vips-modules-*/vips-heif.so (pakiet libvips42t64)"
+[[ -d "$LIBDIR/libheif/plugins" ]] || fail "brak wtyczek libheif w $LIBDIR/libheif/plugins (pakiet libheif-plugin-libde265; przebuduj obraz Dockera)"
+mkdir -p "$APPDIR/usr/lib/x86_64-linux-gnu/$(basename "$vipsmod")" "$APPDIR/usr/lib/libheif"
+cp -a "$vipsmod/vips-heif.so" "$APPDIR/usr/lib/x86_64-linux-gnu/$(basename "$vipsmod")/"
+# (libvips składa folder modułów z VIPSHOME jako <VIPSHOME>/lib/x86_64-linux-gnu
+# albo <VIPSHOME>/lib, zależnie od wersji: oba)
+ln -sfn "x86_64-linux-gnu/$(basename "$vipsmod")" "$APPDIR/usr/lib/$(basename "$vipsmod")"
+cp -a "$LIBDIR/libheif/plugins" "$APPDIR/usr/lib/libheif/"
+
 # ikony Breeze: poza Plasmą motyw systemu nie ma większości nazw, o które
 # pyta okno (aplikacja wybiera Breeze sama, gdy pulpit to nie KDE)
 # okna plików i jasny/ciemny wygląd z pulpitu przez XDG Desktop Portal (poza
@@ -68,7 +84,8 @@ export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so;libqwayland-egl.so"
 export EXTRA_QT_MODULES="waylandclient;svg"
 export LD_LIBRARY_PATH="$APPDIR/usr/lib:${LD_LIBRARY_PATH:-}"
 extra_libs=()
-for so in "$APPDIR"/usr/plugins/wayland-*/*.so "$APPDIR"/usr/plugins/kf6/*/*.so "$APPDIR"/usr/plugins/kf6/kirigami/*/*.so "$APPDIR"/usr/plugins/multimedia/*.so "$APPDIR"/usr/plugins/platformthemes/*.so \
+for so in "$APPDIR"/usr/lib/x86_64-linux-gnu/vips-modules-*/*.so "$APPDIR"/usr/lib/libheif/plugins/*.so \
+          "$APPDIR"/usr/plugins/wayland-*/*.so "$APPDIR"/usr/plugins/kf6/*/*.so "$APPDIR"/usr/plugins/kf6/kirigami/*/*.so "$APPDIR"/usr/plugins/multimedia/*.so "$APPDIR"/usr/plugins/platformthemes/*.so \
           "$APPDIR"/usr/qml/org/kde/desktop/*.so "$APPDIR"/usr/qml/org/kde/qqc2desktopstyle/*/*.so; do
     [[ -f "$so" ]] && extra_libs+=(--deploy-deps-only "$so")
 done
