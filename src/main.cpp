@@ -192,6 +192,9 @@ int main(int argc, char *argv[])
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
     // the services before any View looks for them
     new TelegramClient(&app);
+    // what the other flavour (dev/stable) left when it went over to this one
+    // (its accounts), before the bridge daemon is started
+    Updater::takeOverFromOther();
     // networks through kmessaging-bridged (WhatsApp, Messenger, Instagram)
     new Bridges(&app);
     // Session, through libsession-util (when built with it)

@@ -156,9 +156,13 @@ demona z siebie.
 
 ## Aktualizacje (Windows i AppImage)
 
-Zainstalowana wersja Windows i AppImage aktualizują się same z wydań na GitHubie (stabilna z
-pełnych wydań, dev z wydań próbnych), domyślnie włączone; wyłącza się je w Ustawieniach →
-Aktualizacje. Nowa wersja pobiera się w tle i instaluje przy zamknięciu albo od razu
+Zainstalowana wersja Windows i AppImage aktualizują się same z wydań na GitHubie, domyślnie
+włączone; wyłącza się je w Ustawieniach → Aktualizacje. Wersje stabilne przychodzą zawsze,
+rozwojowe (wydania próbne, pliki `Kmessaging-dev-…`) tylko z opcją „Aktualizuj także do wersji
+rozwojowych” (w wersji dev domyślnie włączoną). Instaluje się najnowsza z nich; gdy jest drugiej
+odmiany, aplikacja przechodzi na nią (dev → stabilna albo z powrotem): konta WhatsApp/Messenger/
+Instagram przechodzą z nią (poprzednie konta tej odmiany zostają obok jako `…-bridged.before-<data>`),
+Telegram, Session i ustawienia są wspólne, a poprzednia instalacja zostaje usunięta. Nowa wersja pobiera się w tle i instaluje przy zamknięciu albo od razu
 przyciskiem „Uruchom ponownie i zaktualizuj”. Pakiety .deb/Arch aktualizuje system, wersja
 przenośna (zip) — ręcznie.
 

@@ -32,7 +32,7 @@ fi
 log() { echo "==> Windows: $*"; }
 
 STATIC=/opt/kmstatic
-if [[ ! -f "$STATIC/.done-kf-prison" ]]; then
+if [[ ! -f "$STATIC/.done-kf-prison" || ! -f "$STATIC/.done-breeze-dark-links" ]]; then
     echo "BŁĄD [Windows]: obraz bez bibliotek statycznych ($STATIC); przebuduj obraz:" >&2
     echo "  docker build -t kmessaging-build:windows -f docker/Dockerfile.windows packaging/windows" >&2
     exit 1

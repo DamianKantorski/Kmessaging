@@ -190,7 +190,10 @@ Item {
             Layout.fillWidth: true
             visible: Updater.state === Updater.Ready && !page.collapsed
             type: Kirigami.MessageType.Positive
-            text: qsTr("Kmessaging %1 is ready to install.").arg(Updater.availableVersion)
+            text: Updater.switching
+                  ? (Updater.availableDev ? qsTr("The development version Kmessaging dev %1 is ready; it replaces this stable version.")
+                                          : qsTr("The stable Kmessaging %1 is ready; it replaces this development version.")).arg(Updater.availableVersion)
+                  : qsTr("Kmessaging %1 is ready to install.").arg(Updater.availableVersion)
             actions: [
                 Kirigami.Action {
                     text: qsTr("Restart and update")

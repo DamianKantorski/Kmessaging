@@ -40,6 +40,15 @@ class Updater : public QObject
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
     Q_PROPERTY(QDateTime lastCheck READ lastCheck NOTIFY stateChanged)
     Q_PROPERTY(QString releaseUrl READ releaseUrl NOTIFY stateChanged)
+    // this is the dev flavour
+    Q_PROPERTY(bool dev READ dev CONSTANT)
+    // the development versions (pre-releases) too, not only the stable ones;
+    // the newest of what is followed is installed, the other flavour's too:
+    // the app then goes over to it (its accounts moved, this install removed)
+    Q_PROPERTY(bool devChannel READ devChannel WRITE setDevChannel NOTIFY devChannelChanged)
+    // what was found: a development version; the other flavour
+    Q_PROPERTY(bool availableDev READ availableDev NOTIFY stateChanged)
+    Q_PROPERTY(bool switching READ switching NOTIFY stateChanged)
 
 public:
     enum State { Idle, Checking, UpToDate, Downloading, Verifying, Ready, Failed };
@@ -60,6 +69,15 @@ public:
     QString error() const { return m_error; }
     QDateTime lastCheck() const { return m_lastCheck; }
     QString releaseUrl() const { return m_releaseUrl; }
+    bool dev() const;
+    bool devChannel() const { return m_devChannel; }
+    void setDevChannel(bool on);
+    bool availableDev() const { return m_availableDev; }
+    bool switching() const { return m_switching; }
+
+    // once, at start: what the other flavour left when it went over to this
+    // one (its bridge daemon's accounts, its autostart entry)
+    static void takeOverFromOther();
 
     // look now (and download what is found), automatic or not
     Q_INVOKABLE void check();
@@ -68,6 +86,7 @@ public:
 
 Q_SIGNALS:
     void automaticChanged();
+    void devChannelChanged();
     void stateChanged();
     void progressChanged();
 
@@ -87,6 +106,9 @@ private:
     Kind m_kind = None;
     QString m_reason;
     bool m_automatic = true;
+    bool m_devChannel = false;
+    bool m_availableDev = false;
+    bool m_switching = false;
     State m_state = Idle;
     QString m_version;
     QString m_error;

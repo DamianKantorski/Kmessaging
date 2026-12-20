@@ -16,6 +16,12 @@ RequestExecutionLevel admin
 !include "FileFunc.nsh"
 !include "x64.nsh"
 
+; the other flavour (stable for dev, dev for stable)
+!if "${EXE}" == "kmessaging"
+    !define OTHER_EXE "kmessaging-dev"
+!else
+    !define OTHER_EXE "kmessaging"
+!endif
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${EXE}"
 
 Name "${DISPLAY}"
@@ -165,6 +171,24 @@ Section "Install"
     WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
     ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
     WriteRegDWORD HKLM "${UNINST_KEY}" "EstimatedSize" $0
+
+    ; run by the other flavour's update service as the app goes over to this
+    ; one (/FROMOTHER: Kmessaging dev -> Kmessaging, or back): the other
+    ; install removed; its accounts move over when this app first starts
+    ; (Updater::takeOverFromOther). Its service is running this installer,
+    ; so its program goes at the next restart.
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/FROMOTHER" $1
+    ${IfNot} ${Errors}
+        ReadRegStr $R1 HKLM "Software\${OTHER_EXE}" "InstallDir"
+        ${If} $R1 != ""
+        ${AndIf} ${FileExists} "$R1\uninstall.exe"
+            ExecWait '"$R1\uninstall.exe" /S _?=$R1'
+            Delete "$R1\uninstall.exe"
+            RMDir /r /REBOOTOK "$R1"
+        ${EndIf}
+    ${EndIf}
 SectionEnd
 
 ; the program only: the accounts and messages (%LOCALAPPDATA%\${EXE},

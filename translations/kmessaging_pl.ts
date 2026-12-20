@@ -1113,6 +1113,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Restart and update</source>
         <translation>Uruchom ponownie i zaktualizuj</translation>
     </message>
+    <message>
+        <source>The stable Kmessaging %1 is ready; it replaces this development version.</source>
+        <translation>Stabilny Kmessaging %1 jest gotowy; zastąpi tę wersję rozwojową.</translation>
+    </message>
+    <message>
+        <source>The development version Kmessaging dev %1 is ready; it replaces this stable version.</source>
+        <translation>Wersja rozwojowa Kmessaging dev %1 jest gotowa; zastąpi tę wersję stabilną.</translation>
+    </message>
 </context>
 <context>
     <name>ChatPane</name>
@@ -2494,6 +2502,34 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>What&apos;s new in %1</source>
         <translation>Co nowego w %1</translation>
+    </message>
+    <message>
+        <source>Downloading the stable version %1…</source>
+        <translation>Pobieranie wersji stabilnej %1…</translation>
+    </message>
+    <message>
+        <source>The stable version %1 is ready; it replaces this one when the app quits.</source>
+        <translation>Wersja stabilna %1 jest gotowa; zastąpi tę przy zamknięciu aplikacji.</translation>
+    </message>
+    <message>
+        <source>Update to development versions (dev) too</source>
+        <translation>Aktualizuj także do wersji rozwojowych (dev)</translation>
+    </message>
+    <message>
+        <source>Development versions are for testing: they can have bugs, lose messages or stop working with an account. The newest version wins, stable or dev; when the other kind is newer, the app goes over to it (Kmessaging ↔ Kmessaging dev) with its accounts, and this install is removed.</source>
+        <translation>Wersje rozwojowe służą do testów: mogą mieć błędy, gubić wiadomości albo przestać działać z którymś kontem. Instalowana jest najnowsza wersja, stabilna lub dev; gdy nowsza jest ta druga odmiana, aplikacja przechodzi na nią (Kmessaging ↔ Kmessaging dev) razem z kontami, a ta instalacja zostaje usunięta.</translation>
+    </message>
+    <message>
+        <source>Only stable versions: this development version goes over to the stable app (with its accounts) when a newer stable one is out.</source>
+        <translation>Tylko wersje stabilne: ta wersja rozwojowa przejdzie na stabilną aplikację (razem z kontami), gdy wyjdzie nowsza wersja stabilna.</translation>
+    </message>
+    <message>
+        <source>Downloading the development version %1…</source>
+        <translation>Pobieranie wersji rozwojowej %1…</translation>
+    </message>
+    <message>
+        <source>The development version %1 is ready; it replaces this one when the app quits.</source>
+        <translation>Wersja rozwojowa %1 jest gotowa; zastąpi tę przy zamknięciu aplikacji.</translation>
     </message>
 </context>
 <context>

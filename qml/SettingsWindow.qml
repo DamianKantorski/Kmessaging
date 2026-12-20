@@ -1076,6 +1076,26 @@ QQC2.ApplicationWindow {
                     onToggled: Updater.automatic = checked
                     text: qsTr("Download and install updates automatically")
                 }
+                QQC2.Switch {
+                    visible: Updater.supported
+                    checked: Updater.devChannel
+                    onToggled: Updater.devChannel = checked
+                    text: qsTr("Update to development versions (dev) too")
+                }
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: Updater.supported && Updater.devChannel
+                    type: Kirigami.MessageType.Warning
+                    text: qsTr("Development versions are for testing: they can have bugs, lose messages or stop working with an account. The newest version wins, stable or dev; when the other kind is newer, the app goes over to it (Kmessaging ↔ Kmessaging dev) with its accounts, and this install is removed.")
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Updater.supported && Updater.dev && !Updater.devChannel
+                    wrapMode: Text.Wrap
+                    text: qsTr("Only stable versions: this development version goes over to the stable app (with its accounts) when a newer stable one is out.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
                 QQC2.Label {
                     Layout.fillWidth: true
                     visible: Updater.supported
@@ -1121,9 +1141,15 @@ QQC2.ApplicationWindow {
                         switch (Updater.state) {
                         case Updater.Checking: return qsTr("Checking…");
                         case Updater.UpToDate: return qsTr("This is the newest version.");
-                        case Updater.Downloading: return qsTr("Downloading version %1…").arg(Updater.availableVersion);
+                        case Updater.Downloading: return Updater.switching
+                            ? (Updater.availableDev ? qsTr("Downloading the development version %1…")
+                                                    : qsTr("Downloading the stable version %1…")).arg(Updater.availableVersion)
+                            : qsTr("Downloading version %1…").arg(Updater.availableVersion);
                         case Updater.Verifying: return qsTr("Checking the signature of version %1…").arg(Updater.availableVersion);
-                        case Updater.Ready: return qsTr("Version %1 is ready; it goes in when the app quits.").arg(Updater.availableVersion);
+                        case Updater.Ready: return Updater.switching
+                            ? (Updater.availableDev ? qsTr("The development version %1 is ready; it replaces this one when the app quits.")
+                                                    : qsTr("The stable version %1 is ready; it replaces this one when the app quits.")).arg(Updater.availableVersion)
+                            : qsTr("Version %1 is ready; it goes in when the app quits.").arg(Updater.availableVersion);
                         case Updater.Failed: return Updater.error;
                         default: return "";
                         }

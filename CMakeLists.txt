@@ -245,6 +245,9 @@ if(WIN32)
     target_compile_definitions(kmupdateservice PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
         KMESSAGING_EXE="${KM_EXE}" KMESSAGING_DISPLAY="${KM_DISPLAY}" KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}"
         KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}" UNICODE _UNICODE)
+    if(KMESSAGING_DEV)
+        target_compile_definitions(kmupdateservice PRIVATE KMESSAGING_IS_DEV)
+    endif()
     target_link_options(kmupdateservice PRIVATE -municode)
     target_link_libraries(kmupdateservice PRIVATE kmupdatesig wtsapi32 userenv advapi32)
 endif()

@@ -168,9 +168,13 @@ app starts; the AppImage starts the daemon from itself.
 
 ## Updates (Windows and AppImage)
 
-The installed Windows version and the AppImage update themselves from the GitHub releases
-(stable from full releases, dev from pre-releases), on by default; Settings → Updates turns
-it off. A new version downloads in the background and goes in when the app quits, or at once
+The installed Windows version and the AppImage update themselves from the GitHub releases,
+on by default; Settings → Updates turns it off. Stable versions always come; development ones
+(pre-releases, the `Kmessaging-dev-…` files) only with “Update to development versions too”
+(on by default in the dev app). The newest one is installed; when it is of the other flavour
+the app goes over to it (dev → stable, or back): the WhatsApp/Messenger/Instagram accounts go
+with it (that flavour's earlier ones are kept aside as `…-bridged.before-<date>`), Telegram,
+Session and the settings are shared, and the previous install is removed. A new version downloads in the background and goes in when the app quits, or at once
 with “Restart and update”. The .deb and Arch packages are updated by the system, the
 portable zip by hand.
 

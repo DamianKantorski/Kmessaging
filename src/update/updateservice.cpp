@@ -40,6 +40,15 @@ const wchar_t *const kService = L"" KMESSAGING_UPDATE_SERVICE;
 const wchar_t *const kDisplay = L"" KMESSAGING_DISPLAY " Update Service";
 const char *const kBase = KMESSAGING_PACKAGE_BASE;
 const wchar_t *const kExe = L"" KMESSAGING_EXE ".exe";
+// the other flavour (stable for dev, dev for stable): an update may move the
+// app over to it (Settings > Updates); its installer then removes this one
+#ifdef KMESSAGING_IS_DEV
+const char *const kOtherBase = "Kmessaging";
+const wchar_t *const kOtherExe = L"kmessaging";
+#else
+const char *const kOtherBase = "Kmessaging-dev";
+const wchar_t *const kOtherExe = L"kmessaging-dev";
+#endif
 
 SERVICE_STATUS_HANDLE g_status = nullptr;
 SERVICE_STATUS g_state{};
@@ -153,6 +162,20 @@ void startApp(DWORD session, const fs::path &exe)
     CloseHandle(token);
 }
 
+// where the other flavour is installed (its installer writes it, as
+// administrator)
+fs::path otherInstall()
+{
+    wchar_t buf[MAX_PATH * 2];
+    DWORD size = sizeof buf;
+    const std::wstring key = std::wstring(L"Software\\") + kOtherExe;
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), L"InstallDir", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, nullptr,
+                     buf, &size)
+        != ERROR_SUCCESS)
+        return {};
+    return fs::path(buf);
+}
+
 // the work; 0 when the update went in
 DWORD installUpdate(const std::vector<std::wstring> &args)
 {
@@ -162,10 +185,16 @@ DWORD installUpdate(const std::vector<std::wstring> &args)
     }
     const fs::path setup(args[1]), sig(args[2]);
     const std::string name = narrow(setup.filename().wstring());
-    // this flavour's installer, newer than this one
+    // this flavour's installer, or the other one's (the app going over to
+    // it), newer than this one
     const std::regex re(std::string("^") + kBase + R"(-(\d+(?:\.\d+){1,3})-windows-x64-setup\.exe$)");
     std::smatch m;
-    if (!std::regex_match(name, m, re) || sig.filename().wstring() != setup.filename().wstring() + L".sig") {
+    bool toOther = false;
+    if (!std::regex_match(name, m, re)) {
+        const std::regex other(std::string("^") + kOtherBase + R"(-(\d+(?:\.\d+){1,3})-windows-x64-setup\.exe$)");
+        toOther = std::regex_match(name, m, other);
+    }
+    if (m.empty() || sig.filename().wstring() != setup.filename().wstring() + L".sig") {
         log("refused: " + name + " is not this app's installer");
         return ERROR_INVALID_PARAMETER;
     }
@@ -204,7 +233,8 @@ DWORD installUpdate(const std::vector<std::wstring> &args)
             STARTUPINFOW si{};
             si.cb = sizeof si;
             PROCESS_INFORMATION pi{};
-            std::wstring cmd = L"\"" + setupCopy.wstring() + L"\" /S /UPDATE";
+            // (/FROMOTHER: the other flavour's installer removes this install after)
+            std::wstring cmd = L"\"" + setupCopy.wstring() + L"\" /S /UPDATE" + (toOther ? L" /FROMOTHER" : L"");
             if (!CreateProcessW(setupCopy.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
                                 work.c_str(), &si, &pi)) {
                 result = GetLastError();
@@ -223,8 +253,12 @@ DWORD installUpdate(const std::vector<std::wstring> &args)
     fs::remove_all(work, ec);
     // (the user's download is left to the app to remove: deleting a path a
     // user names, as SYSTEM, could be turned on another file by links)
-    if (session != DWORD(-1))
-        startApp(session, home / kExe);
+    if (session != DWORD(-1)) {
+        if (!toOther)
+            startApp(session, home / kExe);
+        else if (const fs::path other = otherInstall(); !other.empty())
+            startApp(session, other / (std::wstring(kOtherExe) + L".exe"));
+    }
     return result;
 }
 

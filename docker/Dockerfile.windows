@@ -67,5 +67,10 @@ RUN pacman -S --noconfirm --needed nasm meson glib2-devel qt6-shadertools kconfi
 # into /opt/kmstatic: the longest step, once per image
 COPY build-static.sh pkg-config-static toolchain-mingw64-static.cmake static-suffixes.cmake /opt/kmstatic-src/
 RUN bash /opt/kmstatic-src/build-static.sh /opt/kmstatic && rm -rf /tmp/kmstatic-build
+# Breeze Dark rebuilt with the icons whose names are links dark too
+# (packaging/windows/breeze-dark.sh: a step of its own, so the one above
+# stays cached)
+COPY breeze-dark.sh /opt/kmstatic-src/
+RUN bash /opt/kmstatic-src/breeze-dark.sh /opt/kmstatic && rm -rf /tmp/kmstatic-build
 
 WORKDIR /src
