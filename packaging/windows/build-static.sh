@@ -233,6 +233,10 @@ build_kf() { # <name> <sha256> [cmake args...]
     # lower case
     { grep -rlZ '<Windows.h>' "$src" || true; } | xargs -0 -r sed -i 's/<Windows.h>/<windows.h>/'
     [[ "$name" == breeze-icons ]] && breeze_dark_resource "$src"
+    # Prison's command-line tool (prison-datamatrix.exe): not needed, and a
+    # program linked here takes all of Qt's default plugins (TIFF with its
+    # codecs among them)
+    [[ "$name" == prison ]] && sed -i '/add_subdirectory(tools)/d' "$src/src/CMakeLists.txt"
     cmake_build "$src" "$WORK/$name" "${KF_HOST[@]}" -DBUILD_QCH=OFF -DBUILD_EXAMPLES=OFF "$@"
     rm -rf "$src" "$WORK/$name"
     stamp "kf-$name"
