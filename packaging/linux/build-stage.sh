@@ -38,8 +38,14 @@ session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$ROOT/packaging/libsession.sh" 
          -DBUILD_STATIC_libsodium=ON -DBUILD_STATIC_libngtcp2=ON)
 
 log "kmessaging $VERSION: kompilacja"
+# FFmpeg wbudowany statycznie (docker/build-ffmpeg.sh): pakiet nie zależy od
+# wersji libavcodec systemu
+[[ -f /opt/ffmpeg/lib/pkgconfig/libavcodec.pc ]] \
+    || fail "brak /opt/ffmpeg (statyczne FFmpeg); przebuduj obraz Dockera (./build-local.sh deb robi to sam)"
+export PKG_CONFIG_PATH="/opt/ffmpeg/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 cmake -S "$ROOT" -B "$WORK/app" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_PREFIX_PATH="/opt/protobuf;/opt/tdlib" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV=$DEV \
+    -DKMESSAGING_FFMPEG_STATIC=ON \
     "${session[@]}" -Wno-dev > "$WORK/cmake.log" || { cat "$WORK/cmake.log"; fail "cmake"; }
 cmake --build "$WORK/app"
 

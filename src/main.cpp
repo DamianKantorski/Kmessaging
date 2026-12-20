@@ -3,6 +3,8 @@
 #include <QStyleHints>
 #include <QCommandLineParser>
 #include <QIcon>
+#include <QOffscreenSurface>
+#include <QOpenGLContext>
 #include <QLibraryInfo>
 #include <QLocale>
 #include <QQmlApplicationEngine>
@@ -213,6 +215,22 @@ int main(int argc, char *argv[])
     KDBusService service(KDBusService::Unique);
 #endif
 
+#ifndef Q_OS_WIN
+    // Qt Quick draws with OpenGL here; where there is none (a virtual
+    // machine without 3D, a Wayland compositor without EGL for this Qt) it
+    // would abort: drawn in software instead, plainer but working
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND") && qEnvironmentVariableIsEmpty("QSG_RHI_BACKEND")) {
+        QOffscreenSurface surface;
+        surface.create();
+        QOpenGLContext gl;
+        if (!gl.create() || !gl.makeCurrent(&surface)) {
+            qWarning("OpenGL is not available: drawing in software (QT_QUICK_BACKEND=software)");
+            QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+        } else {
+            gl.doneCurrent();
+        }
+    }
+#endif
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
     // the services before any View looks for them

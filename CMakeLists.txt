@@ -76,6 +76,22 @@ find_package(ZLIB REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(KMESSAGING_FFMPEG REQUIRED IMPORTED_TARGET
     libavformat>=61 libavcodec>=61 libavfilter>=10 libavutil>=59 libswresample>=5)
+# linked in (the .deb and the AppImage: docker/build-ffmpeg.sh's static build
+# in /opt/ffmpeg, first in PKG_CONFIG_PATH), so the package does not depend
+# on one version of the system's FFmpeg; its link flags as pkg-config
+# --static gives them, its own folder first (with the codec libraries'
+# static archives in it)
+option(KMESSAGING_FFMPEG_STATIC "Link FFmpeg's static libraries (pkg-config --static)" OFF)
+if(KMESSAGING_FFMPEG_STATIC AND NOT WIN32)
+    add_library(km_ffmpeg INTERFACE)
+    target_include_directories(km_ffmpeg SYSTEM INTERFACE ${KMESSAGING_FFMPEG_STATIC_INCLUDE_DIRS})
+    target_compile_options(km_ffmpeg INTERFACE ${KMESSAGING_FFMPEG_STATIC_CFLAGS_OTHER})
+    target_link_libraries(km_ffmpeg INTERFACE ${KMESSAGING_FFMPEG_STATIC_LDFLAGS})
+    message(STATUS "FFmpeg: static, ${KMESSAGING_FFMPEG_libavcodec_VERSION} (${KMESSAGING_FFMPEG_STATIC_LDFLAGS})")
+    set(KM_FFMPEG km_ffmpeg)
+else()
+    set(KM_FFMPEG PkgConfig::KMESSAGING_FFMPEG)
+endif()
 if(Td_VERSION VERSION_LESS 1.8.30)
     message(FATAL_ERROR "TDLib ${Td_VERSION} is too old, 1.8.30 or newer is needed")
 endif()
@@ -361,7 +377,7 @@ target_link_libraries(kmessaging PRIVATE
     Qt6::Network Qt6::Multimedia
     ZLIB::ZLIB
     kmupdatesig
-    PkgConfig::KMESSAGING_FFMPEG
+    ${KM_FFMPEG}
 )
 if(WIN32)
     if(KMESSAGING_DEV)

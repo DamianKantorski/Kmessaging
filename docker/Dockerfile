@@ -35,6 +35,15 @@ RUN bash /tmp/build-protobuf.sh && rm -rf /tmp/build-protobuf.sh /tmp/protobuf-s
 COPY build-tdlib.sh /tmp/
 RUN bash /tmp/build-tdlib.sh && rm -f /tmp/build-tdlib.sh
 
+# FFmpeg dla aplikacji, statycznie (docker/build-ffmpeg.sh): pakiet .deb nie
+# zależy od jednej wersji FFmpeg systemu (Debian 13: libavcodec61, nowsze
+# Ubuntu: inna)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        nasm libx264-dev libvpx-dev libwebp-dev libva-dev libdrm-dev libvpl-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY build-ffmpeg.sh /tmp/
+RUN bash /tmp/build-ffmpeg.sh && rm -f /tmp/build-ffmpeg.sh
+
 # narzędzia AppImage (uruchamiane bez FUSE: APPIMAGE_EXTRACT_AND_RUN=1)
 RUN mkdir -p /opt/appimage && cd /opt/appimage \
     && for t in linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \
