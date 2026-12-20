@@ -123,6 +123,11 @@
   </categories>
 
   <releases>
+    <release version="0.6.2" date="2026-12-20">
+      <description>
+        <p>Profile pictures and media of WhatsApp, Messenger and Instagram show again after the app went over from the development version to the stable one (or back).</p>
+      </description>
+    </release>
     <release version="0.6.1" date="2026-12-20">
       <description>
         <p>Windows 10 and 11 (x64): an installer and a portable zip, one program with every service in it, Breeze icons that follow Windows' light or dark mode, and Windows' text size.</p>
