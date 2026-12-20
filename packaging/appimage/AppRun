@@ -10,8 +10,10 @@ export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/s
 export QT_PLUGIN_PATH="$APPDIR/usr/plugins"
 export QML_IMPORT_PATH="$APPDIR/usr/qml"
 unset QML2_IMPORT_PATH QT_QUICK_CONTROLS_STYLE_PATH
-# czytnik HEIC libvips (moduł) i dekodery libheif (wtyczki) z AppImage'a
-export VIPSHOME="$APPDIR/usr"
+# czytnik HEIC libvips (moduł) i dekodery libheif (wtyczki) z AppImage'a;
+# libvips szuka modułów w $VIPSHOME/x86_64-linux-gnu/vips-modules-X.Y (dokleja
+# ostatni człon swojego libdir z Debiana, /usr/lib/x86_64-linux-gnu)
+export VIPSHOME="$APPDIR/usr/lib"
 export LIBHEIF_PLUGIN_PATH="$APPDIR/usr/lib/libheif/plugins"
 # poza Plasmą (Cinnamon, GNOME, ...): okna wyboru plików pulpitu i jego
 # jasny/ciemny wygląd przez XDG Desktop Portal, zamiast okien Qt
