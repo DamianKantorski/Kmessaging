@@ -1640,6 +1640,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>MessageDelegate</name>
     <message>
+        <source>Play</source>
+        <translation>Odtwórz</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Wstrzymaj</translation>
+    </message>
+    <message>
+        <source>Playback speed</source>
+        <translation>Prędkość odtwarzania</translation>
+    </message>
+    <message>
         <source>Reply</source>
         <translation>Odpowiedz</translation>
     </message>

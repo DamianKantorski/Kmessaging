@@ -235,6 +235,7 @@ qt_add_qml_module(kmessaging
         src/telegram/telegram_auth.cpp src/telegram/telegram_chats.cpp src/telegram/telegram_files.cpp
         src/telegram/telegram_messages.cpp src/telegram/telegram_views.cpp src/telegram/telegram_methods.cpp
         src/stickers.h src/stickers.cpp
+        src/waveforms.h src/waveforms.cpp
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
