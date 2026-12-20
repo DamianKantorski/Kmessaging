@@ -83,11 +83,22 @@ pkg_check_modules(KMESSAGING_FFMPEG REQUIRED IMPORTED_TARGET
 # static archives in it)
 option(KMESSAGING_FFMPEG_STATIC "Link FFmpeg's static libraries (pkg-config --static)" OFF)
 if(KMESSAGING_FFMPEG_STATIC AND NOT WIN32)
+    # looked up again on every configure, under a name of its own: pkg-config's
+    # answer is cached, and a build folder that once found the system's
+    # FFmpeg would keep it (with all its codec libraries on the link line)
+    unset(__pkg_config_checked_KM_FFMPEG_ST CACHE)
+    pkg_check_modules(KM_FFMPEG_ST REQUIRED
+        libavformat>=61 libavcodec>=61 libavfilter>=10 libavutil>=59 libswresample>=5)
+    if(NOT KM_FFMPEG_ST_libavcodec_PREFIX OR KM_FFMPEG_ST_libavcodec_PREFIX MATCHES "^/usr/?$")
+        message(FATAL_ERROR "KMESSAGING_FFMPEG_STATIC: pkg-config found the system's FFmpeg "
+            "(${KM_FFMPEG_ST_libavcodec_PREFIX}), not the static build: put its lib/pkgconfig "
+            "first in PKG_CONFIG_PATH (/opt/ffmpeg from docker/build-ffmpeg.sh)")
+    endif()
     add_library(km_ffmpeg INTERFACE)
-    target_include_directories(km_ffmpeg SYSTEM INTERFACE ${KMESSAGING_FFMPEG_STATIC_INCLUDE_DIRS})
-    target_compile_options(km_ffmpeg INTERFACE ${KMESSAGING_FFMPEG_STATIC_CFLAGS_OTHER})
-    target_link_libraries(km_ffmpeg INTERFACE ${KMESSAGING_FFMPEG_STATIC_LDFLAGS})
-    message(STATUS "FFmpeg: static, ${KMESSAGING_FFMPEG_libavcodec_VERSION} (${KMESSAGING_FFMPEG_STATIC_LDFLAGS})")
+    target_include_directories(km_ffmpeg SYSTEM BEFORE INTERFACE ${KM_FFMPEG_ST_STATIC_INCLUDE_DIRS})
+    target_compile_options(km_ffmpeg INTERFACE ${KM_FFMPEG_ST_STATIC_CFLAGS_OTHER})
+    target_link_libraries(km_ffmpeg INTERFACE ${KM_FFMPEG_ST_STATIC_LDFLAGS})
+    message(STATUS "FFmpeg: static from ${KM_FFMPEG_ST_libavcodec_PREFIX}, libavcodec ${KM_FFMPEG_ST_libavcodec_VERSION}")
     set(KM_FFMPEG km_ffmpeg)
 else()
     set(KM_FFMPEG PkgConfig::KMESSAGING_FFMPEG)
