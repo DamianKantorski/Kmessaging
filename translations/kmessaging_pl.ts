@@ -2531,6 +2531,34 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>The development version %1 is ready; it replaces this one when the app quits.</source>
         <translation>Wersja rozwojowa %1 jest gotowa; zastąpi tę przy zamknięciu aplikacji.</translation>
     </message>
+    <message>
+        <source>Accounts from %1</source>
+        <translation>Konta z %1</translation>
+    </message>
+    <message>
+        <source>%1 has WhatsApp, Messenger or Instagram accounts on this computer. They can be moved to this version; Telegram, Session and the settings are shared by both already.</source>
+        <translation>%1 ma na tym komputerze konta WhatsApp, Messengera lub Instagrama. Można je przenieść do tej wersji; Telegram, Session i ustawienia obie wersje mają już wspólne.</translation>
+    </message>
+    <message>
+        <source>%1 has no WhatsApp, Messenger or Instagram accounts on this computer.</source>
+        <translation>%1 nie ma na tym komputerze kont WhatsApp, Messengera ani Instagrama.</translation>
+    </message>
+    <message>
+        <source>This version has accounts of its own: they are set aside (kept in a folder beside, not deleted) and replaced by those of %1.</source>
+        <translation>Ta wersja ma własne konta: zostaną odłożone (zachowane w folderze obok, nie usunięte) i zastąpione kontami z %1.</translation>
+    </message>
+    <message>
+        <source>Move the accounts here and restart</source>
+        <translation>Przenieś konta tutaj i uruchom ponownie</translation>
+    </message>
+    <message>
+        <source>Move the accounts from %1?</source>
+        <translation>Przenieść konta z %1?</translation>
+    </message>
+    <message>
+        <source>Kmessaging closes, the accounts are moved and it starts again. %1 will then have no WhatsApp, Messenger or Instagram accounts.</source>
+        <translation>Kmessaging się zamknie, konta zostaną przeniesione i aplikacja uruchomi się ponownie. %1 nie będzie już mieć kont WhatsApp, Messengera ani Instagrama.</translation>
+    </message>
 </context>
 <context>
     <name>StickerPicker</name>
