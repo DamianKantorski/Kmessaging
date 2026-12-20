@@ -75,6 +75,12 @@ func (n *Network) Start(ctx context.Context, dataDir string, notifier mx.Notifie
 		}
 	}
 
+	// files recorded under another folder (the data folder moved): here now
+	if moved, err := n.Store.RebaseMedia(ctx, filepath.Join(dir, "media")); err != nil {
+		n.Log.Warn().Err(err).Msg("could not repoint moved media")
+	} else if moved > 0 {
+		n.Log.Info().Int("files", moved).Msg("media repointed to the moved data folder")
+	}
 	n.MX = &mx.Connector{
 		Network:  n.Name,
 		Server:   n.Name + ".kmessaging",

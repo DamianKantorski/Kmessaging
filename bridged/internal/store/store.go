@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -591,6 +593,63 @@ func (s *Store) Media(ctx context.Context, uri string) (*Media, error) {
 		return nil, nil
 	}
 	return &m, err
+}
+
+// RebaseMedia points the media rows whose files are not under dir (the data
+// folder was moved: the app going over from Kmessaging dev to Kmessaging or
+// back takes the folder along) at the same file in dir, where it now is.
+// Files are named by their hash, so the name alone finds them. Returns how
+// many rows changed.
+func (s *Store) RebaseMedia(ctx context.Context, dir string) (int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT uri, path FROM media`)
+	if err != nil {
+		return 0, err
+	}
+	prefix := filepath.Clean(dir) + string(filepath.Separator)
+	moved := map[string]string{}
+	for rows.Next() {
+		var uri, path string
+		if err := rows.Scan(&uri, &path); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if path == "" || strings.HasPrefix(filepath.Clean(path), prefix) {
+			continue
+		}
+		// (a path written on Windows: its separators whatever this system's)
+		base := path[strings.LastIndexAny(path, `/\`)+1:]
+		if base == "" {
+			continue
+		}
+		if to := filepath.Join(dir, base); fileExists(to) {
+			moved[uri] = to
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	if len(moved) == 0 {
+		return 0, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	for uri, path := range moved {
+		if _, err := tx.ExecContext(ctx, `UPDATE media SET path = ? WHERE uri = ?`, path, uri); err != nil {
+			tx.Rollback()
+			return 0, err
+		}
+	}
+	return len(moved), tx.Commit()
+}
+
+func fileExists(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && !st.IsDir()
 }
 
 // ---- kv ----
