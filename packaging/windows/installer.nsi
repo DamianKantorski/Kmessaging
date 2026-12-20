@@ -1,33 +1,38 @@
 ; Kmessaging for Windows: the installer (NSIS, built by build-windows.sh).
-; For the user who runs it, no administrator rights: into
-; %LOCALAPPDATA%\Programs\<name>, a Start menu entry, an uninstaller in
-; Settings > Apps. makensis gets:
+; For all users, as administrator (UAC): into Program Files\<name>, a Start
+; menu entry, an uninstaller in Settings > Apps and the update service
+; (<exe>-update.exe, src/update/updateservice.cpp), which later runs this
+; installer silently (/S /UPDATE) to put in a signed update without asking
+; for administrator rights. An install of 0.6's per-user installer
+; (%LOCALAPPDATA%\Programs) is moved here. makensis gets:
 ;   -DVERSION=0.6.0 -DDISPLAY="Kmessaging" -DEXE=kmessaging -DBRIDGED=kmessaging-bridged
 ;   -DSRC=<deployed folder> -DOUTFILE=<installer.exe> -DICON=<.ico>
 Unicode true
 ManifestDPIAware true
 SetCompressor /SOLID lzma
-RequestExecutionLevel user
+RequestExecutionLevel admin
 
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
+!include "x64.nsh"
 
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${EXE}"
 
 Name "${DISPLAY}"
 OutFile "${OUTFILE}"
-InstallDir "$LOCALAPPDATA\Programs\${DISPLAY}"
-InstallDirRegKey HKCU "Software\${EXE}" "InstallDir"
+InstallDir "$PROGRAMFILES64\${DISPLAY}"
+InstallDirRegKey HKLM "Software\${EXE}" "InstallDir"
 BrandingText "${DISPLAY} ${VERSION}"
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
 !define MUI_ABORTWARNING
-!define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}.exe"
+; started through Explorer: as the user, not as the administrator this runs as
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION RunApp
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${SRC}\LICENSE.txt"
-!define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -37,10 +42,12 @@ BrandingText "${DISPLAY} ${VERSION}"
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Polish"
 
-LangString NotWritable ${LANG_ENGLISH} "This folder needs administrator rights (the installer runs as you). Choose a folder of your own, such as the one proposed."
-LangString NotWritable ${LANG_POLISH} "Ten folder wymaga uprawnień administratora (instalator działa na Twoim koncie). Wybierz własny folder, np. proponowany."
+LangString Needs64 ${LANG_ENGLISH} "${DISPLAY} needs 64-bit Windows 10 or newer."
+LangString Needs64 ${LANG_POLISH} "${DISPLAY} wymaga 64-bitowego Windows 10 lub nowszego."
 LangString CloseApp ${LANG_ENGLISH} "${DISPLAY} is running. It will be closed to go on."
 LangString CloseApp ${LANG_POLISH} "${DISPLAY} jest uruchomiony. Zostanie zamknięty, aby kontynuować."
+
+Var Updating
 
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${DISPLAY}"
@@ -56,39 +63,60 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "GPL-3.0-or-later"
     Sleep 500
 !macroend
 
-; 0 in $0 when this user may write in $INSTDIR (made for the test, and
-; removed again if it is empty)
-Function TestWritable
-    ClearErrors
-    CreateDirectory "$INSTDIR"
-    FileOpen $1 "$INSTDIR\.write-test" w
-    IfErrors 0 +3
-        StrCpy $0 1
-        Goto +4
-    FileClose $1
-    Delete "$INSTDIR\.write-test"
-    StrCpy $0 0
-    RMDir "$INSTDIR"
+; the old per-user install of this user (0.6's installer): its files,
+; shortcut and entries go, its autostart entry is pointed here
+Function MoveOldInstall
+    SetShellVarContext current
+    StrCpy $1 "$LOCALAPPDATA\Programs\${DISPLAY}"
+    StrCmp $1 $INSTDIR done
+    IfFileExists "$1\${EXE}.exe" 0 done
+        RMDir /r "$1"
+        Delete "$SMPROGRAMS\${DISPLAY}.lnk"
+        DeleteRegKey HKCU "${UNINST_KEY}"
+        DeleteRegKey HKCU "Software\${EXE}"
+        ReadRegStr $2 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${DISPLAY}"
+        StrCmp $2 "" done
+        WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${DISPLAY}" '"$INSTDIR\${EXE}.exe" --hidden'
+    done:
+    SetShellVarContext all
 FunctionEnd
 
 Function .onInit
-    !insertmacro MUI_LANGDLL_DISPLAY
-    ; a folder remembered from an install done as administrator (Program
-    ; Files) is not this user's: the default one instead
-    Call TestWritable
-    StrCmp $0 0 +2
-        StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${DISPLAY}"
+    ${IfNot} ${RunningX64}
+        MessageBox MB_ICONSTOP|MB_OK "$(Needs64)"
+        Abort
+    ${EndIf}
+    SetRegView 64
+    SetShellVarContext all
+    ; (InstallDirRegKey reads the 32-bit view: the folder of an earlier
+    ; install read again from the 64-bit one, where it is written)
+    ReadRegStr $R0 HKLM "Software\${EXE}" "InstallDir"
+    StrCmp $R0 "" +2
+        StrCpy $INSTDIR $R0
+    ; run by the update service: silent, nothing to ask
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/UPDATE" $1
+    ${IfNot} ${Errors}
+        StrCpy $Updating 1
+    ${Else}
+        !insertmacro MUI_LANGDLL_DISPLAY
+    ${EndIf}
 FunctionEnd
 
-Function DirLeave
-    Call TestWritable
-    StrCmp $0 0 +3
-        MessageBox MB_ICONEXCLAMATION|MB_OK "$(NotWritable)"
-        Abort
+Function RunApp
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}.exe"'
+FunctionEnd
+
+Function un.onInit
+    SetRegView 64
+    SetShellVarContext all
 FunctionEnd
 
 Section "Install"
     !insertmacro CloseRunning
+    StrCmp $Updating 1 +2
+        Call MoveOldInstall
     ; what an older version left that this one no longer has: up to 0.6 the
     ; app came as a folder of DLLs, now it is one .exe (only over our own
     ; earlier install, so a folder shared with others is left alone)
@@ -110,34 +138,44 @@ Section "Install"
         Delete "$INSTDIR\zlib1.dll"
     fresh:
     SetOutPath "$INSTDIR"
+    ; the update service's program may be running (it runs this installer
+    ; on an update): a running program can be renamed, not overwritten; it
+    ; removes the old copy itself the next time it starts
+    Delete "$INSTDIR\${EXE}-update.exe.old"
+    IfFileExists "$INSTDIR\${EXE}-update.exe" 0 +2
+        Rename "$INSTDIR\${EXE}-update.exe" "$INSTDIR\${EXE}-update.exe.old"
     File /r "${SRC}\*.*"
+    Delete "$INSTDIR\${EXE}-update.exe.old"
+    ; (re)registered: any user may start it, nothing more
+    nsExec::ExecToLog '"$INSTDIR\${EXE}-update.exe" --install'
 
     CreateShortCut "$SMPROGRAMS\${DISPLAY}.lnk" "$INSTDIR\${EXE}.exe" "" "$INSTDIR\${EXE}.exe" 0
 
     WriteUninstaller "$INSTDIR\uninstall.exe"
-    WriteRegStr HKCU "Software\${EXE}" "InstallDir" "$INSTDIR"
-    WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "${DISPLAY}"
-    WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
-    WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\${EXE}.exe"
-    WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "Damian Kantorski"
-    WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "https://github.com/DamianKantorski/Kmessaging"
-    WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
-    WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
-    WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
-    WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
-    WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
+    WriteRegStr HKLM "Software\${EXE}" "InstallDir" "$INSTDIR"
+    WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${DISPLAY}"
+    WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
+    WriteRegStr HKLM "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\${EXE}.exe"
+    WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "Damian Kantorski"
+    WriteRegStr HKLM "${UNINST_KEY}" "URLInfoAbout" "https://github.com/DamianKantorski/Kmessaging"
+    WriteRegStr HKLM "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
+    WriteRegStr HKLM "${UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+    WriteRegStr HKLM "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
+    WriteRegDWORD HKLM "${UNINST_KEY}" "NoModify" 1
+    WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
     ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
-    WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" $0
+    WriteRegDWORD HKLM "${UNINST_KEY}" "EstimatedSize" $0
 SectionEnd
 
 ; the program only: the accounts and messages (%LOCALAPPDATA%\${EXE},
 ; %LOCALAPPDATA%\${BRIDGED}) stay, as an uninstall elsewhere leaves them
 Section "Uninstall"
+    nsExec::ExecToLog '"$INSTDIR\${EXE}-update.exe" --uninstall'
     !insertmacro CloseRunning
     Delete "$SMPROGRAMS\${DISPLAY}.lnk"
-    ; its autostart (Settings > Autostart writes it)
+    ; its autostart (Settings > Autostart writes it; this user's)
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${DISPLAY}"
-    DeleteRegKey HKCU "${UNINST_KEY}"
-    DeleteRegKey HKCU "Software\${EXE}"
+    DeleteRegKey HKLM "${UNINST_KEY}"
+    DeleteRegKey HKLM "Software\${EXE}"
     RMDir /r "$INSTDIR"
 SectionEnd

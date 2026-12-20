@@ -4,7 +4,7 @@
 # .exe with Qt, KDE Frameworks, FFmpeg, TDLib and libsession in it (their
 # static builds: MSYS2's and packaging/windows/build-static.sh's), beside the
 # bridge daemon:
-#   dist/Kmessaging-<version>-windows-x64-setup.exe   installer (NSIS, per user)
+#   dist/Kmessaging-<version>-windows-x64-setup.exe   installer (NSIS, Program Files, with the update service)
 #   dist/Kmessaging-<version>-windows-x64.zip         portable folder
 # WhatsApp, Messenger and Instagram (kmessaging-bridged), Telegram (TDLib) and
 # Session (libsession-util).
@@ -85,6 +85,8 @@ cmake --build "$WORK/build"
 # the unstripped one stays in the build folder: crash logs name module+offset,
 # its symbols turn them into functions
 x86_64-w64-mingw32-strip -o "$WORK/$EXE.exe" "$WORK/build/bin/$EXE.exe"
+# the update service (installer only: the portable folder updates by hand)
+x86_64-w64-mingw32-strip -o "$WORK/$EXE-update.exe" "$WORK/build/bin/$EXE-update.exe"
 
 # --- the folder: the two programs, nothing else; neither may ask for a DLL
 # that Windows does not have (one from MSYS2's tree would mean a library
@@ -95,7 +97,7 @@ rm -rf "$APP"
 mkdir -p "$APP"
 cp "$WORK/$EXE.exe" "$WORK/$BRIDGED.exe" "$APP/"
 cp LICENSE "$APP/LICENSE.txt"
-python3 packaging/windows/check-imports.py --sysroot $SYS "$APP/$EXE.exe" "$APP/$BRIDGED.exe"
+python3 packaging/windows/check-imports.py --sysroot $SYS "$APP/$EXE.exe" "$APP/$BRIDGED.exe" "$WORK/$EXE-update.exe"
 
 name="$BASE-$VERSION-windows-x64"
 # --- the portable zip (the folder in it)
@@ -103,8 +105,9 @@ log "$name.zip"
 rm -f "/src/dist/$name.zip"
 (cd "$WORK" && zip -q -r -9 "/src/dist/$name.zip" "$BASE")
 
-# --- the installer
+# --- the installer: the folder and the update service
 log "$name-setup.exe"
+cp "$WORK/$EXE-update.exe" "$APP/"
 /opt/nsis/bin/makensis -V2 -INPUTCHARSET UTF8 \
     -DVERSION="$VERSION" -DDISPLAY="$DISPLAY" -DEXE="$EXE" -DBRIDGED="$BRIDGED" \
     -DSRC="$APP" -DOUTFILE="/src/dist/$name-setup.exe" -DICON="/src/$ICON" \

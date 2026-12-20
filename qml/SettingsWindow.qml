@@ -193,7 +193,8 @@ QQC2.ApplicationWindow {
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
         {name: qsTr("Autostart"), icon: "system-run"},
         {name: qsTr("Accounts"), icon: "system-users"},
-        {name: qsTr("Storage"), icon: "drive-harddisk"}
+        {name: qsTr("Storage"), icon: "drive-harddisk"},
+        {name: qsTr("Updates"), icon: "update-none"}
     ]
 
     FontMetrics { id: categoryFont; font: categoryProbe.font }
@@ -1046,6 +1047,99 @@ QQC2.ApplicationWindow {
                         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                         onAccepted: Storage.clearCache()
                     }
+                }
+
+                SettingsPage {
+                // -------------------------------------------------------- updates
+                Kirigami.Heading {
+                    level: 4
+                    text: qsTr("Updates")
+                }
+                Kirigami.Separator { Layout.fillWidth: true }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    wrapMode: Text.Wrap
+                    text: qsTr("Version %1").arg(Updater.currentVersion)
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    visible: !Updater.supported
+                    text: Updater.unsupportedReason
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                }
+                QQC2.Switch {
+                    visible: Updater.supported
+                    checked: Updater.automatic
+                    onToggled: Updater.automatic = checked
+                    text: qsTr("Download and install updates automatically")
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Updater.supported
+                    wrapMode: Text.Wrap
+                    text: qsTr("Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+
+                RowLayout {
+                    visible: Updater.supported
+                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    QQC2.Button {
+                        text: qsTr("Check now")
+                        icon.name: "view-refresh"
+                        enabled: Updater.state !== Updater.Checking && Updater.state !== Updater.Downloading
+                                 && Updater.state !== Updater.Verifying && Updater.state !== Updater.Ready
+                        onClicked: Updater.check()
+                    }
+                    QQC2.Button {
+                        visible: Updater.state === Updater.Ready
+                        text: qsTr("Restart and update")
+                        icon.name: "system-reboot"
+                        onClicked: Updater.restartAndUpdate()
+                    }
+                    QQC2.BusyIndicator {
+                        visible: Updater.state === Updater.Checking || Updater.state === Updater.Verifying
+                        running: visible
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                    }
+                }
+                QQC2.ProgressBar {
+                    Layout.fillWidth: true
+                    visible: Updater.state === Updater.Downloading
+                    value: Updater.progress
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Updater.supported && text !== ""
+                    wrapMode: Text.Wrap
+                    color: Updater.state === Updater.Failed ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                    text: {
+                        switch (Updater.state) {
+                        case Updater.Checking: return qsTr("Checking…");
+                        case Updater.UpToDate: return qsTr("This is the newest version.");
+                        case Updater.Downloading: return qsTr("Downloading version %1…").arg(Updater.availableVersion);
+                        case Updater.Verifying: return qsTr("Checking the signature of version %1…").arg(Updater.availableVersion);
+                        case Updater.Ready: return qsTr("Version %1 is ready; it goes in when the app quits.").arg(Updater.availableVersion);
+                        case Updater.Failed: return Updater.error;
+                        default: return "";
+                        }
+                    }
+                }
+                QQC2.Label {
+                    visible: Updater.supported && !isNaN(Updater.lastCheck.getTime())
+                    text: qsTr("Last checked: %1").arg(Updater.lastCheck.toLocaleString(Qt.locale(), Locale.ShortFormat))
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+                Kirigami.UrlButton {
+                    visible: Updater.releaseUrl !== ""
+                    url: Updater.releaseUrl
+                    text: qsTr("What's new in %1").arg(Updater.availableVersion)
+                }
                 }
             }
 

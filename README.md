@@ -166,6 +166,33 @@ Every package also contains `kmessaging-bridged`. The .deb and Arch packages
 install it as a systemd user service (`kmessaging-bridged.service`), which the
 app starts; the AppImage starts the daemon from itself.
 
+## Updates (Windows and AppImage)
+
+The installed Windows version and the AppImage update themselves from the GitHub releases
+(stable from full releases, dev from pre-releases), on by default; Settings → Updates turns
+it off. A new version downloads in the background and goes in when the app quits, or at once
+with “Restart and update”. The .deb and Arch packages are updated by the system, the
+portable zip by hand.
+
+- **Windows**: the installer asks for administrator rights and installs into Program Files
+  (moving 0.6's per-user install) with the `kmessaging-update` (`kmessaging-dev-update`)
+  service, started on demand like browsers' update services. It runs as SYSTEM, so an update
+  asks for no UAC; it checks the signature and the version itself before running the
+  installer silently (`/S /UPDATE`). Log: `update-service.log` in the install folder.
+- **AppImage**: the new file is downloaded beside the old one and replaces it (the folder
+  must be writable).
+
+Every update file has an Ed25519 signature (`<file>.sig`), checked with the public key built
+into the app; nothing without a good one is installed. Once:
+
+```fish
+./packaging/update-key.sh        # private key in ~/.config/kmessaging/update-ed25519.pem (back it up!),
+git add packaging/update-pubkey.txt   # the public one in the repository, built in
+```
+
+From then on `./release.sh` signs the AppImage and the installer itself. An update needs a
+higher version number, dev pre-releases included.
+
 ## Messenger and Instagram
 
 - login in the app: Messenger by login and password (the iOS/Android app's

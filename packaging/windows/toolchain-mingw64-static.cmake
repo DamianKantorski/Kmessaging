@@ -60,3 +60,7 @@ set(ENV{MSYS2_ROOT} ${MSYS2_ROOT})
 # finds it again through Qt's FindFFmpeg
 set(FFMPEG_DIR ${KMSTATIC_PREFIX} CACHE PATH "")
 list(APPEND CMAKE_MODULE_PATH ${MSYS2_PREFIX}/qt6-static/lib/cmake/Qt6)
+
+# OpenSSL's libcrypto (update signatures; MSYS2's static archive)
+set(OPENSSL_USE_STATIC_LIBS TRUE)
+set(OPENSSL_ROOT_DIR ${MSYS2_PREFIX})

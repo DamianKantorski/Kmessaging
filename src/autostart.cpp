@@ -79,12 +79,23 @@ bool enabled()
     return runKey().contains(QStringLiteral(KMESSAGING_DISPLAY));
 }
 
+QString runValue()
+{
+    return u"\"%1\" --hidden"_s.arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+}
+
+void refresh()
+{
+    // moved (the per-user install of 0.6 to Program Files): the entry follows
+    if (enabled() && runKey().value(QStringLiteral(KMESSAGING_DISPLAY)).toString() != runValue())
+        setEnabled(true);
+}
+
 bool setEnabled(bool on)
 {
     QSettings &s = runKey();
     if (on)
-        s.setValue(QStringLiteral(KMESSAGING_DISPLAY),
-                   u"\"%1\" --hidden"_s.arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath())));
+        s.setValue(QStringLiteral(KMESSAGING_DISPLAY), runValue());
     else
         s.remove(QStringLiteral(KMESSAGING_DISPLAY));
     s.sync();

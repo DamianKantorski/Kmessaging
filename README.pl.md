@@ -154,6 +154,33 @@ Każdy pakiet zawiera też `kmessaging-bridged`. Pakiety .deb i Arch instalują 
 systemd użytkownika (`kmessaging-bridged.service`), którą uruchamia aplikacja; AppImage uruchamia
 demona z siebie.
 
+## Aktualizacje (Windows i AppImage)
+
+Zainstalowana wersja Windows i AppImage aktualizują się same z wydań na GitHubie (stabilna z
+pełnych wydań, dev z wydań próbnych), domyślnie włączone; wyłącza się je w Ustawieniach →
+Aktualizacje. Nowa wersja pobiera się w tle i instaluje przy zamknięciu albo od razu
+przyciskiem „Uruchom ponownie i zaktualizuj”. Pakiety .deb/Arch aktualizuje system, wersja
+przenośna (zip) — ręcznie.
+
+- **Windows**: instalator prosi o uprawnienia administratora i instaluje do Program Files
+  (instalację per-użytkownik z 0.6 przenosi) razem z usługą `kmessaging-update`
+  (`kmessaging-dev-update`), uruchamianą na żądanie jak usługi aktualizacji przeglądarek.
+  Działa jako SYSTEM, więc aktualizacja nie pyta o UAC; sama sprawdza podpis i wersję,
+  zanim uruchomi instalator po cichu (`/S /UPDATE`). Dziennik: `update-service.log` w folderze
+  instalacji.
+- **AppImage**: nowy plik pobiera się obok starego i podmienia go (folder musi być zapisywalny).
+
+Każdy plik aktualizacji ma podpis Ed25519 (`<plik>.sig`), sprawdzany kluczem publicznym
+wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
+
+```fish
+./packaging/update-key.sh        # klucz prywatny w ~/.config/kmessaging/update-ed25519.pem (zrób kopię!),
+git add packaging/update-pubkey.txt   # publiczny w repozytorium, wbudowywany przy budowaniu
+```
+
+Potem `./release.sh` podpisuje AppImage i instalator sam. Aktualizacja przychodzi tylko
+z wyższym numerem wersji, także dla wydań próbnych dev.
+
 ## Messenger i Instagram
 
 - logowanie w aplikacji: Messenger loginem i hasłem (jak aplikacja iOS/Android)

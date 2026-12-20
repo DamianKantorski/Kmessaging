@@ -1105,6 +1105,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Mark as read</source>
         <translation>Oznacz jako przeczytany</translation>
     </message>
+    <message>
+        <source>Kmessaging %1 is ready to install.</source>
+        <translation>Kmessaging %1 jest gotowy do zainstalowania.</translation>
+    </message>
+    <message>
+        <source>Restart and update</source>
+        <translation>Uruchom ponownie i zaktualizuj</translation>
+    </message>
 </context>
 <context>
     <name>ChatPane</name>
@@ -2435,6 +2443,58 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Previews, thumbnails, stickers and Telegram&apos;s downloaded files are deleted; they are fetched again when shown. Messages and the accounts stay.</source>
         <translation>Podglądy, miniatury, naklejki i pobrane pliki Telegrama zostaną usunięte; pobiorą się ponownie, gdy będą potrzebne. Wiadomości i konta zostają.</translation>
     </message>
+    <message>
+        <source>Updates</source>
+        <translation>Aktualizacje</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Wersja %1</translation>
+    </message>
+    <message>
+        <source>Download and install updates automatically</source>
+        <translation>Automatycznie pobieraj i instaluj aktualizacje</translation>
+    </message>
+    <message>
+        <source>Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.</source>
+        <translation>Sprawdzane przy starcie i co kilka godzin. Nowa wersja pobiera się w tle i instaluje przy zamknięciu aplikacji albo od razu przyciskiem „Uruchom ponownie i zaktualizuj”. Każdy plik jest najpierw sprawdzany z podpisem.</translation>
+    </message>
+    <message>
+        <source>Check now</source>
+        <translation>Sprawdź teraz</translation>
+    </message>
+    <message>
+        <source>Restart and update</source>
+        <translation>Uruchom ponownie i zaktualizuj</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Sprawdzanie…</translation>
+    </message>
+    <message>
+        <source>This is the newest version.</source>
+        <translation>To najnowsza wersja.</translation>
+    </message>
+    <message>
+        <source>Downloading version %1…</source>
+        <translation>Pobieranie wersji %1…</translation>
+    </message>
+    <message>
+        <source>Checking the signature of version %1…</source>
+        <translation>Sprawdzanie podpisu wersji %1…</translation>
+    </message>
+    <message>
+        <source>Version %1 is ready; it goes in when the app quits.</source>
+        <translation>Wersja %1 jest gotowa; zainstaluje się przy zamknięciu aplikacji.</translation>
+    </message>
+    <message>
+        <source>Last checked: %1</source>
+        <translation>Ostatnio sprawdzono: %1</translation>
+    </message>
+    <message>
+        <source>What&apos;s new in %1</source>
+        <translation>Co nowego w %1</translation>
+    </message>
 </context>
 <context>
     <name>StickerPicker</name>
@@ -2761,6 +2821,41 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>bot</source>
         <translation>bot</translation>
+    </message>
+</context>
+<context>
+    <name>Updater</name>
+    <message>
+        <source>This build has no key to check updates with; updates come with a new download.</source>
+        <translation>Ta wersja nie ma klucza do sprawdzania aktualizacji; nowe wersje trzeba pobrać samemu.</translation>
+    </message>
+    <message>
+        <source>This copy was not installed with the installer (portable version): download new versions yourself.</source>
+        <translation>Ta kopia nie została zainstalowana instalatorem (wersja przenośna): nowe wersje pobierz samodzielnie.</translation>
+    </message>
+    <message>
+        <source>Updates come from your system&apos;s packages.</source>
+        <translation>Aktualizacje przychodzą z pakietów systemu.</translation>
+    </message>
+    <message>
+        <source>The AppImage&apos;s folder is not writable (%1): it can&apos;t update itself there.</source>
+        <translation>Folder z AppImage nie jest zapisywalny (%1): nie może się tam sam zaktualizować.</translation>
+    </message>
+    <message>
+        <source>Could not check for updates: %1</source>
+        <translation>Nie udało się sprawdzić aktualizacji: %1</translation>
+    </message>
+    <message>
+        <source>Could not download the update: %1</source>
+        <translation>Nie udało się pobrać aktualizacji: %1</translation>
+    </message>
+    <message>
+        <source>Could not save the update: %1</source>
+        <translation>Nie udało się zapisać aktualizacji: %1</translation>
+    </message>
+    <message>
+        <source>The downloaded update has no valid signature; it was deleted.</source>
+        <translation>Pobrana aktualizacja nie ma ważnego podpisu; została usunięta.</translation>
     </message>
 </context>
 <context>

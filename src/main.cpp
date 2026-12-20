@@ -50,6 +50,8 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #include "bridge/bridge.h"
 #include "session/session.h"
 #include "storage.h"
+#include "updater.h"
+#include "autostart.h"
 #include "thumbnails.h"
 
 #ifdef Q_OS_WIN
@@ -196,6 +198,11 @@ int main(int argc, char *argv[])
     new SessionClient(&app);
     // the disk it takes, kept under the limit in the settings
     new Storage(&app);
+    // updates of the Windows install and the AppImage
+    new Updater(&app);
+#ifdef Q_OS_WIN
+    Autostart::refresh();
+#endif
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
     engine.loadFromModule("Kmessaging", "Main");

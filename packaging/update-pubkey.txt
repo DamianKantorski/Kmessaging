@@ -1,0 +1,3 @@
+# Klucz publiczny Ed25519 aktualizacji (base64, 32 bajty), wbudowywany w aplikację.
+# Jeszcze go nie ma: ./packaging/update-key.sh tworzy parę kluczy i wpisuje go tutaj.
+# Bez niego aplikacja się sama nie aktualizuje.

@@ -1,0 +1,326 @@
+// kmessaging-update.exe (kmessaging-dev-update.exe): the Windows update
+// service. Like browsers' maintenance services it is registered by the
+// installer (run as administrator), runs as SYSTEM, starts on demand and
+// stops when done. Any signed-in user may start it (the installer lets
+// Authenticated Users do only that), and the app does, at quit, with:
+//
+//   install <installer.exe> <installer.exe.sig> <session id|->
+//
+// Nothing of that is trusted: the files are copied into a fresh folder only
+// SYSTEM and administrators can write, and the copy must be the installer of
+// this flavour, of a newer version than this one, with a good Ed25519
+// signature by the built-in key (updatesig.h) before it runs, silently
+// (/S /UPDATE). With a session id the app is started again in that session.
+//
+//   --install    register (or re-register) the service; the installer calls it
+//   --uninstall  stop and remove it; the uninstaller calls it
+//
+// Plain Win32 and OpenSSL, no Qt: small, and little to run as SYSTEM.
+
+#include "updatesig.h"
+
+#include <windows.h>
+#include <sddl.h>
+#include <userenv.h>
+#include <wtsapi32.h>
+
+#include <cstdio>
+#include <cwchar>
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+const wchar_t *const kService = L"" KMESSAGING_UPDATE_SERVICE;
+const wchar_t *const kDisplay = L"" KMESSAGING_DISPLAY " Update Service";
+const char *const kBase = KMESSAGING_PACKAGE_BASE;
+const wchar_t *const kExe = L"" KMESSAGING_EXE ".exe";
+
+SERVICE_STATUS_HANDLE g_status = nullptr;
+SERVICE_STATUS g_state{};
+
+fs::path selfPath()
+{
+    std::wstring buf(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD n = GetModuleFileNameW(nullptr, buf.data(), DWORD(buf.size()));
+        if (n == 0)
+            return {};
+        if (n < buf.size()) {
+            buf.resize(n);
+            return fs::path(buf);
+        }
+        buf.resize(buf.size() * 2);
+    }
+}
+
+// a line in update-service.log beside the program (the last ~64 KB kept)
+void log(const std::string &line)
+{
+    const fs::path file = selfPath().parent_path() / L"update-service.log";
+    std::error_code ec;
+    if (fs::file_size(file, ec) > 64 * 1024 && !ec)
+        fs::rename(file, file.wstring() + L".1", ec);
+    std::ofstream out(file, std::ios::app);
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char stamp[32];
+    std::snprintf(stamp, sizeof stamp, "%04u-%02u-%02u %02u:%02u:%02u ", t.wYear, t.wMonth, t.wDay, t.wHour,
+                  t.wMinute, t.wSecond);
+    out << stamp << line << '\n';
+}
+
+std::string narrow(const std::wstring &w)
+{
+    if (w.empty())
+        return {};
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string s(size_t(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+void report(DWORD state, DWORD exitCode = NO_ERROR)
+{
+    g_state.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
+    g_state.dwCurrentState = state;
+    g_state.dwWin32ExitCode = exitCode;
+    g_state.dwControlsAccepted = 0; // not stopped halfway through an install
+    g_state.dwWaitHint = state == SERVICE_START_PENDING ? 5000 : 0;
+    if (g_status)
+        SetServiceStatus(g_status, &g_state);
+}
+
+// a folder no one but SYSTEM and administrators can write in, new (made by
+// this call, so no one else made it first), under `parent`
+fs::path privateFolder(const fs::path &parent)
+{
+    SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, FALSE};
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", SDDL_REVISION_1,
+                                                              &sa.lpSecurityDescriptor, nullptr))
+        return {};
+    fs::path made;
+    for (int i = 0; i < 8 && made.empty(); ++i) {
+        wchar_t name[48];
+        std::swprintf(name, 48, L"update-%08lx%04x", GetTickCount(), unsigned(GetCurrentProcessId() + i) & 0xffff);
+        const fs::path dir = parent / name;
+        if (CreateDirectoryW(dir.c_str(), &sa))
+            made = dir;
+    }
+    LocalFree(sa.lpSecurityDescriptor);
+    return made;
+}
+
+std::string readSmall(const fs::path &file)
+{
+    std::ifstream in(file, std::ios::binary);
+    std::string s(4096, '\0');
+    in.read(s.data(), std::streamsize(s.size()));
+    s.resize(size_t(in.gcount()));
+    return s;
+}
+
+// the app again, as the user of that session, on their desktop
+void startApp(DWORD session, const fs::path &exe)
+{
+    HANDLE token = nullptr;
+    if (!WTSQueryUserToken(session, &token)) {
+        log("no user in session " + std::to_string(session) + ": " + std::to_string(GetLastError()));
+        return;
+    }
+    void *env = nullptr;
+    CreateEnvironmentBlock(&env, token, FALSE);
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    wchar_t desktop[] = L"winsta0\\default";
+    si.lpDesktop = desktop;
+    PROCESS_INFORMATION pi{};
+    std::wstring cmd = L"\"" + exe.wstring() + L"\"";
+    if (CreateProcessAsUserW(token, exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_UNICODE_ENVIRONMENT, env,
+                             exe.parent_path().c_str(), &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    } else {
+        log("could not start the app: " + std::to_string(GetLastError()));
+    }
+    if (env)
+        DestroyEnvironmentBlock(env);
+    CloseHandle(token);
+}
+
+// the work; 0 when the update went in
+DWORD installUpdate(const std::vector<std::wstring> &args)
+{
+    if (args.size() != 4 || args[0] != L"install") {
+        log("bad request");
+        return ERROR_INVALID_PARAMETER;
+    }
+    const fs::path setup(args[1]), sig(args[2]);
+    const std::string name = narrow(setup.filename().wstring());
+    // this flavour's installer, newer than this one
+    const std::regex re(std::string("^") + kBase + R"(-(\d+(?:\.\d+){1,3})-windows-x64-setup\.exe$)");
+    std::smatch m;
+    if (!std::regex_match(name, m, re) || sig.filename().wstring() != setup.filename().wstring() + L".sig") {
+        log("refused: " + name + " is not this app's installer");
+        return ERROR_INVALID_PARAMETER;
+    }
+    if (!kmupdate::newerVersion(m[1].str(), KMESSAGING_VERSION)) {
+        log("refused: " + m[1].str() + " is not newer than " KMESSAGING_VERSION);
+        return ERROR_INVALID_PARAMETER;
+    }
+    DWORD session = DWORD(-1);
+    if (args[3] != L"-") {
+        wchar_t *end = nullptr;
+        const unsigned long n = std::wcstoul(args[3].c_str(), &end, 10);
+        if (end && *end == L'\0' && !args[3].empty())
+            session = DWORD(n);
+    }
+
+    const fs::path home = selfPath().parent_path();
+    const fs::path work = privateFolder(home);
+    if (work.empty()) {
+        log("no private folder: " + std::to_string(GetLastError()));
+        return ERROR_ACCESS_DENIED;
+    }
+    const fs::path setupCopy = work / setup.filename();
+    DWORD result = ERROR_INVALID_DATA;
+    std::error_code ec;
+    if (!CopyFileW(setup.c_str(), setupCopy.c_str(), TRUE)) {
+        log("could not copy " + name + ": " + std::to_string(GetLastError()));
+        result = GetLastError();
+    } else {
+        // the copy is what is checked and run: the user's file may change
+        const std::string sha = kmupdate::sha256File(setupCopy);
+        const std::string signature = readSmall(sig);
+        if (sha.empty() || !kmupdate::verify(name, sha, signature)) {
+            log("refused: " + name + " has no valid signature");
+        } else {
+            log("installing " + name + " (" + sha + ")");
+            STARTUPINFOW si{};
+            si.cb = sizeof si;
+            PROCESS_INFORMATION pi{};
+            std::wstring cmd = L"\"" + setupCopy.wstring() + L"\" /S /UPDATE";
+            if (!CreateProcessW(setupCopy.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                                work.c_str(), &si, &pi)) {
+                result = GetLastError();
+                log("could not run the installer: " + std::to_string(result));
+            } else {
+                CloseHandle(pi.hThread);
+                WaitForSingleObject(pi.hProcess, 15 * 60 * 1000);
+                DWORD code = 1;
+                GetExitCodeProcess(pi.hProcess, &code);
+                CloseHandle(pi.hProcess);
+                log("installer finished: " + std::to_string(code));
+                result = code == 0 ? NO_ERROR : ERROR_INSTALL_FAILURE;
+            }
+        }
+    }
+    fs::remove_all(work, ec);
+    // (the user's download is left to the app to remove: deleting a path a
+    // user names, as SYSTEM, could be turned on another file by links)
+    if (session != DWORD(-1))
+        startApp(session, home / kExe);
+    return result;
+}
+
+void WINAPI serviceMain(DWORD argc, LPWSTR *argv)
+{
+    g_status = RegisterServiceCtrlHandlerExW(
+        kService, [](DWORD, DWORD, LPVOID, LPVOID) -> DWORD { return NO_ERROR; }, nullptr);
+    if (!g_status)
+        return;
+    report(SERVICE_RUNNING);
+    // what an update left: this program's old copy (renamed by the installer,
+    // as a running program can't be overwritten)
+    std::error_code ec;
+    fs::remove(selfPath().wstring() + L".old", ec);
+    std::vector<std::wstring> args;
+    for (DWORD i = 1; i < argc; ++i)
+        args.emplace_back(argv[i]);
+    DWORD result = NO_ERROR;
+    if (!args.empty())
+        result = installUpdate(args);
+    report(SERVICE_STOPPED, result == NO_ERROR ? NO_ERROR : ERROR_SERVICE_SPECIFIC_ERROR);
+}
+
+int registerService()
+{
+    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_ALL_ACCESS);
+    if (!scm) {
+        std::fprintf(stderr, "OpenSCManager: %lu\n", GetLastError());
+        return 1;
+    }
+    const std::wstring bin = L"\"" + selfPath().wstring() + L"\"";
+    SC_HANDLE svc = CreateServiceW(scm, kService, kDisplay, SERVICE_ALL_ACCESS, SERVICE_WIN32_OWN_PROCESS,
+                                   SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, bin.c_str(), nullptr, nullptr, nullptr,
+                                   nullptr, nullptr);
+    if (!svc && GetLastError() == ERROR_SERVICE_EXISTS) {
+        svc = OpenServiceW(scm, kService, SERVICE_ALL_ACCESS);
+        if (svc)
+            ChangeServiceConfigW(svc, SERVICE_WIN32_OWN_PROCESS, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL,
+                                 bin.c_str(), nullptr, nullptr, nullptr, nullptr, nullptr, kDisplay);
+    }
+    if (!svc) {
+        std::fprintf(stderr, "CreateService: %lu\n", GetLastError());
+        CloseServiceHandle(scm);
+        return 1;
+    }
+    SERVICE_DESCRIPTIONW desc{const_cast<wchar_t *>(L"Installs signed updates of " KMESSAGING_DISPLAY
+                                                    " without asking for administrator rights.")};
+    ChangeServiceConfig2W(svc, SERVICE_CONFIG_DESCRIPTION, &desc);
+    // SYSTEM and administrators as usual; any signed-in user may start it
+    // and read its state and configuration (the app finds it that way)
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    int rc = 0;
+    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCRPRC;;;AU)", SDDL_REVISION_1,
+            &sd, nullptr)) {
+        if (!SetServiceObjectSecurity(svc, DACL_SECURITY_INFORMATION, sd)) {
+            std::fprintf(stderr, "SetServiceObjectSecurity: %lu\n", GetLastError());
+            rc = 1;
+        }
+        LocalFree(sd);
+    }
+    CloseServiceHandle(svc);
+    CloseServiceHandle(scm);
+    return rc;
+}
+
+int unregisterService()
+{
+    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+    SC_HANDLE svc = scm ? OpenServiceW(scm, kService, SERVICE_STOP | SERVICE_QUERY_STATUS | DELETE) : nullptr;
+    if (!svc) {
+        if (scm)
+            CloseServiceHandle(scm);
+        return 0; // not there: nothing to do
+    }
+    SERVICE_STATUS st{};
+    ControlService(svc, SERVICE_CONTROL_STOP, &st);
+    const int rc = DeleteService(svc) ? 0 : 1;
+    CloseServiceHandle(svc);
+    CloseServiceHandle(scm);
+    return rc;
+}
+
+} // namespace
+
+int wmain(int argc, wchar_t **argv)
+{
+    if (argc == 2 && std::wcscmp(argv[1], L"--install") == 0)
+        return registerService();
+    if (argc == 2 && std::wcscmp(argv[1], L"--uninstall") == 0)
+        return unregisterService();
+    SERVICE_TABLE_ENTRYW table[] = {{const_cast<wchar_t *>(kService), serviceMain}, {nullptr, nullptr}};
+    if (!StartServiceCtrlDispatcherW(table)) {
+        std::fprintf(stderr, "%s update service: started by Windows, or with --install / --uninstall\n",
+                     KMESSAGING_DISPLAY);
+        return 1;
+    }
+    return 0;
+}

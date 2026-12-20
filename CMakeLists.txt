@@ -16,11 +16,17 @@ if(KMESSAGING_DEV)
     set(KM_BRIDGED kmessaging-dev-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging-dev)
     set(KM_DISPLAY "Kmessaging dev")
+    # the release files' name (Kmessaging-dev-<version>-…) and the Windows
+    # update service's
+    set(KM_PACKAGE_BASE Kmessaging-dev)
+    set(KM_UPDATE_SERVICE KmessagingDevUpdate)
 else()
     set(KM_EXE kmessaging)
     set(KM_BRIDGED kmessaging-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging)
     set(KM_DISPLAY "Kmessaging")
+    set(KM_PACKAGE_BASE Kmessaging)
+    set(KM_UPDATE_SERVICE KmessagingUpdate)
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -199,11 +205,52 @@ else()
     message(STATUS "Session: off")
 endif()
 
+# --- updates (Windows install, AppImage): the key their signatures are
+# checked with, packaging/update-pubkey.txt (packaging/update-key.sh makes the
+# pair once; release.sh signs with the private half). Without it the app
+# does not update itself.
+find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
+set(KM_UPDATE_PUBKEY "")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/update-pubkey.txt")
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/update-pubkey.txt" _km_key REGEX "^[A-Za-z0-9+/]+=*$")
+    if(_km_key)
+        list(GET _km_key 0 KM_UPDATE_PUBKEY)
+    endif()
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/update-pubkey.txt")
+if(KM_UPDATE_PUBKEY)
+    message(STATUS "Updates: signed by the key in packaging/update-pubkey.txt")
+else()
+    message(STATUS "Updates: off (no key in packaging/update-pubkey.txt)")
+endif()
+add_library(kmupdatesig STATIC src/update/updatesig.h src/update/updatesig.cpp)
+target_link_libraries(kmupdatesig PUBLIC OpenSSL::Crypto)
+target_include_directories(kmupdatesig PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/update)
+set_target_properties(kmupdatesig PROPERTIES AUTOMOC OFF)
+if(KM_UPDATE_PUBKEY)
+    target_compile_definitions(kmupdatesig PRIVATE KMESSAGING_UPDATE_PUBKEY="${KM_UPDATE_PUBKEY}")
+endif()
+if(WIN32)
+    # the update service (src/update/updateservice.cpp): beside the app,
+    # registered by the installer
+    add_executable(kmupdateservice src/update/updateservice.cpp)
+    set_target_properties(kmupdateservice PROPERTIES OUTPUT_NAME ${KM_EXE}-update AUTOMOC OFF)
+    target_compile_definitions(kmupdateservice PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
+        KMESSAGING_EXE="${KM_EXE}" KMESSAGING_DISPLAY="${KM_DISPLAY}" KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}"
+        KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}" UNICODE _UNICODE)
+    target_link_options(kmupdateservice PRIVATE -municode)
+    target_link_libraries(kmupdateservice PRIVATE kmupdatesig wtsapi32 userenv advapi32)
+endif()
+
 # --- the app
 qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
 target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
-    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}")
+    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}"
+    KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}" KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}")
+if(KMESSAGING_DEV)
+    target_compile_definitions(kmessaging PRIVATE KMESSAGING_IS_DEV)
+endif()
 # the app's own code in src/, each protocol's in a folder of its own:
 # src/telegram (TDLib), src/bridge (kmessaging-bridged), src/session (libsession)
 target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -236,6 +283,7 @@ qt_add_qml_module(kmessaging
         src/telegram/telegram_messages.cpp src/telegram/telegram_views.cpp src/telegram/telegram_methods.cpp
         src/stickers.h src/stickers.cpp
         src/waveforms.h src/waveforms.cpp
+        src/updater.h src/updater.cpp
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
@@ -302,6 +350,7 @@ target_link_libraries(kmessaging PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
     Qt6::Network Qt6::Multimedia
     ZLIB::ZLIB
+    kmupdatesig
     PkgConfig::KMESSAGING_FFMPEG
 )
 if(WIN32)

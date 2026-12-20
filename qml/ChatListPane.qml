@@ -185,6 +185,20 @@ Item {
             type: SessionNet.error ? Kirigami.MessageType.Error : Kirigami.MessageType.Information
             text: SessionNet.error || qsTr("Connecting to the Session network…")
         }
+        // a downloaded update, waiting for the app to quit
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: Updater.state === Updater.Ready && !page.collapsed
+            type: Kirigami.MessageType.Positive
+            text: qsTr("Kmessaging %1 is ready to install.").arg(Updater.availableVersion)
+            actions: [
+                Kirigami.Action {
+                    text: qsTr("Restart and update")
+                    icon.name: "system-reboot"
+                    onTriggered: Updater.restartAndUpdate()
+                }
+            ]
+        }
         QQC2.ToolBar {
             visible: !page.collapsed
             Layout.fillWidth: true
