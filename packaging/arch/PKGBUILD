@@ -38,9 +38,9 @@ depends=(
   qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie
   kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons
   prison qqc2-desktop-style sonnet protobuf openssl zlib
+  ffmpeg # its libraries: sent videos, animated WebM stickers, voice waveforms
 )
 optdepends=(
-  'ffmpeg: przeliczanie wysyłanych filmów, miniatury filmów, fale wiadomości głosowych i animowane naklejki WebM'
   'hunspell-pl: polski słownik do sprawdzania pisowni'
   'noto-fonts-emoji: kolorowe emotki'
 )

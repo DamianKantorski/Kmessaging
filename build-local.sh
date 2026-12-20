@@ -7,10 +7,12 @@
 #   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS (z gałęzi dev: kmessaging-dev-…, na Archu/CachyOS natywnie
 #                                                  dla x86-64-v3: Haswell+ i każdy Zen; gdzie indziej Docker: archlinux:latest, x86-64)
 #   dist/kmessaging-<wersja>-1-x86_64_v3.pkg.tar.zst  to samo jako architektura x86_64_v3 (repozytoria v3 CachyOS; cel arch-v3, nie w „wszystko”)
+#   dist/Kmessaging-<wersja>-windows-x64-setup.exe  Windows 10+ x64: instalator; aplikacja to jeden statyczny .exe (Docker: Arch + MinGW
+#   dist/Kmessaging-<wersja>-windows-x64.zip        + MSYS2 + własne statyczne FFmpeg/KF6); wersja przenośna; z gałęzi dev: Kmessaging-dev-…; cel windows)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
 # Użycie:  ./build-local.sh                  # wszystko
-#          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch, arch-v3
+#          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch, arch-v3, windows
 #
 # Arch na hoście z pacmanem buduje się bez kontenera, z pakietami systemowymi
 # (packaging/arch/build-native.sh); ARCH_DOCKER=1 wymusza kontener.
@@ -26,7 +28,7 @@ VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
 if [[ "$DEV" == ON ]]; then TARGETS="${*:-arch}"; else TARGETS="${*:-deb appimage arch}"; fi
 for t in $TARGETS; do
-    [[ "$t" =~ ^(deb|appimage|arch|arch-v3)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, arch-v3)" >&2; exit 1; }
+    [[ "$t" =~ ^(deb|appimage|arch|arch-v3|windows)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, arch-v3, windows)" >&2; exit 1; }
 done
 has() { [[ " $TARGETS " == *" $1 "* ]]; }
 
@@ -43,7 +45,7 @@ fi
 
 ENGINE="${DOCKER:-docker}"
 NET="${DOCKER_NETWORK:-host}"
-if has deb || has appimage || { has arch && (( ! ARCH_NATIVE )); }; then
+if has deb || has appimage || has windows || { has arch && (( ! ARCH_NATIVE )); }; then
     command -v "$ENGINE" >/dev/null || { echo "BŁĄD: brak polecenia $ENGINE" >&2; exit 1; }
     if ! "$ENGINE" info >/dev/null 2>&1; then
         echo "BŁĄD: $ENGINE nie odpowiada (demon nie działa albo brak uprawnień)." >&2
@@ -64,6 +66,8 @@ if [[ "$DEV" == ON ]]; then appimg="Kmessaging-dev-*"; else appimg="Kmessaging-[
 has appimage && rm -f dist/$appimg.AppImage dist/$appimg.AppImage.sha256
 has arch     && rm -f dist/*-x86_64.pkg.tar.zst dist/*-x86_64.pkg.tar.zst.sha256
 has arch-v3  && rm -f dist/*-x86_64_v3.pkg.tar.zst dist/*-x86_64_v3.pkg.tar.zst.sha256
+if [[ "$DEV" == ON ]]; then winpkg="Kmessaging-dev-*-windows-x64"; else winpkg="Kmessaging-[0-9]*-windows-x64"; fi
+has windows  && rm -f dist/$winpkg.zip dist/$winpkg.zip.sha256 dist/$winpkg-setup.exe dist/$winpkg-setup.exe.sha256
 
 if has deb || has appimage; then
     IMAGE="kmessaging-build:trixie"
@@ -97,6 +101,18 @@ fi
 
 if has arch-v3; then
     bash packaging/arch/build-native.sh v3
+fi
+
+if has windows; then
+    # the image: MinGW, Qt's tools, MSYS2's static Windows libraries and the
+    # ones build-static.sh builds (a few GB and about an hour, once;
+    # packaging/windows/ is its context)
+    WIMAGE="kmessaging-build:windows"
+    "$ENGINE" build --network "$NET" -t "$WIMAGE" -f docker/Dockerfile.windows packaging/windows
+    win_opts=()
+    [[ -t 1 ]] && win_opts+=(-t)
+    "$ENGINE" run --rm --network "$NET" --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
+        -v "$PWD:/src" "${win_opts[@]}" "$WIMAGE" bash packaging/windows/build-windows.sh
 fi
 
 echo

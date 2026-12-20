@@ -1,12 +1,15 @@
 #include "autostart.h"
 
 #include <QCoreApplication>
+#ifndef Q_OS_WIN
 #include <QDBusConnection>
 #include <QDBusMessage>
+#endif
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
+#include <QSettings>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -50,6 +53,55 @@ QString program()
 
 namespace Autostart {
 
+#ifdef Q_OS_WIN
+// Windows: a value under the user's Run key, the program and --hidden
+namespace {
+QSettings &runKey()
+{
+    static QSettings s(u"HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"_s,
+                       QSettings::NativeFormat);
+    return s;
+}
+}
+
+bool inFlatpak()
+{
+    return false;
+}
+
+QString entryPath()
+{
+    return runKey().fileName() + u"\\"_s + QStringLiteral(KMESSAGING_DISPLAY);
+}
+
+bool enabled()
+{
+    return runKey().contains(QStringLiteral(KMESSAGING_DISPLAY));
+}
+
+QString runValue()
+{
+    return u"\"%1\" --hidden"_s.arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+}
+
+void refresh()
+{
+    // moved (the per-user install of 0.6 to Program Files): the entry follows
+    if (enabled() && runKey().value(QStringLiteral(KMESSAGING_DISPLAY)).toString() != runValue())
+        setEnabled(true);
+}
+
+bool setEnabled(bool on)
+{
+    QSettings &s = runKey();
+    if (on)
+        s.setValue(QStringLiteral(KMESSAGING_DISPLAY), runValue());
+    else
+        s.remove(QStringLiteral(KMESSAGING_DISPLAY));
+    s.sync();
+    return s.status() == QSettings::NoError;
+}
+#else
 bool inFlatpak()
 {
     return QFile::exists(u"/.flatpak-info"_s);
@@ -111,5 +163,6 @@ bool setEnabled(bool on)
     f.write(entry.toUtf8());
     return f.commit();
 }
+#endif
 
 } // namespace Autostart

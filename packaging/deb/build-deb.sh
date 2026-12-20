@@ -65,7 +65,7 @@ Architecture: amd64
 Maintainer: Damian Kantorski <noreply@github.com>
 Installed-Size: $size
 Depends: $shlibs, $qml
-Recommends: ffmpeg, qt6-wayland
+Recommends: qt6-wayland
 Suggests: hunspell-pl, hunspell-en-us
 Provides: $BRIDGED
 Section: net

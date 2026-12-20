@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QPalette>
+#include <QStyleHints>
 #include <QCommandLineParser>
 #include <QIcon>
 #include <QLibraryInfo>
@@ -17,7 +18,31 @@
 #endif
 #include <QTimer>
 
+#ifdef Q_OS_WIN
+#include <BreezeIcons>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QMutex>
+#include "singleinstance.h"
+#include "wintextscale.h"
+#include "crashlog.h"
+#ifdef KMESSAGING_WINDOWS_STATIC
+// the one .exe: Sonnet's Windows spell checker, linked in as a plugin
+#include <QtPlugin>
+#include <QtQml/qqmlextensionplugin.h>
+Q_IMPORT_PLUGIN(ISpellCheckerClient)
+// and the QML modules of qqc2-desktop-style, Sonnet and Prison (Qt's and
+// Kirigami's import themselves)
+Q_IMPORT_QML_PLUGIN(org_kde_desktopPlugin)
+Q_IMPORT_QML_PLUGIN(org_kde_desktop_privatePlugin)
+Q_IMPORT_QML_PLUGIN(org_kde_qqc2desktopstyle_privatePlugin)
+Q_IMPORT_QML_PLUGIN(org_kde_sonnetPlugin)
+Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
+#endif
+#else
 #include <KDBusService>
+#endif
 
 #include "desktop.h"
 #include "settings.h"
@@ -25,7 +50,42 @@
 #include "bridge/bridge.h"
 #include "session/session.h"
 #include "storage.h"
+#include "updater.h"
+#include "autostart.h"
 #include "thumbnails.h"
+
+#ifdef Q_OS_WIN
+namespace {
+// a window program has no console: with KMESSAGING_LOG set, Qt's messages go
+// to that file (or %TEMP%\kmessaging.log when it is just 1)
+QFile *s_log = nullptr;
+void logToFile(QtMsgType, const QMessageLogContext &, const QString &msg)
+{
+    static QMutex lock;
+    QMutexLocker l(&lock);
+    s_log->write(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss.zzz ")).toUtf8() + msg.toUtf8() + "\r\n");
+    s_log->flush();
+}
+void startLog()
+{
+    QString path = qEnvironmentVariable("KMESSAGING_LOG");
+    if (path.isEmpty()) {
+        // a crash says why even without the log
+        installCrashLog(QDir::tempPath() + QStringLiteral("/kmessaging-crash.log"));
+        return;
+    }
+    if (path == QStringLiteral("1"))
+        path = QDir::tempPath() + QStringLiteral("/kmessaging.log");
+    installCrashLog(path);
+    // with the log on, Session's own (libsession's) messages too
+    if (!qEnvironmentVariableIsSet("QT_LOGGING_RULES"))
+        qputenv("QT_LOGGING_RULES", "kmessaging.session*.debug=true");
+    s_log = new QFile(path);
+    if (s_log->open(QIODevice::WriteOnly | QIODevice::Truncate))
+        qInstallMessageHandler(logToFile);
+}
+}
+#endif
 
 int main(int argc, char *argv[])
 {
@@ -46,6 +106,9 @@ int main(int argc, char *argv[])
     if (!qEnvironmentVariableIsSet("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"))
         qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", "");
 
+#ifdef Q_OS_WIN
+    startLog();
+#endif
     // Kirigami's desktop style needs QApplication (QStyle)
     QApplication app(argc, argv);
     // domain + name make the D-Bus name KDBusService registers: exactly the
@@ -60,6 +123,11 @@ int main(int argc, char *argv[])
     QApplication::setDesktopFileName(QStringLiteral(KMESSAGING_APPID));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral(KMESSAGING_APPID)));
     QApplication::setQuitOnLastWindowClosed(false);
+#ifdef Q_OS_WIN
+    // Windows' text size on top of the display scale; before anything takes
+    // its sizes from the app font
+    new WinTextScale(&app);
+#endif
 
     // English plural forms first ("1 chat", not "1 chat(s)"), then the
     // system language's translation over them, then Qt's own ("Close")
@@ -71,7 +139,9 @@ int main(int argc, char *argv[])
         if (t->load(QLocale(), QStringLiteral("kmessaging"), QStringLiteral("_"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(t);
         auto *qt = new QTranslator(&app);
-        if (qt->load(QLocale(), QStringLiteral("qt"), QStringLiteral("_"), QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+        // (the Windows .exe carries Qt's own under :/i18n)
+        if (qt->load(QLocale(), QStringLiteral("qt"), QStringLiteral("_"), QLibraryInfo::path(QLibraryInfo::TranslationsPath))
+            || qt->load(QLocale(), QStringLiteral("qtbase"), QStringLiteral("_"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(qt);
     }
 
@@ -82,9 +152,22 @@ int main(int argc, char *argv[])
     // of the names the window asks for (its buttons would show cut text):
     // Breeze, light or dark after the palette. The AppImage carries it, the
     // .deb asks for it. Any icon the theme at hand lacks comes from Breeze.
+#ifdef Q_OS_WIN
+    // Windows has no icon theme: Breeze (light and dark) comes built in
+    // (KF6::BreezeIcons), picked below like on other desktops
+    BreezeIcons::initIcons();
+#endif
     if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
-        const bool dark = QGuiApplication::palette().window().color().lightness() < 128;
-        QIcon::setThemeName(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze"));
+        // the system's light or dark mode (Windows' too), else the palette;
+        // again when the mode changes
+        const auto pickIcons = [] {
+            const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
+            const bool dark = scheme == Qt::ColorScheme::Dark
+                || (scheme == Qt::ColorScheme::Unknown && QGuiApplication::palette().window().color().lightness() < 128);
+            QIcon::setThemeName(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze"));
+        };
+        pickIcons();
+        QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, &app, pickIcons);
     }
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
 
@@ -97,18 +180,32 @@ int main(int argc, char *argv[])
 
     // one instance; a second start raises the first. kmessaging and
     // kmessaging-dev register the same name, so the other one is raised too
+#ifdef Q_OS_WIN
+    SingleInstance service(QStringLiteral("io.github.damiankantorski.kmessaging"));
+    if (!service.isPrimary())
+        return 0;
+#else
     KDBusService service(KDBusService::Unique);
+#endif
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
     // the services before any View looks for them
     new TelegramClient(&app);
+    // what the other flavour (dev/stable) left when it went over to this one
+    // (its accounts), before the bridge daemon is started
+    Updater::takeOverFromOther();
     // networks through kmessaging-bridged (WhatsApp, Messenger, Instagram)
     new Bridges(&app);
     // Session, through libsession-util (when built with it)
     new SessionClient(&app);
     // the disk it takes, kept under the limit in the settings
     new Storage(&app);
+    // updates of the Windows install and the AppImage
+    new Updater(&app);
+#ifdef Q_OS_WIN
+    Autostart::refresh();
+#endif
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
     engine.loadFromModule("Kmessaging", "Main");
@@ -147,9 +244,13 @@ int main(int argc, char *argv[])
 #endif
         });
     });
+#ifdef Q_OS_WIN
+    QObject::connect(&service, &SingleInstance::activateRequested, &app, [desktop] { desktop->raise(); });
+#else
     QObject::connect(&service, &KDBusService::activateRequested, &app, [desktop](const QStringList &, const QString &) {
         desktop->raise();
     });
+#endif
 
     const int rc = app.exec();
     // The services keep QML callbacks (QJSValue) of requests still under way;

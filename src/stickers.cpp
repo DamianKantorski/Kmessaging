@@ -1,5 +1,7 @@
 #include "stickers.h"
 
+#include "media.h"
+
 #include <QLibraryInfo>
 #include <QVersionNumber>
 
@@ -8,7 +10,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLoggingCategory>
-#include <QProcess>
+#include <QPointer>
+#include <QThreadPool>
+#include <QCoreApplication>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUrl>
@@ -20,7 +24,7 @@ Q_LOGGING_CATEGORY(lcStickers, "kmessaging.stickers")
 using namespace Qt::StringLiterals;
 
 namespace {
-// conversions at once: each is a short ffmpeg run
+// conversions at once, each on a worker thread
 constexpr int kParallel = 2;
 // a .tgs is at most 64 KB packed; its JSON stays well under this
 constexpr qint64 kMaxJson = 8 * 1024 * 1024;
@@ -117,13 +121,8 @@ QString Stickers::animatedUrl(const QString &path)
 
 void Stickers::startNext()
 {
-    const QString ffmpeg = QStandardPaths::findExecutable(u"ffmpeg"_s);
     while (m_running < kParallel && !m_queue.isEmpty()) {
         const QString src = m_queue.takeFirst();
-        if (ffmpeg.isEmpty()) {
-            m_failed.insert(src);
-            continue;
-        }
         const QString out = cached(src, u".webp"_s);
         if (QFileInfo::exists(out)) {
             Q_EMIT changed(src);
@@ -132,46 +131,59 @@ void Stickers::startNext()
         const QString part = out + u".part.webp"_s;
         m_busy.insert(src);
         QDir().mkpath(stickerDir());
-        auto *p = new QProcess(this);
-        p->setProcessChannelMode(QProcess::MergedChannels);
-        // libvpx's decoder keeps the alpha channel (ffmpeg's own drops it);
-        // the WebP is lossy, looped, at most 320 px
-        const QStringList common{u"-i"_s, src, u"-an"_s,
-                                 u"-vf"_s, u"scale='min(320,iw)':'min(320,ih)':force_original_aspect_ratio=decrease"_s,
-                                 u"-c:v"_s, u"libwebp_anim"_s, u"-lossless"_s, u"0"_s, u"-q:v"_s, u"75"_s,
-                                 u"-loop"_s, u"0"_s, u"-f"_s, u"webp"_s, part};
-        const QStringList head{u"-hide_banner"_s, u"-nostdin"_s, u"-y"_s, u"-v"_s, u"error"_s};
         ++m_running;
-        connect(p, &QProcess::finished, this, [this, p, src, out, part, ffmpeg, head, common](int code, QProcess::ExitStatus st) {
-            const bool ok = st == QProcess::NormalExit && code == 0 && QFileInfo(part).size() > 0;
-            if (!ok && p->property("withVpx").toBool()) {
-                // no libvpx in this ffmpeg: once more with its own decoder
-                p->setProperty("withVpx", false);
-                QFile::remove(part);
-                p->start(ffmpeg, head + common);
-                return;
+        QPointer<Stickers> self(this);
+        QThreadPool::globalInstance()->start([self, src, out, part] {
+            // libvpx's decoder keeps the alpha channel (FFmpeg's own drops
+            // it); the WebP is lossy, looped, at most 320 px
+            media::Job job;
+            job.input = src;
+            job.output = part;
+            job.format = "webp";
+            job.formatOptions = {{"loop", "0"}};
+            job.videoFilter = u"scale='min(320,iw)':'min(320,ih)':force_original_aspect_ratio=decrease"_s;
+            job.videoEncoder = "libwebp_anim";
+            job.videoOptions = {{"lossless", "0"}, {"quality", "75"}};
+            std::atomic_bool never{false};
+            const auto ignore = [](double) {};
+            QString error;
+            bool ok = false;
+            if (media::hasDecoder("libvpx-vp9")) {
+                job.videoDecoder = "libvpx-vp9";
+                ok = media::run(job, never, ignore, &error);
             }
-            --m_running;
-            m_busy.remove(src);
-            if (ok && QFile::rename(part, out)) {
-                Q_EMIT changed(src);
-            } else {
+            if (!ok) {
+                // no libvpx here, or a WebM it can't take: FFmpeg's own decoder
                 QFile::remove(part);
-                // once more later (the file may have been in the middle of
-                // a change), then the still picture for good
-                if (m_tries[src]++ < 1) {
-                    m_queue.append(src);
-                } else {
-                    qCWarning(lcStickers) << "could not convert" << src << p->readAll().trimmed().right(300);
-                    m_failed.insert(src);
-                }
+                job.videoDecoder.clear();
+                ok = media::run(job, never, ignore, &error);
             }
-            p->deleteLater();
-            startNext();
+            ok = ok && QFileInfo(part).size() > 0 && QFile::rename(part, out);
+            if (!ok)
+                QFile::remove(part);
+            QMetaObject::invokeMethod(qApp, [self, src, ok, error] {
+                if (self)
+                    self->converted(src, ok, error);
+            });
         });
-        p->setProperty("withVpx", true);
-        p->start(ffmpeg, head + QStringList{u"-c:v"_s, u"libvpx-vp9"_s} + common);
     }
+}
+
+void Stickers::converted(const QString &src, bool ok, const QString &error)
+{
+    --m_running;
+    m_busy.remove(src);
+    if (ok) {
+        Q_EMIT changed(src);
+    } else if (m_tries[src]++ < 1) {
+        // once more later (the file may have been in the middle of a change),
+        // then the still picture for good
+        m_queue.append(src);
+    } else {
+        qCWarning(lcStickers) << "could not convert" << src << error;
+        m_failed.insert(src);
+    }
+    startNext();
 }
 
 bool Stickers::lottiePlays()

@@ -40,6 +40,10 @@ class Settings : public QObject
     Q_PROPERTY(int chatPixelSize READ chatPixelSize NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatSmallPixelSize READ chatSmallPixelSize NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatJumboPixelSize READ chatJumboPixelSize NOTIFY fontScaleChanged)
+    // the chat list's text, the same way
+    Q_PROPERTY(double listFontScale READ listFontScale WRITE setListFontScale NOTIFY listFontScaleChanged)
+    Q_PROPERTY(int listPixelSize READ listPixelSize NOTIFY listFontScaleChanged)
+    Q_PROPERTY(int listSmallPixelSize READ listSmallPixelSize NOTIFY listFontScaleChanged)
 
     // the whole window's zoom (Ctrl+wheel, Ctrl +/-/0)
     Q_PROPERTY(double uiScale READ uiScale WRITE setUiScale NOTIFY uiScaleChanged)
@@ -105,6 +109,10 @@ public:
     int chatPixelSize() const;
     int chatSmallPixelSize() const;
     int chatJumboPixelSize() const;
+    double listFontScale() const { return m_listFontScale; }
+    void setListFontScale(double s);
+    int listPixelSize() const;
+    int listSmallPixelSize() const;
 
     double uiScale() const { return m_uiScale; }
     void setUiScale(double s);
@@ -179,6 +187,7 @@ Q_SIGNALS:
     void currentServiceChanged();
     void backgroundChanged();
     void fontScaleChanged();
+    void listFontScaleChanged();
     void uiScaleChanged();
     void bubblesChanged();
     void mediaQualityChanged();
@@ -201,6 +210,7 @@ private:
     double m_backgroundOpacity = 1.0;
     bool m_customTiled = true;
     double m_fontScale = 1.0;
+    double m_listFontScale = 1.0;
     double m_uiScale = 1.0;
     QColor m_ownBubble;
     QColor m_otherBubble;
@@ -220,6 +230,7 @@ private:
     QString m_selfAvatar;
     int m_bubbleAvatars = 0;
     int m_basePixelSize = 0;
+    void updateBasePixelSize();
     int m_wheelAccumulated = 0;
     QTimer m_saveTimer;
 };

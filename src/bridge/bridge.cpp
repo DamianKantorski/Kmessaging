@@ -132,6 +132,11 @@ QString BridgedConnection::socketPath() const
     const QString env = qEnvironmentVariable("KMESSAGING_BRIDGED_SOCKET");
     if (!env.isEmpty())
         return env;
+#ifdef Q_OS_WIN
+    // a named pipe (\\.\pipe\<name>), one per user: the daemon makes the
+    // same name (bridged/internal/api, listen_windows.go)
+    return QStringLiteral(KMESSAGING_BRIDGED "-") + qEnvironmentVariable("USERNAME");
+#endif
     return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + u"/"_s + QStringLiteral(KMESSAGING_BRIDGED) + u".sock"_s;
 }
 

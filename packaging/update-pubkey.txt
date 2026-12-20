@@ -1,0 +1,3 @@
+# Klucz publiczny Ed25519 aktualizacji (base64, 32 bajty), wbudowywany w aplikację.
+# Podpisy robi release.sh kluczem prywatnym z packaging/update-key.sh.
+vrRY1RktvKAymX3HweaUSRDSHRKQp4k303uQb3qRg/o=

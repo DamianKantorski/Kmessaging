@@ -1,8 +1,14 @@
 # Plan
 
-## 0.6 (gałąź `dev`): Windows
+## 0.7 (gałąź `dev`)
 
-Port na Windows 10 i nowsze (x64).
+Do ustalenia.
+
+## 0.6 — wydana jako 0.6.1 (gałąź `main`): Windows, aktualizacje
+
+Port na Windows 10 i 11 (x64, jeden statyczny .exe), aktualizacje Windows i AppImage z wydań na
+GitHubie (podpisy Ed25519, usługa aktualizacji na Windows, przechodzenie między stabilną a dev),
+wiadomości głosowe jak w Messengerze.
 
 ## 0.5 — wydana (gałąź `main`): albumy, reakcje w Session
 

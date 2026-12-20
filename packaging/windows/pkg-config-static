@@ -1,0 +1,14 @@
+#!/bin/sh
+# pkg-config for the static Windows build: the prefix of build-static.sh
+# (KMSTATIC_PREFIX, /opt/kmstatic) and MSYS2's UCRT64 tree (MSYS2_ROOT,
+# /opt/msys2), always --static. MSYS2's .pc files say prefix=/ucrt64: such
+# paths are turned into the tree's; ours are absolute already.
+P="${KMSTATIC_PREFIX:-/opt/kmstatic}"
+S="${MSYS2_ROOT:-/opt/msys2}/ucrt64"
+export PKG_CONFIG_LIBDIR="$P/lib/pkgconfig:$S/lib/pkgconfig:$S/share/pkgconfig"
+export PKG_CONFIG_PATH=
+export PKG_CONFIG_SYSROOT_DIR=
+out="$(pkg-config --static "$@")" || exit $?
+[ -n "$out" ] || exit 0
+printf '%s\n' "$out" | sed -e "s#-I/ucrt64#-I$S#g" -e "s#-L/ucrt64#-L$S#g" \
+    -e "s# /ucrt64/# $S/#g" -e "s#^/ucrt64/#$S/#" -e "s#^/ucrt64\$#$S#"

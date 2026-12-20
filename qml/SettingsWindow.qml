@@ -193,7 +193,8 @@ QQC2.ApplicationWindow {
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
         {name: qsTr("Autostart"), icon: "system-run"},
         {name: qsTr("Accounts"), icon: "system-users"},
-        {name: qsTr("Storage"), icon: "drive-harddisk"}
+        {name: qsTr("Storage"), icon: "drive-harddisk"},
+        {name: qsTr("Updates"), icon: "update-none"}
     ]
 
     FontMetrics { id: categoryFont; font: categoryProbe.font }
@@ -420,6 +421,32 @@ QQC2.ApplicationWindow {
                         text: qsTr("Reset to 100%")
                         enabled: Settings.fontScale !== 1
                         onClicked: Settings.fontScale = 1
+                        QQC2.ToolTip.text: text
+                        QQC2.ToolTip.visible: hovered
+                    }
+                }
+
+                QQC2.Label { text: qsTr("Chat list text size:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+                RowLayout {
+                    Layout.fillWidth: true
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        from: 0.7
+                        to: 2.0
+                        stepSize: 0.05
+                        value: Settings.listFontScale
+                        onMoved: Settings.listFontScale = value
+                    }
+                    QQC2.Label {
+                        text: Math.round(Settings.listFontScale * 100) + "%"
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+                    }
+                    QQC2.ToolButton {
+                        icon.name: "edit-undo"
+                        display: QQC2.AbstractButton.IconOnly
+                        text: qsTr("Reset to 100%")
+                        enabled: Settings.listFontScale !== 1
+                        onClicked: Settings.listFontScale = 1
                         QQC2.ToolTip.text: text
                         QQC2.ToolTip.visible: hovered
                     }
@@ -697,11 +724,11 @@ QQC2.ApplicationWindow {
                     Component.onCompleted: Outbox.probeVideoEncoder()
                     // the encoders that work here, tried in this order
                     readonly property var names: ({
-                        "NVENC": "NVIDIA NVENC", "QSV": "Intel Quick Sync (QSV)", "VA-API": "VA-API",
+                        "NVENC": "NVIDIA NVENC", "AMF": "AMD AMF", "QSV": "Intel Quick Sync (QSV)", "VA-API": "VA-API",
                         "x264": qsTr("x264 (software)"), "OpenH264": "OpenH264"
                     })
                     text: !Outbox.videoEncodersProbed ? qsTr("Video encoder: checking…")
-                        : Outbox.videoEncoders.length === 0 ? qsTr("Video encoder: none (install ffmpeg); videos are sent as they are")
+                        : Outbox.videoEncoders.length === 0 ? qsTr("Video encoder: none (no H.264 encoder in FFmpeg); videos are sent as they are")
                         : Outbox.videoEncoders.length === 1 ? qsTr("Video encoder: %1").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
                         : qsTr("Video encoder: %1, then %2").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
                               .arg(Outbox.videoEncoders.slice(1).map(e => names[e] || e).join(", "))
@@ -1020,6 +1047,125 @@ QQC2.ApplicationWindow {
                         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                         onAccepted: Storage.clearCache()
                     }
+                }
+
+                SettingsPage {
+                // -------------------------------------------------------- updates
+                Kirigami.Heading {
+                    level: 4
+                    text: qsTr("Updates")
+                }
+                Kirigami.Separator { Layout.fillWidth: true }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    wrapMode: Text.Wrap
+                    text: qsTr("Version %1").arg(Updater.currentVersion)
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    visible: !Updater.supported
+                    text: Updater.unsupportedReason
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                }
+                QQC2.Switch {
+                    visible: Updater.supported
+                    checked: Updater.automatic
+                    onToggled: Updater.automatic = checked
+                    text: qsTr("Download and install updates automatically")
+                }
+                QQC2.Switch {
+                    visible: Updater.supported
+                    checked: Updater.devChannel
+                    onToggled: Updater.devChannel = checked
+                    text: qsTr("Update to development versions (dev) too")
+                }
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: Updater.supported && Updater.devChannel
+                    type: Kirigami.MessageType.Warning
+                    text: qsTr("Development versions are for testing: they can have bugs, lose messages or stop working with an account. The newest version wins, stable or dev; when the other kind is newer, the app goes over to it (Kmessaging ↔ Kmessaging dev) with its accounts, and this install is removed.")
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Updater.supported && Updater.dev && !Updater.devChannel
+                    wrapMode: Text.Wrap
+                    text: qsTr("Only stable versions: this development version goes over to the stable app (with its accounts) when a newer stable one is out.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Updater.supported
+                    wrapMode: Text.Wrap
+                    text: qsTr("Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+
+                RowLayout {
+                    visible: Updater.supported
+                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    QQC2.Button {
+                        text: qsTr("Check now")
+                        icon.name: "view-refresh"
+                        enabled: Updater.state !== Updater.Checking && Updater.state !== Updater.Downloading
+                                 && Updater.state !== Updater.Verifying && Updater.state !== Updater.Ready
+                        onClicked: Updater.check()
+                    }
+                    QQC2.Button {
+                        visible: Updater.state === Updater.Ready
+                        text: qsTr("Restart and update")
+                        icon.name: "system-reboot"
+                        onClicked: Updater.restartAndUpdate()
+                    }
+                    QQC2.BusyIndicator {
+                        visible: Updater.state === Updater.Checking || Updater.state === Updater.Verifying
+                        running: visible
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                    }
+                }
+                QQC2.ProgressBar {
+                    Layout.fillWidth: true
+                    visible: Updater.state === Updater.Downloading
+                    value: Updater.progress
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Updater.supported && text !== ""
+                    wrapMode: Text.Wrap
+                    color: Updater.state === Updater.Failed ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                    text: {
+                        switch (Updater.state) {
+                        case Updater.Checking: return qsTr("Checking…");
+                        case Updater.UpToDate: return qsTr("This is the newest version.");
+                        case Updater.Downloading: return Updater.switching
+                            ? (Updater.availableDev ? qsTr("Downloading the development version %1…")
+                                                    : qsTr("Downloading the stable version %1…")).arg(Updater.availableVersion)
+                            : qsTr("Downloading version %1…").arg(Updater.availableVersion);
+                        case Updater.Verifying: return qsTr("Checking the signature of version %1…").arg(Updater.availableVersion);
+                        case Updater.Ready: return Updater.switching
+                            ? (Updater.availableDev ? qsTr("The development version %1 is ready; it replaces this one when the app quits.")
+                                                    : qsTr("The stable version %1 is ready; it replaces this one when the app quits.")).arg(Updater.availableVersion)
+                            : qsTr("Version %1 is ready; it goes in when the app quits.").arg(Updater.availableVersion);
+                        case Updater.Failed: return Updater.error;
+                        default: return "";
+                        }
+                    }
+                }
+                QQC2.Label {
+                    visible: Updater.supported && !isNaN(Updater.lastCheck.getTime())
+                    text: qsTr("Last checked: %1").arg(Updater.lastCheck.toLocaleString(Qt.locale(), Locale.ShortFormat))
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+                Kirigami.UrlButton {
+                    visible: Updater.releaseUrl !== ""
+                    url: Updater.releaseUrl
+                    text: qsTr("What's new in %1").arg(Updater.availableVersion)
+                }
                 }
             }
 

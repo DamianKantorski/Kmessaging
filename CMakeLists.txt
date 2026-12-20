@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.5.0 LANGUAGES CXX)
+project(kmessaging VERSION 0.6.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -16,11 +16,17 @@ if(KMESSAGING_DEV)
     set(KM_BRIDGED kmessaging-dev-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging-dev)
     set(KM_DISPLAY "Kmessaging dev")
+    # the release files' name (Kmessaging-dev-<version>-…) and the Windows
+    # update service's
+    set(KM_PACKAGE_BASE Kmessaging-dev)
+    set(KM_UPDATE_SERVICE KmessagingDevUpdate)
 else()
     set(KM_EXE kmessaging)
     set(KM_BRIDGED kmessaging-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging)
     set(KM_DISPLAY "Kmessaging")
+    set(KM_PACKAGE_BASE Kmessaging)
+    set(KM_UPDATE_SERVICE KmessagingUpdate)
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -31,15 +37,45 @@ list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 
-find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
-find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
+# Windows (packaging/windows, cross-built from Linux, one static .exe): no
+# D-Bus; one instance through a local socket instead of KDBusService, Breeze
+# built in, as Windows has no icon theme, and Qt's tray icon and its
+# messages instead of KStatusNotifierItem and KNotifications
+if(WIN32)
+    find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
+    find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami BreezeIcons Sonnet Config Prison)
+else()
+    find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
+    find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
+endif()
 find_package(Protobuf CONFIG REQUIRED)
+# cross-building: the protobuf found is the target's (protoc.exe); the code is
+# made by the build machine's protoc, given here (the same version, or older)
+set(KMESSAGING_HOST_PROTOC "" CACHE FILEPATH "protoc of the build machine, when cross-building")
+if(CMAKE_CROSSCOMPILING AND KMESSAGING_HOST_PROTOC)
+    set_target_properties(protobuf::protoc PROPERTIES
+        IMPORTED_LOCATION "${KMESSAGING_HOST_PROTOC}"
+        IMPORTED_LOCATION_RELEASE "${KMESSAGING_HOST_PROTOC}"
+        IMPORTED_LOCATION_NOCONFIG "${KMESSAGING_HOST_PROTOC}")
+endif()
 # Telegram: TDLib, through its JSON interface (libtdjson); the release
 # packages link it statically (docker/build-tdlib.sh, packaging/arch/PKGBUILD)
 # (TDLib's version file takes only its exact version, so the minimum is checked here)
 find_package(Td REQUIRED)
+if(KMESSAGING_WINDOWS_STATIC)
+    # MSYS2's protobuf and abseil packages describe their DLLs: their
+    # static archives instead (TDLib's static targets need nothing)
+    include(packaging/windows/static-imports.cmake)
+    # (and Qt's harfbuzz, which MSYS2's package gives as its DLL)
+    km_link_statically(protobuf::libprotobuf protobuf::libprotobuf-lite harfbuzz::harfbuzz)
+endif()
 # .tgs stickers are gzipped JSON
 find_package(ZLIB REQUIRED)
+# FFmpeg's libraries: the outbox's videos, animated stickers, voice waveforms
+# (src/media.cpp); no ffmpeg program needed
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(KMESSAGING_FFMPEG REQUIRED IMPORTED_TARGET
+    libavformat>=61 libavcodec>=61 libavfilter>=10 libavutil>=59 libswresample>=5)
 if(Td_VERSION VERSION_LESS 1.8.30)
     message(FATAL_ERROR "TDLib ${Td_VERSION} is too old, 1.8.30 or newer is needed")
 endif()
@@ -152,6 +188,13 @@ if(KMESSAGING_SESSION)
     set(CMAKE_AUTOMOC OFF)
     set(CMAKE_AUTOUIC OFF)
     set(CMAKE_AUTORCC OFF)
+    if(WIN32)
+        # session-router links statically on Windows, as the whole app does
+        # (MSYS2's static gnutls, ngtcp2, sodium..., with what they need from
+        # pkg-config --static)
+        set(STATIC_LINK ON CACHE BOOL "" FORCE)
+        set(STATIC_LIBSTD ON CACHE BOOL "" FORCE)
+    endif()
     add_subdirectory("${_ls}" libsession EXCLUDE_FROM_ALL SYSTEM)
     unset(BUILD_SHARED_LIBS)
     set(CMAKE_AUTOMOC ON)
@@ -162,11 +205,62 @@ else()
     message(STATUS "Session: off")
 endif()
 
+# --- updates (Windows install, AppImage): the key their signatures are
+# checked with, packaging/update-pubkey.txt (packaging/update-key.sh makes the
+# pair once; release.sh signs with the private half). Without it the app
+# does not update itself.
+# (Windows: MSYS2's static libcrypto; set here, not in the toolchain file,
+# which the Docker image's static libraries are built with: a change there
+# would rebuild them all)
+if(KMESSAGING_WINDOWS_STATIC)
+    set(OPENSSL_USE_STATIC_LIBS TRUE)
+    set(OPENSSL_ROOT_DIR ${MSYS2_PREFIX})
+endif()
+find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
+set(KM_UPDATE_PUBKEY "")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/update-pubkey.txt")
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/update-pubkey.txt" _km_key REGEX "^[A-Za-z0-9+/]+=*$")
+    if(_km_key)
+        list(GET _km_key 0 KM_UPDATE_PUBKEY)
+    endif()
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/update-pubkey.txt")
+if(KM_UPDATE_PUBKEY)
+    message(STATUS "Updates: signed by the key in packaging/update-pubkey.txt")
+else()
+    message(STATUS "Updates: off (no key in packaging/update-pubkey.txt)")
+endif()
+add_library(kmupdatesig STATIC src/update/updatesig.h src/update/updatesig.cpp)
+target_link_libraries(kmupdatesig PUBLIC OpenSSL::Crypto)
+target_include_directories(kmupdatesig PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/update)
+set_target_properties(kmupdatesig PROPERTIES AUTOMOC OFF)
+if(KM_UPDATE_PUBKEY)
+    target_compile_definitions(kmupdatesig PRIVATE KMESSAGING_UPDATE_PUBKEY="${KM_UPDATE_PUBKEY}")
+endif()
+if(WIN32)
+    # the update service (src/update/updateservice.cpp): beside the app,
+    # registered by the installer
+    add_executable(kmupdateservice src/update/updateservice.cpp)
+    set_target_properties(kmupdateservice PROPERTIES OUTPUT_NAME ${KM_EXE}-update AUTOMOC OFF)
+    target_compile_definitions(kmupdateservice PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
+        KMESSAGING_EXE="${KM_EXE}" KMESSAGING_DISPLAY="${KM_DISPLAY}" KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}"
+        KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}" UNICODE _UNICODE)
+    if(KMESSAGING_DEV)
+        target_compile_definitions(kmupdateservice PRIVATE KMESSAGING_IS_DEV)
+    endif()
+    target_link_options(kmupdateservice PRIVATE -municode)
+    target_link_libraries(kmupdateservice PRIVATE kmupdatesig wtsapi32 userenv advapi32)
+endif()
+
 # --- the app
 qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
 target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
-    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}")
+    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}"
+    KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}" KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}")
+if(KMESSAGING_DEV)
+    target_compile_definitions(kmessaging PRIVATE KMESSAGING_IS_DEV)
+endif()
 # the app's own code in src/, each protocol's in a folder of its own:
 # src/telegram (TDLib), src/bridge (kmessaging-bridged), src/session (libsession)
 target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -183,6 +277,7 @@ qt_add_qml_module(kmessaging
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
         src/outbox.h src/outbox.cpp
+        src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
         src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
@@ -197,6 +292,8 @@ qt_add_qml_module(kmessaging
         src/telegram/telegram_auth.cpp src/telegram/telegram_chats.cpp src/telegram/telegram_files.cpp
         src/telegram/telegram_messages.cpp src/telegram/telegram_views.cpp src/telegram/telegram_methods.cpp
         src/stickers.h src/stickers.cpp
+        src/waveforms.h src/waveforms.cpp
+        src/updater.h src/updater.cpp
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
@@ -261,10 +358,71 @@ qt_add_resources(kmessaging "emoji"
 target_link_libraries(kmessaging PRIVATE
     whatevr_proto
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
-    Qt6::Network Qt6::DBus Qt6::Multimedia
-    KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::DBusAddons
+    Qt6::Network Qt6::Multimedia
     ZLIB::ZLIB
+    kmupdatesig
+    PkgConfig::KMESSAGING_FFMPEG
 )
+if(WIN32)
+    if(KMESSAGING_DEV)
+        set(KM_WIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/kmessaging-dev.ico")
+    else()
+        set(KM_WIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/kmessaging-stable.ico")
+    endif()
+    configure_file(packaging/windows/kmessaging.rc.in ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc @ONLY)
+    target_sources(kmessaging PRIVATE src/singleinstance.h src/singleinstance.cpp
+                                      src/wintaskbar.h src/wintaskbar.cpp
+                                      src/wintextscale.h src/wintextscale.cpp
+                                      src/crashlog.h src/crashlog.cpp ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
+    target_link_libraries(kmessaging PRIVATE KF6::BreezeIcons ole32 uuid)
+    # a window program: no console beside it
+    set_target_properties(kmessaging PROPERTIES WIN32_EXECUTABLE ON)
+    # everything in the one .exe: Qt's plugins (Windows platform, image
+    # formats, FFmpeg media backend), the QML modules the QML imports
+    # (Qt's, Kirigami, qqc2-desktop-style, Sonnet, Prison) and Qt's own
+    # translations
+    # (no TIFF and other rare image formats: libtiff would bring its own
+    # compressors along; no QML debugger)
+    qt_import_plugins(kmessaging INCLUDE_BY_TYPE multimedia Qt6::QFFmpegMediaPlugin
+        EXCLUDE Qt6::QTiffPlugin Qt6::QICNSPlugin Qt6::QTgaPlugin Qt6::QWbmpPlugin
+        EXCLUDE_BY_TYPE qmltooling)
+    target_sources(kmessaging PRIVATE src/winstatic.cpp)
+    # (Windows' own libraries after all the archives: static-suffixes.cmake)
+    # the QML modules of the KDE Frameworks built for it; qml/StaticImports.qml
+    # names those the app's QML does not import itself (the style, loaded
+    # by name)
+    set_property(TARGET kmessaging APPEND PROPERTY QT_QML_IMPORT_PATH "${KMSTATIC_PREFIX}/lib/qml")
+    # qqc2-desktop-style's, Sonnet's and Prison's QML plugins have no CMake
+    # targets of their own (Kirigami's do): made here under the names their
+    # qmldir gives, linked whole, as their QML and resources register
+    # themselves when loaded
+    set(_km_qml_deps_org_kde_desktop KF6::KirigamiPlatform KF6::ConfigGui Qt6::QuickControls2)
+    set(_km_qml_deps_org_kde_desktop_private KF6::KirigamiPlatform Qt6::QuickControls2)
+    set(_km_qml_deps_qqc2desktopstyleplugin KF6::KirigamiPlatform KF6::ConfigCore Qt6::Widgets Qt6::QuickControls2)
+    # (with Sonnet's spell checker on Windows' own, ISpellChecker, a static
+    # plugin too, before the library both call into)
+    set(_km_qml_deps_sonnetquickplugin "${KMSTATIC_PREFIX}/lib/plugins/kf6/sonnet/libsonnet_ispellchecker.a"
+        KF6::SonnetCore Qt6::Quick ole32)
+    set(_km_qml_deps_prisonquickplugin KF6::Prison Qt6::Quick)
+    foreach(_m org_kde_desktop org_kde_desktop_private qqc2desktopstyleplugin sonnetquickplugin prisonquickplugin)
+        add_library(${_m} INTERFACE IMPORTED)
+        set_target_properties(${_m} PROPERTIES INTERFACE_LINK_LIBRARIES
+            "$<LINK_LIBRARY:WHOLE_ARCHIVE,${KMSTATIC_PREFIX}/lib/lib${_m}.a>;${_km_qml_deps_${_m}}")
+        # (Qt links only plugins that come with an init object; main.cpp
+        # imports these by their class names)
+        target_link_libraries(kmessaging PRIVATE ${_m})
+    endforeach()
+    qt_import_qml_plugins(kmessaging PATH_TO_SCAN ${CMAKE_CURRENT_SOURCE_DIR}/qml)
+    target_compile_definitions(kmessaging PRIVATE KMESSAGING_WINDOWS_STATIC)
+    file(GLOB _qt_qm "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_*.qm")
+    list(FILTER _qt_qm INCLUDE REGEX "qtbase_(pl|en)\\.qm$")
+    if(_qt_qm)
+        qt_add_resources(kmessaging qt_translations PREFIX /i18n BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}" FILES ${_qt_qm})
+    endif()
+else()
+    target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons
+        KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem)
+endif()
 if(KMESSAGING_SESSION)
     # Session's work: only with libsession (session_off.cpp stands in without it)
     target_sources(kmessaging PRIVATE
@@ -272,6 +430,15 @@ if(KMESSAGING_SESSION)
         src/session/session_rows.cpp src/session/session_views.cpp src/session/session_methods.cpp
         src/session/session_media.cpp src/session/session_jpeg.cpp)
     target_link_libraries(kmessaging PRIVATE libsession::client libsession::image)
+    if(WIN32)
+        # what session-router's networking calls (if_nametoindex) and does
+        # not name itself
+        # (after the libevent it builds, which calls it: given with that one)
+        target_link_libraries(kmessaging PRIVATE iphlpapi ws2_32)
+        if(TARGET sessiondep_ext_libevent_core)
+            set_property(TARGET sessiondep_ext_libevent_core APPEND PROPERTY INTERFACE_LINK_LIBRARIES iphlpapi ws2_32)
+        endif()
+    endif()
     # the libvips libsession uses (the system's): HEIC pictures made JPEG for Qt
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(KMESSAGING_VIPS REQUIRED IMPORTED_TARGET vips)
@@ -301,7 +468,9 @@ qt_add_translations(TARGETS kmessaging
     LUPDATE_OPTIONS -no-obsolete -locations none)
 
 install(TARGETS kmessaging ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
-if(KMESSAGING_DEV)
+if(WIN32)
+    # the rest of a Windows install is packaging/windows/build-windows.sh's
+elseif(KMESSAGING_DEV)
     install(FILES packaging/dev/${KM_APPID}.desktop DESTINATION ${KDE_INSTALL_APPDIR})
     install(FILES packaging/dev/kmessaging-dev.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
     install(FILES packaging/dev/${KM_APPID}.svg packaging/dev/${KM_APPID}-unread.svg

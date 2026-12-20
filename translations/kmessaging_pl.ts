@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE TS>
-<TS version="2.1" language="pl" sourcelanguage="en">
+<TS version="2.1" language="pl_PL" sourcelanguage="en_US">
 <context>
     <name>AppWindow</name>
     <message numerus="yes">
@@ -150,6 +150,10 @@
     <message>
         <source>The bridge daemon is not running</source>
         <translation>Demon mostków nie działa</translation>
+    </message>
+    <message>
+        <source>%1 goes through kmessaging-bridged, which Kmessaging starts by itself. If this message stays, quit Kmessaging from the tray and start it again.</source>
+        <translation>%1 działa przez kmessaging-bridged, który Kmessaging uruchamia sam. Jeśli ten komunikat nie znika, zakończ Kmessaging z zasobnika i uruchom go ponownie.</translation>
     </message>
     <message>
         <source>%1 goes through kmessaging-bridged. Start it with:
@@ -1101,6 +1105,22 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Mark as read</source>
         <translation>Oznacz jako przeczytany</translation>
     </message>
+    <message>
+        <source>Kmessaging %1 is ready to install.</source>
+        <translation>Kmessaging %1 jest gotowy do zainstalowania.</translation>
+    </message>
+    <message>
+        <source>Restart and update</source>
+        <translation>Uruchom ponownie i zaktualizuj</translation>
+    </message>
+    <message>
+        <source>The stable Kmessaging %1 is ready; it replaces this development version.</source>
+        <translation>Stabilny Kmessaging %1 jest gotowy; zastąpi tę wersję rozwojową.</translation>
+    </message>
+    <message>
+        <source>The development version Kmessaging dev %1 is ready; it replaces this stable version.</source>
+        <translation>Wersja rozwojowa Kmessaging dev %1 jest gotowa; zastąpi tę wersję stabilną.</translation>
+    </message>
 </context>
 <context>
     <name>ChatPane</name>
@@ -1414,6 +1434,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>Desktop</name>
+    <message>
+        <source>Open Kmessaging</source>
+        <translation>Otwórz Kmessaging</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Zakończ</translation>
+    </message>
     <message numerus="yes">
         <source>%n unread message(s)</source>
         <translation>
@@ -1627,6 +1655,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>MessageDelegate</name>
+    <message>
+        <source>Play</source>
+        <translation>Odtwórz</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Wstrzymaj</translation>
+    </message>
+    <message>
+        <source>Playback speed</source>
+        <translation>Prędkość odtwarzania</translation>
+    </message>
     <message>
         <source>Reply</source>
         <translation>Odpowiedz</translation>
@@ -2001,7 +2041,7 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
     <message>
         <source>Typing</source>
-        <translation>Pisanie</translation>
+        <translation type="unfinished">Pisownia</translation>
     </message>
     <message>
         <source>Autostart</source>
@@ -2058,6 +2098,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Chat text size:</source>
         <translation>Rozmiar tekstu w czacie:</translation>
+    </message>
+    <message>
+        <source>Chat list text size:</source>
+        <translation>Rozmiar tekstu listy czatów:</translation>
     </message>
     <message>
         <source>Reset to 100%</source>
@@ -2244,8 +2288,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Koder wideo: sprawdzanie…</translation>
     </message>
     <message>
-        <source>Video encoder: none (install ffmpeg); videos are sent as they are</source>
-        <translation>Koder wideo: brak (zainstaluj ffmpeg); filmy są wysyłane bez zmian</translation>
+        <source>Video encoder: none (no H.264 encoder in FFmpeg); videos are sent as they are</source>
+        <translation>Koder wideo: brak (FFmpeg bez kodera H.264); filmy są wysyłane bez zmian</translation>
     </message>
     <message>
         <source>Video encoder: %1</source>
@@ -2406,6 +2450,86 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Previews, thumbnails, stickers and Telegram&apos;s downloaded files are deleted; they are fetched again when shown. Messages and the accounts stay.</source>
         <translation>Podglądy, miniatury, naklejki i pobrane pliki Telegrama zostaną usunięte; pobiorą się ponownie, gdy będą potrzebne. Wiadomości i konta zostają.</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Aktualizacje</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Wersja %1</translation>
+    </message>
+    <message>
+        <source>Download and install updates automatically</source>
+        <translation>Automatycznie pobieraj i instaluj aktualizacje</translation>
+    </message>
+    <message>
+        <source>Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.</source>
+        <translation>Sprawdzane przy starcie i co kilka godzin. Nowa wersja pobiera się w tle i instaluje przy zamknięciu aplikacji albo od razu przyciskiem „Uruchom ponownie i zaktualizuj”. Każdy plik jest najpierw sprawdzany z podpisem.</translation>
+    </message>
+    <message>
+        <source>Check now</source>
+        <translation>Sprawdź teraz</translation>
+    </message>
+    <message>
+        <source>Restart and update</source>
+        <translation>Uruchom ponownie i zaktualizuj</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Sprawdzanie…</translation>
+    </message>
+    <message>
+        <source>This is the newest version.</source>
+        <translation>To najnowsza wersja.</translation>
+    </message>
+    <message>
+        <source>Downloading version %1…</source>
+        <translation>Pobieranie wersji %1…</translation>
+    </message>
+    <message>
+        <source>Checking the signature of version %1…</source>
+        <translation>Sprawdzanie podpisu wersji %1…</translation>
+    </message>
+    <message>
+        <source>Version %1 is ready; it goes in when the app quits.</source>
+        <translation>Wersja %1 jest gotowa; zainstaluje się przy zamknięciu aplikacji.</translation>
+    </message>
+    <message>
+        <source>Last checked: %1</source>
+        <translation>Ostatnio sprawdzono: %1</translation>
+    </message>
+    <message>
+        <source>What&apos;s new in %1</source>
+        <translation>Co nowego w %1</translation>
+    </message>
+    <message>
+        <source>Downloading the stable version %1…</source>
+        <translation>Pobieranie wersji stabilnej %1…</translation>
+    </message>
+    <message>
+        <source>The stable version %1 is ready; it replaces this one when the app quits.</source>
+        <translation>Wersja stabilna %1 jest gotowa; zastąpi tę przy zamknięciu aplikacji.</translation>
+    </message>
+    <message>
+        <source>Update to development versions (dev) too</source>
+        <translation>Aktualizuj także do wersji rozwojowych (dev)</translation>
+    </message>
+    <message>
+        <source>Development versions are for testing: they can have bugs, lose messages or stop working with an account. The newest version wins, stable or dev; when the other kind is newer, the app goes over to it (Kmessaging ↔ Kmessaging dev) with its accounts, and this install is removed.</source>
+        <translation>Wersje rozwojowe służą do testów: mogą mieć błędy, gubić wiadomości albo przestać działać z którymś kontem. Instalowana jest najnowsza wersja, stabilna lub dev; gdy nowsza jest ta druga odmiana, aplikacja przechodzi na nią (Kmessaging ↔ Kmessaging dev) razem z kontami, a ta instalacja zostaje usunięta.</translation>
+    </message>
+    <message>
+        <source>Only stable versions: this development version goes over to the stable app (with its accounts) when a newer stable one is out.</source>
+        <translation>Tylko wersje stabilne: ta wersja rozwojowa przejdzie na stabilną aplikację (razem z kontami), gdy wyjdzie nowsza wersja stabilna.</translation>
+    </message>
+    <message>
+        <source>Downloading the development version %1…</source>
+        <translation>Pobieranie wersji rozwojowej %1…</translation>
+    </message>
+    <message>
+        <source>The development version %1 is ready; it replaces this one when the app quits.</source>
+        <translation>Wersja rozwojowa %1 jest gotowa; zastąpi tę przy zamknięciu aplikacji.</translation>
     </message>
 </context>
 <context>
@@ -2733,6 +2857,41 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>bot</source>
         <translation>bot</translation>
+    </message>
+</context>
+<context>
+    <name>Updater</name>
+    <message>
+        <source>This build has no key to check updates with; updates come with a new download.</source>
+        <translation>Ta wersja nie ma klucza do sprawdzania aktualizacji; nowe wersje trzeba pobrać samemu.</translation>
+    </message>
+    <message>
+        <source>This copy was not installed with the installer (portable version): download new versions yourself.</source>
+        <translation>Ta kopia nie została zainstalowana instalatorem (wersja przenośna): nowe wersje pobierz samodzielnie.</translation>
+    </message>
+    <message>
+        <source>Updates come from your system&apos;s packages.</source>
+        <translation>Aktualizacje przychodzą z pakietów systemu.</translation>
+    </message>
+    <message>
+        <source>The AppImage&apos;s folder is not writable (%1): it can&apos;t update itself there.</source>
+        <translation>Folder z AppImage nie jest zapisywalny (%1): nie może się tam sam zaktualizować.</translation>
+    </message>
+    <message>
+        <source>Could not check for updates: %1</source>
+        <translation>Nie udało się sprawdzić aktualizacji: %1</translation>
+    </message>
+    <message>
+        <source>Could not download the update: %1</source>
+        <translation>Nie udało się pobrać aktualizacji: %1</translation>
+    </message>
+    <message>
+        <source>Could not save the update: %1</source>
+        <translation>Nie udało się zapisać aktualizacji: %1</translation>
+    </message>
+    <message>
+        <source>The downloaded update has no valid signature; it was deleted.</source>
+        <translation>Pobrana aktualizacja nie ma ważnego podpisu; została usunięta.</translation>
     </message>
 </context>
 <context>

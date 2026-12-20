@@ -1,0 +1,71 @@
+# The static Windows build (toolchain-mingw64-static.cmake): MSYS2's CMake
+# packages of protobuf, abseil, utf8_range and harfbuzz describe their DLLs (import
+# libraries, PROTOBUF_USE_DLLS / ABSL_CONSUME_DLL); MSYS2 ships the static
+# archives beside them (libfoo.a next to libfoo.dll.a). km_link_statically()
+# points the given imported targets, and every imported target they pull in,
+# at those archives and drops the DLL definitions. A SHARED IMPORTED target
+# links through its "import library": an archive given there is linked in
+# whole, which is all a static link needs.
+
+function(_km_static_one tgt)
+    get_target_property(_imported ${tgt} IMPORTED)
+    if(NOT _imported)
+        return()
+    endif()
+    get_property(_seen GLOBAL PROPERTY _KM_STATIC_SEEN)
+    if(tgt IN_LIST _seen)
+        return()
+    endif()
+    set_property(GLOBAL APPEND PROPERTY _KM_STATIC_SEEN ${tgt})
+    get_target_property(_type ${tgt} TYPE)
+    if(_type STREQUAL "SHARED_LIBRARY" OR _type STREQUAL "UNKNOWN_LIBRARY")
+        foreach(_prop IMPORTED_IMPLIB IMPORTED_IMPLIB_RELEASE IMPORTED_IMPLIB_NOCONFIG
+                      IMPORTED_LOCATION IMPORTED_LOCATION_RELEASE IMPORTED_LOCATION_NOCONFIG)
+            get_target_property(_lib ${tgt} ${_prop})
+            if(_lib AND _lib MATCHES "\\.dll$")
+                # a DLL named outright (harfbuzz's package links the DLL
+                # itself): bin/libfoo-0.dll -> lib/libfoo.a
+                get_filename_component(_dir "${_lib}" DIRECTORY)
+                get_filename_component(_name "${_lib}" NAME_WE)
+                string(REGEX REPLACE "-[0-9]+$" "" _name "${_name}")
+                set(_static "${_dir}/../lib/${_name}.a")
+                if(EXISTS "${_static}")
+                    get_filename_component(_static "${_static}" ABSOLUTE)
+                    set_target_properties(${tgt} PROPERTIES ${_prop} "${_static}")
+                else()
+                    message(WARNING "${tgt}: no static archive for ${_lib}")
+                endif()
+            elseif(_lib AND _lib MATCHES "\\.dll\\.a$")
+                string(REGEX REPLACE "\\.dll\\.a$" ".a" _static "${_lib}")
+                if(EXISTS "${_static}")
+                    set_target_properties(${tgt} PROPERTIES ${_prop} "${_static}")
+                else()
+                    message(WARNING "${tgt}: no static archive beside ${_lib}")
+                endif()
+            endif()
+        endforeach()
+    endif()
+    get_target_property(_defs ${tgt} INTERFACE_COMPILE_DEFINITIONS)
+    if(_defs)
+        list(REMOVE_ITEM _defs PROTOBUF_USE_DLLS ABSL_CONSUME_DLL LIBPROTOBUF_EXPORTS)
+        set_target_properties(${tgt} PROPERTIES INTERFACE_COMPILE_DEFINITIONS "${_defs}")
+    endif()
+    get_target_property(_deps ${tgt} INTERFACE_LINK_LIBRARIES)
+    if(_deps)
+        foreach(_d IN LISTS _deps)
+            # $<LINK_ONLY:x> -> x
+            string(REGEX REPLACE "^\\$<LINK_ONLY:(.*)>$" "\\1" _d "${_d}")
+            if(TARGET ${_d})
+                _km_static_one(${_d})
+            endif()
+        endforeach()
+    endif()
+endfunction()
+
+function(km_link_statically)
+    foreach(t IN LISTS ARGN)
+        if(TARGET ${t})
+            _km_static_one(${t})
+        endif()
+    endforeach()
+endfunction()

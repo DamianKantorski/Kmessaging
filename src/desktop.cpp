@@ -1,18 +1,25 @@
 #include "desktop.h"
 #include "thumbnails.h"
+#ifdef Q_OS_WIN
+#include "wintaskbar.h"
+#endif
 
 #include <QTimeZone>
 
+#ifndef Q_OS_WIN
 #include <KNotification>
 #include <KNotificationReplyAction>
 #include <KStatusNotifierItem>
 #include <KWindowSystem>
+#endif
 
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
+#ifndef Q_OS_WIN
 #include <QDBusConnection>
 #include <QDBusMessage>
+#endif
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -25,7 +32,12 @@
 #include <QMimeData>
 #include <QMimeDatabase>
 #include <QPixmap>
+#include <QProcess>
 #include <QStandardPaths>
+#ifdef Q_OS_WIN
+#include <QMenu>
+#include <QSystemTrayIcon>
+#endif
 #include <QTextBoundaryFinder>
 #include <QWindow>
 
@@ -52,6 +64,31 @@ Desktop::Desktop(QObject *parent)
     : QObject(parent)
 {
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &Desktop::clipboardChanged);
+#ifdef Q_OS_WIN
+    m_byName = false;
+    m_tray = new QSystemTrayIcon(trayIcon(kIcon), this);
+    m_trayMenu = new QMenu;
+    m_trayMenu->addAction(tr("Open Kmessaging"), this, &Desktop::raise);
+    m_trayMenu->addSeparator();
+    m_trayMenu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), tr("Quit"), this, &Desktop::quitRequested);
+    m_tray->setContextMenu(m_trayMenu);
+    // a click shows the window, or hides it when it is the one in front
+    connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason why) {
+        if (why != QSystemTrayIcon::Trigger && why != QSystemTrayIcon::DoubleClick)
+            return;
+        if (m_window && m_window->isVisible() && m_window->isActive())
+            m_window->hide();
+        else
+            raise();
+    });
+    connect(m_tray, &QSystemTrayIcon::messageClicked, this, [this] {
+        raise();
+        if (!m_toastChat.isEmpty())
+            Q_EMIT notificationActivated(m_toastChat);
+    });
+    setTrayToolTip(QString());
+    m_tray->show();
+#else
     m_tray = new KStatusNotifierItem(QStringLiteral("kmessaging"), this);
     m_tray->setCategory(KStatusNotifierItem::Communications);
     m_tray->setTitle(QStringLiteral("Kmessaging"));
@@ -69,6 +106,7 @@ Desktop::Desktop(QObject *parent)
         if (!m_window)
             raise();
     });
+#endif
 
     m_windowLoaded = !QCoreApplication::arguments().contains(QStringLiteral("--hidden"));
     // long enough to come back from a short look elsewhere without waiting;
@@ -85,9 +123,13 @@ Desktop::Desktop(QObject *parent)
 
 Desktop::~Desktop()
 {
+#ifdef Q_OS_WIN
+    delete m_trayMenu;
+#else
     for (const auto &n : std::as_const(m_notes))
         if (n)
             n->close();
+#endif
 }
 
 void Desktop::setWindow(QWindow *w)
@@ -97,14 +139,18 @@ void Desktop::setWindow(QWindow *w)
     if (m_window)
         disconnect(m_window, nullptr, this, nullptr);
     m_window = w;
+#ifndef Q_OS_WIN
     if (m_tray)
         m_tray->setAssociatedWindow(w);
+#endif
     if (w) {
         connect(w, &QWindow::visibleChanged, this, &Desktop::windowVisibilityChanged);
         connect(w, &QObject::destroyed, this, [this] {
             m_unloadTimer.stop();
+#ifndef Q_OS_WIN
             if (m_tray)
                 m_tray->setAssociatedWindow(nullptr);
+#endif
             Q_EMIT windowChanged();
         });
         windowVisibilityChanged();
@@ -124,6 +170,11 @@ void Desktop::windowVisibilityChanged()
         m_unloadTimer.start();
     else
         m_unloadTimer.stop();
+#ifdef Q_OS_WIN
+    // a taskbar button made anew has no overlay of its own
+    if (m_window && m_window->isVisible())
+        WinTaskbar::setBadge(m_window, m_unread);
+#endif
 }
 
 void Desktop::setWindowLoaded(bool on)
@@ -143,12 +194,16 @@ void Desktop::setUnread(int n)
     m_unread = n;
     updateTray();
     // the unread badge on the task manager entry
+#ifdef Q_OS_WIN
+    WinTaskbar::setBadge(m_window, n);
+#else
     QDBusMessage msg = QDBusMessage::createSignal(QStringLiteral("/io/github/damiankantorski/kmessaging"),
                                                   QStringLiteral("com.canonical.Unity.LauncherEntry"),
                                                   QStringLiteral("Update"));
     msg << QStringLiteral("application://" KMESSAGING_APPID ".desktop")
         << QVariantMap{{QStringLiteral("count"), qint64(n)}, {QStringLiteral("count-visible"), n > 0}};
     QDBusConnection::sessionBus().send(msg);
+#endif
     Q_EMIT unreadChanged();
 }
 
@@ -156,6 +211,10 @@ void Desktop::updateTray()
 {
     if (!m_tray)
         return;
+#ifdef Q_OS_WIN
+    m_tray->setIcon(trayIcon(m_unread > 0 ? kUnreadIcon : kIcon));
+    setTrayToolTip(m_unread > 0 ? tr("%n unread message(s)", "", m_unread) : QString());
+#else
     if (m_unread > 0) {
         m_tray->setStatus(KStatusNotifierItem::NeedsAttention);
         if (m_byName)
@@ -167,20 +226,35 @@ void Desktop::updateTray()
         m_tray->setStatus(KStatusNotifierItem::Active);
         setTrayToolTip(QString());
     }
+#endif
 }
 
 void Desktop::setTrayToolTip(const QString &subTitle)
 {
+#ifdef Q_OS_WIN
+    m_tray->setToolTip(subTitle.isEmpty() ? QStringLiteral("Kmessaging") : QStringLiteral("Kmessaging\n") + subTitle);
+#else
     if (m_byName)
         m_tray->setToolTip(kIcon, QStringLiteral("Kmessaging"), subTitle);
     else
         m_tray->setToolTip(trayIcon(kIcon), QStringLiteral("Kmessaging"), subTitle);
+#endif
 }
 
 void Desktop::notify(const QVariantMap &row)
 {
-    const QString id = row.value(QStringLiteral("id")).toString();
     const QString chatId = row.value(QStringLiteral("chat_id")).toString();
+#ifdef Q_OS_WIN
+    if (m_tray) {
+        QString body = row.value(QStringLiteral("body")).toString();
+        if (body.isEmpty())
+            body = tr("%n new message(s)", "", row.value(QStringLiteral("count")).toInt());
+        m_toastChat = chatId;
+        m_tray->showMessage(row.value(QStringLiteral("title")).toString(), body, trayIcon(kIcon), 8000);
+    }
+}
+#else
+    const QString id = row.value(QStringLiteral("id")).toString();
     const QString messageId = row.value(QStringLiteral("message_id")).toString();
     if (auto old = m_notes.take(id))
         old->close();
@@ -249,12 +323,15 @@ void Desktop::notify(const QVariantMap &row)
     }
     n->sendEvent();
 }
+#endif
 
 void Desktop::closeNotification(const QString &id)
 {
     m_noteOrder.removeAll(id);
+#ifndef Q_OS_WIN
     if (auto n = m_notes.take(id))
         n->close();
+#endif
 }
 
 void Desktop::raise()
@@ -269,7 +346,11 @@ void Desktop::raise()
     m_window->show();
     if (m_window->windowStates() & Qt::WindowMinimized)
         m_window->setWindowStates(m_window->windowStates() & ~Qt::WindowMinimized);
+#ifdef Q_OS_WIN
+    m_window->raise();
+#else
     KWindowSystem::activateWindow(m_window);
+#endif
     m_window->requestActivate();
 }
 
@@ -300,6 +381,11 @@ void Desktop::openFile(const QString &path) const
 
 void Desktop::showInFolder(const QString &path) const
 {
+#ifdef Q_OS_WIN
+    // Explorer with the file selected
+    QProcess::startDetached(QStringLiteral("explorer.exe"),
+                            {QStringLiteral("/select,"), QDir::toNativeSeparators(path)});
+#else
     QDBusMessage m = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.FileManager1"),
                                                     QStringLiteral("/org/freedesktop/FileManager1"),
                                                     QStringLiteral("org.freedesktop.FileManager1"),
@@ -307,6 +393,7 @@ void Desktop::showInFolder(const QString &path) const
     m << QStringList{QUrl::fromLocalFile(path).toString()} << QString();
     if (!QDBusConnection::sessionBus().send(m))
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+#endif
 }
 
 bool Desktop::saveCopy(const QString &path, const QUrl &target) const

@@ -123,6 +123,13 @@
   </categories>
 
   <releases>
+    <release version="0.6.1" date="2026-12-20">
+      <description>
+        <p>Windows 10 and 11 (x64): an installer and a portable zip, one program with every service in it, Breeze icons that follow Windows' light or dark mode, and Windows' text size.</p>
+        <p>Updates for the Windows install and the AppImage from the GitHub releases, each file checked against its signature, with an option to follow development versions.</p>
+        <p>Voice messages drawn like Messenger's on every service, with a waveform, seeking and playback speed; the chat list's text size in the settings.</p>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-18">
       <description>
         <p>Albums: photos and videos sent together show as one bubble with a grid, in every service (Telegram albums, Messenger and Instagram messages with several photos, Session messages with several files, runs of photos on WhatsApp), with a menu and reactions for each photo. The viewer steps through the album, or the chat's photos and videos, with the arrow keys.</p>

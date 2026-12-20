@@ -3,6 +3,7 @@ module github.com/DamianKantorski/kmessaging/bridged
 go 1.26.0
 
 require (
+	github.com/Microsoft/go-winio v0.6.4
 	github.com/mattn/go-sqlite3 v1.14.53
 	github.com/rs/zerolog v1.35.1
 	go.mau.fi/mautrix-meta v0.2611.1-0.20261211142633-da2e1c8ec0a3

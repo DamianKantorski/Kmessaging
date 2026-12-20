@@ -13,4 +13,8 @@ bool enabled();
 // false when the entry couldn't be written (or the portal call sent)
 bool setEnabled(bool on);
 QString entryPath();
+#ifdef Q_OS_WIN
+// the entry made to point at this program again, if it is on
+void refresh();
+#endif
 }

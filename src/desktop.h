@@ -10,8 +10,13 @@
 #include <QUrl>
 #include <QWindow>
 
+#ifdef Q_OS_WIN
+class QMenu;
+class QSystemTrayIcon;
+#else
 class KNotification;
 class KStatusNotifierItem;
+#endif
 
 class Desktop : public QObject
 {
@@ -101,13 +106,24 @@ private:
     void windowVisibilityChanged();
 
     QPointer<QWindow> m_window;
+#ifdef Q_OS_WIN
+    // Qt's own tray icon (KStatusNotifierItem falls back to it on Windows
+    // anyway); notifications are its balloon messages, which Windows shows
+    // as toasts. A click on one opens the chat of the newest
+    QSystemTrayIcon *m_tray = nullptr;
+    QMenu *m_trayMenu = nullptr;
+    QString m_toastChat;
+#else
     KStatusNotifierItem *m_tray = nullptr;
+#endif
     bool m_byName = true;   // tray icons by name (Plasma) or as pictures
     int m_unread = 0;
     bool m_windowLoaded = true;
     // raise() came while there was no window: done once it is there
     bool m_raisePending = false;
     QTimer m_unloadTimer;
+#ifndef Q_OS_WIN
     QHash<QString, QPointer<KNotification>> m_notes;
+#endif
     QStringList m_noteOrder; // oldest first, to cap how many we keep alive
 };

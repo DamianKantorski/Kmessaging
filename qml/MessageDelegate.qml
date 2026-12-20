@@ -743,9 +743,13 @@ Item {
         }
     }
 
-    // a voice note or an audio file, played in place. The player is made on
-    // the first play: one per bubble on screen would cost a decoder and an
-    // audio stream each.
+    // a voice note or an audio file, played in place, drawn like Messenger's
+    // on every protocol: a round play button, the waveform as rounded bars
+    // (filled in up to where it plays, with a knob there), the time and the
+    // speed. The bars come from Waveforms (C++): the sender's waveform, or
+    // one worked out from the downloaded file. The player is made on the
+    // first play: one per bubble on screen would cost a decoder and an audio
+    // stream each.
     component AudioBox: RowLayout {
         id: audio
         required property var message
@@ -756,11 +760,14 @@ Item {
         readonly property var media: isVoice ? message.voice.media : message.audio.media
         property bool wantPlay: false
         property var player: null
+        // playback speed, kept while the bubble shows this message
+        property real speed: 1
         // a bubble scrolled out is handed another message (ListView
         // reuseItems): what played here belongs to the old one
         readonly property string messageId: message.id || ""
         onMessageIdChanged: {
             wantPlay = false;
+            speed = 1;
             if (player) {
                 const p = player;
                 player = null;
@@ -768,10 +775,13 @@ Item {
                 p.destroy();
             }
         }
+        onSpeedChanged: if (player) player.playbackRate = speed
         readonly property bool playing: player !== null && player.playing
         readonly property real position: player ? player.position : 0
         readonly property real duration: player && player.duration > 0 ? player.duration : (media.duration_ms || 0)
-        implicitWidth: Kirigami.Units.gridUnit * 16
+        readonly property real progress: duration > 0 ? Math.min(1, position / duration) : 0
+        spacing: Kirigami.Units.largeSpacing
+        implicitWidth: Kirigami.Units.gridUnit * 17
 
         function play() {
             if (!player) {
@@ -780,7 +790,7 @@ Item {
                     console.warn(c.errorString());
                     return;
                 }
-                const p = c.createObject(audio, {source: Desktop.fileUrl(media.path)});
+                const p = c.createObject(audio, {source: Desktop.fileUrl(media.path), playbackRate: speed});
                 p.started.connect(() => {
                     if (audio.isVoice && !audio.message.from_me && !audio.message.voice.played)
                         Messenger.call("message_mark_played", {message_id: audio.message.id});
@@ -797,6 +807,22 @@ Item {
             player.play();
         }
 
+        function toggle() {
+            if (audio.playing) {
+                audio.player.pause();
+            } else if (audio.media.path) {
+                audio.play();
+            } else if (!audio.media.downloading) {
+                audio.wantPlay = true;
+                Messenger.call("media_download", {message_id: audio.message.id});
+            }
+        }
+
+        function seek(fraction) {
+            if (player !== null && player.seekable && duration > 0)
+                player.position = Math.max(0, Math.min(1, fraction)) * duration;
+        }
+
         onMediaChanged: {
             if (wantPlay && media.path) {
                 wantPlay = false;
@@ -804,68 +830,141 @@ Item {
             }
         }
 
-        QQC2.ToolButton {
-            icon.name: audio.playing ? "media-playback-pause" : "media-playback-start"
-            enabled: !audio.media.downloading
-            onClicked: {
-                if (audio.playing) {
-                    audio.player.pause();
-                } else if (audio.media.path) {
-                    audio.play();
-                } else {
-                    audio.wantPlay = true;
-                    Messenger.call("media_download", {message_id: audio.message.id});
+        // the round play / pause button
+        Item {
+            id: playButton
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 2.4
+            Layout.preferredHeight: Layout.preferredWidth
+            Layout.alignment: Qt.AlignVCenter
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: Qt.alpha(audio.ink, playHover.hovered ? 0.22 : 0.14)
+            }
+            // drawn, not an icon: the same solid shapes in every theme
+            Shape {
+                id: glyph
+                anchors.centerIn: parent
+                // the triangle's weight is left of its box: nudged to look centred
+                anchors.horizontalCenterOffset: audio.playing ? 0 : width * 0.1
+                width: parent.width * 0.36
+                height: width
+                visible: !audio.media.downloading
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeWidth: 0
+                    strokeColor: "transparent"
+                    fillColor: audio.ink
+                    joinStyle: ShapePath.RoundJoin
+                    PathSvg {
+                        path: {
+                            const w = glyph.width, h = glyph.height;
+                            if (audio.playing) {
+                                const bar = w * 0.32;
+                                return `M 0 0 L ${bar} 0 L ${bar} ${h} L 0 ${h} Z `
+                                     + `M ${w - bar} 0 L ${w} 0 L ${w} ${h} L ${w - bar} ${h} Z`;
+                            }
+                            return `M ${w * 0.08} 0 L ${w} ${h / 2} L ${w * 0.08} ${h} Z`;
+                        }
+                    }
                 }
             }
+            QQC2.BusyIndicator {
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing
+                running: visible
+                visible: !!audio.media.downloading
+            }
+            HoverHandler { id: playHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: audio.toggle() }
+            QQC2.ToolTip.text: audio.playing ? qsTr("Pause") : qsTr("Play")
+            QQC2.ToolTip.visible: playHover.hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
         }
 
-        // the waveform the daemon sends before any download, or a plain bar
+        // the waveform: as many bars as fit
         Item {
             id: track
             Layout.fillWidth: true
             Layout.minimumWidth: Kirigami.Units.gridUnit * 6
             Layout.preferredWidth: Kirigami.Units.gridUnit * 11
-            Layout.preferredHeight: Kirigami.Units.gridUnit * 1.5
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 2.4
+            Layout.alignment: Qt.AlignVCenter
+            readonly property int barWidth: Math.max(3, Math.round(Kirigami.Units.gridUnit / 4.5))
+            readonly property int gap: Math.max(3, Math.round(barWidth * 1.1))
+            readonly property int count: Math.max(8, Math.floor((width + gap) / (barWidth + gap)))
             readonly property var wave: audio.isVoice ? (audio.message.voice.waveform || []) : []
-            readonly property real progress: audio.duration > 0 ? audio.position / audio.duration : 0
-            Row {
-                anchors.fill: parent
-                visible: track.wave.length > 0
-                spacing: 1
-                Repeater {
-                    model: track.wave
-                    delegate: Rectangle {
-                        required property int modelData
-                        required property int index
-                        width: Math.max(1, (track.width - 63) / 64)
-                        height: Math.max(2, track.height * modelData / 100)
-                        anchors.verticalCenter: parent.verticalCenter
-                        radius: 1
-                        color: index / 64 <= track.progress && audio.player ? Kirigami.Theme.highlightColor : Qt.alpha(ink, 0.35)
-                    }
+            readonly property var levels: {
+                Waveforms.revision; // asked again when a file's bars are ready
+                const l = Waveforms.levels(wave, audio.media.path || "", count);
+                // none yet (not downloaded): a row of low bars
+                return l.length > 0 ? l : Array(count).fill(0.12);
+            }
+            readonly property bool started: audio.player !== null || audio.position > 0
+
+            Repeater {
+                model: track.levels
+                delegate: Rectangle {
+                    required property real modelData
+                    required property int index
+                    x: index * (track.barWidth + track.gap)
+                    width: track.barWidth
+                    height: Math.max(track.barWidth, Math.round(track.height * modelData))
+                    anchors.verticalCenter: parent.verticalCenter
+                    radius: width / 2
+                    color: track.started && (index + 0.5) / track.count <= audio.progress
+                           ? audio.ink : Qt.alpha(audio.ink, 0.4)
                 }
             }
-            Loader {
-                anchors.fill: parent
-                active: track.wave.length === 0
-                sourceComponent: QQC2.Slider {
-                    from: 0
-                    to: Math.max(1, audio.duration)
-                    value: audio.position
-                    enabled: audio.player !== null && audio.player.seekable
-                    onMoved: audio.player.position = value
-                }
+            // the knob where it plays
+            Rectangle {
+                visible: track.started
+                width: Kirigami.Units.gridUnit * 0.85
+                height: width
+                radius: width / 2
+                color: audio.ink
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.max(0, Math.min(track.width - width, audio.progress * track.width - width / 2))
             }
-            TapHandler {
-                enabled: track.wave.length > 0 && audio.player !== null && audio.player.seekable
-                onTapped: ev => audio.player.position = audio.duration * ev.position.x / track.width
+            MouseArea {
+                anchors.fill: parent
+                enabled: audio.player !== null && audio.player.seekable
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onPressed: ev => audio.seek(ev.x / width)
+                onPositionChanged: ev => { if (pressed) audio.seek(ev.x / width); }
             }
         }
 
-        QQC2.Label {
-            text: Desktop.formatDuration(audio.player ? audio.position : audio.duration)
-            font: smallFont
-            color: dimInk
+        // the time (where it plays, or how long it is) and the speed
+        ColumnLayout {
+            Layout.alignment: Qt.AlignVCenter
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.Label {
+                Layout.alignment: Qt.AlignHCenter
+                text: Desktop.formatDuration(track.started ? audio.position : audio.duration)
+                color: audio.ink
+                font.features: { "tnum": 1 }
+            }
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: speedLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
+                implicitHeight: speedLabel.implicitHeight + Kirigami.Units.smallSpacing
+                radius: height / 2
+                color: Qt.alpha(audio.ink, speedHover.hovered ? 0.22 : 0.14)
+                QQC2.Label {
+                    id: speedLabel
+                    anchors.centerIn: parent
+                    text: audio.speed + "x"
+                    color: audio.ink
+                    font: audio.smallFont
+                }
+                HoverHandler { id: speedHover; cursorShape: Qt.PointingHandCursor }
+                // 1x, 1.5x, 2x, round again
+                TapHandler { onTapped: audio.speed = audio.speed >= 2 ? 1 : audio.speed + 0.5 }
+                QQC2.ToolTip.text: qsTr("Playback speed")
+                QQC2.ToolTip.visible: speedHover.hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            }
         }
     }
 }

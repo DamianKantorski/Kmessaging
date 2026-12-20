@@ -53,14 +53,14 @@ Kmessaging grew out of [whatevr-kde](https://github.com/DamianKantorski/whatevr-
   strikethrough, code, links, mentions, quotes, spoilers that open on a click),
   link previews, photos, videos, GIFs, voice notes (with their waveform),
   audio, files, stickers (animated ones play: Lottie `.tgs` through Qt Lottie,
-  `.webm` converted once by ffmpeg), animated emoji with their effects,
+  `.webm` converted once through FFmpeg's libraries), animated emoji with their effects,
   replies, reactions, edits, read receipts, "typing…"
 - sending text with formatting (Telegram's `**bold**` `__italic__`
   `~~strikethrough~~` `||spoiler||` `` `code` `` `[text](url)`, and WhatsApp's
   `*bold*` `_italic_` `~strikethrough~`), media (with the same
   Standard/HD/Original preparation as WhatsApp), stickers and saved GIFs from
   a picker, voice messages (the microphone button in an empty field; Opus,
-  waveform through ffmpeg); replying, reacting, editing, forwarding,
+  waveform through FFmpeg's libraries); replying, reacting, editing, forwarding,
   deleting, marking read
 - search in a chat (Ctrl+F), stepping through the hits
 - notifications with an inline reply
@@ -100,7 +100,7 @@ The rest of this file describes what the services share, as WhatsApp has it.
 - conversation: text with WhatsApp formatting (`*bold*`, `_italic_`, `~strikethrough~`, `` `code` ``), links, link previews, replies (quotes), forwarded, system messages, day separators
 - photos (thumbnail → download → full view), videos (QtMultimedia player, streaming playback while downloading, seeking, full screen), GIFs, stickers, albums
 - files: sending (paper clip, drag and drop, Ctrl+V of an image from the clipboard), a "send as a file" option, downloading, "Save as…", "Show in folder"
-- photo and video quality when sending, as in the mobile app: **Standard** (photos up to 4 MP, videos 720p), **HD** (12 MP, 1080p) or **Original** (files as they are, videos only moved to MP4); the default in the settings, changeable for each send. Photos become JPEG; videos H.264 + AAC in MP4 through ffmpeg, with the first hardware encoder that works (NVIDIA NVENC, Intel Quick Sync, VA-API for Intel and AMD) and x264 otherwise; if one refuses a file, the next one takes it; files already within the limit go untouched. A progress bar with a cancel button shows while a video converts
+- photo and video quality when sending, as in the mobile app: **Standard** (photos up to 4 MP, videos 720p), **HD** (12 MP, 1080p) or **Original** (files as they are, videos only moved to MP4); the default in the settings, changeable for each send. Photos become JPEG; videos H.264 + AAC in MP4 through FFmpeg's libraries (built into the app, no ffmpeg program needed), with the first hardware encoder that works (NVIDIA NVENC, AMD AMF, Intel Quick Sync, VA-API for Intel and AMD) and x264 otherwise; if one refuses a file, the next one takes it; files already within the limit go untouched. A progress bar with a cancel button shows while a video converts
 - voice notes and audio: playback with a waveform, "played" marker
 - reactions: quick reactions from the menu, chips under the bubble (clicking your own takes it back)
 - forwarding a message to one or more chats; search in a chat (Ctrl+F), stepping through the hits
@@ -166,6 +166,37 @@ Every package also contains `kmessaging-bridged`. The .deb and Arch packages
 install it as a systemd user service (`kmessaging-bridged.service`), which the
 app starts; the AppImage starts the daemon from itself.
 
+## Updates (Windows and AppImage)
+
+The installed Windows version and the AppImage update themselves from the GitHub releases,
+on by default; Settings → Updates turns it off. Stable versions always come; development ones
+(pre-releases, the `Kmessaging-dev-…` files) only with “Update to development versions too”
+(on by default in the dev app). The newest one is installed; when it is of the other flavour
+the app goes over to it (dev → stable, or back): the WhatsApp/Messenger/Instagram accounts go
+with it (that flavour's earlier ones are kept aside as `…-bridged.before-<date>`), Telegram,
+Session and the settings are shared, and the previous install is removed. A new version downloads in the background and goes in when the app quits, or at once
+with “Restart and update”. The .deb and Arch packages are updated by the system, the
+portable zip by hand.
+
+- **Windows**: the installer asks for administrator rights and installs into Program Files
+  (moving 0.6's per-user install) with the `kmessaging-update` (`kmessaging-dev-update`)
+  service, started on demand like browsers' update services. It runs as SYSTEM, so an update
+  asks for no UAC; it checks the signature and the version itself before running the
+  installer silently (`/S /UPDATE`). Log: `update-service.log` in the install folder.
+- **AppImage**: the new file is downloaded beside the old one and replaces it (the folder
+  must be writable).
+
+Every update file has an Ed25519 signature (`<file>.sig`), checked with the public key built
+into the app; nothing without a good one is installed. Once:
+
+```fish
+./packaging/update-key.sh        # private key in ~/.config/kmessaging/update-ed25519.pem (back it up!),
+git add packaging/update-pubkey.txt   # the public one in the repository, built in
+```
+
+From then on `./release.sh` signs the AppImage and the installer itself. An update needs a
+higher version number, dev pre-releases included.
+
 ## Messenger and Instagram
 
 - login in the app: Messenger by login and password (the iOS/Android app's
@@ -205,7 +236,7 @@ as in `docker/build-tdlib.sh`) and the KDE/Qt libraries:
 ```fish
 sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
-    qqc2-desktop-style sonnet protobuf qt6-tools cmake extra-cmake-modules ninja gperf
+    qqc2-desktop-style sonnet protobuf ffmpeg qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib
 (cd bridged && go build -o ../build/kmessaging-bridged ./cmd/kmessaging-bridged)
 ```
@@ -278,7 +309,8 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 | `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/kmessaging/workspace.conf`); QML only draws it |
 | `src/settings.*` | settings (`~/.config/kmessaging/settings.conf`), font sizes, colour contrast, Ctrl+wheel |
 | `src/emojimodel.*` | emoji: categories, search, suggestions, recently used |
-| `src/outbox.*` | sending files: scaling photos, converting videos (ffmpeg), the queue, progress |
+| `src/outbox.*` | sending files: scaling photos, converting videos (`media.*`), the queue, progress |
+| `src/media.*` | FFmpeg's libraries: probing, remuxing and transcoding (hardware encoders), WebM stickers to WebP, voice waveforms |
 | `assets/` | chat backgrounds and emoji data (`emoji.json` from [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) compiled into the program |
 | `src/view.*` | a daemon view as a `QAbstractListModel` (subscription, upsert/remove, sorting by the daemon's key, `extend`) |
 | `src/pbconvert.*` | protobuf ↔ `QVariantMap` reflection, so QML reads every row and calls every method without hand-written mapping |

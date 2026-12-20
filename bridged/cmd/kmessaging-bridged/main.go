@@ -13,6 +13,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -32,14 +34,20 @@ var version = "0.5.0"
 // kmessaging-bridged for the stable app, kmessaging-dev-bridged for the
 // development one, so the two run side by side with their own accounts
 func name() string {
-	n := filepath.Base(os.Args[0])
-	if n == "" || n == "." || n == "/" {
+	n := strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe")
+	if n == "" || n == "." || n == "/" || n == `\` {
 		return "kmessaging-bridged"
 	}
 	return n
 }
 
 func defaultDataDir() string {
+	if runtime.GOOS == "windows" {
+		// %LOCALAPPDATA%\kmessaging-bridged, where the app counts it (Storage)
+		if d := os.Getenv("LOCALAPPDATA"); d != "" {
+			return filepath.Join(d, name())
+		}
+	}
 	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
 		return filepath.Join(d, name())
 	}
@@ -48,6 +56,10 @@ func defaultDataDir() string {
 }
 
 func defaultSocket() string {
+	if runtime.GOOS == "windows" {
+		// a named pipe; the app opens the same name (bridge.cpp)
+		return `\\.\pipe\` + name() + "-" + os.Getenv("USERNAME")
+	}
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
 		return filepath.Join(d, name()+".sock")
 	}
