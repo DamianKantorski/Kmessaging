@@ -25,6 +25,7 @@
 #include <QFile>
 #include <QMutex>
 #include "singleinstance.h"
+#include "wintextscale.h"
 #include "crashlog.h"
 #ifdef KMESSAGING_WINDOWS_STATIC
 // the one .exe: Sonnet's Windows spell checker, linked in as a plugin
@@ -120,6 +121,11 @@ int main(int argc, char *argv[])
     QApplication::setDesktopFileName(QStringLiteral(KMESSAGING_APPID));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral(KMESSAGING_APPID)));
     QApplication::setQuitOnLastWindowClosed(false);
+#ifdef Q_OS_WIN
+    // Windows' text size on top of the display scale; before anything takes
+    // its sizes from the app font
+    new WinTextScale(&app);
+#endif
 
     // English plural forms first ("1 chat", not "1 chat(s)"), then the
     // system language's translation over them, then Qt's own ("Close")

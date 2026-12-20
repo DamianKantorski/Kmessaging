@@ -2072,6 +2072,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Rozmiar tekstu w czacie:</translation>
     </message>
     <message>
+        <source>Chat list text size:</source>
+        <translation>Rozmiar tekstu listy czatów:</translation>
+    </message>
+    <message>
         <source>Reset to 100%</source>
         <translation>Przywróć 100%</translation>
     </message>

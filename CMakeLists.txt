@@ -312,6 +312,7 @@ if(WIN32)
     configure_file(packaging/windows/kmessaging.rc.in ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc @ONLY)
     target_sources(kmessaging PRIVATE src/singleinstance.h src/singleinstance.cpp
                                       src/wintaskbar.h src/wintaskbar.cpp
+                                      src/wintextscale.h src/wintextscale.cpp
                                       src/crashlog.h src/crashlog.cpp ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
     target_link_libraries(kmessaging PRIVATE KF6::BreezeIcons ole32 uuid)
     # a window program: no console beside it

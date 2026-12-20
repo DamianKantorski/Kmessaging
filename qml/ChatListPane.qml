@@ -383,7 +383,7 @@ Item {
                             anchors.centerIn: parent
                             text: del.chat.unread > 0 ? del.chat.unread : ""
                             color: "white"
-                            font: Kirigami.Theme.smallFont
+                            font.pixelSize: Settings.listSmallPixelSize
                         }
                     }
                     Rectangle {
@@ -422,11 +422,12 @@ Item {
                                 text: del.chat.name
                                 elide: Text.ElideRight
                                 font.weight: del.hasUnread ? Font.Bold : Font.Normal
+                                font.pixelSize: Settings.listPixelSize
                                 textFormat: Text.PlainText
                             }
                             QQC2.Label {
                                 text: Desktop.formatListTime(del.chat.last_ms)
-                                font: Kirigami.Theme.smallFont
+                                font.pixelSize: Settings.listSmallPixelSize
                                 color: del.hasUnread && !del.chat.muted ? Kirigami.Theme.positiveTextColor : Qt.alpha(Kirigami.Theme.textColor, 0.75)
                             }
                         }
@@ -437,13 +438,14 @@ Item {
                                 visible: !del.typingText && del.chat.preview !== undefined && del.chat.preview.from_me
                                 text: H.statusText(del.chat.preview ? del.chat.preview.status : "")
                                 color: H.isRead(del.chat.preview ? del.chat.preview.status : "") ? Kirigami.Theme.linkColor : Qt.alpha(Kirigami.Theme.textColor, 0.75)
-                                font: Kirigami.Theme.smallFont
+                                font.pixelSize: Settings.listSmallPixelSize
                             }
                             QQC2.Label {
                                 Layout.fillWidth: true
                                 text: del.typingText || (del.chat.preview ? del.chat.preview.text : "")
                                 color: del.typingText ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor
                                 font.italic: !!del.typingText
+                                font.pixelSize: Settings.listPixelSize
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
                                 textFormat: Text.PlainText
@@ -473,7 +475,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: del.chat.unread > 0 ? del.chat.unread : ""
                                     color: "white"
-                                    font: Kirigami.Theme.smallFont
+                                    font.pixelSize: Settings.listSmallPixelSize
                                 }
                             }
                         }

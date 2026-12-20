@@ -425,6 +425,32 @@ QQC2.ApplicationWindow {
                     }
                 }
 
+                QQC2.Label { text: qsTr("Chat list text size:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+                RowLayout {
+                    Layout.fillWidth: true
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        from: 0.7
+                        to: 2.0
+                        stepSize: 0.05
+                        value: Settings.listFontScale
+                        onMoved: Settings.listFontScale = value
+                    }
+                    QQC2.Label {
+                        text: Math.round(Settings.listFontScale * 100) + "%"
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+                    }
+                    QQC2.ToolButton {
+                        icon.name: "edit-undo"
+                        display: QQC2.AbstractButton.IconOnly
+                        text: qsTr("Reset to 100%")
+                        enabled: Settings.listFontScale !== 1
+                        onClicked: Settings.listFontScale = 1
+                        QQC2.ToolTip.text: text
+                        QQC2.ToolTip.visible: hovered
+                    }
+                }
+
                 QQC2.Label { text: qsTr("Interface scale:"); Layout.topMargin: Kirigami.Units.smallSpacing }
                 RowLayout {
                     Layout.fillWidth: true

@@ -72,10 +72,14 @@ Settings::Settings(QObject *parent)
     : QObject(parent)
 {
     // the real size the system font renders at; scaling this keeps chat text
-    // exactly the theme's size at 100%
-    m_basePixelSize = QFontInfo(QGuiApplication::font()).pixelSize();
-    if (m_basePixelSize <= 0)
-        m_basePixelSize = 13;
+    // exactly the theme's size at 100% (again when the system's font changes:
+    // Windows' text size, a new theme font)
+    updateBasePixelSize();
+    connect(qGuiApp, &QGuiApplication::fontChanged, this, [this] {
+        updateBasePixelSize();
+        Q_EMIT fontScaleChanged();
+        Q_EMIT listFontScaleChanged();
+    });
 
     QSettings s = store();
     m_background = s.value(QStringLiteral("background"), m_background).toString();
@@ -87,6 +91,7 @@ Settings::Settings(QObject *parent)
     m_customTiled = s.value(QStringLiteral("customTiled"), true).toBool();
     m_backgroundOpacity = std::clamp(s.value(QStringLiteral("backgroundOpacity"), 1.0).toDouble(), 0.1, 1.0);
     m_fontScale = std::clamp(s.value(QStringLiteral("fontScale"), 1.0).toDouble(), 0.7, 2.0);
+    m_listFontScale = std::clamp(s.value(QStringLiteral("listFontScale"), 1.0).toDouble(), 0.7, 2.0);
     m_uiScale = std::clamp(s.value(QStringLiteral("uiScale"), 1.0).toDouble(), kZoomSteps[0], kZoomSteps[std::size(kZoomSteps) - 1]);
     m_ownBubble = QColor(s.value(QStringLiteral("ownBubble")).toString());
     m_otherBubble = QColor(s.value(QStringLiteral("otherBubble")).toString());
@@ -131,6 +136,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
     s.setValue(QStringLiteral("customTiled"), m_customTiled);
     s.setValue(QStringLiteral("fontScale"), m_fontScale);
+    s.setValue(QStringLiteral("listFontScale"), m_listFontScale);
     s.setValue(QStringLiteral("uiScale"), m_uiScale);
     s.setValue(QStringLiteral("ownBubble"), m_ownBubble.isValid() ? m_ownBubble.name() : QString());
     s.setValue(QStringLiteral("otherBubble"), m_otherBubble.isValid() ? m_otherBubble.name() : QString());
@@ -243,6 +249,34 @@ int Settings::chatSmallPixelSize() const
 int Settings::chatJumboPixelSize() const
 {
     return int(std::lround(m_basePixelSize * m_fontScale * 2.6));
+}
+
+void Settings::updateBasePixelSize()
+{
+    m_basePixelSize = QFontInfo(QGuiApplication::font()).pixelSize();
+    if (m_basePixelSize <= 0)
+        m_basePixelSize = 13;
+}
+
+void Settings::setListFontScale(double s)
+{
+    s = std::clamp(std::round(s * 20.0) / 20.0, 0.7, 2.0);
+    if (qFuzzyCompare(m_listFontScale, s))
+        return;
+    m_listFontScale = s;
+    Q_EMIT listFontScaleChanged();
+    scheduleSave();
+}
+
+int Settings::listPixelSize() const
+{
+    return std::max(8, int(std::lround(m_basePixelSize * m_listFontScale)));
+}
+
+// as Kirigami's small font is to the normal one
+int Settings::listSmallPixelSize() const
+{
+    return std::max(7, int(std::lround(m_basePixelSize * m_listFontScale * 0.85)));
 }
 
 void Settings::setUiScale(double s)
