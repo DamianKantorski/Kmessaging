@@ -208,9 +208,13 @@ Item {
                     textFormat: Text.StyledText
                     onLinkActivated: link => Qt.openUrlExternally(link)
                     readonly property string site: page.step.cookies ? page.step.cookies.url || "" : ""
-                    text: qsTr("1. Open <a href=\"%1\">%1</a> in a private browser window and log in.<br>"
-                               + "2. Open the developer tools (F12), the Network tab, reload the page.<br>"
-                               + "3. Right-click the first request, <i>Copy → Copy as cURL</i>, and paste it below.")
+                    text: qsTr("Log in with the session from your browser. Nothing is typed here but what you copy from that one page.<br><br>"
+                               + "1. Open a <b>private window</b> (Ctrl+Shift+N in Chrome/Edge, Ctrl+Shift+P in Firefox) — a separate session that logging out elsewhere won't end.<br>"
+                               + "2. Go to <a href=\"%1\">%1</a> and log in, with the two-factor code if asked.<br>"
+                               + "3. Press <b>F12</b>, open the <b>Network</b> tab, and reload with F5.<br>"
+                               + "4. Click the <b>Filter</b> box and type the site's name to bring its own request to the top.<br>"
+                               + "5. Right-click that request → <b>Copy</b> → <b>Copy as cURL (bash)</b>. On Windows pick <i>bash</i>, not <i>cmd</i>.<br>"
+                               + "6. Paste it below and log in. When your chats appear, just close the private window — don't press Log out on the site, or the session ends.")
                           .arg(site)
                 }
                 QQC2.Label {
@@ -220,7 +224,7 @@ Item {
                     font: Kirigami.Theme.smallFont
                     text: {
                         const f = page.step.cookies && page.step.cookies.fields ? page.step.cookies.fields : [];
-                        return qsTr("Needed: %1. The Cookie header or a JSON object of them works too.")
+                        return qsTr("Needs the cookies %1. A cURL command holds them all; the Cookie header, a JSON object or name=value pairs separated by \";\" work too. These cookies open your account — keep them to yourself.")
                                .arg(f.map(x => x.id).join(", "));
                     }
                 }
