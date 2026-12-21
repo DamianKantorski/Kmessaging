@@ -23,6 +23,8 @@
 // and weblogin_win.cpp (Windows, WebView2: Qt has no WebEngine for MinGW, and
 // WebView2 is part of Windows). Plain C++ here, for both.
 
+#include <algorithm>
+#include <cctype>
 #include <iostream>
 #include <map>
 #include <regex>
@@ -122,6 +124,16 @@ inline bool urlMatches(const Request &r, const std::string &url)
     } catch (const std::regex_error &) {
         return false;
     }
+}
+
+// The window, in pixels at 100% scaling, no larger than the screen allows.
+// Facebook shows its QR code (logging in with the phone) only on a page about
+// 1100 wide: a narrower window gets the page smaller, not narrower.
+constexpr int kWidth = 1280, kHeight = 900, kPageWidth = 1200;
+
+inline double zoomFor(double width)
+{
+    return width >= kPageWidth ? 1.0 : std::max(0.5, width / kPageWidth);
 }
 
 using Found = std::map<std::string, std::string>;

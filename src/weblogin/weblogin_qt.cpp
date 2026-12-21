@@ -6,6 +6,7 @@
 
 #include <QApplication>
 #include <QNetworkCookie>
+#include <QScreen>
 #include <QTimer>
 #include <QUrl>
 #include <QWebEngineCookieStore>
@@ -111,8 +112,18 @@ int main(int argc, char **argv)
     // logged in: the address the bridge waits for, with every cookie it needs,
     // twice in a row (the last ones come with the page)
     bool before = false;
+    // the zoom the window's width asks for, set again when that changes or
+    // another page comes (the engine starts those at 100%)
+    double zoom = 0;
+    QObject::connect(page, &QWebEnginePage::loadStarted, page, [&zoom] { zoom = 0; });
+    const auto fitPage = [&] {
+        const double z = zoomFor(view->width());
+        if (z != zoom)
+            page->setZoomFactor(zoom = z);
+    };
     QTimer poll;
     QObject::connect(&poll, &QTimer::timeout, &app, [&] {
+        fitPage();
         const bool now = urlMatches(req, page->url().toString(QUrl::FullyEncoded).toStdString()) && complete(req, found);
         if (now && before && !finished) {
             finished = true;
@@ -130,7 +141,9 @@ int main(int argc, char **argv)
         c.setSecure(true);
         store->setCookie(c, QUrl(QString::fromStdString(req.url)));
     }
-    view->resize(980, 760);
+    const QSize room = QGuiApplication::primaryScreen()->availableSize() * 0.95;
+    view->resize(QSize(kWidth, kHeight).boundedTo(room));
+    fitPage();
     retitle();
     page->load(QUrl(QString::fromStdString(req.url), QUrl::StrictMode));
     view->show();

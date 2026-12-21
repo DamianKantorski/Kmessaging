@@ -160,6 +160,8 @@ struct Window
             RECT r;
             GetClientRect(hwnd, &r);
             controller->put_Bounds(r);
+            // (its zoom is on top of the display's scaling)
+            controller->put_ZoomFactor(zoomFor(double(r.right) * 96 / GetDpiForWindow(hwnd)));
         }
     }
 
@@ -428,9 +430,15 @@ int run(HINSTANCE instance)
         Window w;
         w.req = req;
         const UINT dpi = GetDpiForSystem();
-        w.hwnd = CreateWindowExW(0, wc.lpszClassName, wide(req.title).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
-                                 CW_USEDEFAULT, MulDiv(980, int(dpi), 96), MulDiv(760, int(dpi), 96), nullptr, nullptr,
-                                 instance, nullptr);
+        // in the middle of the screen without the taskbar
+        RECT area{};
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+        const int roomX = area.right - area.left, roomY = area.bottom - area.top;
+        const int width = std::min(MulDiv(kWidth, int(dpi), 96), roomX * 95 / 100);
+        const int height = std::min(MulDiv(kHeight, int(dpi), 96), roomY * 95 / 100);
+        w.hwnd = CreateWindowExW(0, wc.lpszClassName, wide(req.title).c_str(), WS_OVERLAPPEDWINDOW,
+                                 area.left + (roomX - width) / 2, area.top + (roomY - height) / 2, width, height,
+                                 nullptr, nullptr, instance, nullptr);
         SetWindowLongPtrW(w.hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&w));
         ShowWindow(w.hwnd, SW_SHOWNORMAL);
         SetForegroundWindow(w.hwnd);
