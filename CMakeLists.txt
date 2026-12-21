@@ -279,6 +279,25 @@ if(WIN32)
     target_link_libraries(kmupdateservice PRIVATE kmupdatesig wtsapi32 userenv advapi32)
 endif()
 
+# --- the login window of the Messenger and Instagram bridges
+# (src/weblogin/request.h): a program of its own beside the app, on
+# QtWebEngine; on Windows on WebView2
+if(WIN32)
+    add_executable(kmweblogin WIN32 src/weblogin/request.h src/weblogin/weblogin_win.cpp)
+    target_compile_definitions(kmweblogin PRIVATE UNICODE _UNICODE)
+    set(KMESSAGING_WEBVIEW2_DIR /opt/webview2 CACHE PATH "WebView2.h (docker/Dockerfile.windows)")
+    target_include_directories(kmweblogin SYSTEM PRIVATE ${KMESSAGING_WEBVIEW2_DIR})
+    target_link_options(kmweblogin PRIVATE -municode)
+    target_link_libraries(kmweblogin PRIVATE ole32 user32)
+else()
+    find_package(Qt6 6.7 REQUIRED COMPONENTS WebEngineWidgets)
+    add_executable(kmweblogin src/weblogin/request.h src/weblogin/weblogin_qt.cpp)
+    target_compile_definitions(kmweblogin PRIVATE KMESSAGING_APPID="${KM_APPID}")
+    target_link_libraries(kmweblogin PRIVATE Qt6::Widgets Qt6::Network Qt6::WebEngineWidgets)
+    install(TARGETS kmweblogin ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+endif()
+set_target_properties(kmweblogin PROPERTIES OUTPUT_NAME ${KM_EXE}-weblogin AUTOMOC OFF)
+
 # --- the app
 qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
@@ -397,6 +416,7 @@ if(WIN32)
         set(KM_WIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/kmessaging-stable.ico")
     endif()
     configure_file(packaging/windows/kmessaging.rc.in ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc @ONLY)
+    target_sources(kmweblogin PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
     target_sources(kmessaging PRIVATE src/singleinstance.h src/singleinstance.cpp
                                       src/wintaskbar.h src/wintaskbar.cpp
                                       src/wintextscale.h src/wintextscale.cpp

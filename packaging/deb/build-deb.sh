@@ -49,7 +49,7 @@ rm -rf "$PKG/usr/share/licenses"
 tmp="$(mktemp -d)"
 mkdir -p "$tmp/debian"
 printf 'Source: %s\n\nPackage: %s\nArchitecture: amd64\n' "$NAME" "$NAME" > "$tmp/debian/control"
-shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/$NAME" "$PKG/usr/bin/$BRIDGED" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/$NAME" "$PKG/usr/bin/$BRIDGED" "$PKG/usr/bin/$NAME-weblogin" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
 rm -rf "$tmp"
 qml="qml6-module-org-kde-kirigami, qml6-module-org-kde-prison, qml6-module-org-kde-desktop, \
 qml6-module-org-kde-sonnet, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, \

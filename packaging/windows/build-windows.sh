@@ -80,7 +80,7 @@ cmake -S . -B "$WORK/build" -G Ninja \
     -DKMESSAGING_LIBSESSION_SOURCE="$LIBSESSION" \
     -DCMAKE_TOOLCHAIN_FILE="$PWD/packaging/windows/toolchain-mingw64-static.cmake" \
     -DMSYS2_ROOT=$MSYS2 -DKMSTATIC_PREFIX=$STATIC -DCMAKE_BUILD_TYPE=Release -DKMESSAGING_TDLIB_STATIC=ON \
-    -DKMESSAGING_HOST_PROTOC="$PROTOC" -DECM_DIR=/usr/share/ECM/cmake -DKMESSAGING_DEV=$DEV >"$WORK/cmake.log" \
+    -DKMESSAGING_HOST_PROTOC="$PROTOC" -DECM_DIR=/usr/share/ECM/cmake -DKMESSAGING_DEV=$DEV -DKMESSAGING_WEBVIEW2_DIR=/opt/webview2 >"$WORK/cmake.log" \
     || { tail -30 "$WORK/cmake.log" >&2; exit 1; }
 cmake --build "$WORK/build"
 # the unstripped one stays in the build folder: crash logs name module+offset,
@@ -89,16 +89,22 @@ x86_64-w64-mingw32-strip -o "$WORK/$EXE.exe" "$WORK/build/bin/$EXE.exe"
 # the update service (installer only: the portable folder updates by hand)
 x86_64-w64-mingw32-strip -o "$WORK/$EXE-update.exe" "$WORK/build/bin/$EXE-update.exe"
 
-# --- the folder: the two programs, nothing else; neither may ask for a DLL
+# the bridges' login window
+x86_64-w64-mingw32-strip -o "$WORK/$EXE-weblogin.exe" "$WORK/build/bin/$EXE-weblogin.exe"
+
+# --- the folder: the programs, nothing else; none may ask for a DLL
 # that Windows does not have (one from MSYS2's tree would mean a library
 # left dynamic)
 log "folder"
 APP="$WORK/$BASE"
 rm -rf "$APP"
 mkdir -p "$APP"
-cp "$WORK/$EXE.exe" "$WORK/$BRIDGED.exe" "$APP/"
+cp "$WORK/$EXE.exe" "$WORK/$BRIDGED.exe" "$WORK/$EXE-weblogin.exe" "$APP/"
+# what finds Windows' WebView2 for the login window (Microsoft's, BSD)
+cp /opt/webview2/WebView2Loader.dll "$APP/"
+cp /opt/webview2/LICENSE "$APP/LICENSE.WebView2Loader.txt"
 cp LICENSE "$APP/LICENSE.txt"
-python3 packaging/windows/check-imports.py --sysroot $SYS "$APP/$EXE.exe" "$APP/$BRIDGED.exe" "$WORK/$EXE-update.exe"
+python3 packaging/windows/check-imports.py --sysroot $SYS "$APP/$EXE.exe" "$APP/$BRIDGED.exe" "$APP/$EXE-weblogin.exe" "$WORK/$EXE-update.exe"
 
 name="$BASE-$VERSION-windows-x64"
 # --- the portable zip (the folder in it)

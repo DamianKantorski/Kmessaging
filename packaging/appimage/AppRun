@@ -22,4 +22,9 @@ case "${XDG_CURRENT_DESKTOP:-}" in
     *) [ -z "${QT_QPA_PLATFORMTHEME:-}" ] && [ -f "$APPDIR/usr/plugins/platformthemes/libqxdgdesktopportal.so" ] \
            && export QT_QPA_PLATFORMTHEME=xdgdesktopportal ;;
 esac
+# QtWebEngine okna logowania (kmessaging-weblogin): jego proces, zasoby i
+# tłumaczenia z AppImage'a
+export QTWEBENGINEPROCESS_PATH="$APPDIR/usr/libexec/QtWebEngineProcess"
+export QTWEBENGINE_RESOURCES_PATH="$APPDIR/usr/resources"
+export QTWEBENGINE_LOCALES_PATH="$APPDIR/usr/translations/qtwebengine_locales"
 exec "$APPDIR/usr/bin/kmessaging" "$@"

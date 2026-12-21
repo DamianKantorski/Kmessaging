@@ -201,7 +201,10 @@ higher version number, dev pre-releases included.
 
 - login in the app: Messenger by login and password (the iOS/Android app's
   way) or cookies from messenger.com / facebook.com; Instagram by the Android
-  API, cookies or the web page. Meta may ask to confirm the login
+  API, cookies or the web page. Meta may ask to confirm the login. For the
+  cookies, "Log in on the website" opens the network's page in a window of its
+  own (`kmessaging-weblogin`: QtWebEngine on Linux, WebView2 on Windows) and
+  takes them from there; they can also be pasted from a browser
 - end-to-end encrypted chats with their history (after the secure storage PIN)
 - chats and groups, history, text and files, replies, reactions, editing and
   deleting, read receipts, typing, notifications, link cards
@@ -234,7 +237,7 @@ Go (for `kmessaging-bridged`), TDLib (AUR `telegram-tdlib`, or built from source
 as in `docker/build-tdlib.sh`) and the KDE/Qt libraries:
 
 ```fish
-sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie \
+sudo pacman -S --needed qt6-base qt6-declarative qt6-webengine qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
     qqc2-desktop-style sonnet protobuf ffmpeg qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib

@@ -78,21 +78,50 @@ cp -a "$QT_PLUGINS/platformthemes/libqxdgdesktopportal.so" "$APPDIR/usr/plugins/
 copy /usr/share/icons/breeze share/icons
 copy /usr/share/icons/breeze-dark share/icons
 
+# QtWebEngine okna logowania (kmessaging-weblogin): osobny proces silnika,
+# zasoby i tłumaczenia (AppRun mówi, gdzie są), a dla NSS moduły ładowane w
+# czasie działania (bez nich nie ma TLS)
+webproc="$(qtpaths6 --query QT_INSTALL_LIBEXECS)/QtWebEngineProcess"
+webres="$(qtpaths6 --query QT_INSTALL_DATA)/resources"
+webloc="$(qtpaths6 --query QT_INSTALL_TRANSLATIONS)/qtwebengine_locales"
+[[ -x "$webproc" && -f "$webres/qtwebengine_resources.pak" && -d "$webloc" ]] \
+    || fail "brak plików QtWebEngine ($webproc, $webres, $webloc; pakiet qt6-webengine-dev, przebuduj obraz Dockera)"
+mkdir -p "$APPDIR/usr/libexec" "$APPDIR/usr/resources" "$APPDIR/usr/translations/qtwebengine_locales" "$APPDIR/usr/lib"
+cp -aL "$webproc" "$APPDIR/usr/libexec/"
+for f in "$webres"/*; do   # (bez zasobów narzędzi dewelopera i wersji debug)
+    case "$f" in *devtools*|*.debug.*) ;; *) cp -aL "$f" "$APPDIR/usr/resources/" ;; esac
+done
+cp -aL "$webloc/pl.pak" "$webloc/en-US.pak" "$APPDIR/usr/translations/qtwebengine_locales/"
+nss=()
+for m in libsoftokn3 libfreebl3 libfreeblpriv3 libnssckbi; do
+    for d in "$LIBDIR" "$LIBDIR/nss"; do
+        [[ -f "$d/$m.so" ]] && { cp -aL "$d/$m.so" "$APPDIR/usr/lib/"; nss+=("$m"); break; }
+    done
+done
+[[ " ${nss[*]} " == *" libsoftokn3 "* && " ${nss[*]} " == *" libnssckbi "* ]] || fail "brak modułów NSS w $LIBDIR (pakiet libnss3)"
+
 export QMAKE=/usr/lib/qt6/bin/qmake
 export QML_SOURCES_PATHS="$ROOT/qml:$QT_QML/org/kde/desktop"
 export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so;libqwayland-egl.so"
 export EXTRA_QT_MODULES="waylandclient;svg"
 export LD_LIBRARY_PATH="$APPDIR/usr/lib:${LD_LIBRARY_PATH:-}"
 extra_libs=()
-for so in "$APPDIR"/usr/lib/x86_64-linux-gnu/vips-modules-*/*.so "$APPDIR"/usr/lib/libheif/plugins/*.so \
+for so in "$APPDIR/usr/libexec/QtWebEngineProcess" "$APPDIR"/usr/lib/lib{softokn3,freebl3,freeblpriv3,nssckbi}.so \
+          "$APPDIR"/usr/lib/x86_64-linux-gnu/vips-modules-*/*.so "$APPDIR"/usr/lib/libheif/plugins/*.so \
           "$APPDIR"/usr/plugins/wayland-*/*.so "$APPDIR"/usr/plugins/kf6/*/*.so "$APPDIR"/usr/plugins/kf6/kirigami/*/*.so "$APPDIR"/usr/plugins/multimedia/*.so "$APPDIR"/usr/plugins/platformthemes/*.so \
           "$APPDIR"/usr/qml/org/kde/desktop/*.so "$APPDIR"/usr/qml/org/kde/qqc2desktopstyle/*/*.so; do
     [[ -f "$so" ]] && extra_libs+=(--deploy-deps-only "$so")
 done
 linuxdeploy-x86_64.AppImage --appdir "$APPDIR" \
-    -e "$APPDIR/usr/bin/$EXE" -e "$APPDIR/usr/bin/$BRIDGED" "${extra_libs[@]}" \
+    -e "$APPDIR/usr/bin/$EXE" -e "$APPDIR/usr/bin/$BRIDGED" -e "$APPDIR/usr/bin/$EXE-weblogin" "${extra_libs[@]}" \
     -d "$APPDIR/usr/share/applications/$ID.desktop" -i "$APPDIR/usr/share/icons/hicolor/scalable/apps/$ID.svg" \
     --plugin qt > "$WORK/linuxdeploy.log" 2>&1 || { tail -40 "$WORK/linuxdeploy.log"; fail "linuxdeploy"; }
+
+# (gdyby wtyczka qt linuxdeploy sama skopiowała całe tłumaczenia i narzędzia
+# dewelopera silnika)
+rm -f "$APPDIR"/usr/resources/*devtools* "$APPDIR"/usr/resources/*.debug.*
+find "$APPDIR/usr/translations/qtwebengine_locales" -name '*.pak' ! -name pl.pak ! -name en-US.pak -delete
+[[ -f "$APPDIR/usr/lib/libQt6WebEngineCore.so.6" ]] || fail "linuxdeploy nie dołączył libQt6WebEngineCore"
 
 # AppRun: linuxdeploy-plugin-qt nie robi zaczepów dla Qt 6 (AppRun to samo
 # dowiązanie do programu), więc własny skrypt ze środowiskiem.

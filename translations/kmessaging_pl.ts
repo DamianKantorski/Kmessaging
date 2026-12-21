@@ -144,6 +144,18 @@
         <source>%1 can&apos;t do that yet</source>
         <translation>%1 jeszcze tego nie potrafi</translation>
     </message>
+    <message>
+        <source>Log in to %1</source>
+        <translation>Logowanie do %1</translation>
+    </message>
+    <message>
+        <source>Windows has no up-to-date WebView2 Runtime, which draws the login page. Install it from Microsoft (developer.microsoft.com/microsoft-edge/webview2), or copy the cookies by hand.</source>
+        <translation>W Windows nie ma aktualnego środowiska WebView2, które rysuje stronę logowania. Zainstaluj je ze strony Microsoftu (developer.microsoft.com/microsoft-edge/webview2) albo skopiuj ciasteczka ręcznie.</translation>
+    </message>
+    <message>
+        <source>The login window did not work (%1). The cookies can be copied by hand.</source>
+        <translation>Okno logowania nie zadziałało (%1). Ciasteczka można skopiować ręcznie.</translation>
+    </message>
 </context>
 <context>
     <name>BridgeLoginPage</name>
@@ -200,6 +212,26 @@ systemctl --user enable --now kmessaging-bridged</translation>
     <message>
         <source>Needs the cookies %1. A cURL command holds them all; the Cookie header, a JSON object or name=value pairs separated by &quot;;&quot; work too. These cookies open your account — keep them to yourself.</source>
         <translation>Potrzebne ciasteczka: %1. Polecenie cURL zawiera je wszystkie; nagłówek Cookie, obiekt JSON albo pary nazwa=wartość rozdzielone &quot;;&quot; też zadziałają. Te ciasteczka otwierają Twoje konto — nie udostępniaj ich nikomu.</translation>
+    </message>
+    <message>
+        <source>Close the login window</source>
+        <translation>Zamknij okno logowania</translation>
+    </message>
+    <message>
+        <source>Log in on the website</source>
+        <translation>Zaloguj się na stronie</translation>
+    </message>
+    <message>
+        <source>Log in in the window that opened; it closes by itself when done.</source>
+        <translation>Zaloguj się w oknie, które się otworzyło; po zalogowaniu samo się zamknie.</translation>
+    </message>
+    <message>
+        <source>Opens the network&apos;s own page in a separate window. Kmessaging takes only the cookies of that session, not the password; your browser is not touched.</source>
+        <translation>Otwiera własną stronę sieci w osobnym oknie. Kmessaging pobiera tylko ciasteczka tej sesji, nie hasło; Twoja przeglądarka pozostaje nietknięta.</translation>
+    </message>
+    <message>
+        <source>Copy the cookies from my browser by hand instead</source>
+        <translation>Skopiuję ciasteczka z przeglądarki ręcznie</translation>
     </message>
 </context>
 <context>

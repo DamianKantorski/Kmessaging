@@ -13,6 +13,8 @@
 
 #include "service.h"
 
+#include <QPointer>
+#include <QProcess>
 #include <QHash>
 #include <QJsonObject>
 #include <QLocalSocket>
@@ -84,6 +86,10 @@ class BridgeClient : public Service
     Q_PROPERTY(QVariantMap step READ step NOTIFY stepChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    // the cookies step in a window of the app's own (kmessaging-weblogin):
+    // possible for the step on show; open now
+    Q_PROPERTY(bool webLoginAvailable READ webLoginAvailable NOTIFY stepChanged)
+    Q_PROPERTY(bool webLoginOpen READ webLoginOpen NOTIFY webLoginOpenChanged)
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
     // the new chat dialog: people matching the last findPeople(), and whether
     // the network's own search for more is still running
@@ -105,6 +111,8 @@ public:
     QVariantMap step() const { return m_step; }
     bool busy() const { return m_busy; }
     QString lastError() const { return m_lastError; }
+    bool webLoginAvailable() const;
+    bool webLoginOpen() const { return !m_webLogin.isNull(); }
     int unread() const { return m_unread; }
     QVariantList people() const { return m_people; }
     bool peopleSearching() const { return m_peopleSearching; }
@@ -116,6 +124,10 @@ public:
     Q_INVOKABLE void submitLogin(const QVariantMap &input);
     // the cookies step: a pasted cURL command, Cookie header or JSON object
     Q_INVOKABLE void submitCookies(const QString &pasted);
+    // the cookies step: the network's page in a window of its own; its
+    // session's cookies are submitted once logged in there (src/weblogin)
+    Q_INVOKABLE void openWebLogin();
+    Q_INVOKABLE void closeWebLogin();
     Q_INVOKABLE void cancelLogin();
     Q_INVOKABLE void logout(const QString &loginId);
     // cookie name -> value from what the user pasted
@@ -151,6 +163,7 @@ Q_SIGNALS:
     void stepChanged();
     void busyChanged();
     void lastErrorChanged();
+    void webLoginOpenChanged();
     void unreadChanged();
     void peopleChanged();
     void chatStarted(const QString &chatId);
@@ -208,6 +221,8 @@ private:
     QString m_process;
     bool m_busy = false;
     QString m_lastError;
+    void webLoginEnded(QProcess *p);
+    QPointer<QProcess> m_webLogin;
     int m_unread = 0;
     bool m_chatsLoaded = false;
 

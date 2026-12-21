@@ -16,6 +16,8 @@ Item {
     readonly property var step: client ? client.step : ({})
     readonly property string stepType: step && step.type ? step.type : ""
     readonly property var fields: stepType === "user_input" && step.user_input ? (step.user_input.fields || []) : []
+    // the cookies step's instructions and paste box: asked for, or the only way
+    readonly property bool cookiesByHand: byHand.checked || !client || !client.webLoginAvailable
     // the answers of the form on show, by field id
     property var answers: ({})
     onStepChanged: {
@@ -202,8 +204,36 @@ Item {
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 28
                 spacing: Kirigami.Units.largeSpacing
 
+                // in a window of the app's own: nothing to copy
+                QQC2.Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: !!page.client && page.client.webLoginAvailable
+                    enabled: !!page.client && !page.client.busy
+                    highlighted: true
+                    icon.name: page.client && page.client.webLoginOpen ? "window-close" : "internet-web-browser"
+                    text: page.client && page.client.webLoginOpen ? qsTr("Close the login window") : qsTr("Log in on the website")
+                    onClicked: page.client.webLoginOpen ? page.client.closeWebLogin() : page.client.openWebLogin()
+                }
                 QQC2.Label {
                     Layout.fillWidth: true
+                    visible: !!page.client && page.client.webLoginAvailable
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    opacity: 0.75
+                    font: Kirigami.Theme.smallFont
+                    text: page.client && page.client.webLoginOpen
+                          ? qsTr("Log in in the window that opened; it closes by itself when done.")
+                          : qsTr("Opens the network's own page in a separate window. Kmessaging takes only the cookies of that session, not the password; your browser is not touched.")
+                }
+                QQC2.CheckBox {
+                    id: byHand
+                    visible: !!page.client && page.client.webLoginAvailable
+                    text: qsTr("Copy the cookies from my browser by hand instead")
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.cookiesByHand
                     wrapMode: Text.WordWrap
                     textFormat: Text.StyledText
                     onLinkActivated: link => Qt.openUrlExternally(link)
@@ -219,6 +249,7 @@ Item {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
+                    visible: page.cookiesByHand
                     wrapMode: Text.WordWrap
                     opacity: 0.75
                     font: Kirigami.Theme.smallFont
@@ -230,6 +261,7 @@ Item {
                 }
                 QQC2.ScrollView {
                     Layout.fillWidth: true
+                    visible: page.cookiesByHand
                     Layout.preferredHeight: Kirigami.Units.gridUnit * 8
                     QQC2.TextArea {
                         id: cookies
@@ -249,6 +281,7 @@ Item {
                     QQC2.Button {
                         text: qsTr("Log in")
                         icon.name: "go-next"
+                        visible: page.cookiesByHand
                         enabled: !!page.client && !page.client.busy && cookies.text.trim().length > 0
                         onClicked: page.client.submitCookies(cookies.text)
                     }
