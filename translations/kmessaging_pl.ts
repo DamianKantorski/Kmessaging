@@ -193,6 +193,14 @@ systemctl --user enable --now kmessaging-bridged</translation>
         <source>Cancel</source>
         <translation>Anuluj</translation>
     </message>
+    <message>
+        <source>Log in with the session from your browser. Nothing is typed here but what you copy from that one page.&lt;br&gt;&lt;br&gt;1. Open a &lt;b&gt;private window&lt;/b&gt; (Ctrl+Shift+N in Chrome/Edge, Ctrl+Shift+P in Firefox) — a separate session that logging out elsewhere won&apos;t end.&lt;br&gt;2. Go to &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt; and log in, with the two-factor code if asked.&lt;br&gt;3. Press &lt;b&gt;F12&lt;/b&gt;, open the &lt;b&gt;Network&lt;/b&gt; tab, and reload with F5.&lt;br&gt;4. Click the &lt;b&gt;Filter&lt;/b&gt; box and type the site&apos;s name to bring its own request to the top.&lt;br&gt;5. Right-click that request → &lt;b&gt;Copy&lt;/b&gt; → &lt;b&gt;Copy as cURL (bash)&lt;/b&gt;. On Windows pick &lt;i&gt;bash&lt;/i&gt;, not &lt;i&gt;cmd&lt;/i&gt;.&lt;br&gt;6. Paste it below and log in. When your chats appear, just close the private window — don&apos;t press Log out on the site, or the session ends.</source>
+        <translation>Zaloguj się sesją z przeglądarki. Wpisujesz tu tylko to, co skopiujesz z tej jednej strony.&lt;br&gt;&lt;br&gt;1. Otwórz &lt;b&gt;okno prywatne&lt;/b&gt; (Ctrl+Shift+N w Chrome/Edge, Ctrl+Shift+P w Firefoksie) — osobna sesja, której wylogowanie gdzie indziej nie zakończy.&lt;br&gt;2. Wejdź na &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt; i zaloguj się, z kodem dwuetapowym, jeśli zostaniesz o niego poproszony.&lt;br&gt;3. Naciśnij &lt;b&gt;F12&lt;/b&gt;, otwórz kartę &lt;b&gt;Network&lt;/b&gt; (Sieć) i odśwież stronę klawiszem F5.&lt;br&gt;4. Kliknij pole &lt;b&gt;Filter&lt;/b&gt; i wpisz nazwę strony, aby jej własne żądanie trafiło na górę.&lt;br&gt;5. Kliknij to żądanie prawym przyciskiem → &lt;b&gt;Copy&lt;/b&gt; → &lt;b&gt;Copy as cURL (bash)&lt;/b&gt;. Na Windows wybierz &lt;i&gt;bash&lt;/i&gt;, nie &lt;i&gt;cmd&lt;/i&gt;.&lt;br&gt;6. Wklej poniżej i zaloguj się. Gdy pojawią się rozmowy, po prostu zamknij okno prywatne — nie klikaj Wyloguj na stronie, bo zakończy to sesję.</translation>
+    </message>
+    <message>
+        <source>Needs the cookies %1. A cURL command holds them all; the Cookie header, a JSON object or name=value pairs separated by &quot;;&quot; work too. These cookies open your account — keep them to yourself.</source>
+        <translation>Potrzebne ciasteczka: %1. Polecenie cURL zawiera je wszystkie; nagłówek Cookie, obiekt JSON albo pary nazwa=wartość rozdzielone &quot;;&quot; też zadziałają. Te ciasteczka otwierają Twoje konto — nie udostępniaj ich nikomu.</translation>
+    </message>
 </context>
 <context>
     <name>BridgeNewChatDialog</name>
