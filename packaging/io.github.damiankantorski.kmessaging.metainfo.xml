@@ -123,6 +123,12 @@
   </categories>
 
   <releases>
+    <release version="0.6.3" date="2026-12-21">
+      <description>
+        <p>Messenger and Instagram: logging in on the network's own page in a separate window, which gives the app that session's cookies; Facebook's QR code shows there too. The choice of the encrypted history and its PIN no longer disappear after the first login.</p>
+        <p>The .deb no longer asks for one version of FFmpeg's libraries; the AppImage starts under Wayland desktops again and loads HEIC pictures.</p>
+      </description>
+    </release>
     <release version="0.6.2" date="2026-12-20">
       <description>
         <p>Profile pictures and media of WhatsApp, Messenger and Instagram show again after the app went over from the development version to the stable one (or back).</p>
