@@ -73,4 +73,16 @@ RUN bash /opt/kmstatic-src/build-static.sh /opt/kmstatic && rm -rf /tmp/kmstatic
 COPY breeze-dark.sh /opt/kmstatic-src/
 RUN bash /opt/kmstatic-src/breeze-dark.sh /opt/kmstatic && rm -rf /tmp/kmstatic-build
 
+# WebView2 for the login window (src/weblogin): its header and Microsoft's
+# loader DLL, from MSYS2's package, checked against its keys. In a folder of
+# their own: MSYS2's bin/ is what no program of ours may need
+RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache /tmp/wv2 /opt/webview2; \
+    pacman --config /etc/msys2-pacman.conf --root /opt/msys2 --dbpath /opt/msys2/var/lib/pacman \
+           --gpgdir /opt/msys2-keyring --cachedir /tmp/msys2-cache --noconfirm -Sddw $P-webview2-loader; \
+    bsdtar -xf /tmp/msys2-cache/$P-webview2-loader-*.pkg.tar.zst -C /tmp/wv2; \
+    cp /tmp/wv2/ucrt64/include/WebView2.h /tmp/wv2/ucrt64/bin/WebView2Loader.dll \
+       /tmp/wv2/ucrt64/share/licenses/webview2-loader/LICENSE /opt/webview2/; \
+    echo '#include <eventtoken.h>' > /opt/webview2/EventToken.h; \
+    rm -rf /tmp/msys2-cache /tmp/wv2
+
 WORKDIR /src

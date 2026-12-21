@@ -190,7 +190,9 @@ z wyższym numerem wersji, także dla wydań próbnych dev.
 - logowanie w aplikacji: Messenger loginem i hasłem (jak aplikacja iOS/Android)
   albo ciasteczkami z messenger.com / facebook.com; Instagram przez API
   Androida, ciasteczka albo stronę WWW. Meta może poprosić o potwierdzenie
-  logowania
+  logowania. Przy ciasteczkach „Zaloguj się na stronie” otwiera stronę sieci w
+  osobnym oknie (`kmessaging-weblogin`: QtWebEngine na Linuksie, WebView2 na
+  Windows) i bierze je stamtąd; można je też wkleić z przeglądarki
 - czaty szyfrowane end-to-end razem z historią (po podaniu PIN-u
   bezpiecznego przechowywania)
 - czaty i grupy, historia, tekst i pliki, odpowiedzi, reakcje, edycja i
@@ -222,7 +224,7 @@ Go (dla `kmessaging-bridged`), TDLib (AUR `telegram-tdlib` albo ze źródeł jak
 `docker/build-tdlib.sh`) i biblioteki KDE/Qt:
 
 ```fish
-sudo pacman -S --needed qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg \
+sudo pacman -S --needed qt6-base qt6-declarative qt6-webengine qt6-multimedia qt6-multimedia-ffmpeg \
     kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
     qqc2-desktop-style sonnet protobuf ffmpeg qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib

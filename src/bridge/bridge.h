@@ -13,6 +13,8 @@
 
 #include "service.h"
 
+#include <QPointer>
+#include <QProcess>
 #include <QHash>
 #include <QJsonObject>
 #include <QLocalSocket>
@@ -76,6 +78,10 @@ class BridgeClient : public Service
     Q_PROPERTY(bool daemonUp READ daemonUp NOTIFY stateChanged)
     // logged in: the chats can be shown
     Q_PROPERTY(bool ready READ isConnected NOTIFY stateChanged)
+    // the login page instead of the chats: no account yet, or the first one's
+    // login still has steps. Messenger's account is there as soon as its
+    // cookies are taken, but then come the history's choice and the PIN
+    Q_PROPERTY(bool needsLogin READ needsLogin NOTIFY stateChanged)
     // [{id, name, description}]
     Q_PROPERTY(QVariantList flows READ flows NOTIFY stateChanged)
     // [{id, name, state, error, message}]
@@ -84,6 +90,10 @@ class BridgeClient : public Service
     Q_PROPERTY(QVariantMap step READ step NOTIFY stepChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    // the cookies step in a window of the app's own (kmessaging-weblogin):
+    // possible for the step on show; open now
+    Q_PROPERTY(bool webLoginAvailable READ webLoginAvailable NOTIFY stepChanged)
+    Q_PROPERTY(bool webLoginOpen READ webLoginOpen NOTIFY webLoginOpenChanged)
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
     // the new chat dialog: people matching the last findPeople(), and whether
     // the network's own search for more is still running
@@ -100,11 +110,14 @@ public:
     QString display() const { return m_display; }
     QString prefix() const { return m_prefix; }
     bool daemonUp() const;
+    bool needsLogin() const { return !isConnected() || m_firstLogin; }
     QVariantList flows() const { return m_flows; }
     QVariantList logins() const { return m_logins; }
     QVariantMap step() const { return m_step; }
     bool busy() const { return m_busy; }
     QString lastError() const { return m_lastError; }
+    bool webLoginAvailable() const;
+    bool webLoginOpen() const { return !m_webLogin.isNull(); }
     int unread() const { return m_unread; }
     QVariantList people() const { return m_people; }
     bool peopleSearching() const { return m_peopleSearching; }
@@ -116,6 +129,10 @@ public:
     Q_INVOKABLE void submitLogin(const QVariantMap &input);
     // the cookies step: a pasted cURL command, Cookie header or JSON object
     Q_INVOKABLE void submitCookies(const QString &pasted);
+    // the cookies step: the network's page in a window of its own; its
+    // session's cookies are submitted once logged in there (src/weblogin)
+    Q_INVOKABLE void openWebLogin();
+    Q_INVOKABLE void closeWebLogin();
     Q_INVOKABLE void cancelLogin();
     Q_INVOKABLE void logout(const QString &loginId);
     // cookie name -> value from what the user pasted
@@ -151,6 +168,7 @@ Q_SIGNALS:
     void stepChanged();
     void busyChanged();
     void lastErrorChanged();
+    void webLoginOpenChanged();
     void unreadChanged();
     void peopleChanged();
     void chatStarted(const QString &chatId);
@@ -206,8 +224,13 @@ private:
     QVariantList m_flows, m_logins;
     QVariantMap m_step;
     QString m_process;
+    // a login begun with no account, not yet complete or cancelled
+    bool m_firstLogin = false;
+    void setFirstLogin(bool on);
     bool m_busy = false;
     QString m_lastError;
+    void webLoginEnded(QProcess *p);
+    QPointer<QProcess> m_webLogin;
     int m_unread = 0;
     bool m_chatsLoaded = false;
 

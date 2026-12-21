@@ -24,7 +24,7 @@ Kirigami.ApplicationWindow {
     readonly property var bridge: Bridges.client(Settings.currentService)
     // the service on show needs a login (or isn't there at all)
     readonly property bool isSession: Settings.currentService === "session"
-    readonly property bool needsLogin: isSession ? !SessionNet.ready : bridge ? !bridge.ready : !Telegram.ready
+    readonly property bool needsLogin: isSession ? !SessionNet.ready : bridge ? bridge.needsLogin : !Telegram.ready
 
     title: "Kmessaging"
     minimumWidth: Kirigami.Units.gridUnit * 20

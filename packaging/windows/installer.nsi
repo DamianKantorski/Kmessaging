@@ -65,6 +65,7 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "GPL-3.0-or-later"
 ; the app and its bridge daemon, before their files are replaced or removed
 !macro CloseRunning
     nsExec::Exec 'taskkill /F /IM "${EXE}.exe"'
+    nsExec::Exec 'taskkill /F /IM "${EXE}-weblogin.exe"'
     nsExec::Exec 'taskkill /F /IM "${BRIDGED}.exe"'
     Sleep 500
 !macroend

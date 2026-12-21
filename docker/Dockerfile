@@ -50,6 +50,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libheif-plugin-libde265 libheif-plugin-dav1d \
     && rm -rf /var/lib/apt/lists/*
 
+# okno logowania Messengera i Instagrama (src/weblogin): QtWebEngine, w .deb
+# z systemu, w AppImage'u dołączony razem z modułami NSS (libnss3)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        qt6-webengine-dev libnss3 \
+    && rm -rf /var/lib/apt/lists/*
+
 # narzędzia AppImage (uruchamiane bez FUSE: APPIMAGE_EXTRACT_AND_RUN=1)
 RUN mkdir -p /opt/appimage && cd /opt/appimage \
     && for t in linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \

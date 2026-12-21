@@ -353,6 +353,12 @@ void BridgeClient::onUpConnectionChanged()
 {
     if (!daemonUp()) {
         m_chatsLoaded = false;
+        // its login processes went with it
+        closeWebLogin();
+        m_process.clear();
+        m_firstLogin = false;
+        setBusy(false);
+        setStep({});
         Q_EMIT stateChanged();
         Q_EMIT serviceConnectedChanged();
     }
@@ -681,6 +687,7 @@ void BridgeClient::stepReply(const QJsonObject &result, const QJsonObject &error
     if (str(step, "type"_L1) == "complete"_L1) {
         m_process.clear();
         setStep({});
+        setFirstLogin(false);
         BridgedConnection::instance()->request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) {
             onHello(r);
         });
@@ -702,6 +709,7 @@ void BridgeClient::startLogin(const QString &flow)
 {
     if (!m_process.isEmpty())
         cancelLogin();
+    setFirstLogin(!isConnected());
     setBusy(true);
     setError({});
     BridgedConnection::instance()->request(u"login_start"_s, {{"network"_L1, m_network}, {"flow"_L1, flow}},
@@ -766,13 +774,149 @@ void BridgeClient::submitCookies(const QString &pasted)
     submitLogin(cookies);
 }
 
+// ---- the cookies step in a window of the app's own (src/weblogin/request.h)
+
+static QString webLoginExe()
+{
+    // beside the app, as every package has it
+    return QStandardPaths::findExecutable(QStringLiteral(KMESSAGING_EXE "-weblogin"),
+                                          {QCoreApplication::applicationDirPath()});
+}
+
+bool BridgeClient::webLoginAvailable() const
+{
+    const QVariantMap params = m_step.value(u"cookies"_s).toMap();
+    if (m_step.value(u"type"_s).toString() != "cookies"_L1
+        || !params.value(u"url"_s).toString().startsWith("https://"_L1)
+        || !params.value(u"extract_js"_s).toString().isEmpty())
+        return false;
+    // plain cookies only: a step may ask for what a script of its own finds
+    bool any = false;
+    const QVariantList fields = params.value(u"fields"_s).toList();
+    for (const QVariant &f : fields) {
+        const QVariantMap field = f.toMap();
+        const QVariantMap source = field.value(u"sources"_s).toList().value(0).toMap();
+        if (source.value(u"type"_s).toString() == "cookie"_L1)
+            any = true;
+        else if (field.value(u"required"_s).toBool())
+            return false;
+    }
+    return any && !webLoginExe().isEmpty();
+}
+
+void BridgeClient::openWebLogin()
+{
+    if (m_webLogin || m_busy || !webLoginAvailable())
+        return;
+    setError({});
+    const QVariantMap params = m_step.value(u"cookies"_s).toMap();
+    QByteArray request;
+    const auto line = [&request](const QStringList &fields) {
+        QStringList clean = fields;
+        for (QString &f : clean)
+            f.remove(QRegularExpression(u"[\t\r\n]"_s));
+        request += clean.join(u'\t').toUtf8() + '\n';
+    };
+    line({u"url"_s, params.value(u"url"_s).toString()});
+    line({u"title"_s, tr("Log in to %1").arg(m_display)});
+    line({u"agent"_s, params.value(u"user_agent"_s).toString()});
+    line({u"pattern"_s, params.value(u"wait_for_url_pattern"_s).toString()});
+    const QVariantList fields = params.value(u"fields"_s).toList();
+    for (const QVariant &f : fields) {
+        const QVariantMap field = f.toMap();
+        const QVariantMap source = field.value(u"sources"_s).toList().value(0).toMap();
+        if (source.value(u"type"_s).toString() == "cookie"_L1)
+            line({u"cookie"_s, source.value(u"name"_s).toString(), source.value(u"cookie_domain"_s).toString(),
+                  field.value(u"required"_s).toBool() ? u"1"_s : u"0"_s});
+    }
+    // a session the bridge already began (a check Instagram asks for)
+    const QVariantList initial = params.value(u"initial_cookies"_s).toList();
+    for (const QVariant &c : initial) {
+        const QVariantMap cookie = c.toMap();
+        line({u"set"_s, cookie.value(u"name"_s).toString(), cookie.value(u"value"_s).toString(),
+              cookie.value(u"domain"_s).toString(), cookie.value(u"path"_s).toString()});
+    }
+    line({u"end"_s});
+
+    auto *p = new QProcess(this);
+    m_webLogin = p;
+    p->setProcessChannelMode(QProcess::ForwardedErrorChannel);
+    connect(p, &QProcess::finished, this, [this, p] { webLoginEnded(p); });
+    connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart)
+            webLoginEnded(p);
+    });
+    p->start(webLoginExe(), {});
+    p->write(request);
+    p->closeWriteChannel();
+    Q_EMIT webLoginOpenChanged();
+}
+
+void BridgeClient::webLoginEnded(QProcess *p)
+{
+    p->deleteLater();
+    if (p != m_webLogin)
+        return; // closed from here
+    m_webLogin.clear();
+    Q_EMIT webLoginOpenChanged();
+    // cookie name -> the field it answers (the same with every step so far)
+    QHash<QString, QString> ids;
+    const QVariantList fields = m_step.value(u"cookies"_s).toMap().value(u"fields"_s).toList();
+    for (const QVariant &f : fields) {
+        const QVariantMap field = f.toMap();
+        ids.insert(field.value(u"sources"_s).toList().value(0).toMap().value(u"name"_s).toString(),
+                   field.value(u"id"_s).toString());
+    }
+    QVariantMap cookies;
+    const QList<QByteArray> lines = p->readAllStandardOutput().split('\n');
+    for (const QByteArray &raw : lines) {
+        const QStringList f = QString::fromUtf8(raw).split(u'\t');
+        if (f.value(0) == "cookie"_L1 && ids.contains(f.value(1))) {
+            cookies.insert(ids.value(f.value(1)), f.value(2));
+        } else if (f.value(0) == "done"_L1) {
+            submitLogin(cookies);
+            return;
+        } else if (f.value(0) == "cancel"_L1) {
+            return;
+        } else if (f.value(0) == "error"_L1) {
+            qCWarning(lcBridge) << "weblogin:" << f.value(1) << f.value(2);
+            setError(f.value(1) == "no-webview"_L1
+                         ? tr("Windows has no up-to-date WebView2 Runtime, which draws the login page. Install it from "
+                              "Microsoft (developer.microsoft.com/microsoft-edge/webview2), or copy the cookies by hand.")
+                         : tr("The login window did not work (%1). The cookies can be copied by hand.").arg(f.value(2)));
+            return;
+        }
+    }
+    setError(tr("The login window did not work (%1). The cookies can be copied by hand.").arg(p->errorString()));
+}
+
+void BridgeClient::closeWebLogin()
+{
+    if (!m_webLogin)
+        return;
+    QProcess *p = m_webLogin;
+    m_webLogin.clear();
+    p->kill();
+    Q_EMIT webLoginOpenChanged();
+}
+
 void BridgeClient::cancelLogin()
 {
+    closeWebLogin();
     if (!m_process.isEmpty())
         BridgedConnection::instance()->request(u"login_cancel"_s, {{"process"_L1, m_process}});
     m_process.clear();
     setBusy(false);
     setStep({});
+    setFirstLogin(false);
+}
+
+void BridgeClient::setFirstLogin(bool on)
+{
+    if (m_firstLogin != on) {
+        m_firstLogin = on;
+        Q_EMIT stateChanged();
+    }
 }
 
 void BridgeClient::logout(const QString &loginId)
