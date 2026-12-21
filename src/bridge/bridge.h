@@ -78,6 +78,10 @@ class BridgeClient : public Service
     Q_PROPERTY(bool daemonUp READ daemonUp NOTIFY stateChanged)
     // logged in: the chats can be shown
     Q_PROPERTY(bool ready READ isConnected NOTIFY stateChanged)
+    // the login page instead of the chats: no account yet, or the first one's
+    // login still has steps. Messenger's account is there as soon as its
+    // cookies are taken, but then come the history's choice and the PIN
+    Q_PROPERTY(bool needsLogin READ needsLogin NOTIFY stateChanged)
     // [{id, name, description}]
     Q_PROPERTY(QVariantList flows READ flows NOTIFY stateChanged)
     // [{id, name, state, error, message}]
@@ -106,6 +110,7 @@ public:
     QString display() const { return m_display; }
     QString prefix() const { return m_prefix; }
     bool daemonUp() const;
+    bool needsLogin() const { return !isConnected() || m_firstLogin; }
     QVariantList flows() const { return m_flows; }
     QVariantList logins() const { return m_logins; }
     QVariantMap step() const { return m_step; }
@@ -219,6 +224,9 @@ private:
     QVariantList m_flows, m_logins;
     QVariantMap m_step;
     QString m_process;
+    // a login begun with no account, not yet complete or cancelled
+    bool m_firstLogin = false;
+    void setFirstLogin(bool on);
     bool m_busy = false;
     QString m_lastError;
     void webLoginEnded(QProcess *p);

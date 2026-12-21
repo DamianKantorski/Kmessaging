@@ -353,6 +353,12 @@ void BridgeClient::onUpConnectionChanged()
 {
     if (!daemonUp()) {
         m_chatsLoaded = false;
+        // its login processes went with it
+        closeWebLogin();
+        m_process.clear();
+        m_firstLogin = false;
+        setBusy(false);
+        setStep({});
         Q_EMIT stateChanged();
         Q_EMIT serviceConnectedChanged();
     }
@@ -681,6 +687,7 @@ void BridgeClient::stepReply(const QJsonObject &result, const QJsonObject &error
     if (str(step, "type"_L1) == "complete"_L1) {
         m_process.clear();
         setStep({});
+        setFirstLogin(false);
         BridgedConnection::instance()->request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) {
             onHello(r);
         });
@@ -702,6 +709,7 @@ void BridgeClient::startLogin(const QString &flow)
 {
     if (!m_process.isEmpty())
         cancelLogin();
+    setFirstLogin(!isConnected());
     setBusy(true);
     setError({});
     BridgedConnection::instance()->request(u"login_start"_s, {{"network"_L1, m_network}, {"flow"_L1, flow}},
@@ -900,6 +908,15 @@ void BridgeClient::cancelLogin()
     m_process.clear();
     setBusy(false);
     setStep({});
+    setFirstLogin(false);
+}
+
+void BridgeClient::setFirstLogin(bool on)
+{
+    if (m_firstLogin != on) {
+        m_firstLogin = on;
+        Q_EMIT stateChanged();
+    }
 }
 
 void BridgeClient::logout(const QString &loginId)

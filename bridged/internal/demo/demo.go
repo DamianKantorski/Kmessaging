@@ -69,11 +69,13 @@ func (c *Connector) LoadUserLogin(ctx context.Context, l *bridgev2.UserLogin) er
 	return nil
 }
 
-// ---- login: one step, a name ----
+// ---- login: a name, then a PIN asked for when the account is already
+// there, as Messenger asks for its history's ----
 
 type login struct {
-	c    *Connector
-	user *bridgev2.User
+	c        *Connector
+	user     *bridgev2.User
+	complete *bridgev2.LoginStep
 }
 
 func (l *login) Cancel() {}
@@ -93,6 +95,9 @@ func (l *login) Start(ctx context.Context) (*bridgev2.LoginStep, error) {
 }
 
 func (l *login) SubmitUserInput(ctx context.Context, input map[string]string) (*bridgev2.LoginStep, error) {
+	if l.complete != nil {
+		return l.complete, nil
+	}
 	name := strings.TrimSpace(input["name"])
 	if style := input["style"]; style != "" && style != "Classic" && style != "Modern" {
 		return nil, fmt.Errorf("unknown style %q", style)
@@ -108,11 +113,19 @@ func (l *login) SubmitUserInput(ctx context.Context, input map[string]string) (*
 		return nil, err
 	}
 	go ul.Client.Connect(ul.Log.WithContext(context.Background()))
-	return &bridgev2.LoginStep{
+	l.complete = &bridgev2.LoginStep{
 		Type:           bridgev2.LoginStepTypeComplete,
 		StepID:         "demo.complete",
 		Instructions:   l10n.Unlocalized("Logged in as " + name),
 		CompleteParams: &bridgev2.LoginCompleteParams{UserLoginID: ul.ID, UserLogin: ul},
+	}
+	return &bridgev2.LoginStep{
+		Type:         bridgev2.LoginStepTypeUserInput,
+		StepID:       "demo.pin",
+		Instructions: l10n.Unlocalized("Any PIN, or none."),
+		UserInputParams: &bridgev2.LoginUserInputParams{Fields: []bridgev2.LoginInputDataField{
+			{Type: bridgev2.LoginInputFieldTypePassword, ID: "pin", Name: l10n.Unlocalized("PIN"), Optional: true},
+		}},
 	}, nil
 }
 
