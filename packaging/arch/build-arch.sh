@@ -32,7 +32,7 @@ su builder -c "cd /src/packaging/arch && BUILDDIR=/src/build-dist/arch/build SRC
 # drzewo budowania i tak powstaje od nowa (-C): nie trzymać go gigabajtami
 rm -rf /src/build-dist/arch/build
 chown -R "$owner" /src/build-dist/arch /src/build-dist/cache/gomod /src/build-dist/cache/tdlib
-find /src/build-dist/cache/tdlib -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey" -exec rm -rf {} +
+find /src/build-dist/cache/tdlib -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey-*" ! -name "protobuf-$_pbkey-*" ! -name libsession-src -exec rm -rf {} +
 cd /tmp/out
 for f in "$pkgname-$pkgver"-*.pkg.tar.zst; do
     [[ "$f" == *-debug-* ]] && continue

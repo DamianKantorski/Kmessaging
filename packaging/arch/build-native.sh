@@ -122,7 +122,7 @@ fi
 # stare wersje TDLib z cache; źródła libsession-util zostają (libsession.sh sam
 # przestawia je na nowy commit), inaczej każde budowanie pobierało je od nowa,
 # a świeże znaczniki czasu plików kompilowały całe libsession jeszcze raz
-find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey-*" ! -name libsession-src -exec rm -rf {} +
+find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey-*" ! -name "protobuf-$_pbkey-*" ! -name libsession-src -exec rm -rf {} +
 
 cd "$A/out"
 for f in "$pkgname-$pkgver"-*-"$( (( V3 )) && echo x86_64_v3 || echo x86_64)".pkg.tar.zst; do
