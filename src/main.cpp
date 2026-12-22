@@ -13,6 +13,7 @@
 #include <QQuickWindow>
 #include <QTranslator>
 
+#include <clocale>
 #include <memory>
 
 #if defined(__GLIBC__)
@@ -121,6 +122,11 @@ int main(int argc, char *argv[])
 #endif
     // Kirigami's desktop style needs QApplication (QStyle)
     QApplication app(argc, argv);
+    // Qt has just taken the system's locale; FFmpeg reads numbers with
+    // strtod(), and where the comma is the decimal separator it takes the one
+    // in "min(1920,iw)" for part of the number. What the user sees goes
+    // through QLocale, which this does not touch.
+    std::setlocale(LC_NUMERIC, "C");
     // domain + name make the D-Bus name KDBusService registers: exactly the
     // app id (io.github.damiankantorski.kmessaging), the one name a Flatpak
     // sandbox lets an app own unasked
