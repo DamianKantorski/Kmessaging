@@ -29,16 +29,21 @@ _tdcommit=d18edaa2992e9caf2968d44b5fb8bec52ebd1e66
 # its folder in KMESSAGING_TDLIB_CACHE: the commit and how it was built (a
 # cache built with debug info and LTO is dropped, not reused)
 _tdkey=$_tdcommit-plain
+# protobuf and abseil, linked statically too (docker/build-protobuf.sh, as in
+# the .deb): Arch's libprotobuf.so carries its full version in its name, so
+# every update of it left the installed package unable to start. The folder
+# in the cache is named by that script's content
+_pbkey="$(sha1sum "$_root/docker/build-protobuf.sh" | cut -c1-8)"
 # x86_64_v3: ./build-local.sh arch-v3 (CachyOS and others whose pacman accepts it)
 arch=(x86_64 x86_64_v3 aarch64)
 url="https://github.com/DamianKantorski/Kmessaging"
-license=(GPL-3.0-or-later BSD-3-Clause BSL-1.0 AGPL-3.0-or-later)
+license=(GPL-3.0-or-later BSD-3-Clause BSL-1.0 AGPL-3.0-or-later Apache-2.0)
 depends=(
   glibc libjpeg-turbo
   qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie
   kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons
   qt6-webengine # the login window of Messenger and Instagram
-  prison qqc2-desktop-style sonnet protobuf openssl zlib
+  prison qqc2-desktop-style sonnet openssl zlib
   ffmpeg # its libraries: sent videos, animated WebM stickers, voice waveforms
 )
 optdepends=(
@@ -100,6 +105,17 @@ build() {
     fi
   fi
 
+  # protobuf and abseil, static: once per script and flags, like TDLib
+  local pb="$srcdir/protobuf"
+  if [[ -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
+    pb="$KMESSAGING_TDLIB_CACHE/protobuf-$_pbkey-$(printf '%s' "$CXXFLAGS" | sha1sum | cut -c1-8)"
+  fi
+  if [[ ! -x "$pb/bin/protoc" || ! -f "$pb/.kmessaging-done" ]]; then
+    rm -rf "$pb"
+    PREFIX="$pb" SRC_CACHE="$srcdir/protobuf-src" bash "$_root/docker/build-protobuf.sh"
+    touch "$pb/.kmessaging-done"
+  fi
+
   # Session's libsession-util: its source, kept beside TDLib's when there is
   # a cache; without one CMake fetches it into the build tree
   local session=()
@@ -122,10 +138,11 @@ build() {
                -DCMAKE_CXX_COMPILER="$srcdir/cc-$KMESSAGING_ISA_NEEDED/c++")
   fi
   # the build tree is kept between builds, and the dependencies libsession
-  # built in it stay as first compiled: a tree from other compilers goes
-  local cckey="$(printf '%s' "${compilers[*]}" | cat - "$srcdir"/cc-*/c* 2>/dev/null | sha1sum | cut -c1-8)"
+  # built in it stay as first compiled: a tree from other compilers, or with
+  # another protobuf (found once, then cached by CMake), goes
+  local cckey="$(printf '%s' "${compilers[*]} $pb" | cat - "$srcdir"/cc-*/c* 2>/dev/null | sha1sum | cut -c1-8)"
   if [[ -d "$srcdir/build" && "$(cat "$srcdir/build/.kmessaging-cc" 2>/dev/null)" != "$cckey" ]]; then
-    echo "Kmessaging: new compilers, the build tree is built again" >&2
+    echo "Kmessaging: new compilers or protobuf, the build tree is built again" >&2
     rm -rf "$srcdir/build"
   fi
   mkdir -p "$srcdir/build"
@@ -139,8 +156,14 @@ build() {
     -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release \
+    -DProtobuf_DIR="$pb/lib/cmake/protobuf" -Dabsl_DIR="$pb/lib/cmake/absl" \
+    -Dutf8_range_DIR="$pb/lib/cmake/utf8_range" \
     -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV="$_dev" "${session[@]}"
   cmake --build "$srcdir/build"
+  if readelf -d "$srcdir/build/bin/$pkgname" | grep -E 'NEEDED.*lib(protobuf|absl)'; then
+    echo "Kmessaging: linked to the system's protobuf, not the static one" >&2
+    return 1
+  fi
 }
 
 package() {
