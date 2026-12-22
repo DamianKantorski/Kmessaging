@@ -34,6 +34,8 @@ _tdkey=$_tdcommit-plain
 # every update of it left the installed package unable to start. The folder
 # in the cache is named by that script's content
 _pbkey="$(sha1sum "$_root/docker/build-protobuf.sh" | cut -c1-8)"
+# FFmpeg's libraries likewise (docker/build-ffmpeg.sh), with x264 and libvpx
+_ffkey="$(sha1sum "$_root/docker/build-ffmpeg.sh" | cut -c1-8)"
 # x86_64_v3: ./build-local.sh arch-v3 (CachyOS and others whose pacman accepts it)
 arch=(x86_64 x86_64_v3 aarch64)
 url="https://github.com/DamianKantorski/Kmessaging"
@@ -44,13 +46,13 @@ depends=(
   kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons
   qt6-webengine # the login window of Messenger and Instagram
   prison qqc2-desktop-style sonnet openssl zlib
-  ffmpeg # its libraries: sent videos, animated WebM stickers, voice waveforms
+  libwebp dav1d libva libdrm libvpl # what the FFmpeg built in uses (sent videos, stickers, waveforms)
 )
 optdepends=(
   'hunspell-pl: polski słownik do sprawdzania pisowni'
   'noto-fonts-emoji: kolorowe emotki'
 )
-makedepends=(cmake extra-cmake-modules ninja qt6-tools go python gcc git gperf)
+makedepends=(cmake extra-cmake-modules ninja qt6-tools go python gcc git gperf nasm)
 # Session: libsession-util, built in (packaging/libsession.sh), on these
 depends+=(libsodium libvips libheif gnutls nettle libngtcp2 libevent zstd)
 # whatevrd (WhatsApp until 0.2) is no longer needed; its packages may stay
@@ -116,6 +118,18 @@ build() {
     touch "$pb/.kmessaging-done"
   fi
 
+  # FFmpeg, static, the same way
+  local ff="$srcdir/ffmpeg"
+  if [[ -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
+    ff="$KMESSAGING_TDLIB_CACHE/ffmpeg-$_ffkey-$(printf '%s|%s' "$CFLAGS" "$LDFLAGS" | sha1sum | cut -c1-8)"
+  fi
+  if [[ ! -f "$ff/.kmessaging-done" ]]; then
+    rm -rf "$ff" "$srcdir/ffmpeg-build"
+    PREFIX="$ff" WORK="$srcdir/ffmpeg-build" CODECS=source bash "$_root/docker/build-ffmpeg.sh"
+    touch "$ff/.kmessaging-done"
+  fi
+  export PKG_CONFIG_PATH="$ff/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+
   # Session's libsession-util: its source, kept beside TDLib's when there is
   # a cache; without one CMake fetches it into the build tree
   local session=()
@@ -139,10 +153,10 @@ build() {
   fi
   # the build tree is kept between builds, and the dependencies libsession
   # built in it stay as first compiled: a tree from other compilers, or with
-  # another protobuf (found once, then cached by CMake), goes
-  local cckey="$(printf '%s' "${compilers[*]} $pb" | cat - "$srcdir"/cc-*/c* 2>/dev/null | sha1sum | cut -c1-8)"
+  # another protobuf or FFmpeg (found once, then cached by CMake), goes
+  local cckey="$(printf '%s' "${compilers[*]} $pb $ff" | cat - "$srcdir"/cc-*/c* 2>/dev/null | sha1sum | cut -c1-8)"
   if [[ -d "$srcdir/build" && "$(cat "$srcdir/build/.kmessaging-cc" 2>/dev/null)" != "$cckey" ]]; then
-    echo "Kmessaging: new compilers or protobuf, the build tree is built again" >&2
+    echo "Kmessaging: new compilers, protobuf or FFmpeg, the build tree is built again" >&2
     rm -rf "$srcdir/build"
   fi
   mkdir -p "$srcdir/build"
@@ -157,11 +171,11 @@ build() {
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release \
     -DProtobuf_DIR="$pb/lib/cmake/protobuf" -Dabsl_DIR="$pb/lib/cmake/absl" \
-    -Dutf8_range_DIR="$pb/lib/cmake/utf8_range" \
+    -Dutf8_range_DIR="$pb/lib/cmake/utf8_range" -DKMESSAGING_FFMPEG_STATIC=ON \
     -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV="$_dev" "${session[@]}"
   cmake --build "$srcdir/build"
-  if readelf -d "$srcdir/build/bin/$pkgname" | grep -E 'NEEDED.*lib(protobuf|absl)'; then
-    echo "Kmessaging: linked to the system's protobuf, not the static one" >&2
+  if readelf -d "$srcdir/build/bin/$pkgname" | grep -E 'NEEDED.*lib(protobuf|absl|av|sw|x264|vpx)'; then
+    echo "Kmessaging: linked to the system's libraries above, not the static ones" >&2
     return 1
   fi
 }
