@@ -261,31 +261,34 @@ bool linkChain(Chain &c, bool audio, const QString &description, AVBufferRef *de
         *error = errorText(r, "sink");
         return false;
     }
-    AVFilterInOut *outputs = nullptr; // the graph's open outputs: our source
-    AVFilterInOut *inputs = avfilter_inout_alloc();
-    inputs->name = av_strdup("out");
-    inputs->filter_ctx = c.sink;
-    inputs->pad_idx = 0;
-    inputs->next = nullptr;
-    if (c.src) {
-        outputs = avfilter_inout_alloc();
-        outputs->name = av_strdup("in");
-        outputs->filter_ctx = c.src;
-        outputs->pad_idx = 0;
-        outputs->next = nullptr;
-    }
     const QByteArray d = (description.isEmpty() ? (audio ? u"anull"_s : u"null"_s) : description).toUtf8();
-    r = avfilter_graph_parse_ptr(c.graph.get(), d.constData(), &inputs, &outputs, nullptr);
-    avfilter_inout_free(&inputs);
-    avfilter_inout_free(&outputs);
+    // in steps, as the ffmpeg program does: hwupload wants its device before
+    // it is initialised (FFmpeg 9), which avfilter_graph_parse_ptr does at once
+    AVFilterGraphSegment *seg = nullptr;
+    AVFilterInOut *open = nullptr;   // the first filter's input, for the source
+    AVFilterInOut *ends = nullptr;   // the last one's output, for the sink
+    r = avfilter_graph_segment_parse(c.graph.get(), d.constData(), 0, &seg);
+    if (r >= 0)
+        r = avfilter_graph_segment_create_filters(seg, 0);
+    for (unsigned i = 0; r >= 0 && device && i < c.graph->nb_filters; ++i) {
+        AVFilterContext *f = c.graph->filters[i];
+        if (std::string(f->filter->name) == "hwupload")
+            f->hw_device_ctx = av_buffer_ref(device);
+    }
+    if (r >= 0)
+        r = avfilter_graph_segment_apply(seg, 0, &open, &ends);
+    avfilter_graph_segment_free(&seg);
+    if (r >= 0 && (bool(c.src) != bool(open) || !ends))
+        r = AVERROR(EINVAL);
+    if (r >= 0 && c.src)
+        r = avfilter_link(c.src, 0, open->filter_ctx, unsigned(open->pad_idx));
+    if (r >= 0)
+        r = avfilter_link(ends->filter_ctx, unsigned(ends->pad_idx), c.sink, 0);
+    avfilter_inout_free(&open);
+    avfilter_inout_free(&ends);
     if (r < 0) {
         *error = errorText(r, "filter") + u": "_s + QString::fromUtf8(d);
         return false;
-    }
-    for (unsigned i = 0; i < c.graph->nb_filters; ++i) {
-        AVFilterContext *f = c.graph->filters[i];
-        if (device && std::string(f->filter->name) == "hwupload")
-            f->hw_device_ctx = av_buffer_ref(device);
     }
     r = avfilter_graph_config(c.graph.get(), nullptr);
     if (r < 0) {
