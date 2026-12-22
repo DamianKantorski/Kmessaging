@@ -39,7 +39,7 @@ RUN bash /tmp/build-tdlib.sh && rm -f /tmp/build-tdlib.sh
 # zależy od jednej wersji FFmpeg systemu (Debian 13: libavcodec61, nowsze
 # Ubuntu: inna)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        nasm libx264-dev libvpx-dev libwebp-dev libva-dev libdrm-dev libvpl-dev \
+        nasm libx264-dev libvpx-dev libwebp-dev libva-dev libdrm-dev libvpl-dev libdav1d-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY build-ffmpeg.sh /tmp/
 RUN bash /tmp/build-ffmpeg.sh && rm -f /tmp/build-ffmpeg.sh
