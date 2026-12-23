@@ -108,6 +108,15 @@ if(Td_VERSION VERSION_LESS 1.8.30)
 endif()
 option(KMESSAGING_TDLIB_STATIC "Link TDLib statically (Td::TdJsonStatic)" OFF)
 
+# the Arch package: what libraries can go in, go in. A library's name (its
+# SONAME) changes with an update there, some with every one (spdlog, ngtcp2),
+# and the installed app no longer starts. Left to the system: Qt and KDE's
+# frameworks, the C and C++ runtimes, zlib and glib (Qt has them loaded
+# already), libva and libdrm (they belong with the graphics drivers), libvips
+# and libheif (dozens of codec libraries of the system's own, under names
+# that have stayed for years)
+option(KMESSAGING_STATIC_DEPS "Build in OpenSSL and what Session needs (libsession's own static builds)" OFF)
+
 # the key Telegram gives an app at my.telegram.org; without one built in, the
 # login page asks for it (or KMESSAGING_TG_API_ID / _HASH in the environment)
 set(KMESSAGING_TG_API_ID "" CACHE STRING "Telegram api_id built into the app")
@@ -222,7 +231,26 @@ if(KMESSAGING_SESSION)
         set(STATIC_LINK ON CACHE BOOL "" FORCE)
         set(STATIC_LIBSTD ON CACHE BOOL "" FORCE)
     endif()
+    # fmt and spdlog: always libsession's own (the system's, where it had
+    # them, were linked as shared libraries no package named)
+    set(DEPS_FORCE_liboxen-logging_SUBMODULE ON CACHE BOOL "" FORCE)
+    if(KMESSAGING_STATIC_DEPS)
+        foreach(_dep libutf8proc libsodium libzstd libevent_core libngtcp2 gnutls nettle gmp
+                libidn2 libunistring libtasn1)
+            set(BUILD_STATIC_${_dep} ON CACHE BOOL "" FORCE)
+        endforeach()
+        # the machine their configure scripts are told they are on: GMP's,
+        # left to look for itself, takes assembly for this very processor
+        # (Debian's CMake sets this by itself)
+        if(NOT CMAKE_LIBRARY_ARCHITECTURE)
+            set(CMAKE_LIBRARY_ARCHITECTURE "${CMAKE_SYSTEM_PROCESSOR}-pc-linux-gnu")
+            set(_km_arch_set ON)
+        endif()
+    endif()
     add_subdirectory("${_ls}" libsession EXCLUDE_FROM_ALL SYSTEM)
+    if(_km_arch_set)
+        unset(CMAKE_LIBRARY_ARCHITECTURE)
+    endif()
     unset(BUILD_SHARED_LIBS)
     set(CMAKE_AUTOMOC ON)
     set(CMAKE_AUTOUIC ON)
@@ -242,6 +270,10 @@ endif()
 if(KMESSAGING_WINDOWS_STATIC)
     set(OPENSSL_USE_STATIC_LIBS TRUE)
     set(OPENSSL_ROOT_DIR ${MSYS2_PREFIX})
+endif()
+if(KMESSAGING_STATIC_DEPS)
+    # docker/build-static-libs.sh's, by OPENSSL_ROOT_DIR
+    set(OPENSSL_USE_STATIC_LIBS TRUE)
 endif()
 find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
 set(KM_UPDATE_PUBKEY "")
@@ -493,6 +525,11 @@ if(KMESSAGING_SESSION)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_SESSION)
 else()
     target_sources(kmessaging PRIVATE src/session/session_off.cpp)
+endif()
+if(KMESSAGING_STATIC_DEPS)
+    # the built-in libraries' functions stay the app's own: the plugins it
+    # loads (Qt's FFmpeg, OpenSSL's) use the system's copies of the same ones
+    target_link_options(kmessaging PRIVATE "LINKER:--exclude-libs,ALL")
 endif()
 if(KMESSAGING_TDLIB_STATIC)
     target_link_libraries(kmessaging PRIVATE Td::TdJsonStatic)
