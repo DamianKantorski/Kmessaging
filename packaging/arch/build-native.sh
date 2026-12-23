@@ -103,11 +103,16 @@ if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
             [[ "$name" == "$pkgname" ]] || continue
             # w programie przed wycięciem symboli z pakietu (z nazwami funkcji);
             # funkcje z "avx512" w nazwie to warianty wybierane w czasie działania
-            # po CPUID (szyfry AEGIS w SQLite3MC libsession) i nie liczą się
+            # po CPUID (szyfry AEGIS w SQLite3MC libsession) i nie liczą się;
+            # tak samo asembler wbudowanych bibliotek bez "avx512" w nazwie:
+            # etykiety nasma w dav1d i x264 (..@123.nazwa), OpenSSL (ChaCha20,
+            # Poly1305, RSA z IFMA, AES-GCM, tablica stałych za SHA-1) i Argon2
+            # z libsodium (fill_block)
+            asm='avx512|^<\.\.@|_ifma256>|^<poly1305_blocks_vpmadd52|^<chacha20_(16x|8xvl)>|^<ossl_extract_multiplier_.*_win5>|^<(skip_)?iv_len_12_init_iv>|^<sha1_block_data_order_avx2>|^<fill_block(_with_xor)?>'
             unstripped="$A/build/$pkgname/src/build/bin/$pkgname"
             [[ -f "$unstripped" ]] || unstripped="$bin"
-            avx512="$(objdump -d --no-show-raw-insn "$unstripped" | awk '
-                /^[0-9a-f]+ <.*>:$/ { f = $2; skip = (tolower(f) ~ /avx512/) }
+            avx512="$(objdump -d --no-show-raw-insn "$unstripped" | ASM="$asm" awk '
+                /^[0-9a-f]+ <.*>:$/ { f = $2; skip = (tolower(f) ~ ENVIRON["ASM"]) }
                 !skip && /%zmm|%[xy]mm(1[6-9]|2[0-9]|3[01])|\{%k[1-7]\}|%k[0-7],/ { c[f]++ }
                 END { for (k in c) print c[k], k }' | sort -rn)"
             if [[ -n "$avx512" ]]; then
@@ -122,7 +127,7 @@ fi
 # stare wersje TDLib z cache; źródła libsession-util zostają (libsession.sh sam
 # przestawia je na nowy commit), inaczej każde budowanie pobierało je od nowa,
 # a świeże znaczniki czasu plików kompilowały całe libsession jeszcze raz
-find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey-*" ! -name "protobuf-$_pbkey-*" ! -name "ffmpeg-$_ffkey-*" ! -name libsession-src -exec rm -rf {} +
+find "$TD" -mindepth 1 -maxdepth 1 ! -name "*-$_tdkey-*" ! -name "protobuf-$_pbkey-*" ! -name "ffmpeg-$_ffkey-*" ! -name "openssl-$_slkey-*" ! -name libsession-src -exec rm -rf {} +
 
 cd "$A/out"
 for f in "$pkgname-$pkgver"-*-"$( (( V3 )) && echo x86_64_v3 || echo x86_64)".pkg.tar.zst; do

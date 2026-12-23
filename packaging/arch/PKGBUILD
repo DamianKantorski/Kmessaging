@@ -34,8 +34,11 @@ _tdkey=$_tdcommit-plain
 # every update of it left the installed package unable to start. The folder
 # in the cache is named by that script's content
 _pbkey="$(sha1sum "$_root/docker/build-protobuf.sh" | cut -c1-8)"
-# FFmpeg's libraries likewise (docker/build-ffmpeg.sh), with x264 and libvpx
-_ffkey="$(sha1sum "$_root/docker/build-ffmpeg.sh" | cut -c1-8)"
+# FFmpeg's libraries likewise (docker/build-ffmpeg.sh), with x264, libvpx and
+# docker/build-static-libs.sh's libwebp, dav1d and oneVPL loader
+_ffkey="$(cat "$_root/docker/build-ffmpeg.sh" "$_root/docker/build-static-libs.sh" | sha1sum | cut -c1-8)"
+# and OpenSSL, for TDLib and the updates' signatures
+_slkey="$(sha1sum "$_root/docker/build-static-libs.sh" | cut -c1-8)"
 # x86_64_v3: ./build-local.sh arch-v3 (CachyOS and others whose pacman accepts it)
 arch=(x86_64 x86_64_v3 aarch64)
 url="https://github.com/DamianKantorski/Kmessaging"
@@ -45,16 +48,17 @@ depends=(
   qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie
   kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons
   qt6-webengine # the login window of Messenger and Instagram
-  prison qqc2-desktop-style sonnet openssl zlib
-  libwebp dav1d libva libdrm libvpl # what the FFmpeg built in uses (sent videos, stickers, waveforms)
+  prison qqc2-desktop-style sonnet zlib
+  libva libdrm # the graphics drivers' side of the FFmpeg built in (encoding sent videos)
 )
 optdepends=(
   'hunspell-pl: polski słownik do sprawdzania pisowni'
   'noto-fonts-emoji: kolorowe emotki'
 )
-makedepends=(cmake extra-cmake-modules ninja qt6-tools go python gcc git gperf nasm)
-# Session: libsession-util, built in (packaging/libsession.sh), on these
-depends+=(libsodium libvips libheif gnutls nettle libngtcp2 libevent zstd)
+makedepends=(cmake extra-cmake-modules ninja qt6-tools go python gcc git gperf nasm meson perl)
+# Session: libsession-util, built in (packaging/libsession.sh) with most of
+# what it needs (KMESSAGING_STATIC_DEPS); these stay the system's
+depends+=(libvips libheif glib2 libxcrypt)
 # whatevrd (WhatsApp until 0.2) is no longer needed; its packages may stay
 conflicts=(whatevr-kde)
 # no -g, no LTO: debug info and fat LTO objects made TDLib's static libraries
@@ -73,6 +77,21 @@ build() {
    go build -trimpath -buildmode=pie -ldflags "-s -w -X main.version=$pkgver" \
      -o "$srcdir/$_bridged" ./cmd/kmessaging-bridged)
 
+  # OpenSSL, static: once per script and flags, like TDLib below, which has
+  # its place written into its CMake files
+  local ssl="$srcdir/openssl"
+  if [[ -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
+    ssl="$KMESSAGING_TDLIB_CACHE/openssl-$_slkey-$(printf '%s|%s' "$CFLAGS" "$LDFLAGS" | sha1sum | cut -c1-8)"
+  fi
+  if [[ ! -f "$ssl/.kmessaging-done" ]]; then
+    rm -rf "$ssl" "$srcdir/openssl-build"
+    PREFIX="$ssl" WORK="$srcdir/openssl-build" bash "$_root/docker/build-static-libs.sh" openssl
+    touch "$ssl/.kmessaging-done"
+  fi
+  # (CMake reads what else a static OpenSSL needs from its .pc file: this
+  # one's, not the system's with its zlib, brotli and zstd)
+  export PKG_CONFIG_PATH="$ssl/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+
   # TDLib, static. With KMESSAGING_TDLIB_CACHE set (build-local.sh does it),
   # it is built once per commit and kept there; an interrupted build resumes
   # where it stopped (its own copy of the sources keeps their timestamps).
@@ -80,8 +99,8 @@ build() {
   local td="$srcdir/tdlib" tdsrc="$srcdir/td" tdbuild="$srcdir/td-build"
   if [[ -n "${KMESSAGING_TDLIB_CACHE:-}" ]]; then
     # and the flags it was compiled with: a TDLib built for another -march
-    # would carry it into the package
-    local key="$_tdkey-$(printf '%s|%s' "$CXXFLAGS" "$LDFLAGS" | sha1sum | cut -c1-8)"
+    # would carry it into the package (and the OpenSSL it was made with)
+    local key="$_tdkey-$(printf '%s|%s|%s' "$CXXFLAGS" "$LDFLAGS" "$ssl" | sha1sum | cut -c1-8)"
     td="$KMESSAGING_TDLIB_CACHE/td-$key"
     tdsrc="$KMESSAGING_TDLIB_CACHE/src-$key"
     tdbuild="$KMESSAGING_TDLIB_CACHE/build-$key"
@@ -95,6 +114,7 @@ build() {
     fi
     cmake -B "$tdbuild" -S "$tdsrc" -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX="$td.part" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DTD_ENABLE_LTO=OFF \
+      -DOPENSSL_ROOT_DIR="$ssl" -DOPENSSL_USE_STATIC_LIBS=TRUE \
       -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CXXFLAGS"
     cmake --build "$tdbuild" --target tdjson tdjson_static
     rm -rf "$td.part"
@@ -124,7 +144,8 @@ build() {
     ff="$KMESSAGING_TDLIB_CACHE/ffmpeg-$_ffkey-$(printf '%s|%s' "$CFLAGS" "$LDFLAGS" | sha1sum | cut -c1-8)"
   fi
   if [[ ! -f "$ff/.kmessaging-done" ]]; then
-    rm -rf "$ff" "$srcdir/ffmpeg-build"
+    rm -rf "$ff" "$srcdir/ffmpeg-build" "$srcdir/codecs-build"
+    PREFIX="$ff" WORK="$srcdir/codecs-build" bash "$_root/docker/build-static-libs.sh" codecs
     PREFIX="$ff" WORK="$srcdir/ffmpeg-build" CODECS=source bash "$_root/docker/build-ffmpeg.sh"
     touch "$ff/.kmessaging-done"
   fi
@@ -153,10 +174,10 @@ build() {
   fi
   # the build tree is kept between builds, and the dependencies libsession
   # built in it stay as first compiled: a tree from other compilers, or with
-  # another protobuf or FFmpeg (found once, then cached by CMake), goes
-  local cckey="$(printf '%s' "${compilers[*]} $pb $ff" | cat - "$srcdir"/cc-*/c* 2>/dev/null | sha1sum | cut -c1-8)"
+  # another protobuf, FFmpeg or OpenSSL (found once, then cached by CMake), goes
+  local cckey="$(printf '%s' "${compilers[*]} $pb $ff $ssl" | cat - "$srcdir"/cc-*/c* 2>/dev/null | sha1sum | cut -c1-8)"
   if [[ -d "$srcdir/build" && "$(cat "$srcdir/build/.kmessaging-cc" 2>/dev/null)" != "$cckey" ]]; then
-    echo "Kmessaging: new compilers, protobuf or FFmpeg, the build tree is built again" >&2
+    echo "Kmessaging: new compilers or built-in libraries, the build tree is built again" >&2
     rm -rf "$srcdir/build"
   fi
   mkdir -p "$srcdir/build"
@@ -172,9 +193,10 @@ build() {
     -DCMAKE_BUILD_TYPE=Release \
     -DProtobuf_DIR="$pb/lib/cmake/protobuf" -Dabsl_DIR="$pb/lib/cmake/absl" \
     -Dutf8_range_DIR="$pb/lib/cmake/utf8_range" -DKMESSAGING_FFMPEG_STATIC=ON \
+    -DKMESSAGING_STATIC_DEPS=ON -DOPENSSL_ROOT_DIR="$ssl" \
     -DTd_DIR="$td/lib/cmake/Td" -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_DEV="$_dev" "${session[@]}"
   cmake --build "$srcdir/build"
-  if readelf -d "$srcdir/build/bin/$pkgname" | grep -E 'NEEDED.*lib(protobuf|absl|av|sw|x264|vpx)'; then
+  if readelf -d "$srcdir/build/bin/$pkgname" | grep -E 'NEEDED.*lib(protobuf|absl|av|sw|x264|vpx|webp|sharpyuv|dav1d|vpl|crypto|ssl|fmt|spdlog|utf8proc|sodium|zstd|event|ngtcp2|gnutls|nettle|hogweed|gmp|idn2|unistring|tasn1)'; then
     echo "Kmessaging: linked to the system's libraries above, not the static ones" >&2
     return 1
   fi
