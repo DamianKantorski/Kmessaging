@@ -804,6 +804,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Instagram nie zwrócił danych zabezpieczeń potrzebnych do kontynuacji. Spróbuj ponownie.</translation>
     </message>
     <message>
+        <source>Instagram needs you to confirm it&apos;s you on its page.</source>
+        <translation>Instagram prosi o potwierdzenie na jego stronie, że to Ty.</translation>
+    </message>
+    <message>
+        <source>Instagram needs you to sign in on its page to confirm it&apos;s you.</source>
+        <translation>Instagram prosi o zalogowanie się na jego stronie, żeby potwierdzić, że to Ty.</translation>
+    </message>
+    <message>
         <source>Your WhatsApp phone number in international format</source>
         <translation>Twój numer WhatsAppa w formacie międzynarodowym, np. +48 600 111 222</translation>
     </message>
@@ -834,6 +842,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Successfully logged in as {phone}</source>
         <translation>Zalogowano jako {phone}</translation>
+    </message>
+    <message>
+        <source>Check that this code matches the one shown in the WhatsApp mobile app</source>
+        <translation>Sprawdź, czy ten kod zgadza się z kodem w aplikacji WhatsApp na telefonie</translation>
     </message>
     <message>
         <source>Scan the QR code with the WhatsApp mobile app to log in</source>
@@ -914,14 +926,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Instagram rejected or expired that CAPTCHA. Complete a fresh challenge.</source>
         <translation>Instagram odrzucił tę CAPTCHA albo wygasła. Rozwiąż nową.</translation>
-    </message>
-    <message>
-        <source>Instagram needs you to finish a verification step. Complete it in the browser (you may need to sign in again), then your login will continue here.</source>
-        <translation>Instagram wymaga dokończenia weryfikacji. Zrób to w przeglądarce (być może trzeba będzie zalogować się ponownie), a potem logowanie będzie kontynuowane tutaj.</translation>
-    </message>
-    <message>
-        <source>Instagram couldn&apos;t sign you in here. Sign in on Instagram&apos;s page instead, then your login will continue here.</source>
-        <translation>Instagram nie mógł Cię tu zalogować. Zaloguj się na stronie Instagrama, a potem logowanie będzie kontynuowane tutaj.</translation>
     </message>
     <message>
         <source>Enter your Instagram verification code.</source>

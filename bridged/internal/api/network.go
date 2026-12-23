@@ -98,6 +98,7 @@ func (n *Network) Start(ctx context.Context, dataDir string, notifier mx.Notifie
 		UnknownErrorAutoReconnect:     30 * time.Second,
 		UnknownErrorMaxAutoReconnects: 10,
 		DeduplicateMatrixMessages:     true,
+		BridgeMute:                    true,
 		PortalEventBuffer:             64,
 		CrossRoomReplies:              true,
 		Permissions: bridgeconfig.PermissionConfig{

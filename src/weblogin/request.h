@@ -12,6 +12,11 @@
 //   pattern <regex>           the address once logged in; none: any
 //   cookie <name> <domain> <0|1 required>
 //   set <name> <value> <domain> <path>    put into the profile first
+//   script <start|ready> <hex>            the bridge's JavaScript, for every
+//                             page: before the page's own scripts, or once it
+//                             is there (declines optional cookies, goes on
+//                             from Facebook to Messenger). Its result is not
+//                             waited for: the cookies say when it is done
 //   end
 // Out:
 //   cookie <name> <value>     each one found, then: done
@@ -50,6 +55,7 @@ struct Request
     std::string url, title, agent, pattern;
     std::vector<Wanted> cookies;
     std::vector<Initial> initial;
+    std::string startScript, readyScript;
 
     bool valid() const { return url.rfind("https://", 0) == 0 && !cookies.empty(); }
 };
@@ -63,6 +69,14 @@ inline std::vector<std::string> split(const std::string &line)
         else if (c != '\r' && c != '\n')
             out.back() += c;
     }
+    return out;
+}
+
+inline std::string fromHex(const std::string &hex)
+{
+    std::string out;
+    for (size_t i = 0; i + 1 < hex.size(); i += 2)
+        out += char(std::stoi(hex.substr(i, 2), nullptr, 16));
     return out;
 }
 
@@ -88,6 +102,8 @@ inline Request readRequest(std::istream &in)
             r.cookies.push_back({f[1], f[2].rfind('.', 0) == 0 ? f[2].substr(1) : f[2], f[3] == "1"});
         else if (kind == "set")
             r.initial.push_back({f[1], f[2], f[3], f[4].empty() ? "/" : f[4]});
+        else if (kind == "script")
+            (f[1] == "start" ? r.startScript : r.readyScript) = fromHex(f[2]);
     }
     return r;
 }

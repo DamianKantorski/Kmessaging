@@ -788,9 +788,10 @@ bool BridgeClient::webLoginAvailable() const
     const QVariantMap params = m_step.value(u"cookies"_s).toMap();
     if (m_step.value(u"type"_s).toString() != "cookies"_L1
         || !params.value(u"url"_s).toString().startsWith("https://"_L1)
-        || !params.value(u"extract_js"_s).toString().isEmpty())
+        || params.value(u"js_required"_s).toBool() || params.value(u"hidden"_s).toBool())
         return false;
     // plain cookies only: a step may ask for what a script of its own finds
+    // (a script that only helps the page along is run: request.h)
     bool any = false;
     const QVariantList fields = params.value(u"fields"_s).toList();
     for (const QVariant &f : fields) {
@@ -836,6 +837,9 @@ void BridgeClient::openWebLogin()
         line({u"set"_s, cookie.value(u"name"_s).toString(), cookie.value(u"value"_s).toString(),
               cookie.value(u"domain"_s).toString(), cookie.value(u"path"_s).toString()});
     }
+    for (const auto &[when, key] : {std::pair{u"start"_s, u"init_js"_s}, {u"ready"_s, u"extract_js"_s}})
+        if (const QString js = params.value(key).toString(); !js.isEmpty())
+            line({u"script"_s, when, QString::fromLatin1(js.toUtf8().toHex())});
     line({u"end"_s});
 
     auto *p = new QProcess(this);

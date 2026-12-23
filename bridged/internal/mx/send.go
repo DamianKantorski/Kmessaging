@@ -254,6 +254,7 @@ func (c *Connector) Forward(ctx context.Context, eventID, toRoom string) (id.Eve
 	}
 	delete(content, "m.relates_to")
 	delete(content, "m.new_content")
+	delete(content, "km.forwarded")
 	evtType := event.EventMessage
 	if e.Type == event.EventSticker.Type {
 		evtType = event.EventSticker

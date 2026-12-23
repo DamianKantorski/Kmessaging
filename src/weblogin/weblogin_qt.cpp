@@ -13,6 +13,8 @@
 #include <QWebEngineNewWindowRequest>
 #include <QWebEnginePage>
 #include <QWebEngineProfile>
+#include <QWebEngineScript>
+#include <QWebEngineScriptCollection>
 #include <QWebEngineView>
 #include <QRegularExpression>
 
@@ -85,6 +87,19 @@ int main(int argc, char **argv)
         if (wanted(c) && it != found.end() && it->second == c.value().toStdString())
             found.erase(it);
     });
+
+    const auto script = [&profile](const std::string &source, QWebEngineScript::InjectionPoint when) {
+        if (source.empty())
+            return;
+        QWebEngineScript s;
+        s.setSourceCode(QString::fromStdString(source));
+        s.setInjectionPoint(when);
+        s.setWorldId(QWebEngineScript::MainWorld);
+        s.setRunsOnSubFrames(false);
+        profile.scripts()->insert(s);
+    };
+    script(req.startScript, QWebEngineScript::DocumentCreation);
+    script(req.readyScript, QWebEngineScript::DocumentReady);
 
     // before the view: the page goes before its profile
     auto view = std::make_unique<QWebEngineView>();
