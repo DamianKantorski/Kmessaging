@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "Sand",
+  "colors": {
+    "window": "#f3ebdf",
+    "view": "#fbf6ee",
+    "text": "#3a3027",
+    "button": "#fdf9f3",
+    "header": "#e9decd",
+    "accent": "#b8622b",
+    "accentText": "#ffffff",
+    "link": "#a04f1c"
+  },
+  "bubbles": {
+    "own": "#f1cfa6",
+    "other": "#ffffff"
+  },
+  "sound": "bell"
+}

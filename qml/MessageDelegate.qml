@@ -105,7 +105,7 @@ Item {
     readonly property real avatarSlot: withAvatar ? avatarSize + Kirigami.Units.smallSpacing : 0
     // the tail: how far it reaches out of the bubble and the corner it replaces
     readonly property real tailOut: Math.round(Settings.chatPixelSize * 0.6)
-    readonly property real tailR: Math.round(Settings.chatPixelSize * 1.25)
+    readonly property real tailR: Math.round(Settings.chatPixelSize * Settings.bubbleRounding)
     readonly property real edge: Kirigami.Units.largeSpacing + tailOut
     readonly property real maxBubble: Math.min(width * 0.75, Kirigami.Units.gridUnit * 32) - avatarSlot - tailOut
 

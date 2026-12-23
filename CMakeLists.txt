@@ -372,6 +372,9 @@ qt_add_qml_module(kmessaging
         src/stickers.h src/stickers.cpp
         src/waveforms.h src/waveforms.cpp
         src/updater.h src/updater.cpp
+        src/zip.h src/zip.cpp
+        src/sounds.h src/sounds.cpp
+        src/skins.h src/skins.cpp
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
@@ -414,6 +417,19 @@ qt_add_resources(kmessaging "backgrounds"
     BASE assets/backgrounds
     FILES assets/backgrounds/blekitny.jpg assets/backgrounds/mietowy.jpg
           assets/backgrounds/grafitowy.jpg assets/backgrounds/gory.jpg
+)
+# the skins that come with the app, the notification sounds
+qt_add_resources(kmessaging "skins"
+    PREFIX "/skins"
+    BASE assets/skins
+    FILES assets/skins/breeze-light.json assets/skins/breeze-dark.json assets/skins/midnight.json
+          assets/skins/graphite.json assets/skins/forest.json assets/skins/sand.json assets/skins/lavender.json
+)
+qt_add_resources(kmessaging "sounds"
+    PREFIX "/sounds"
+    BASE assets/sounds
+    FILES assets/sounds/drop.ogg assets/sounds/bell.ogg assets/sounds/chord.ogg
+          assets/sounds/knock.ogg assets/sounds/glass.ogg assets/sounds/spark.ogg
 )
 # the tray icons, as pixmaps for trays that can't find ours by name (an
 # AppImage on Cinnamon, ...)

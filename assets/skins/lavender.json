@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "Lavender",
+  "colors": {
+    "window": "#efebf8",
+    "view": "#faf8ff",
+    "text": "#2e2940",
+    "button": "#fcfbff",
+    "header": "#e2dbf3",
+    "accent": "#7a55c7",
+    "accentText": "#ffffff",
+    "link": "#6540b3"
+  },
+  "bubbles": {
+    "own": "#dccdfa",
+    "other": "#ffffff"
+  },
+  "sound": "chord"
+}

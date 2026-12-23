@@ -1,4 +1,5 @@
 #include "desktop.h"
+#include "sounds.h"
 #include "thumbnails.h"
 #ifdef Q_OS_WIN
 #include "wintaskbar.h"
@@ -41,6 +42,11 @@
 #include <QTextBoundaryFinder>
 #include <QWindow>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <shellapi.h>
+#endif
+
 namespace {
 const QString kIcon = QStringLiteral(KMESSAGING_APPID);
 const QString kUnreadIcon = QStringLiteral(KMESSAGING_APPID "-unread");
@@ -58,6 +64,44 @@ QIcon trayIcon(const QString &name)
 {
     return QIcon(QStringLiteral(":/appicons/%1.svg").arg(name));
 }
+
+#ifdef Q_OS_WIN
+// QSystemTrayIcon::showMessage() without Windows' own sound, which it has no
+// way to leave out: the same message on the same tray icon, through Qt's
+// hidden window for it (so a click still comes as messageClicked). False when
+// that window isn't found.
+bool silentToast(const QString &title, const QString &body, const QIcon &icon)
+{
+    HWND window = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM out) -> BOOL {
+        wchar_t name[128] = {};
+        GetClassNameW(w, name, 127);
+        if (!QString::fromWCharArray(name).contains(QLatin1String("TrayIconMessageWindow")))
+            return TRUE;
+        *reinterpret_cast<HWND *>(out) = w;
+        return FALSE;
+    }, reinterpret_cast<LPARAM>(&window));
+    if (!window)
+        return false;
+    NOTIFYICONDATAW d = {};
+    d.cbSize = sizeof(d);
+    d.uVersion = NOTIFYICON_VERSION_4;
+    d.hWnd = window;
+    d.uID = 0;   // Qt's
+    d.uFlags = NIF_INFO | NIF_SHOWTIP;
+    d.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON | NIIF_NOSOUND;
+    d.uTimeout = 8000;
+    title.left(63).toWCharArray(d.szInfoTitle);
+    // (an empty text would take the message away)
+    (body.isEmpty() ? QStringLiteral(" ") : body.left(255)).toWCharArray(d.szInfo);
+    const int size = GetSystemMetrics(SM_CXICON);
+    d.hBalloonIcon = icon.pixmap(QSize(size, size)).toImage().toHICON();
+    const bool ok = Shell_NotifyIconW(NIM_MODIFY, &d);
+    if (d.hBalloonIcon)
+        DestroyIcon(d.hBalloonIcon);
+    return ok;
+}
+#endif
 }
 
 Desktop::Desktop(QObject *parent)
@@ -241,8 +285,11 @@ void Desktop::setTrayToolTip(const QString &subTitle)
 #endif
 }
 
-void Desktop::notify(const QVariantMap &row)
+void Desktop::notify(const QVariantMap &row, const QString &service)
 {
+    const bool systemSound = Sounds::instance()->systemSound(service);
+    if (!systemSound)
+        Sounds::instance()->play(service);
     const QString chatId = row.value(QStringLiteral("chat_id")).toString();
 #ifdef Q_OS_WIN
     if (m_tray) {
@@ -250,16 +297,17 @@ void Desktop::notify(const QVariantMap &row)
         if (body.isEmpty())
             body = tr("%n new message(s)", "", row.value(QStringLiteral("count")).toInt());
         m_toastChat = chatId;
-        m_tray->showMessage(row.value(QStringLiteral("title")).toString(), body, trayIcon(kIcon), 8000);
+        const QString title = row.value(QStringLiteral("title")).toString();
+        if (systemSound || !silentToast(title, body, trayIcon(kIcon)))
+            m_tray->showMessage(title, body, trayIcon(kIcon), 8000);
     }
-}
 #else
     const QString id = row.value(QStringLiteral("id")).toString();
     const QString messageId = row.value(QStringLiteral("message_id")).toString();
     if (auto old = m_notes.take(id))
         old->close();
 
-    auto *n = new KNotification(QStringLiteral("message"), KNotification::CloseOnTimeout);
+    auto *n = new KNotification(systemSound ? QStringLiteral("message") : QStringLiteral("messageOwnSound"), KNotification::CloseOnTimeout);
     n->setComponentName(QStringLiteral(KMESSAGING_EXE));   // its .notifyrc
     n->setTitle(row.value(QStringLiteral("title")).toString().toHtmlEscaped());
     QString body = row.value(QStringLiteral("body")).toString();
@@ -322,8 +370,8 @@ void Desktop::notify(const QVariantMap &row)
             old->close();
     }
     n->sendEvent();
-}
 #endif
+}
 
 void Desktop::closeNotification(const QString &id)
 {

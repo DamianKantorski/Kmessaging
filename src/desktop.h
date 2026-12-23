@@ -49,7 +49,8 @@ public:
     bool windowLoaded() const { return m_windowLoaded; }
 
     // a NotificationRow from the daemon; same id replaces the popup
-    Q_INVOKABLE void notify(const QVariantMap &row);
+    // (`service`: the network it came from, for its sound)
+    Q_INVOKABLE void notify(const QVariantMap &row, const QString &service);
     Q_INVOKABLE void closeNotification(const QString &id);
     Q_INVOKABLE void raise();
 

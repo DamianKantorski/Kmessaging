@@ -13,3 +13,11 @@ Comment[pl]=Przyszła nowa wiadomość
 Action=Popup|Sound
 Sound=message-new-instant
 ShowInHistory=true
+
+[Event/messageOwnSound]
+Name=New message (Kmessaging's own sound)
+Name[pl]=Nowa wiadomość (dźwięk Kmessaging)
+Comment=A new message arrived; Kmessaging plays the sound chosen in its settings
+Comment[pl]=Przyszła nowa wiadomość; Kmessaging gra dźwięk wybrany w swoich ustawieniach
+Action=Popup
+ShowInHistory=true

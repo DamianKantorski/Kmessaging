@@ -81,6 +81,8 @@ Dalsza część pliku opisuje to, co usługi mają wspólne, tak jak ma to Whats
 - grupy: kilka czatów obok siebie w jednej karcie (do 6), każdy z własną historią i polem wiadomości; siatka sama dobiera liczbę kolumn do szerokości okna; aktywny czat grupy ma ramkę
 - lista czatów zwijana do kolumny awatarów (z licznikami nieprzeczytanych i kropką „pisze…”); w wąskim oknie zwija się sama
 - ustawienia (przycisk z zębatką albo Ctrl+,): tło czatu (cztery wzory albo własny obraz – jako kafelki lub wypełnienie – z regulacją intensywności), rozmiar tekstu w czacie, skala całego interfejsu, kolory moich i cudzych dymków (kolor tekstu, godzin i linków dobiera się sam pod kątem czytelności), zdjęcia nadawców przy dymkach jak w Adium (rozmówców albo też moje)
+- skórki: własne kolory aplikacji niezależnie od kolorów pulpitu (siedem wbudowanych), razem z dymkami, tłem czatu i dźwiękiem; instaluje pliki `.kmskin` i schematy kolorów KDE (`.colors`), zapisuje też Twój wygląd jako skórkę ([docs/skins.md](docs/skins.md))
+- dźwięki powiadomień: sześć własnych, Twoje pliki, dźwięk systemowy albo żaden, osobno dla każdego komunikatora, jeśli chcesz
 - skala interfejsu w locie: Ctrl + kółko myszy, Ctrl + plus / minus, Ctrl + 0
 - sprawdzanie pisowni KDE (Sonnet): podkreślenia, poprawki i wybór języka w menu pod prawym przyciskiem; słowniki to pakiety hunspell (np. `hunspell-pl`, `hunspell-en_us`)
 - emotki: okno wyboru z kategoriami i wyszukiwaniem po polsku i angielsku, ostatnio używane, dowolna emotka jako reakcja („+” w menu wiadomości)

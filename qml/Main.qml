@@ -229,7 +229,7 @@ QtObject {
             if (app.focused && Workspace.isShown(item.chat_id))
                 return;
             shown[id] = item.message_id;
-            Desktop.notify(item);
+            Desktop.notify(item, service);
         }
         onRowInserted: (id, item) => show(id, item)
         onRowUpdated: (id, item) => show(id, item)

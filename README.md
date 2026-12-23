@@ -90,6 +90,8 @@ The rest of this file describes what the services share, as WhatsApp has it.
 - groups: several chats side by side in one tab (up to 6), each with its own history and message field; the grid picks the number of columns for the window width; the active chat of a group is framed
 - the chat list collapses to a column of avatars (with unread counters and a "typing…" dot); in a narrow window it collapses by itself
 - settings (gear button or Ctrl+,): chat background (four patterns or your own picture, tiled or filling, with adjustable intensity), chat text size, scale of the whole interface, colours of my and others' bubbles (the colour of text, times and links adapts to stay readable), sender pictures beside bubbles as in Adium (others' only, or mine too)
+- skins: the app's own colours whatever the desktop's are (seven built in), with bubbles, a chat background and a sound; installs `.kmskin` files and KDE colour schemes (`.colors`), and saves your look as a skin ([docs/skins.md](docs/skins.md))
+- notification sounds: six of its own, your files, the system's or none, one for each network if you like
 - interface scaling on the fly: Ctrl + mouse wheel, Ctrl + plus / minus, Ctrl + 0
 - KDE spell checking (Sonnet): underlines, suggestions and the language in the right-click menu; dictionaries come from hunspell packages (e.g. `hunspell-en_us`, `hunspell-pl`)
 - emoji: a picker with categories and search in English and Polish, recently used, any emoji as a reaction ("+" in the message menu)
