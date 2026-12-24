@@ -278,6 +278,7 @@ private:
     void callMessageReact(const Call &call);
     void callMessageEdit(const Call &call);
     void callSendCancel(const Call &call);
+    void callSendRetry(const Call &call);
     void callMessageRevoke(const Call &call);
     void callEmojiClick(const Call &call);
     void callMessageMarkPlayed(const Call &call);

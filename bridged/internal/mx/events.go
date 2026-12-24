@@ -202,9 +202,11 @@ type RoomRow struct {
 	Preview     string `json:"preview,omitempty"`
 	PreviewFrom string `json:"preview_from,omitempty"`
 	PreviewMine bool   `json:"preview_mine,omitempty"`
-	Members     int    `json:"members"`
-	DMAvatar    string `json:"dm_avatar,omitempty"`
-	AvatarPath  string `json:"avatar_path,omitempty"`
+	// of my last message: "sending", "sent", "failed"
+	PreviewStatus string `json:"preview_status,omitempty"`
+	Members       int    `json:"members"`
+	DMAvatar      string `json:"dm_avatar,omitempty"`
+	AvatarPath    string `json:"avatar_path,omitempty"`
 }
 
 // LocalPath: the file of an mxc:// URI in the media store ("" if unknown)
@@ -256,6 +258,9 @@ func (c *Connector) RoomRow(ctx context.Context, r *store.Room) *RoomRow {
 	if last, _ := c.Store.LastMessage(ctx, r.ID); last != nil {
 		row.Preview = previewOf(last)
 		row.PreviewMine = last.Sender == me
+		if row.PreviewMine {
+			row.PreviewStatus = last.Status
+		}
 		if !row.PreviewMine && !r.IsDM {
 			row.PreviewFrom = c.displayName(ctx, r.ID, last.Sender)
 		}

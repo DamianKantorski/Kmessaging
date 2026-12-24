@@ -526,11 +526,18 @@ func (cl *client) incoming(chatID, from, body string, replyTo networkid.MessageI
 	})
 }
 
+var failedOnce sync.Map
+
 func (cl *client) HandleMatrixMessage(ctx context.Context, msg *bridgev2.MatrixMessage) (*bridgev2.MatrixMessageResponse, error) {
 	id := cl.nextID()
 	ch := chatByID(msg.Portal.ID)
 	body := msg.Content.Body
-	if strings.Contains(strings.ToLower(body), "fail") {
+	// "fail once": the first try only, to see it sent again
+	if strings.Contains(strings.ToLower(body), "fail once") {
+		if _, again := failedOnce.LoadOrStore(body, true); !again {
+			return nil, fmt.Errorf("the demo network refuses this one once")
+		}
+	} else if strings.Contains(strings.ToLower(body), "fail") {
 		return nil, fmt.Errorf("the demo network refuses messages with “fail” in them")
 	}
 	go func() {

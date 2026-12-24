@@ -1197,6 +1197,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Tej wiadomości nie można już edytować</translation>
     </message>
     <message>
+        <source>Could not send again: %1</source>
+        <translation>Nie udało się wysłać ponownie: %1</translation>
+    </message>
+    <message>
+        <source>Send again</source>
+        <translation>Wyślij ponownie</translation>
+    </message>
+    <message>
         <source>Other reaction…</source>
         <translation>Inna reakcja…</translation>
     </message>
@@ -1371,6 +1379,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>No messages</source>
         <translation>Brak wiadomości</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n message(s) not sent</source>
+        <translation>
+            <numerusform>%n wiadomość nie wyszła</numerusform>
+            <numerusform>%n wiadomości nie wyszły</numerusform>
+            <numerusform>%n wiadomości nie wyszło</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Send all again</source>
+        <translation>Wyślij wszystkie ponownie</translation>
     </message>
     <message>
         <source>Drop to attach</source>
@@ -3528,6 +3548,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The message has already gone out</source>
         <translation>Wiadomość została już wysłana</translation>
+    </message>
+    <message>
+        <source>Telegram does not let this message be sent again</source>
+        <translation>Telegram nie pozwala wysłać tej wiadomości ponownie</translation>
     </message>
     <message>
         <source>No such person</source>

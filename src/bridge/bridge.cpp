@@ -185,7 +185,7 @@ void BridgedConnection::startDaemon()
 }
 
 // what this app needs of the daemon (its api.APIRevision)
-constexpr int kBridgedApi = 3;
+constexpr int kBridgedApi = 4;
 
 bool BridgedConnection::restartOutdated(const QJsonObject &info)
 {
@@ -955,6 +955,12 @@ QString BridgeClient::previewText(const QString &preview) const
     return QCoreApplication::translate("BridgeClient", it->text);
 }
 
+// the daemon's word for a message of mine that is not out, or `out`
+static v2::MessageStatus statusOf(const QString &status, v2::MessageStatus out)
+{
+    return status == "sending"_L1 ? v2::MESSAGE_STATUS_PENDING : status == "failed"_L1 ? v2::MESSAGE_STATUS_FAILED : out;
+}
+
 void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
 {
     const QString id = str(room, "id"_L1);
@@ -973,7 +979,7 @@ void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
         p->set_text(sd(text.left(200)));
         p->set_from_me(room.value("preview_mine"_L1).toBool());
         if (p->from_me())
-            p->set_status(v2::MESSAGE_STATUS_SENT);
+            p->set_status(statusOf(str(room, "preview_status"_L1), v2::MESSAGE_STATUS_SENT));
     }
     row->set_last_ms(num(room, "last_ts"_L1));
     row->set_unread(uint(std::max(0, room.value("unread"_L1).toInt())));
@@ -1034,16 +1040,9 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
     const qint64 ts = num(ev, "ts"_L1);
     row->set_t_ms(ts);
     if (mine) {
-        // the daemon's states; READ/SENT come from the receipts, not from status
-        static const QHash<QString, v2::MessageStatus> statuses = {
-            {u"sending"_s, v2::MESSAGE_STATUS_PENDING},
-            {u"failed"_s,  v2::MESSAGE_STATUS_FAILED},
-        };
-        const auto st = statuses.constFind(str(ev, "status"_L1));
-        if (st != statuses.cend())
-            row->set_status(st.value());
-        else
-            row->set_status(ev.value("read"_L1).toBool() ? v2::MESSAGE_STATUS_READ : v2::MESSAGE_STATUS_SENT);
+        // READ/SENT come from the receipts, not from the daemon's status
+        row->set_status(statusOf(str(ev, "status"_L1),
+                                 ev.value("read"_L1).toBool() ? v2::MESSAGE_STATUS_READ : v2::MESSAGE_STATUS_SENT));
         row->set_error(sd(str(ev, "error"_L1)));
         // Messenger takes edits for 15 minutes
         if (row->status() != v2::MESSAGE_STATUS_PENDING)
@@ -1622,6 +1621,12 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         p.insert("event"_L1, event);
         p.insert("text"_L1, params.value(u"text"_s).toString());
         conn->request(u"edit"_s, p, done);
+    } else if (method == "send_retry"_L1) {
+        QJsonArray events;
+        for (const QString &id : retryIds(params))
+            events.append(eventOf(id));
+        p.insert("events"_L1, events);
+        conn->request(u"retry"_s, p, done);
     } else if (method == "message_revoke"_L1 || method == "send_cancel"_L1) {
         p.insert("event"_L1, event);
         conn->request(u"redact"_s, p, done);

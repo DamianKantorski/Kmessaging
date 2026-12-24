@@ -173,6 +173,11 @@ func (n *Network) start(ctx context.Context, dataDir string, notifier mx.Notifie
 		return fmt.Errorf("database: %w", err)
 	}
 	opened = true
+	if stuck, err := n.Store.FailInterrupted(ctx, "Interrupted before it was sent"); err != nil {
+		n.Log.Warn().Err(err).Msg("could not mark interrupted messages")
+	} else if stuck > 0 {
+		n.Log.Info().Int64("messages", stuck).Msg("were being sent when the daemon stopped")
+	}
 	if err = n.Bridge.StartLogins(bctx); err != nil {
 		return fmt.Errorf("bridge: %w", err)
 	}

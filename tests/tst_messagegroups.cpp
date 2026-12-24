@@ -99,6 +99,40 @@ private Q_SLOTS:
         QCOMPARE(g.indexOf(u"none"_s), -1);
     }
 
+    void failedOnes()
+    {
+        const auto mine = [](const QString &id, qint64 t, const char *status, const QString &album = {}) {
+            QVariantMap m = photo(id, t, u"me"_s, album);
+            m[u"from_me"_s] = true;
+            m[u"status"_s] = QLatin1String(status);
+            return m;
+        };
+        Rows src;
+        MessageGroups g;
+        g.setSource(&src);
+        QSignalSpy changed(&g, &MessageGroups::failedIdsChanged);
+        // newest first, as the chat has them; two of an album's three failed
+        src.append(mine(u"e"_s, 50, "MESSAGE_STATUS_FAILED"));
+        src.append(mine(u"d"_s, 40, "MESSAGE_STATUS_SENT"));
+        src.append(mine(u"c"_s, 30, "MESSAGE_STATUS_FAILED", u"A"_s));
+        src.append(mine(u"b"_s, 20, "MESSAGE_STATUS_SENT", u"A"_s));
+        src.append(mine(u"a"_s, 10, "MESSAGE_STATUS_FAILED", u"A"_s));
+        QCOMPARE(g.count(), 3);
+        QCOMPARE(g.failedIds(), (QStringList{u"a"_s, u"c"_s, u"e"_s}));
+        // not someone else's
+        QVariantMap other = photo(u"f"_s, 5);
+        other[u"status"_s] = u"MESSAGE_STATUS_FAILED"_s;
+        const auto before = changed.count();
+        src.append(other);
+        QCOMPARE(g.failedIds().size(), 3);
+        QCOMPARE(changed.count(), before);
+        // sent now
+        src.rows[0][u"status"_s] = u"MESSAGE_STATUS_SENT"_s;
+        emit src.dataChanged(src.index(0), src.index(0));
+        QCOMPARE(g.failedIds(), (QStringList{u"a"_s, u"c"_s}));
+        QCOMPARE(changed.count(), before + 1);
+    }
+
     // a new message leaves the others' rows alone, or the chat would jump
     void insertKeepsTheRest()
     {

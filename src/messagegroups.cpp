@@ -239,11 +239,37 @@ QList<MessageGroups::Entry> MessageGroups::build() const
     return out;
 }
 
+void MessageGroups::findFailed()
+{
+    QList<std::pair<qint64, QString>> found;
+    const auto look = [&found](const QVariantMap &m) {
+        if (m.value(u"from_me"_s).toBool() && !m.value(u"revoked"_s).toBool()
+            && m.value(u"status"_s).toString() == "MESSAGE_STATUS_FAILED"_L1)
+            found << std::pair(m.value(u"t_ms"_s).toLongLong(), m.value(u"id"_s).toString());
+    };
+    for (const Entry &e : std::as_const(m_entries)) {
+        if (e.members.size() > 1)
+            for (const QVariant &v : e.item.value(u"album"_s).toMap().value(u"items"_s).toList())
+                look(v.toMap());
+        else
+            look(e.item);
+    }
+    std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    QStringList ids;
+    for (const auto &f : std::as_const(found))
+        ids << f.second;
+    if (ids == m_failed)
+        return;
+    m_failed = ids;
+    emit failedIdsChanged();
+}
+
 void MessageGroups::reset()
 {
     beginResetModel();
     m_entries = build();
     endResetModel();
+    findFailed();
     emit countChanged();
 }
 
@@ -281,6 +307,7 @@ void MessageGroups::refresh()
             emit dataChanged(index(int(k)), index(int(k)));
         }
     }
+    findFailed();
     if (m_entries.size() != before)
         emit countChanged();
 }

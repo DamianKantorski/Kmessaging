@@ -41,6 +41,16 @@ Enter your Messenger secure storage PIN to restore encrypted chat history. Leave
     </message>
 </context>
 <context>
+    <name>ChatPane</name>
+    <message numerus="yes">
+        <source>%n message(s) not sent</source>
+        <translation>
+            <numerusform>%n message was not sent</numerusform>
+            <numerusform>%n messages were not sent</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>Desktop</name>
     <message numerus="yes">
         <source>%n unread message(s)</source>

@@ -183,7 +183,9 @@ void TelegramClient::fillChat(const QJsonObject &chat, v2::ChatRow *row)
         p->set_text(sd(text.left(200)));
         p->set_from_me(fromMe);
         if (fromMe)
-            p->set_status(num(last, "id"_L1) <= num(chat, "last_read_outbox_message_id"_L1) ? v2::MESSAGE_STATUS_READ
+            p->set_status(type(obj(last, "sending_state"_L1)) == "messageSendingStateFailed"_L1 ? v2::MESSAGE_STATUS_FAILED
+                          : last.contains("sending_state"_L1) ? v2::MESSAGE_STATUS_PENDING
+                          : num(last, "id"_L1) <= num(chat, "last_read_outbox_message_id"_L1) ? v2::MESSAGE_STATUS_READ
                                                                                              : v2::MESSAGE_STATUS_SENT);
         row->set_last_ms(num(last, "date"_L1) * 1000);
     }

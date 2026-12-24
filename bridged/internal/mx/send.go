@@ -48,15 +48,66 @@ func (c *Connector) queue(ctx context.Context, roomID id.RoomID, evtType event.T
 		_ = c.Store.SetStatus(ctx, string(evt.ID), "sending", "")
 		c.notifyEvent(ctx, string(evt.ID))
 	}
+	if store {
+		go c.pass(evt)
+	} else {
+		go c.Bridge.QueueMatrixEvent(c.Log.WithContext(context.Background()), evt)
+	}
+	return evt.ID, nil
+}
+
+// Retry sends messages that did not go out once more, in the order given.
+// Each keeps its event id, by which the bridge knows one that the network
+// has got after all, and does not send it twice. Returns how many it took.
+func (c *Connector) Retry(ctx context.Context, eventIDs []string) (int, error) {
+	var evts []*event.Event
+	ts := time.Now().UnixMilli()
+	for i, eventID := range eventIDs {
+		e, err := c.Store.Requeue(ctx, eventID, ts+int64(i))
+		if err != nil {
+			return len(evts), err
+		} else if e == nil {
+			continue
+		}
+		evtType := event.EventMessage
+		if e.Type == event.EventSticker.Type {
+			evtType = event.EventSticker
+		}
+		evt := &event.Event{
+			ID:        id.EventID(e.ID),
+			RoomID:    id.RoomID(e.RoomID),
+			Sender:    c.MeMXID(),
+			Type:      evtType,
+			Timestamp: e.TS,
+		}
+		evt.Content.VeryRaw = e.Content
+		if err = evt.Content.ParseRaw(evtType); err != nil {
+			_ = c.Store.SetStatus(ctx, e.ID, "failed", err.Error())
+			c.notifyEvent(ctx, e.ID)
+			continue
+		}
+		c.notifyEvent(ctx, e.ID)
+		c.notifyRoom(ctx, e.RoomID)
+		evts = append(evts, evt)
+	}
+	// one after another, so that they arrive in order
 	go func() {
-		qctx := c.Log.WithContext(context.Background())
-		res := c.Bridge.QueueMatrixEvent(qctx, evt)
-		if !res.Success && !res.Queued && res.Error != nil && store {
-			st := bridgev2.WrapErrorInStatus(res.Error)
-			c.SendMessageStatus(qctx, &st, bridgev2.StatusEventInfoFromEvent(evt))
+		for _, evt := range evts {
+			c.pass(evt)
 		}
 	}()
-	return evt.ID, nil
+	return len(evts), nil
+}
+
+// pass gives a stored message to the bridge; if it won't have it, that is
+// its status
+func (c *Connector) pass(evt *event.Event) {
+	ctx := c.Log.WithContext(context.Background())
+	res := c.Bridge.QueueMatrixEvent(ctx, evt)
+	if !res.Success && !res.Queued && res.Error != nil {
+		st := bridgev2.WrapErrorInStatus(res.Error)
+		c.SendMessageStatus(ctx, &st, bridgev2.StatusEventInfoFromEvent(evt))
+	}
 }
 
 func replyRelation(content *event.MessageEventContent, replyTo string) {

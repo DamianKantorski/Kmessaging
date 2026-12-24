@@ -469,7 +469,8 @@ Item {
                             QQC2.Label {
                                 visible: !del.typingText && del.chat.preview !== undefined && del.chat.preview.from_me
                                 text: H.statusText(del.chat.preview ? del.chat.preview.status : "")
-                                color: H.isRead(del.chat.preview ? del.chat.preview.status : "") ? Kirigami.Theme.linkColor : Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                                color: del.chat.preview && del.chat.preview.status === "MESSAGE_STATUS_FAILED" ? Kirigami.Theme.negativeTextColor
+                                     : H.isRead(del.chat.preview ? del.chat.preview.status : "") ? Kirigami.Theme.linkColor : Qt.alpha(Kirigami.Theme.textColor, 0.75)
                                 font.pixelSize: Settings.listSmallPixelSize
                             }
                             QQC2.Label {
