@@ -337,6 +337,14 @@ bool BridgeClient::isConnected() const
     return daemonUp() && !m_logins.isEmpty();
 }
 
+bool BridgeClient::loggedOut() const
+{
+    return daemonUp() && std::any_of(m_logins.cbegin(), m_logins.cend(), [](const QVariant &l) {
+        const QString state = l.toMap().value(u"state"_s).toString();
+        return state == "BAD_CREDENTIALS"_L1 || state == "LOGGED_OUT"_L1;
+    });
+}
+
 QString BridgeClient::roomOf(const QString &id) const
 {
     if (!id.startsWith(m_prefix + u':'))

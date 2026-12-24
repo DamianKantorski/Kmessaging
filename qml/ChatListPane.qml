@@ -185,6 +185,21 @@ Item {
             type: SessionNet.error ? Kirigami.MessageType.Error : Kirigami.MessageType.Information
             text: SessionNet.error || qsTr("Connecting to the Session network…")
         }
+        // a bridged network that logged the account out: its chats are still
+        // here, and without this they would look alive
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: !!page.bridge && page.bridge.loggedOut && !page.collapsed
+            type: Kirigami.MessageType.Error
+            text: qsTr("%1 has logged this computer out. New messages don't come and yours are not sent until you log in again; the chats stay.").arg(page.title)
+            actions: [
+                Kirigami.Action {
+                    text: qsTr("Log in again")
+                    icon.name: "system-log-in"
+                    onTriggered: accountsDialog.logIn()
+                }
+            ]
+        }
         // a downloaded update, waiting for the app to quit
         Kirigami.InlineMessage {
             Layout.fillWidth: true

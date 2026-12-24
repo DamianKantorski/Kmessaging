@@ -1090,6 +1090,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Łączenie z siecią Session…</translation>
     </message>
     <message>
+        <source>%1 has logged this computer out. New messages don&apos;t come and yours are not sent until you log in again; the chats stay.</source>
+        <translation>%1 wylogował ten komputer. Nowe wiadomości nie przychodzą, a Twoje nie są wysyłane, dopóki nie zalogujesz się ponownie; czaty zostają.</translation>
+    </message>
+    <message>
+        <source>Log in again</source>
+        <translation>Zaloguj ponownie</translation>
+    </message>
+    <message>
         <source>Search chats…</source>
         <translation>Szukaj czatów…</translation>
     </message>
@@ -1880,6 +1888,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>not logged in</source>
         <translation>niezalogowany</translation>
+    </message>
+    <message>
+        <source>logged out, log in again</source>
+        <translation>wylogowany, zaloguj ponownie</translation>
     </message>
 </context>
 <context>

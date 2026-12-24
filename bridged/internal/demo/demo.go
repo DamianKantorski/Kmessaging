@@ -11,8 +11,10 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.mau.fi/util/configupgrade"
@@ -309,7 +311,15 @@ func (cl *client) sender(from string) bridgev2.EventSender {
 	return bridgev2.EventSender{Sender: networkid.UserID(from)}
 }
 
+var loggedOutOnce atomic.Bool
+
 func (cl *client) Connect(ctx context.Context) {
+	// once, as a network that removed the device: to see what the app says,
+	// and that a new login mends it
+	if os.Getenv("KMESSAGING_BRIDGED_DEMO_LOGGED_OUT") == "1" && !loggedOutOnce.Swap(true) {
+		cl.login.BridgeState.Send(status.BridgeState{StateEvent: status.StateBadCredentials, Error: "demo-logged-out", Message: "Logged out"})
+		return
+	}
 	cl.login.BridgeState.Send(status.BridgeState{StateEvent: status.StateConnected})
 	// the user's own profile, as Meta's contact sync brings it (after the
 	// login has connected, so RemoteProfile has no picture)
