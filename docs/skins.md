@@ -3,7 +3,14 @@
 A skin gives Kmessaging its own colours, whatever the desktop's colour scheme
 is, and may bring bubble colours, a chat background and a notification sound.
 Settings → Skins: pick one, install a file, or save the current look as a
-skin (the easiest way to start one).
+skin.
+
+"Make a skin from this one…" opens an editor: a mixer for each colour, a
+picture of the app where a click chooses the colour of a part, and the app
+itself in the new colours at once. Nothing is kept until it is saved under a
+name; the new skin keeps the background and the sound of the one it began
+with. A skin of your own can be changed the same way ("Edit this skin…"), and
+"Save my look as a skin…" makes a file of the one worn, to give to others.
 
 Two kinds of files can be installed:
 
@@ -51,6 +58,8 @@ given) matches an installed one replaces it.
 | `sound` | a file in the ZIP, or one of the app's: `drop`, `bell`, `chord`, `knock`, `glass`, `spark` |
 
 What `bubbles`, `background` and `sound` leave out stays as the user has it.
+A skin's background is the common one: a network given a background of its own
+(Settings → Appearance) keeps it.
 
 `colors` needs `window` (panels and chats), `view` (text fields, lists in menus), `text` and
 `accent` (selection, buttons in use). The rest is worked out from these unless

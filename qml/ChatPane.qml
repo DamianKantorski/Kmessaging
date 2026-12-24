@@ -690,22 +690,24 @@ FocusScope {
                 // 150-200% display): a built-in one decoded at its logical
                 // width times the scale, an own one 1:1; a photo is just
                 // cropped to the pane
-                readonly property real k: Settings.backgroundTiled ? Screen.devicePixelRatio : 1
+                // the network's own background, or the common one
+                readonly property var wall: Settings.backgroundFor(Messenger.serviceOf(page.chatId), Settings.serviceBackgrounds)
+                readonly property real k: wall.tiled ? Screen.devicePixelRatio : 1
                 width: parent.width * k
                 height: parent.height * k
                 scale: 1 / k
                 transformOrigin: Item.TopLeft
-                visible: Settings.backgroundSource.toString() !== ""
-                source: Settings.backgroundSource
-                fillMode: Settings.backgroundTiled ? Image.Tile : Image.PreserveAspectCrop
+                visible: wall.source.toString() !== ""
+                source: wall.source
+                fillMode: wall.tiled ? Image.Tile : Image.PreserveAspectCrop
                 // a tile at its own size (an own huge one capped at 2048 px);
                 // a filling photo at the window's size in steps of 512 px, the
                 // same for every pane: one decode for the whole group, and
                 // none again for each small change of a pane's size
-                sourceSize.width: Settings.backgroundTiled
-                    ? (Settings.tileLogicalWidth > 0 ? Math.round(Settings.tileLogicalWidth * k) : Settings.tileDecodeWidth)
+                sourceSize.width: wall.tiled
+                    ? (wall.tileLogicalWidth > 0 ? Math.round(wall.tileLogicalWidth * k) : wall.tileDecodeWidth)
                     : Math.ceil(Math.max(Window.width, Window.height) * Screen.devicePixelRatio / 512) * 512
-                opacity: Settings.backgroundOpacity
+                opacity: wall.backgroundOpacity
                 asynchronous: true
                 cache: true
             }

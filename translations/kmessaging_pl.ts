@@ -1370,6 +1370,33 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>ColorMixer</name>
+    <message>
+        <source>Saturation and brightness</source>
+        <translation>Nasycenie i jasność</translation>
+    </message>
+    <message>
+        <source>Hue</source>
+        <translation>Barwa</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Czerwony</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Zielony</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Niebieski</translation>
+    </message>
+    <message>
+        <source>Colour as #rrggbb</source>
+        <translation>Kolor jako #rrggbb</translation>
+    </message>
+</context>
+<context>
     <name>Composer</name>
     <message>
         <source>Choose files to send</source>
@@ -2218,10 +2245,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Tło czatu</translation>
     </message>
     <message>
-        <source>Background:</source>
-        <translation>Tło:</translation>
-    </message>
-    <message>
         <source>Own…</source>
         <translation>Własne…</translation>
     </message>
@@ -2304,6 +2327,26 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Sounds</source>
         <translation>Dźwięki</translation>
+    </message>
+    <message>
+        <source>Background for:</source>
+        <translation>Tło dla:</translation>
+    </message>
+    <message>
+        <source>All networks</source>
+        <translation>Wszystkie sieci</translation>
+    </message>
+    <message>
+        <source>%1 (its own)</source>
+        <translation>%1 (własne)</translation>
+    </message>
+    <message>
+        <source>As in all networks</source>
+        <translation>Jak we wszystkich sieciach</translation>
+    </message>
+    <message>
+        <source>This network has the common background. Pick one here to give it its own.</source>
+        <translation>Ta sieć ma wspólne tło. Wybierz tu inne, żeby dostała własne.</translation>
     </message>
     <message>
         <source>Interface scale:</source>
@@ -2420,6 +2463,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>A skin gives the app its own colours, whatever the desktop&apos;s are, and may bring bubbles, a chat background and a sound. These can still be changed on their own pages; “System” brings back what was set before.</source>
         <translation>Skórka daje aplikacji własne kolory, niezależnie od kolorów pulpitu, i może nieść dymki, tło czatu oraz dźwięk. Nadal można je zmieniać na ich stronach; „System” przywraca to, co było ustawione wcześniej.</translation>
+    </message>
+    <message>
+        <source>Edit this skin…</source>
+        <translation>Edytuj tę skórkę…</translation>
+    </message>
+    <message>
+        <source>Make a skin from this one…</source>
+        <translation>Zrób skórkę na podstawie tej…</translation>
     </message>
     <message>
         <source>Install from a file…</source>
@@ -2895,6 +2946,188 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>SkinEditor</name>
+    <message>
+        <source>Edit the skin “%1”</source>
+        <translation>Edycja skórki „%1”</translation>
+    </message>
+    <message>
+        <source>New skin</source>
+        <translation>Nowa skórka</translation>
+    </message>
+    <message>
+        <source>Window and panels</source>
+        <translation>Okno i panele</translation>
+    </message>
+    <message>
+        <source>Fields and lists</source>
+        <translation>Pola i listy</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>Accent, selection</source>
+        <translation>Akcent, zaznaczenie</translation>
+    </message>
+    <message>
+        <source>My bubbles</source>
+        <translation>Moje dymki</translation>
+    </message>
+    <message>
+        <source>Others&apos; bubbles</source>
+        <translation>Dymki innych</translation>
+    </message>
+    <message>
+        <source>Headers</source>
+        <translation>Nagłówki</translation>
+    </message>
+    <message>
+        <source>Buttons</source>
+        <translation>Przyciski</translation>
+    </message>
+    <message>
+        <source>Less important text</source>
+        <translation>Mniej ważny tekst</translation>
+    </message>
+    <message>
+        <source>Text on the accent</source>
+        <translation>Tekst na akcencie</translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation>Linki</translation>
+    </message>
+    <message>
+        <source>Success</source>
+        <translation>Powodzenie</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Ostrzeżenie</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Błąd</translation>
+    </message>
+    <message>
+        <source>matched by itself</source>
+        <translation>dobierany sam</translation>
+    </message>
+    <message>
+        <source>Match it by itself</source>
+        <translation>Dobieraj sam</translation>
+    </message>
+    <message>
+        <source>Worked out from the window, the text and the accent</source>
+        <translation>Wyliczany z koloru okna, tekstu i akcentu</translation>
+    </message>
+    <message>
+        <source>3D bubbles</source>
+        <translation>Dymki 3D</translation>
+    </message>
+    <message>
+        <source>Round corners:</source>
+        <translation>Zaokrąglenie rogów:</translation>
+    </message>
+    <message>
+        <source>Click a part of the picture to choose its colour.</source>
+        <translation>Kliknij element podglądu, żeby wybrać jego kolor.</translation>
+    </message>
+    <message>
+        <source>The text can hardly be told from its background. The app does not show these colours until it can be read.</source>
+        <translation>Tekst prawie zlewa się z tłem. Aplikacja nie pokaże tych kolorów, dopóki nie da się go odczytać.</translation>
+    </message>
+    <message>
+        <source>The text stands out little from its background and will be hard to read.</source>
+        <translation>Tekst słabo odróżnia się od tła i będzie trudny do czytania.</translation>
+    </message>
+    <message>
+        <source>The text on the accent stands out little and will be hard to read.</source>
+        <translation>Tekst na akcencie słabo się odróżnia i będzie trudny do czytania.</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Nazwa:</translation>
+    </message>
+    <message>
+        <source>Name of the skin</source>
+        <translation>Nazwa skórki</translation>
+    </message>
+    <message>
+        <source>Show in the whole app</source>
+        <translation>Pokazuj w całej aplikacji</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Cofnij</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Zapisz</translation>
+    </message>
+</context>
+<context>
+    <name>SkinPreview</name>
+    <message>
+        <source>Search</source>
+        <translation>Szukaj</translation>
+    </message>
+    <message>
+        <source>See you at six</source>
+        <translation>Do zobaczenia o szóstej</translation>
+    </message>
+    <message>
+        <source>Thanks!</source>
+        <translation>Dzięki!</translation>
+    </message>
+    <message>
+        <source>Family</source>
+        <translation>Rodzina</translation>
+    </message>
+    <message>
+        <source>Photo</source>
+        <translation>Zdjęcie</translation>
+    </message>
+    <message>
+        <source>How do you like it?</source>
+        <translation>Jak Ci się podoba?</translation>
+    </message>
+    <message>
+        <source>Looks great 👍</source>
+        <translation>Wygląda świetnie 👍</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>Wysłano</translation>
+    </message>
+    <message>
+        <source>Waiting</source>
+        <translation>Czeka</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Nie wysłano</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Plik</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Wiadomość</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Wyślij</translation>
+    </message>
+</context>
+<context>
     <name>Skins</name>
     <message>
         <source>Midnight</source>
@@ -2955,6 +3188,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The skin couldn&apos;t be saved in %1.</source>
         <translation>Nie udało się zapisać skórki w %1.</translation>
+    </message>
+    <message>
+        <source>Give the skin a name.</source>
+        <translation>Nadaj skórce nazwę.</translation>
+    </message>
+    <message>
+        <source>There is a skin with this name already. Choose another one.</source>
+        <translation>Skórka o tej nazwie już jest. Wybierz inną.</translation>
+    </message>
+    <message>
+        <source>There are no usable colours in that skin.</source>
+        <translation>W tej skórce nie ma kolorów, których da się użyć.</translation>
     </message>
     <message>
         <source>The background picture can&apos;t be read.</source>

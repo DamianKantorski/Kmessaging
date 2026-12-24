@@ -9,6 +9,7 @@
 #include <QQmlEngine>
 #include <QTimer>
 #include <QUrl>
+#include <QVariantMap>
 
 class QWindow;
 
@@ -34,6 +35,11 @@ class Settings : public QObject
     // sharp at 2x scaling
     Q_PROPERTY(int tileLogicalWidth READ tileLogicalWidth NOTIFY backgroundChanged)
     Q_PROPERTY(double backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundChanged)
+
+    // networks with a background of their own: {service: {background,
+    // customBackground, customTiled, backgroundOpacity}}; the others have
+    // the one above. Binds to every change of any background
+    Q_PROPERTY(QVariantMap serviceBackgrounds READ serviceBackgrounds NOTIFY backgroundChanged)
 
     // chat text, as a factor of the system font; and the pixel sizes it gives
     Q_PROPERTY(double fontScale READ fontScale WRITE setFontScale NOTIFY fontScaleChanged)
@@ -96,6 +102,8 @@ public:
     // what a skin sets (Skins): bubbles and background, as {property: value}
     QVariantMap look() const;
     void setLook(const QVariantMap &look);
+    // while on, changes stay out of the file (a skin being tried on)
+    void holdSaving(bool on);
 
     QString currentService() const { return m_currentService; }
     void setCurrentService(const QString &s);
@@ -109,6 +117,18 @@ public:
     int tileDecodeWidth() const;
     int tileLogicalWidth() const;
     void setCustomTiled(bool t);
+    QVariantMap serviceBackgrounds() const { return m_serviceBackgrounds; }
+    // what a network's chats show ("": the common one): the four values
+    // above, with own (it is its own), source, tileLogicalWidth and
+    // tileDecodeWidth. For a binding: pass serviceBackgrounds as `watch`, so
+    // that it is asked again when any background changes (a property only
+    // mentioned, not used, is compiled away)
+    Q_INVOKABLE QVariantMap backgroundFor(const QString &service, const QVariantMap &watch = {}) const;
+    // one value of a network's own background ("": the common one). The
+    // first makes it its own, the rest as they were
+    Q_INVOKABLE void setBackgroundFor(const QString &service, const QString &key, const QVariant &value);
+    // back to the common one
+    Q_INVOKABLE void clearBackgroundFor(const QString &service);
     double backgroundOpacity() const { return m_backgroundOpacity; }
     void setBackgroundOpacity(double o);
 
@@ -219,6 +239,9 @@ private:
     QString m_customBackground;
     double m_backgroundOpacity = 1.0;
     bool m_customTiled = true;
+    QVariantMap m_serviceBackgrounds;
+    bool m_holdSaving = false;
+    bool m_unsaved = false;
     double m_fontScale = 1.0;
     double m_listFontScale = 1.0;
     double m_uiScale = 1.0;

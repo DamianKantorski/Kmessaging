@@ -383,6 +383,7 @@ qt_add_qml_module(kmessaging
         src/zip.h src/zip.cpp
         src/sounds.h src/sounds.cpp
         src/skins.h src/skins.cpp
+        src/skinscheme.h src/skinscheme.cpp
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
@@ -416,6 +417,9 @@ qt_add_qml_module(kmessaging
         qml/TelegramNewChatDialog.qml
         qml/SessionLoginPage.qml
         qml/DatabaseStatePage.qml
+        qml/SkinEditor.qml
+        qml/SkinPreview.qml
+        qml/ColorMixer.qml
         qml/SessionNewChatDialog.qml
         qml/Helpers.js
 )

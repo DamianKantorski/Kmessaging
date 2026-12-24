@@ -21,6 +21,14 @@ QQC2.ApplicationWindow {
     // the category shown
     property int page: 0
 
+    readonly property var networks: [{id: "whatsapp", name: "WhatsApp"}, {id: "telegram", name: "Telegram"},
+                                     {id: "messenger", name: "Messenger"}, {id: "instagram", name: "Instagram"},
+                                     {id: "session", name: "Session"}]
+    // whose chat background is being set: a network's, or "" for all
+    property string wallFor: ""
+    readonly property var wall: Settings.backgroundFor(wallFor, Settings.serviceBackgrounds)
+    function setWall(key, value) { Settings.setBackgroundFor(wallFor, key, value); }
+
     function open() {
         show();
         raise();
@@ -36,7 +44,7 @@ QQC2.ApplicationWindow {
         id: wallpaperDialog
         title: qsTr("Choose a background picture")
         nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.avif)")]
-        onAccepted: Settings.customBackground = Desktop.localPath(selectedFile)
+        onAccepted: dialog.setWall("customBackground", Desktop.localPath(selectedFile))
     }
 
     FileDialog {
@@ -91,6 +99,26 @@ QQC2.ApplicationWindow {
                 Sounds.preview(id);
             }
         }
+    }
+
+    // the skin editor, a window of its own beside this one
+    Loader {
+        id: skinEditor
+        active: false
+        sourceComponent: SkinEditor {
+            onClosing: Qt.callLater(() => skinEditor.active = false)
+        }
+    }
+    // base: the skin to begin with ("": the system's colours); name: of the
+    // one being changed, "" for a new one
+    function editSkin(base, name) {
+        if (skinEditor.item) {
+            skinEditor.item.raise();
+            skinEditor.item.requestActivate();
+            return;
+        }
+        skinEditor.active = true;
+        skinEditor.item.edit(base, name);
     }
 
     // the sounds to choose from; `service` for one network's (with "the same
@@ -272,12 +300,12 @@ QQC2.ApplicationWindow {
         clip: true
         Image {
             anchors.fill: parent
-            visible: Settings.backgroundSource.toString() !== ""
-            source: Settings.backgroundSource
-            fillMode: Settings.backgroundTiled ? Image.Tile : Image.PreserveAspectCrop
-            sourceSize.width: Settings.backgroundTiled
-                ? (Settings.tileLogicalWidth > 0 ? Settings.tileLogicalWidth : Settings.tileDecodeWidth) : 0
-            opacity: Settings.backgroundOpacity
+            visible: dialog.wall.source.toString() !== ""
+            source: dialog.wall.source
+            fillMode: dialog.wall.tiled ? Image.Tile : Image.PreserveAspectCrop
+            sourceSize.width: dialog.wall.tiled
+                ? (dialog.wall.tileLogicalWidth > 0 ? dialog.wall.tileLogicalWidth : dialog.wall.tileDecodeWidth) : 0
+            opacity: dialog.wall.backgroundOpacity
         }
         ColumnLayout {
             id: col
@@ -425,7 +453,40 @@ QQC2.ApplicationWindow {
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
 
-                QQC2.Label { text: qsTr("Background:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    QQC2.Label { text: qsTr("Background for:") }
+                    QQC2.ComboBox {
+                        id: wallBox
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+                        textRole: "name"
+                        valueRole: "id"
+                        // those with a background of their own are marked
+                        model: [{id: "", name: qsTr("All networks")}].concat(dialog.networks.map(n =>
+                            ({id: n.id, name: Settings.serviceBackgrounds[n.id] ? qsTr("%1 (its own)").arg(n.name) : n.name})))
+                        currentIndex: Math.max(0, model.findIndex(n => n.id === dialog.wallFor))
+                        onActivated: index => {
+                            dialog.wallFor = model[index].id;
+                            currentIndex = Qt.binding(() => Math.max(0, wallBox.model.findIndex(n => n.id === dialog.wallFor)));
+                        }
+                    }
+                    QQC2.Button {
+                        visible: dialog.wallFor !== "" && dialog.wall.own
+                        text: qsTr("As in all networks")
+                        icon.name: "edit-undo"
+                        onClicked: Settings.clearBackgroundFor(dialog.wallFor)
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: dialog.wallFor !== "" && !dialog.wall.own
+                    wrapMode: Text.Wrap
+                    text: qsTr("This network has the common background. Pick one here to give it its own.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
@@ -436,8 +497,12 @@ QQC2.ApplicationWindow {
                             width: Kirigami.Units.gridUnit * 5
                             height: Kirigami.Units.gridUnit * 4.4
                             checkable: true
-                            checked: Settings.background === modelData.id
-                            onClicked: Settings.background = modelData.id
+                            checked: dialog.wall.background === modelData.id
+                            // (a click must not break the binding)
+                            onClicked: {
+                                dialog.setWall("background", modelData.id);
+                                checked = Qt.binding(() => dialog.wall.background === modelData.id);
+                            }
                             background: Rectangle {
                                 radius: Kirigami.Units.cornerRadius
                                 color: Kirigami.Theme.backgroundColor
@@ -468,8 +533,11 @@ QQC2.ApplicationWindow {
                         width: Kirigami.Units.gridUnit * 5
                         height: Kirigami.Units.gridUnit * 4.4
                         checkable: true
-                        checked: Settings.background === "custom"
-                        onClicked: wallpaperDialog.open()
+                        checked: dialog.wall.background === "custom"
+                        onClicked: {
+                            checked = Qt.binding(() => dialog.wall.background === "custom");
+                            wallpaperDialog.open();
+                        }
                         background: Rectangle {
                             radius: Kirigami.Units.cornerRadius
                             color: Kirigami.Theme.backgroundColor
@@ -480,8 +548,8 @@ QQC2.ApplicationWindow {
                                 anchors.fill: parent
                                 anchors.margins: parent.border.width
                                 anchors.bottomMargin: Kirigami.Units.gridUnit * 1.2
-                                visible: Settings.customBackground !== ""
-                                source: Settings.customBackground ? Desktop.fileUrl(Settings.customBackground) : ""
+                                visible: dialog.wall.customBackground !== ""
+                                source: dialog.wall.customBackground ? Desktop.fileUrl(dialog.wall.customBackground) : ""
                                 fillMode: Image.PreserveAspectCrop
                                 sourceSize.width: 200
                             }
@@ -490,7 +558,7 @@ QQC2.ApplicationWindow {
                             Kirigami.Icon {
                                 anchors.centerIn: parent
                                 anchors.verticalCenterOffset: -Kirigami.Units.gridUnit * 0.5
-                                visible: Settings.customBackground === ""
+                                visible: dialog.wall.customBackground === ""
                                 source: "document-open"
                                 width: Kirigami.Units.iconSizes.medium
                                 height: width
@@ -507,18 +575,18 @@ QQC2.ApplicationWindow {
 
                 // an own picture: a pattern to repeat, or a photo to fill with
                 RowLayout {
-                    visible: Settings.background === "custom"
+                    visible: dialog.wall.background === "custom"
                     Layout.fillWidth: true
                     QQC2.Label { text: qsTr("Own picture:") }
                     QQC2.RadioButton {
                         text: qsTr("Tiles")
-                        checked: Settings.customTiled
-                        onToggled: if (checked) Settings.customTiled = true
+                        checked: dialog.wall.customTiled
+                        onToggled: if (checked) dialog.setWall("customTiled", true)
                     }
                     QQC2.RadioButton {
                         text: qsTr("Fill (crop)")
-                        checked: !Settings.customTiled
-                        onToggled: if (checked) Settings.customTiled = false
+                        checked: !dialog.wall.customTiled
+                        onToggled: if (checked) dialog.setWall("customTiled", false)
                     }
                     Item { Layout.fillWidth: true }
                     QQC2.Button {
@@ -531,17 +599,17 @@ QQC2.ApplicationWindow {
                 QQC2.Label { text: qsTr("Background intensity:"); Layout.topMargin: Kirigami.Units.smallSpacing }
                 RowLayout {
                     Layout.fillWidth: true
-                    enabled: Settings.background !== "none"
+                    enabled: dialog.wall.background !== "none"
                     QQC2.Slider {
                         Layout.fillWidth: true
                         from: 0.1
                         to: 1
                         stepSize: 0.05
-                        value: Settings.backgroundOpacity
-                        onMoved: Settings.backgroundOpacity = value
+                        value: dialog.wall.backgroundOpacity
+                        onMoved: dialog.setWall("backgroundOpacity", value)
                     }
                     QQC2.Label {
-                        text: Math.round(Settings.backgroundOpacity * 100) + "%"
+                        text: Math.round(dialog.wall.backgroundOpacity * 100) + "%"
                         Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
                     }
                 }
@@ -817,6 +885,13 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     spacing: Kirigami.Units.smallSpacing
                     QQC2.Button {
+                        readonly property var worn: Skins.skins.find(s => s.id === Skins.active)
+                        readonly property bool mine: worn !== undefined && !worn.builtin
+                        icon.name: "color-management"
+                        text: mine ? qsTr("Edit this skin…") : qsTr("Make a skin from this one…")
+                        onClicked: dialog.editSkin(Skins.active, mine ? worn.name : "")
+                    }
+                    QQC2.Button {
                         icon.name: "document-import"
                         text: qsTr("Install from a file…")
                         onClicked: skinDialog.open()
@@ -1065,9 +1140,7 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     columns: 2
                     Repeater {
-                        model: [{id: "whatsapp", name: "WhatsApp"}, {id: "telegram", name: "Telegram"},
-                                {id: "messenger", name: "Messenger"}, {id: "instagram", name: "Instagram"},
-                                {id: "session", name: "Session"}]
+                        model: dialog.networks
                         delegate: RowLayout {
                             required property var modelData
                             Layout.columnSpan: 2
