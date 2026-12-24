@@ -1,0 +1,235 @@
+# Kmessaging: building, packages, internals
+
+**English** | [Polski](building.pl.md) · [README](../README.md)
+
+## Building by hand
+
+Go (for `kmessaging-bridged`), TDLib (AUR `telegram-tdlib`, or built from source
+as in `docker/build-tdlib.sh`) and the KDE/Qt libraries:
+
+```fish
+sudo pacman -S --needed qt6-base qt6-declarative qt6-webengine qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie \
+    kirigami kiconthemes knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
+    qqc2-desktop-style sonnet protobuf ffmpeg qt6-tools cmake extra-cmake-modules ninja gperf
+paru -S telegram-tdlib
+(cd bridged && go build -o ../build/kmessaging-bridged ./cmd/kmessaging-bridged)
+```
+
+```fish
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build
+./build/bin/kmessaging
+```
+
+With TDLib somewhere else: `-DTd_DIR=<prefix>/lib/cmake/Td`; to link it
+statically as the release packages do, add `-DKMESSAGING_TDLIB_STATIC=ON`.
+
+Session (on by default) needs `libsodium libvips libheif gnutls nettle
+libngtcp2 libevent zstd` and fetches libsession-util at configure time; give a
+copy fetched before with `-DKMESSAGING_LIBSESSION_SOURCE=<dir>` (from
+`packaging/libsession.sh <dir>`), or leave Session out with
+`-DKMESSAGING_SESSION=OFF`.
+
+Without installing, everything works except notifications (KNotification needs
+the installed `kmessaging.notifyrc`) and the application icon.
+
+## Telegram app key
+
+Telegram needs an app key: an `api_id` and `api_hash` from
+[my.telegram.org](https://my.telegram.org/apps). With a key built in, login is
+just the QR code. To build it in, put it in `telegram-api.conf` in the source
+tree (ignored by git, readable by the build: `chmod 644`):
+
+```
+api_id=1234567
+api_hash=0123456789abcdef0123456789abcdef
+```
+
+`./build-local.sh` then builds it into every package. `-DKMESSAGING_TG_API_ID=…
+-DKMESSAGING_TG_API_HASH=…` or the same variables in the environment work too.
+A build without a key asks for one on the Telegram login page (kept in the
+settings). A key built in can be read out of the binary, as with every other
+Telegram client.
+
+## Arch Linux package
+
+One package holds everything: `kmessaging-bridged`, TDLib and this frontend.
+
+```fish
+cd packaging/arch
+makepkg -siC
+systemctl --user enable --now kmessaging-bridged   # optional: the app starts it too
+```
+
+TDLib takes long to compile. With `KMESSAGING_TDLIB_CACHE=~/.cache/kmessaging-tdlib
+makepkg -siC` it is built once and then taken from that folder until
+`_tdcommit` changes. `./build-local.sh` does the same in `build-dist/cache/tdlib`.
+
+The build needs network access (Go modules).
+
+## Release packages
+
+`./build-local.sh` builds every format into `dist/` (each with a `.sha256`),
+`./release.sh v<version>` uploads them as a GitHub release, once all of them are there and their sums match:
+
+| file | for | built with |
+|---|---|---|
+| `kmessaging_<version>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
+| `Kmessaging-<version>-x86_64.AppImage` | other distributions with glibc ≥ 2.41 | Docker, Debian 13; Qt, KF and QML inside |
+| `kmessaging-<version>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | `packaging/arch/PKGBUILD`: natively from system packages on Arch/CachyOS, elsewhere Docker `archlinux:latest` |
+| `Kmessaging-<version>-windows-x64-setup.exe`, `….zip` | Windows 10/11 x64 | Docker, MinGW and MSYS2 (the image is a few GB and takes about an hour, once) |
+
+```fish
+./build-local.sh                 # everything (Docker, or DOCKER=podman)
+./build-local.sh deb appimage    # a selection: deb, appimage, arch, windows
+./build-local.sh arch            # on Arch/CachyOS without Docker, incremental; ARCH_DOCKER=1 forces the container
+./build-local.sh arch-v3         # the same, as …-x86_64_v3.pkg.tar.zst for CachyOS v3 repositories (native only)
+git push origin main v0.7.0
+./release.sh v0.7.0              # needs gh (gh auth login); notes from docs/release-notes/v0.7.0.md
+./release.sh v0.7.0 --niepelne   # without the packages missing from dist/
+```
+
+The native Arch package is built for `x86-64-v3` (Intel from Haswell, 4th generation, and
+every AMD Zen) whatever `makepkg.conf` says: its `-march` is the builder's own CPU on
+CachyOS (znver4/znver5, x86-64-v4 with AVX-512), and a package built that way would not start
+on most other machines. The binary is marked as needing v3, and the build stops if anything
+in it needs more. The Docker build keeps Arch's generic `x86-64`. `KMESSAGING_NATIVE_FLAGS=1`
+keeps the system flags. Missing dependencies are printed as a `pacman` command; the script
+installs nothing itself.
+
+Every package also contains `kmessaging-bridged`. The .deb and Arch packages
+install it as a systemd user service (`kmessaging-bridged.service`), which the
+app starts; the AppImage starts the daemon from itself.
+
+## Updates (Windows and AppImage)
+
+The installed Windows version and the AppImage update themselves from the GitHub releases,
+on by default; Settings → Updates turns it off. Stable versions always come; development ones
+(pre-releases, the `Kmessaging-dev-…` files) only with “Update to development versions too”
+(on by default in the dev app). The newest one is installed; when it is of the other flavour
+the app goes over to it (dev → stable, or back): the accounts go with it (that flavour's
+earlier ones are kept aside as `….before-<date>`), the settings are shared, and the previous
+install is removed. A new version downloads in the background and goes in when the app quits, or at once
+with “Restart and update”. The .deb and Arch packages are updated by the system, the
+portable zip by hand.
+
+- **Windows**: the installer asks for administrator rights and installs into Program Files
+  (moving 0.6's per-user install) with the `kmessaging-update` (`kmessaging-dev-update`)
+  service, started on demand like browsers' update services. It runs as SYSTEM, so an update
+  asks for no UAC; it checks the signature and the version itself before running the
+  installer silently (`/S /UPDATE`). Log: `update-service.log` in the install folder.
+- **AppImage**: the new file is downloaded beside the old one and replaces it (the folder
+  must be writable).
+
+Every update file has an Ed25519 signature (`<file>.sig`), checked with the public key built
+into the app; nothing without a good one is installed. Once:
+
+```fish
+./packaging/update-key.sh        # private key in ~/.config/kmessaging/update-ed25519.pem (back it up!),
+git add packaging/update-pubkey.txt   # the public one in the repository, built in
+```
+
+From then on `./release.sh` signs the AppImage and the installer itself. An update needs a
+higher version number, dev pre-releases included.
+
+## Development version (branch `dev`)
+
+The `dev` branch builds **kmessaging-dev**, which installs beside `kmessaging`:
+its own program name, menu entry and icon (DEV badge), and its own daemon,
+`kmessaging-dev-bridged` (data in `~/.local/share/kmessaging-dev-bridged`, so
+WhatsApp, Messenger and Instagram are logged in separately). Telegram and Session
+are separate too, in `~/.local/share/kmessaging-dev` (before 0.7.0 they were shared), so a
+newer library in the dev version doesn't touch the stable one's databases. The two apps
+share the settings, and don't run at once. Settings → Updates moves the accounts from one to the other.
+`./build-local.sh` builds its Arch package; `./build-local.sh deb appimage`
+builds `kmessaging-dev_<version>_amd64.deb` and
+`Kmessaging-dev-<version>-x86_64.AppImage` in Docker (Debian 13), as for the
+stable ones. The flavour is the default of the `KMESSAGING_DEV` option in
+`CMakeLists.txt` (ON on `dev`, OFF on `main`); `./build-local.sh` and the
+`PKGBUILD` follow it.
+
+## Tests
+
+The C++ code that stands on its own (update signatures, link previews, albums,
+video conversion, …) has tests in `tests/`, a project apart from the app's:
+no TDLib, libsession or KDE needed.
+
+```fish
+cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
+cmake --build build/tests
+ctest --test-dir build/tests --output-on-failure
+(cd bridged && go test -race ./...)
+```
+
+GitHub runs both on every push to `main` and `dev` (`.github/workflows/tests.yml`).
+
+## Translations
+
+The strings in the code are in English; translations live in `translations/`
+(Qt Linguist, `.ts`) and are compiled into the program. The language follows
+the system settings. Available: English and Polish (`kmessaging_pl.ts`).
+
+- refresh the `.ts` files after code changes:
+  `cmake --build build --target update_translations`
+- a new language: add `translations/kmessaging_<code>.ts` to `TS_FILES` in
+  `CMakeLists.txt`, refresh as above and translate it in `linguist6`
+- `kmessaging_en.ts` holds only the English plural forms
+
+## Newer libraries and older versions
+
+A newer TDLib or libsession changes the form of its database, and older ones can't read it
+afterwards. The day of the newest library that had a database is kept beside it
+(`tdlib-day`, `libsession-day`), and an older app does not open it. Before a change the
+database is copied to `before-update/<day>` (kept for 30 days, the two newest); a change that
+fails or is cut short is undone from the copy, and an older app (0.7.0 or later) offers to go
+back to it. Settings → Storage → Database migration: whether to ask first (off by default). The day in the code moves with the
+library's commit (`tools/update-protocols.sh`); a patch of ours that changes libsession's
+schema needs a later day by hand.
+
+The bridges' databases are copied only until the bridge connects: an old copy of WhatsApp's
+encryption state must not come back later. A network whose database can't be opened stays off,
+and the others work.
+
+## Keys in the system wallet
+
+Off by default, on Linux only: Settings → Storage → Protection keeps the keys of
+Telegram's and Session's databases in KWallet or GNOME Keyring (the Secret Service).
+Without the wallet the databases don't open; nothing is deleted then, and the app
+asks to try again. Downloaded files and the data of WhatsApp, Messenger and Instagram
+are not covered. Kmessaging 0.6.4 and older can't open these databases until the
+option is turned off.
+
+## Switches and tools
+
+- `kmessaging --hidden`: start straight in the tray; Settings → Autostart sets this up with the desktop session
+- `KMESSAGING_BRIDGED_SOCKET=/path/to/socket`: a different daemon socket
+- `kmessaging-bridged --debug`: the daemon's debug log (`journalctl --user -u kmessaging-bridged`)
+- `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
+- `tools/memprofile.fish`: memory measurement (empty Kirigami vs kmessaging, pmap, heaptrack)
+- `tools/update-protocols.sh`: what the pinned protocol libraries (the bridges with whatsmeow, TDLib, libsession) are at and what is newest; `bridges`, `tdlib`, `session` or `all` moves them
+- `QT_LOGGING_RULES="kmessaging.*.debug=true;whatevr.*.debug=true"`: protocol and view logs
+
+## Structure
+
+| file | role |
+| --- | --- |
+| `src/bridge/` | `kmessaging-bridged`: the socket (JSON lines), each network as a service, its rows in the app's format |
+| `src/telegram/` | Telegram through TDLib (`telegram_p.h`: what its files share) |
+| `src/session/` | Session through libsession-util's client: `session_account` (account, network), `session_callbacks` (libsession's changes), `session_rows` (rows), `session_views`, `session_methods` (one member per method, in a table), `session_media` (files, pictures), `session_jpeg` (HEIC as JPEG through libvips), `session_p.h` (shared, libsession's headers); `session_off.cpp` when built without it |
+| `bridged/` | `kmessaging-bridged`, the daemon (Go, AGPL-3.0): mautrix bridgev2 connectors with a local Matrix side |
+| `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/kmessaging/workspace.conf`); QML only draws it |
+| `src/settings.*` | settings (`~/.config/kmessaging/settings.conf`), font sizes, colour contrast, Ctrl+wheel |
+| `src/emojimodel.*` | emoji: categories, search, suggestions, recently used |
+| `src/outbox.*` | sending files: scaling photos, converting videos (`media.*`), the queue, progress |
+| `src/media.*` | FFmpeg's libraries: probing, remuxing and transcoding (hardware encoders), WebM stickers to WebP, voice waveforms |
+| `assets/` | chat backgrounds and emoji data (`emoji.json` from [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`), and the icons (`assets/icons`, from [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) by L4ki, GPL-3.0, made by `tools/make-icons.py`) compiled into the program |
+| `src/view.*` | a daemon view as a `QAbstractListModel` (subscription, upsert/remove, sorting by the daemon's key, `extend`) |
+| `src/pbconvert.*` | protobuf ↔ `QVariantMap` reflection, so QML reads every row and calls every method without hand-written mapping |
+| `src/desktop.*` | KNotification, KStatusNotifierItem, badge, clipboard, files |
+| `qml/` | the Kirigami interface |
+| `proto/` | the rows the views hold, from whatevr's protocol (BSD-3-Clause, `proto/LICENSE.whatevr`) |
+| `translations/` | translations (Qt Linguist) |
+| `packaging/`, `docker/` | Arch, Debian and AppImage packaging (packaging/flatpak/ holds the old whatevr-kde manifest, not built) |
+
+The connectors come from Go modules (`bridged/go.mod`); updating them is
+`tools/update-protocols.sh bridges`.
