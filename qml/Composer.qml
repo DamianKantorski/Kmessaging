@@ -380,10 +380,9 @@ QQC2.Control {
 
             QQC2.ToolButton {
                 id: stickerButton
-                visible: composer.telegram
                 icon.name: "image-gif"
                 display: QQC2.AbstractButton.IconOnly
-                text: qsTr("Stickers and GIFs")
+                text: composer.telegram ? qsTr("Stickers, GIFs and emotes") : qsTr("Emotes")
                 enabled: !composer.readOnly && !composer.editing && !recorder.recording
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
@@ -391,7 +390,13 @@ QQC2.Control {
                 StickerPicker {
                     id: stickerPicker
                     y: -height - Kirigami.Units.smallSpacing
+                    telegram: composer.telegram
                     onPicked: item => composer.sendLibraryItem(item)
+                    onEmotePicked: (set, emote) => {
+                        Emotes.send(composer.chatId, set, emote, composer.replyTo ? composer.replyTo.id : "");
+                        composer.replyTo = null;
+                        composer.focusInput();
+                    }
                     onClosed: composer.focusInput()
                 }
             }

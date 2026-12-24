@@ -171,6 +171,10 @@ Kirigami.ApplicationWindow {
         target: Outbox
         function onFailed(chatId, message) { root.showError(message) }
     }
+    Connections {
+        target: Emotes
+        function onFailed(chatId, message) { root.showError(message) }
+    }
 
     function showError(text) {
         showPassiveNotification(text, "long");

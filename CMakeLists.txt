@@ -370,6 +370,7 @@ qt_add_qml_module(kmessaging
         src/telegram/telegram_auth.cpp src/telegram/telegram_chats.cpp src/telegram/telegram_files.cpp
         src/telegram/telegram_messages.cpp src/telegram/telegram_views.cpp src/telegram/telegram_methods.cpp
         src/stickers.h src/stickers.cpp
+        src/emotes.h src/emotes.cpp
         src/waveforms.h src/waveforms.cpp
         src/updater.h src/updater.cpp
         src/zip.h src/zip.cpp

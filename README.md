@@ -91,6 +91,7 @@ The rest of this file describes what the services share, as WhatsApp has it.
 - the chat list collapses to a column of avatars (with unread counters and a "typing…" dot); in a narrow window it collapses by itself
 - settings (gear button or Ctrl+,): chat background (four patterns or your own picture, tiled or filling, with adjustable intensity), chat text size, scale of the whole interface, colours of my and others' bubbles (the colour of text, times and links adapts to stay readable), sender pictures beside bubbles as in Adium (others' only, or mine too)
 - skins: the app's own colours whatever the desktop's are (seven built in), with bubbles, a chat background and a sound; installs `.kmskin` files and KDE colour schemes (`.colors`), and saves your look as a skin ([docs/skins.md](docs/skins.md))
+- emotes: animated sets from 7TV as a separate tab beside stickers – the Gadu-Gadu one with a click, any other by its address; downloaded to your computer, not shipped with the app. Sent as an animated sticker on WhatsApp and as a GIF elsewhere
 - notification sounds: six of its own, your files, the system's or none, one for each network if you like
 - interface scaling on the fly: Ctrl + mouse wheel, Ctrl + plus / minus, Ctrl + 0
 - KDE spell checking (Sonnet): underlines, suggestions and the language in the right-click menu; dictionaries come from hunspell packages (e.g. `hunspell-en_us`, `hunspell-pl`)

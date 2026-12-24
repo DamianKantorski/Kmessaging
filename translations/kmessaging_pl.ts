@@ -1428,8 +1428,12 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Emotki</translation>
     </message>
     <message>
-        <source>Stickers and GIFs</source>
-        <translation>Naklejki i GIF-y</translation>
+        <source>Stickers, GIFs and emotes</source>
+        <translation>Naklejki, GIF-y i emotki</translation>
+    </message>
+    <message>
+        <source>Emotes</source>
+        <translation>Emotki</translation>
     </message>
     <message>
         <source>Recording %1</source>
@@ -1598,6 +1602,45 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Recently used emoji will appear here</source>
         <translation>Tu pojawią się ostatnio używane</translation>
+    </message>
+</context>
+<context>
+    <name>Emotes</name>
+    <message>
+        <source>That isn&apos;t the address of an emote set (7tv.app/emote-sets/…).</source>
+        <translation>To nie jest adres zbioru emotek (7tv.app/emote-sets/…).</translation>
+    </message>
+    <message>
+        <source>There is no such set on 7TV.</source>
+        <translation>Nie ma takiego zbioru w 7TV.</translation>
+    </message>
+    <message>
+        <source>The set couldn&apos;t be fetched: %1</source>
+        <translation>Nie udało się pobrać zbioru: %1</translation>
+    </message>
+    <message>
+        <source>That set is empty.</source>
+        <translation>Ten zbiór jest pusty.</translation>
+    </message>
+    <message>
+        <source>The emotes couldn&apos;t be saved in %1.</source>
+        <translation>Nie udało się zapisać emotek w %1.</translation>
+    </message>
+    <message>
+        <source>no picture came</source>
+        <translation>nie przyszedł żaden obrazek</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n emote(s) couldn&apos;t be fetched; adding the set again tries them once more.</source>
+        <translation>
+            <numerusform>Nie udało się pobrać %n emotki; ponowne dodanie zbioru spróbuje jeszcze raz.</numerusform>
+            <numerusform>Nie udało się pobrać %n emotek; ponowne dodanie zbioru spróbuje jeszcze raz.</numerusform>
+            <numerusform>Nie udało się pobrać %n emotek; ponowne dodanie zbioru spróbuje jeszcze raz.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The emote couldn&apos;t be prepared for sending.</source>
+        <translation>Nie udało się przygotować emotki do wysłania.</translation>
     </message>
 </context>
 <context>
@@ -2829,12 +2872,48 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>StickerPicker</name>
     <message>
+        <source>Add a set of emotes</source>
+        <translation>Dodaj zbiór emotek</translation>
+    </message>
+    <message>
+        <source>Search emotes</source>
+        <translation>Szukaj emotek</translation>
+    </message>
+    <message>
+        <source>Remove this set</source>
+        <translation>Usuń ten zbiór</translation>
+    </message>
+    <message>
+        <source>No such emote</source>
+        <translation>Nie ma takiej emotki</translation>
+    </message>
+    <message>
+        <source>Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this computer.</source>
+        <translation>Animowane emotki do wysłania jednym kliknięciem. Zbiór jest pobierany z 7TV (7tv.app) na ten komputer.</translation>
+    </message>
+    <message>
+        <source>Download the Gadu-Gadu emotes (19 MB)</source>
+        <translation>Pobierz emotki Gadu-Gadu (19 MB)</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Dodaj</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+    <message>
         <source>Stickers</source>
         <translation>Naklejki</translation>
     </message>
     <message>
         <source>GIFs</source>
         <translation>GIF-y</translation>
+    </message>
+    <message>
+        <source>Emotes</source>
+        <translation>Emotki</translation>
     </message>
     <message>
         <source>Recent</source>

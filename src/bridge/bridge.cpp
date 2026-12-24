@@ -1576,6 +1576,8 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
             kind = u"voice"_s;
         else if (params.value(u"as_document"_s).toBool())
             kind = u"file"_s;
+        else if (params.value(u"kind"_s).toString() == "sticker"_L1)
+            kind = u"sticker"_s;
         else if (mime.startsWith("image/"_L1))
             kind = u"image"_s;
         else if (mime.startsWith("video/"_L1))
