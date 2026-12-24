@@ -1,0 +1,34 @@
+[Icon Theme]
+Name=kmessaging-dark
+Comment=Kmessaging's icons, from Nordic-Slot-Dark-Icons
+Inherits=breeze-dark,hicolor
+FollowsColorScheme=true
+Directories=22,16,symbolic,scalable
+
+[22]
+Context=Actions
+Size=22
+MinSize=19
+MaxSize=31
+Type=Scalable
+
+[16]
+Context=Actions
+Size=16
+MinSize=8
+MaxSize=18
+Type=Scalable
+
+[symbolic]
+Context=Actions
+Size=16
+MinSize=8
+MaxSize=512
+Type=Scalable
+
+[scalable]
+Context=Actions
+Size=48
+MinSize=32
+MaxSize=512
+Type=Scalable

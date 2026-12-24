@@ -47,6 +47,9 @@ public:
     // the service a method or a view's params point at: their chat_id,
     // message_id or up_to_message_id
     static QString nameForParams(const QVariantMap &params);
+    // the messages a send_retry is about, in order: message_ids, all of one
+    // chat, or the one message_id
+    static QStringList retryIds(const QVariantMap &params);
 
 Q_SIGNALS:
     // connected, or gone; views resubscribe

@@ -34,6 +34,9 @@ class MessageGroups : public QAbstractListModel
     Q_PROPERTY(QAbstractItemModel *source READ source WRITE setSource NOTIFY sourceChanged)
     Q_PROPERTY(QString service READ service WRITE setService NOTIFY serviceChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    // my messages here that did not go out, oldest first (each file of an
+    // album by itself)
+    Q_PROPERTY(QStringList failedIds READ failedIds NOTIFY failedIdsChanged)
 
 public:
     enum Roles { IdRole = Qt::UserRole + 1, ItemRole, IndexRole };
@@ -49,6 +52,7 @@ public:
     QString service() const { return m_service; }
     void setService(const QString &s);
     int count() const { return int(m_entries.size()); }
+    QStringList failedIds() const { return m_failed; }
 
     Q_INVOKABLE QVariantMap get(int row) const;
     // the entry a message is in, an album's member included; -1 if none
@@ -67,6 +71,7 @@ signals:
     void sourceChanged();
     void serviceChanged();
     void countChanged();
+    void failedIdsChanged();
 
 private:
     struct Entry {
@@ -80,6 +85,8 @@ private:
 
     QPointer<QAbstractItemModel> m_source;
     QString m_service;
+    void findFailed();
     QList<Entry> m_entries;
+    QStringList m_failed;
     QList<QMetaObject::Connection> m_connections;
 };

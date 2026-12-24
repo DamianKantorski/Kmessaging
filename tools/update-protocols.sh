@@ -28,6 +28,7 @@ INC=src/bridge/bridge_l10n.inc
 TD_URL=https://github.com/tdlib/td.git
 TD_FILES=(packaging/arch/PKGBUILD docker/build-tdlib.sh packaging/windows/build-tdlib.sh)
 LS_FILE=packaging/libsession.sh
+LS_DAY_FILE=src/session/session_account.cpp
 LS_URL="$(sed -n 's/^URL=//p' "$LS_FILE")"
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
@@ -98,8 +99,8 @@ tdlib() {
 }
 
 session() {
-    local a b T p
-    clean "$LS_FILE"
+    local a b T p v
+    clean "$LS_FILE" "$LS_DAY_FILE"
     a="$(ls_pinned)" b="$(newest "$LS_URL" refs/heads/dev)"
     [[ -n "$b" ]] || fail "nie odczytano najnowszego commita libsession"
     if [[ "$a" == "$b" ]]; then echo "libsession: najnowszy (${a:0:12})"; return; fi
@@ -111,9 +112,14 @@ session() {
     for p in "$PWD"/packaging/libsession/*.patch; do
         git -C "$T" apply "$p" || { rm -rf "$T"; fail "$(basename "$p") nie pasuje do ${b:0:12}; commit bez zmian"; }
     done
+    # the day, by which an older app knows a newer one's database
+    v="$(TZ=UTC git -C "$T" show -s --format=%cd --date=format-local:%Y%m%d HEAD)"
     rm -rf "$T"
+    [[ "$v" =~ ^[0-9]{8}$ ]] || fail "nie odczytano dnia commita libsession"
     sed -i "s/^COMMIT=$a/COMMIT=$b/" "$LS_FILE"
+    sed -i "s/kLibsessionDay = [0-9]*;/kLibsessionDay = $v;/" "$LS_DAY_FILE"
     echo "libsession: ${a:0:12} -> ${b:0:12}, nasze poprawki pasują; zbuduj aplikację z Session"
+    echo "Bazy otwartej przez nową wersję starsza nie otworzy (aplikacja robi wcześniej jej kopię)."
 }
 
 # (a subshell: its folder, its variables and what it puts back on a failure

@@ -184,6 +184,7 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
         {u"message_react"_s, &TelegramClient::callMessageReact},
         {u"message_edit"_s, &TelegramClient::callMessageEdit},
         {u"send_cancel"_s, &TelegramClient::callSendCancel},
+        {u"send_retry"_s, &TelegramClient::callSendRetry},
         {u"message_revoke"_s, &TelegramClient::callMessageRevoke},
         {u"message_delete"_s, &TelegramClient::callMessageRevoke},
         {u"emoji_click"_s, &TelegramClient::callEmojiClick},
@@ -349,6 +350,37 @@ void TelegramClient::callSendCancel(const Call &call)
     send(QJsonObject{{"@type"_L1, u"deleteMessages"_s}, {"chat_id"_L1, mchat},
                      {"message_ids"_L1, QJsonArray{mid}}, {"revoke"_L1, false}},
          done);
+}
+
+void TelegramClient::callSendRetry(const Call &call)
+{
+    const auto &[method, params, chat, mchat, mid, reply, done] = call;
+    // TDLib wants them in the chat's order; each goes away and comes back as
+    // a new message at the end
+    QList<qint64> ids;
+    for (const QString &key : retryIds(params)) {
+        qint64 c = 0, m = 0;
+        if (parseMessageId(key, &c, &m) && c == mchat)
+            ids << m;
+    }
+    std::sort(ids.begin(), ids.end());
+    QJsonArray list;
+    for (qint64 m : std::as_const(ids))
+        list.append(m);
+    send(QJsonObject{{"@type"_L1, u"resendMessages"_s}, {"chat_id"_L1, mchat}, {"message_ids"_L1, list}},
+         [reply](const QJsonObject &r) {
+             if (type(r) == "error"_L1) {
+                 reply({}, errorMap(r));
+                 return;
+             }
+             // null in the place of one that can't be sent again
+             for (const QJsonValue &v : r.value("messages"_L1).toArray())
+                 if (!v.isObject()) {
+                     reply({}, errorMap(tr("Telegram does not let this message be sent again")));
+                     return;
+                 }
+             reply({}, {});
+         });
 }
 
 void TelegramClient::callMessageRevoke(const Call &call)

@@ -1,9 +1,18 @@
 #include "telegram_p.h"
 
+#include "accountdirs.h"
+#include "keywallet.h"
+#include "migrations.h"
+
+#include <QThreadPool>
+
 Q_LOGGING_CATEGORY(lcTg, "kmessaging.telegram", QtInfoMsg)
 
 namespace {
 TelegramClient *s_instance = nullptr;
+bool s_leftRunning = false;
+// closing writes the database out; a slow disk may take a while
+constexpr int kCloseMs = 10 * 1000;
 }
 
 namespace {
@@ -19,18 +28,38 @@ void TdReceiver::run()
     if (g_receivers.fetch_add(1) > 0)
         qCWarning(lcTg) << "a second TDLib receiver thread started" << this;
     while (!m_stop) {
+        const qint64 until = m_until;
+        if (until && QDateTime::currentMSecsSinceEpoch() > until)
+            break;
         std::lock_guard lock(g_receiveLock);
-        if (const char *r = td_receive(1.0))
-            Q_EMIT received(QByteArray(r)); // copied before the lock goes
+        const char *r = td_receive(until ? 0.1 : 1.0);
+        if (!r)
+            continue;
+        const QByteArray json(r); // copied before the lock goes
+        // by this TDLib has let go of the client, and of its threads with
+        // it: only receiving it does that
+        if (until && json.contains("\"authorizationStateClosed\"")) {
+            m_closed = true;
+            break;
+        }
+        Q_EMIT received(json);
     }
     g_receivers.fetch_sub(1);
+}
+
+bool TdReceiver::drain(int ms)
+{
+    m_until = QDateTime::currentMSecsSinceEpoch() + ms;
+    if (!wait(ms + 2000)) // (a receive that began before takes a second more)
+        stop();
+    return m_closed;
 }
 
 TelegramClient::TelegramClient(QObject *parent)
     : Service(parent)
 {
     s_instance = this;
-    m_dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/telegram"_s;
+    m_dir = accountdirs::telegram();
 
     m_typingExpiry.setInterval(1000);
     connect(&m_typingExpiry, &QTimer::timeout, this, [this] {
@@ -57,8 +86,11 @@ TelegramClient::TelegramClient(QObject *parent)
     m_unreadTimer.setInterval(200);
     connect(&m_unreadTimer, &QTimer::timeout, this, &TelegramClient::recountUnread);
 
+    if (KeyWallet *w = KeyWallet::instance())
+        connect(w, &KeyWallet::enabledChanged, this, &TelegramClient::applyKeyPolicy);
+
     // an account from before: come up by ourselves, as WhatsApp does
-    if (QFileInfo::exists(m_dir + u"/db/td.binlog"_s))
+    if (hasDatabase())
         QTimer::singleShot(0, this, &TelegramClient::start);
 }
 
@@ -78,6 +110,11 @@ TelegramClient *TelegramClient::create(QQmlEngine *engine, QJSEngine *)
     QQmlEngine::setObjectOwnership(c, QQmlEngine::CppOwnership);
     c->m_engine = engine;
     return c;
+}
+
+bool TelegramClient::leftRunning()
+{
+    return s_leftRunning;
 }
 
 TelegramClient *TelegramClient::instance()
@@ -111,27 +148,99 @@ void TelegramClient::setApiKey(int apiId, const QString &apiHash)
 // commit). The newest one that had the database is kept beside it.
 static constexpr int kTdlibDay = 20261221;
 
-bool TelegramClient::databaseIsNewer() const
+dbcopies::Database TelegramClient::database() const
 {
-    if (!QFileInfo::exists(m_dir + u"/db/td.binlog"_s))   // none (logged out)
+    // (without the day: 0.6.3 and older, all from before it)
+    return {m_dir, {u"db"_s}, u"db/td.binlog"_s, u"tdlib-day"_s, kTdlibDay, 20260101};
+}
+
+bool TelegramClient::databaseReady()
+{
+    const dbcopies::Database db = database();
+    if (dbcopies::state(db) == dbcopies::State::CutShort) {
+        qCWarning(lcTg) << "changing the database did not end last time: back to its copy";
+        const QString error = dbcopies::undo(db);
+        setError(!error.isEmpty() ? error
+                                  : tr("Telegram's database could not be changed for this version. It is as it was before."));
+        setAuth(u"migrate"_s);
         return false;
-    QFile f(m_dir + u"/tdlib-day"_s);
-    return f.open(QIODevice::ReadOnly) && f.read(16).trimmed().toInt() > kTdlibDay;
+    }
+    switch (dbcopies::state(db)) {
+    case dbcopies::State::Newer:
+        // the development version's, or an update taken back: TDLib would
+        // end the whole app on it
+        qCWarning(lcTg) << "the database is from a newer TDLib than" << kTdlibDay << "- not opened";
+        setAuth(u"newer"_s);
+        return false;
+    case dbcopies::State::Older:
+        if (m_migrate)
+            return true;
+        if (Migrations::asks() || dbcopies::failedBefore(db))
+            setAuth(u"migrate"_s);
+        else
+            migrate();
+        return false;
+    default:
+        dbcopies::prune(db);
+        return true;
+    }
+}
+
+void TelegramClient::migrate(bool copy)
+{
+    if (m_client || m_auth == "migrating"_L1)
+        return;
+    setError({});
+    if (dbcopies::state(database()) == dbcopies::State::CutShort) {
+        // the copy could not be brought back: once more
+        start();
+        return;
+    }
+    if (!copy) {
+        dbcopies::removeCopies(database());
+        m_migrate = true;
+        open();
+        return;
+    }
+    setAuth(u"migrating"_s);
+    // a big one takes a while
+    QThreadPool::globalInstance()->start([self = QPointer(this), db = database()] {
+        const QString error = dbcopies::save(db);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, error] {
+            if (!self)
+                return;
+            if (!error.isEmpty()) {
+                self->setError(error);
+                self->setAuth(u"migrate"_s);
+                return;
+            }
+            self->m_migrate = true;
+            self->open();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void TelegramClient::goBack()
+{
+    if (m_client || m_auth != "newer"_L1)
+        return;
+    const QString error = dbcopies::goBack(database());
+    setError(error);
+    if (error.isEmpty())
+        start();
 }
 
 void TelegramClient::start()
 {
+    if (m_client || m_auth == "migrating"_L1 || !databaseReady())
+        return;
+    open();
+}
+
+void TelegramClient::open()
+{
     if (m_client)
         return;
-    if (databaseIsNewer()) {
-        qCWarning(lcTg) << "the database is from a newer TDLib than" << kTdlibDay << "- not opened";
-        setAuth(u"newer"_s);
-        return;
-    }
-    // (before TDLib opens it: from then on an older one may not)
-    QDir().mkpath(m_dir);
-    if (QFile f(m_dir + u"/tdlib-day"_s); f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        f.write(QByteArray::number(kTdlibDay) + '\n');
     td_execute(R"({"@type":"setLogVerbosityLevel","new_verbosity_level":1})");
     m_client = td_create_client_id();
     qCInfo(lcTg) << "TDLib client" << m_client << "in process" << QCoreApplication::applicationPid();
@@ -140,10 +249,16 @@ void TelegramClient::start()
         connect(m_receiver, &TdReceiver::received, this, &TelegramClient::onReceived, Qt::QueuedConnection);
         m_receiver->start();
         connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
-            if (m_client)
-                send(QJsonObject{{"@type"_L1, u"close"_s}});
-            m_receiver->stop();
-            m_receiver->wait(3000);
+            if (!m_client) {
+                // none open (logged out): nothing to wait for
+                m_receiver->stop();
+                m_receiver->wait(3000);
+                return;
+            }
+            send(QJsonObject{{"@type"_L1, u"close"_s}});
+            s_leftRunning = !m_receiver->drain(kCloseMs);
+            if (s_leftRunning)
+                qCWarning(lcTg) << "TDLib did not close in time";
         });
     }
     setAuth(u"starting"_s);

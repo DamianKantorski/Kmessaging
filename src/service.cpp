@@ -44,6 +44,12 @@ QString Service::nameForParams(const QVariantMap &params)
     return QString(whatsapp);
 }
 
+QStringList Service::retryIds(const QVariantMap &params)
+{
+    const QStringList ids = params.value(QStringLiteral("message_ids")).toStringList();
+    return ids.isEmpty() ? QStringList{params.value(QStringLiteral("message_id")).toString()} : ids;
+}
+
 double Messenger::call(const QString &method, const QVariantMap &params, const QJSValue &callback)
 {
     return callOn(Service::nameForParams(params), method, params, callback);

@@ -29,16 +29,17 @@ Rectangle {
         id: button
         required property string service
         required property string label
-        required property color tint
         property int unread: 0
         property bool ready: false
+        // logged out by the network: a mark over the corner
+        property bool loggedOut: false
         readonly property bool current: Settings.currentService === service
 
         Layout.fillWidth: true
         implicitHeight: Kirigami.Units.gridUnit * 3.5
         hoverEnabled: true
         onClicked: Settings.currentService = service
-        QQC2.ToolTip.text: label + (ready ? "" : " — " + qsTr("not logged in"))
+        QQC2.ToolTip.text: label + (loggedOut ? " — " + qsTr("logged out, log in again") : ready ? "" : " — " + qsTr("not logged in"))
         QQC2.ToolTip.visible: hovered
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 
@@ -63,17 +64,30 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: Kirigami.Units.iconSizes.medium + Kirigami.Units.smallSpacing
                 implicitHeight: implicitWidth
-                Rectangle {
+                NetworkIcon {
                     anchors.fill: parent
-                    radius: width / 2
-                    color: button.tint
+                    service: button.service
+                    label: button.label
                     opacity: button.ready ? 1 : 0.45
+                }
+                Rectangle {
+                    visible: button.loggedOut
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.rightMargin: -width / 3
+                    anchors.bottomMargin: -height / 4
+                    height: Kirigami.Units.gridUnit * 0.9
+                    width: height
+                    radius: height / 2
+                    color: Kirigami.Theme.negativeTextColor
+                    border.color: rail.color
+                    border.width: 1
                     Text {
                         anchors.centerIn: parent
-                        text: button.label.charAt(0)
+                        text: "!"
                         color: "white"
+                        font.pixelSize: parent.height * 0.75
                         font.bold: true
-                        font.pixelSize: parent.height * 0.5
                     }
                 }
                 // unread, over the corner
@@ -131,9 +145,9 @@ Rectangle {
                 readonly property var client: isSession ? SessionNet : Bridges.client(modelData)
                 service: modelData
                 label: client ? client.display : "Telegram"
-                tint: Messenger.colorOf(modelData)
                 unread: client ? client.unread : rail.telegramUnread
                 ready: client ? client.ready : rail.telegramReady
+                loggedOut: !!client && client.loggedOut === true
             }
         }
         Item { Layout.fillHeight: true }

@@ -1,0 +1,38 @@
+<svg
+   width="16"
+   height="16"
+   viewBox="0 0 16 16"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="configure.svg"
+   inkscape:version="1.4.4 (unknown)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"><sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="34.681818"
+     inkscape:cx="11.028834"
+     inkscape:cy="11"
+     inkscape:window-width="1920"
+     inkscape:window-height="1000"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg1" /><defs
+     id="defs1"><style
+       id="current-color-scheme"
+       type="text/css">
+   .ColorScheme-Text { color:#eeeeec; } .ColorScheme-Highlight { color:#367bf0; } .ColorScheme-NeutralText { color:#ffcc44; } .ColorScheme-PositiveText { color:#3db47e; } .ColorScheme-NegativeText { color:#dd4747; }
+  </style></defs><path
+     style="fill:currentColor;stroke-width:1.00456"
+     class="ColorScheme-Text"
+     d="M 6.3001579,0.9990235 6.1444273,2.8425162 A 5.5511104,5.4992325 0 0 0 4.5220678,3.772074 L 2.830714,2.9831215 1.0644515,6.0139485 2.6000747,7.0704421 a 5.5511104,5.4992325 0 0 0 -0.084764,0.9276046 5.5511104,5.4992325 0 0 0 0.080822,0.9315109 l -1.5316806,1.0525871 1.7662625,3.0308283 1.6874114,-0.787 a 5.5511104,5.4992325 0 0 0 1.6263019,0.923699 l 0.1517882,1.849352 h 3.532525 l 0.1557303,-1.843493 a 5.5511104,5.4992325 0 0 0 1.6223576,-0.929558 l 1.691356,0.788952 1.766262,-3.0308275 -1.535624,-1.0564926 a 5.5511104,5.4992325 0 0 0 0.08477,-0.9276056 5.5511104,5.4992325 0 0 0 -0.08082,-0.9315099 L 15.064452,6.0159014 13.298188,2.9850744 11.610777,3.772074 A 5.5511104,5.4992325 0 0 0 9.9844714,2.8483747 L 9.8326828,0.9990235 Z M 8.0664204,5.9983257 A 2.0185856,1.9997209 0 0 1 10.085006,7.9980467 2.0185856,1.9997209 0 0 1 8.0664204,9.9977676 2.0185856,1.9997209 0 0 1 6.0478347,7.9980467 2.0185856,1.9997209 0 0 1 8.0664204,5.9983257 Z"
+     id="path1" /></svg>

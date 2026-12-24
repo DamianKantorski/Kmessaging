@@ -1,5 +1,7 @@
 #include "updater.h"
 
+#include "accountdirs.h"
+
 #include "autostart.h"
 #include "update/updatesig.h"
 
@@ -616,10 +618,11 @@ void stopBridged(const QString &name)
 #endif
 }
 
-// the other daemon's folder becomes this one's; what this one had is kept
+// the other flavour's accounts become this one's; what this one had is kept
 // aside (<folder>.before-<date>), not deleted
 bool moveAccounts()
 {
+    accountdirs::moveAll(!kDev, QDateTime::currentDateTime().toString(u"yyyyMMdd-HHmmss"_s));
     stopBridged(otherBridged());
     stopBridged(QStringLiteral(KMESSAGING_BRIDGED));
     const QString from = bridgedDir(otherBridged());
@@ -658,8 +661,8 @@ void Updater::takeOverFromOther()
     if (!QFile::exists(marker))
         return;
     qCInfo(lcUpdate) << "taking over from" << kOther.exe;
-    // WhatsApp, Messenger and Instagram: the other daemon's accounts become
-    // this one's (Telegram, Session and the settings are shared already)
+    // the other one's accounts become this one's (the settings are shared
+    // already; before 0.7.0 Telegram and Session were too)
     moveAccounts();
 
     // starting with the desktop: now this app
@@ -688,12 +691,12 @@ QString Updater::otherName() const
 
 bool Updater::otherHasAccounts() const
 {
-    return hasAccounts(bridgedDir(otherBridged()));
+    return hasAccounts(bridgedDir(otherBridged())) || accountdirs::any(!kDev);
 }
 
 bool Updater::hasOwnAccounts() const
 {
-    return hasAccounts(bridgedDir(QStringLiteral(KMESSAGING_BRIDGED)));
+    return hasAccounts(bridgedDir(QStringLiteral(KMESSAGING_BRIDGED))) || accountdirs::any(kDev);
 }
 
 void Updater::importOtherAccounts()

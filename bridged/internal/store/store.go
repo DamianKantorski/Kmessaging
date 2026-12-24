@@ -433,6 +433,40 @@ func (s *Store) SetStatus(ctx context.Context, id, status, errMsg string) error 
 	return err
 }
 
+// Requeue: a message that did not go out is being sent again, as of ts (its
+// place in the chat moves there). Nil when it is not one: sent meanwhile,
+// taken back, or already on its way (a second click)
+func (s *Store) Requeue(ctx context.Context, id string, ts int64) (*Event, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res, err := s.db.ExecContext(ctx, `UPDATE event SET status = 'sending', error = '', ts = ?
+		WHERE id = ? AND status = 'failed' AND redacted = 0 AND type IN ('m.room.message', 'm.sticker') AND rel_type != 'm.replace'`, ts, id)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, nil
+	}
+	e, err := scanEvent(s.db.QueryRowContext(ctx, `SELECT `+eventCols+` FROM event WHERE id = ?`, id))
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE room SET last_ts = MAX(last_ts, ?) WHERE id = ?`, ts, e.RoomID)
+	return e, err
+}
+
+// FailInterrupted: what was still being sent when the daemon stopped did not
+// go out, as far as anyone knows; it would say "sending" for good
+func (s *Store) FailInterrupted(ctx context.Context, errMsg string) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res, err := s.db.ExecContext(ctx, `UPDATE event SET status = 'failed', error = ? WHERE status = 'sending'`, errMsg)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // History: the timeline events (messages and stickers, not their reactions
 // or edits) older than (beforeTS, beforeSeq), newest first
 func (s *Store) History(ctx context.Context, roomID string, beforeTS, beforeSeq int64, limit int) ([]*Event, error) {

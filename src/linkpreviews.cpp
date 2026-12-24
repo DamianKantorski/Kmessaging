@@ -52,14 +52,23 @@ bool isYouTube(const QString &host)
     return host == "youtu.be"_L1 || host == "youtube.com"_L1 || host.endsWith(".youtube.com"_L1);
 }
 
+QString decodeEntities(const QString &s)
+{
+    if (!s.contains(u'&'))
+        return s;
+    return QTextDocumentFragment::fromHtml(s).toPlainText();
+}
+}
 
-bool safePreviewUrl(const QUrl &url)
+bool LinkPreviews::safeUrl(const QUrl &url)
 {
     if (!url.isValid() || (url.scheme() != u"http"_s && url.scheme() != u"https"_s)
         || url.host().isEmpty() || !url.userInfo().isEmpty())
         return false;
 
-    const QString host = url.host().toLower();
+    QString host = url.host().toLower();
+    if (host.endsWith(u'.'))
+        host.chop(1); // "localhost." is localhost too
     if (host == u"localhost"_s || host.endsWith(u".localhost"_s) || host.endsWith(u".local"_s)
         || host.endsWith(u".internal"_s) || host.endsWith(u".lan"_s) || host == u"home.arpa"_s
         || host.endsWith(u".home.arpa"_s))
@@ -67,7 +76,9 @@ bool safePreviewUrl(const QUrl &url)
 
     QHostAddress address;
     if (!address.setAddress(host))
-        return true; // hostnames are resolved by the network stack; block local-name suffixes above
+        // hostnames are resolved by the network stack; local-name suffixes are
+        // blocked above, and a name of one word ("router") is the local network's
+        return host.contains(u'.');
 
     const auto in = [&address](const char *subnet) {
         const auto parsed = QHostAddress::parseSubnet(QString::fromLatin1(subnet));
@@ -90,14 +101,6 @@ bool safePreviewUrl(const QUrl &url)
                 return false;
     }
     return true;
-}
-
-QString decodeEntities(const QString &s)
-{
-    if (!s.contains(u'&'))
-        return s;
-    return QTextDocumentFragment::fromHtml(s).toPlainText();
-}
 }
 
 LinkPreviews::LinkPreviews(QObject *parent)
@@ -167,7 +170,7 @@ QVariantMap LinkPreviews::forText(const QString &text, int mode, const QStringLi
     if (url.isEmpty())
         return {};
     const QUrl u(url);
-    if (!safePreviewUrl(u) || (mode == 1 && !knownSite(u.host(), sites)))
+    if (!safeUrl(u) || (mode == 1 && !knownSite(u.host(), sites)))
         return {};
     const auto it = m_cache.constFind(url);
     if (it != m_cache.cend())
@@ -188,7 +191,7 @@ void LinkPreviews::fetch(const QString &url)
     m_queued.remove(url);
     m_running.insert(url);
     const QUrl u(url);
-    if (!safePreviewUrl(u)) {
+    if (!safeUrl(u)) {
         finish(url, {});
         return;
     }
@@ -241,7 +244,7 @@ void LinkPreviews::fetchImage(const QString &imageUrl, QVariantMap preview)
 {
     const QString url = preview.value(u"url"_s).toString();
     const QUrl target(imageUrl);
-    if (!safePreviewUrl(target)) {
+    if (!safeUrl(target)) {
         finish(url, preview);
         return;
     }
@@ -282,7 +285,7 @@ void LinkPreviews::get(const QUrl &target, const QByteArray &agent, qint64 limit
             return;
         }
         const QUrl next = reply->url().resolved(to);
-        if (hops >= kMaxRedirects || !safePreviewUrl(next)) {
+        if (hops >= kMaxRedirects || !safeUrl(next)) {
             done(nullptr);
             return;
         }

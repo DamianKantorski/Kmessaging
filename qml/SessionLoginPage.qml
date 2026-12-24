@@ -11,6 +11,8 @@ Item {
 
     // "choose", "create" or "restore"
     property string mode: "choose"
+    // an account can be made or brought back
+    readonly property bool usable: SessionNet.available && !SessionNet.locked && SessionNet.dataState === ""
 
     ColumnLayout {
         anchors.centerIn: parent
@@ -33,7 +35,7 @@ Item {
         // ------------------------------------------------ what to do
         ColumnLayout {
             Layout.fillWidth: true
-            visible: SessionNet.available && page.mode === "choose"
+            visible: page.usable && page.mode === "choose"
             spacing: Kirigami.Units.largeSpacing
             QQC2.Label {
                 Layout.fillWidth: true
@@ -61,7 +63,7 @@ Item {
         // ------------------------------------------------ a new account
         ColumnLayout {
             Layout.fillWidth: true
-            visible: SessionNet.available && page.mode === "create"
+            visible: page.usable && page.mode === "create"
             spacing: Kirigami.Units.smallSpacing
             QQC2.Label {
                 Layout.fillWidth: true
@@ -81,7 +83,7 @@ Item {
         // ------------------------------------------------ an existing one
         ColumnLayout {
             Layout.fillWidth: true
-            visible: SessionNet.available && page.mode === "restore"
+            visible: page.usable && page.mode === "restore"
             spacing: Kirigami.Units.smallSpacing
             QQC2.Label {
                 Layout.fillWidth: true
@@ -113,9 +115,45 @@ Item {
             color: Kirigami.Theme.negativeTextColor
         }
 
+        DatabaseStatePage {
+            Layout.fillWidth: true
+            network: "Session"
+            dataState: SessionNet.dataState
+            canGoBack: SessionNet.canGoBack
+            failed: SessionNet.error !== ""
+            onMigrate: copy => SessionNet.migrate(copy)
+            onGoBack: SessionNet.goBack()
+        }
+
+        // --------------------------- the key is in the wallet, and did not come
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: SessionNet.locked
+            spacing: Kirigami.Units.largeSpacing
+            QQC2.Button {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Try again")
+                icon.name: "view-refresh"
+                onClicked: SessionNet.retryKey()
+            }
+            QQC2.Button {
+                Layout.alignment: Qt.AlignHCenter
+                flat: true
+                text: qsTr("Start with another account")
+                onClicked: SessionNet.startOver()
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: qsTr("The old account's data is kept aside. With its recovery password you can bring the account back here.")
+                font: Kirigami.Theme.smallFont
+            }
+        }
+
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
-            visible: SessionNet.available && page.mode !== "choose"
+            visible: page.usable && page.mode !== "choose"
             QQC2.Button {
                 text: qsTr("Back")
                 icon.name: "go-previous"

@@ -1,5 +1,7 @@
 #include "skins.h"
 
+#include "skinscheme.h"
+
 #include "settings.h"
 #include "sounds.h"
 #include "zip.h"
@@ -20,7 +22,12 @@
 #include <QStyle>
 #include <QStyleHints>
 
+#ifndef Q_OS_WIN
+#include <KIconLoader>
+#endif
+
 using namespace Qt::StringLiterals;
+using namespace skinscheme;
 
 namespace
 {
@@ -58,144 +65,6 @@ bool writeFile(const QString &path, const QByteArray &data)
 {
     QSaveFile f(path);
     return f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit();
-}
-
-// "61,174,233" or "#3daee9"
-QColor parseColor(const QString &v)
-{
-    if (v.startsWith(u'#'))
-        return QColor::fromString(v);
-    const QStringList p = v.split(u',');
-    if (p.size() < 3)
-        return {};
-    int n[3];
-    for (int i = 0; i < 3; ++i) {
-        bool ok = false;
-        n[i] = p.at(i).trimmed().toInt(&ok);
-        if (!ok || n[i] < 0 || n[i] > 255)
-            return {};
-    }
-    return QColor(n[0], n[1], n[2]);
-}
-
-QString toText(const QColor &c)
-{
-    return u"%1,%2,%3"_s.arg(c.red()).arg(c.green()).arg(c.blue());
-}
-
-QColor blend(const QColor &a, const QColor &b, double t)
-{
-    return QColor::fromRgbF(float(a.redF() + (b.redF() - a.redF()) * t), float(a.greenF() + (b.greenF() - a.greenF()) * t),
-                            float(a.blueF() + (b.blueF() - a.blueF()) * t));
-}
-
-bool isDark(const QColor &c)
-{
-    return qGray(c.rgb()) < 128;
-}
-
-QColor color(const Skins::Scheme &s, const QString &set, const QString &key, const QColor &otherwise = {})
-{
-    const QColor c = parseColor(s.value(u"Colors:"_s + set).value(key));
-    return c.isValid() ? c : otherwise;
-}
-
-// only what makes up a colour scheme, only with colours and numbers in it:
-// the file goes to KConfig, where other values could mean more
-Skins::Scheme parseColorsFile(const QByteArray &data)
-{
-    static const QRegularExpression groupOk(
-        u"^(Colors:(View|Window|Button|Selection|Tooltip|Complementary|Header)|Colors:Header\\]\\[Inactive|ColorEffects:(Disabled|Inactive)|WM)$"_s);
-    static const QRegularExpression keyOk(u"^[A-Za-z]{1,40}$"_s);
-    static const QRegularExpression valueOk(u"^([0-9]{1,3}( ?, ?[0-9]{1,3}){2,3}|#[0-9A-Fa-f]{6}|-?[0-9]{1,4}(\\.[0-9]{1,6})?|true|false)$"_s);
-    Skins::Scheme out;
-    QString group;
-    const auto lines = QString::fromUtf8(data).split(u'\n');
-    for (const QString &raw : lines) {
-        const QString line = raw.trimmed();
-        if (line.startsWith(u'[') && line.endsWith(u']')) {
-            group = line.mid(1, line.size() - 2);
-            if (!groupOk.match(group).hasMatch())
-                group.clear();
-        } else if (const qsizetype eq = line.indexOf(u'='); eq > 0 && !group.isEmpty()) {
-            const QString key = line.left(eq).trimmed(), value = line.mid(eq + 1).trimmed();
-            if (keyOk.match(key).hasMatch() && valueOk.match(value).hasMatch())
-                out[group].insert(key, value);
-        }
-    }
-    return out;
-}
-
-QByteArray writeColorsFile(const Skins::Scheme &s, const QString &name)
-{
-    QString plain = name;
-    plain.remove(QRegularExpression(u"[^\\p{L}\\p{N} ._()-]"_s));
-    QString out = u"[General]\nName=%1\nColorScheme=%1\n"_s.arg(plain);
-    for (auto g = s.cbegin(); g != s.cend(); ++g) {
-        out += u"\n["_s + g.key() + u"]\n"_s;
-        for (auto k = g->cbegin(); k != g->cend(); ++k)
-            out += k.key() + u'=' + k.value() + u'\n';
-    }
-    return out.toUtf8();
-}
-
-// a whole scheme from the few colours a skin names: window, view, text and
-// accent are needed, the rest is worked out from them
-Skins::Scheme fromFew(const QJsonObject &o)
-{
-    const auto get = [&o](const QString &key, const QColor &otherwise = {}) {
-        const QColor c = QColor::fromString(o.value(key).toString());
-        return c.isValid() ? c : otherwise;
-    };
-    const QColor window = get(u"window"_s), view = get(u"view"_s), text = get(u"text"_s), accent = get(u"accent"_s);
-    if (!window.isValid() || !view.isValid() || !text.isValid() || !accent.isValid())
-        return {};
-    const bool dark = isDark(window);
-    const QColor button = get(u"button"_s, blend(window, text, dark ? 0.08 : 0.03));
-    const QColor header = get(u"header"_s, blend(window, text, 0.04));
-    const QColor accentText = get(u"accentText"_s, isDark(accent) ? QColor(Qt::white) : QColor(0x10, 0x14, 0x18));
-    const QColor link = get(u"link"_s, accent);
-    const QColor negative = get(u"negative"_s, dark ? QColor(0xed, 0x5f, 0x6a) : QColor(0xc4, 0x2b, 0x3c));
-    const QColor neutral = get(u"neutral"_s, dark ? QColor(0xf2, 0xa1, 0x4a) : QColor(0xb3, 0x62, 0x00));
-    const QColor positive = get(u"positive"_s, dark ? QColor(0x4f, 0xc9, 0x7f) : QColor(0x1b, 0x86, 0x4a));
-
-    Skins::Scheme s;
-    const auto set = [&](const QString &name, const QColor &bg, const QColor &alt, const QColor &fg) {
-        s[u"Colors:"_s + name] = {
-            {u"BackgroundNormal"_s, toText(bg)},
-            {u"BackgroundAlternate"_s, toText(alt)},
-            {u"ForegroundNormal"_s, toText(fg)},
-            {u"ForegroundInactive"_s, toText(get(u"dim"_s, blend(fg, bg, 0.38)))},
-            {u"ForegroundActive"_s, toText(accent)},
-            {u"ForegroundLink"_s, toText(link)},
-            {u"ForegroundVisited"_s, toText(blend(link, dark ? QColor(0xc0, 0x80, 0xd0) : QColor(0x80, 0x40, 0x90), 0.6))},
-            {u"ForegroundNegative"_s, toText(negative)},
-            {u"ForegroundNeutral"_s, toText(neutral)},
-            {u"ForegroundPositive"_s, toText(positive)},
-            {u"DecorationFocus"_s, toText(accent)},
-            {u"DecorationHover"_s, toText(accent)},
-        };
-    };
-    set(u"Window"_s, window, blend(window, text, 0.05), text);
-    set(u"View"_s, view, blend(view, text, 0.06), text);
-    set(u"Button"_s, button, blend(button, accent, 0.25), text);
-    set(u"Tooltip"_s, blend(window, text, 0.05), window, text);
-    set(u"Complementary"_s, window, blend(window, text, 0.05), text);
-    set(u"Header"_s, header, window, text);
-    set(u"Header][Inactive"_s, window, header, text);
-    set(u"Selection"_s, accent, blend(accent, view, 0.25), accentText);
-    auto &sel = s[u"Colors:Selection"_s];
-    sel[u"ForegroundInactive"_s] = toText(blend(accentText, accent, 0.25));
-    sel[u"ForegroundActive"_s] = sel[u"ForegroundLink"_s] = sel[u"ForegroundVisited"_s] = toText(accentText);
-    s[u"WM"_s] = {
-        {u"activeBackground"_s, toText(header)},
-        {u"activeForeground"_s, toText(text)},
-        {u"activeBlend"_s, toText(text)},
-        {u"inactiveBackground"_s, toText(window)},
-        {u"inactiveForeground"_s, toText(blend(text, window, 0.4))},
-        {u"inactiveBlend"_s, toText(blend(text, window, 0.4))},
-    };
-    return s;
 }
 
 // what KColorScheme::createApplicationPalette does, closely enough, without
@@ -284,7 +153,6 @@ Skins::Skins(QObject *parent)
     : QObject(parent)
 {
     s_instance = this;
-    m_systemIcons = QIcon::themeName();
     m_systemStyle = QApplication::style()->name();
     m_systemPalette = QGuiApplication::palette();
     QSettings s = store();
@@ -356,7 +224,7 @@ QVariantList Skins::skins() const
     for (const char *b : kBuiltin)
         ids.append(QLatin1String(b));
     ids += QDir(folder()).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-    const QPalette system = m_active.isEmpty() ? QGuiApplication::palette() : m_systemPalette;
+    const QPalette system = m_active.isEmpty() && !m_previewing ? QGuiApplication::palette() : m_systemPalette;
     const QColor base = system.color(QPalette::Active, QPalette::Base), highlight = system.color(QPalette::Active, QPalette::Highlight);
     QVariantList out{QVariantMap{
         {u"id"_s, QString()},
@@ -403,18 +271,18 @@ QVariantList Skins::skins() const
 
 void Skins::pickIcons(bool skinned, bool dark)
 {
-    // Outside Plasma the system's icon theme lacks most of the names the
-    // window asks for: Breeze, light or dark after the colours. On Plasma
-    // the user's own theme, unless the skin is dark where the desktop is
-    // light or the other way round.
+    // the app's own icons on every desktop (assets/icons, built in under
+    // :/icons), with light or dark lines after the colours; what they lack
+    // comes from Breeze
     const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
-    const bool plasma = qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(u"KDE"_s, Qt::CaseInsensitive);
     const bool systemDark = scheme == Qt::ColorScheme::Dark
         || (scheme == Qt::ColorScheme::Unknown && isDark(QGuiApplication::palette().window().color()));
-    if (plasma && (!skinned || dark == systemDark))
-        QIcon::setThemeName(m_systemIcons);
-    else
-        QIcon::setThemeName((skinned ? dark : systemDark) ? u"breeze-dark"_s : u"breeze"_s);
+    QIcon::setThemeName((skinned ? dark : systemDark) ? u"kmessaging-dark"_s : u"kmessaging-light"_s);
+#ifndef Q_OS_WIN
+    // KDE's icon loader, which draws Kirigami's icons, asks for the theme's
+    // name once, on Plasma before we are here
+    KIconLoader::global()->newIconLoader();
+#endif
 }
 
 void Skins::applyColors(const Skin &skin)
@@ -505,6 +373,7 @@ void Skins::applyLook(const Skin &skin)
 
 void Skins::setActive(const QString &id)
 {
+    endPreview();
     Skin skin;
     if (!id.isEmpty()) {
         skin = load(id);
@@ -597,6 +466,11 @@ QString Skins::install(const QString &path)
     if (isBuiltin(id))
         id += u"-2"_s;
 
+    return place(id, files) ? id : QString();
+}
+
+bool Skins::place(const QString &id, const QList<zip::Entry> &files)
+{
     // beside, then in place of an older one
     const bool worn = m_active == id;
     const QString dir = folder() + u'/' + id, fresh = folder() + u"/.new"_s;
@@ -607,13 +481,172 @@ QString Skins::install(const QString &path)
     ok = ok && (!QFileInfo::exists(dir) || QDir(dir).removeRecursively()) && QDir().rename(fresh, dir);
     if (!ok) {
         QDir(fresh).removeRecursively();
-        return no(tr("The skin couldn't be saved in %1.").arg(QDir::toNativeSeparators(folder())));
+        return fail(tr("The skin couldn't be saved in %1.").arg(QDir::toNativeSeparators(folder())));
     }
     if (worn)
         setActive(id);
     else
         Q_EMIT changed();
-    return id;
+    return true;
+}
+
+// ---------------------------------------------------------------- the editor
+
+QVariantMap Skins::draftOf(const QString &id) const
+{
+    Skin skin = load(id);
+    QJsonObject colors, bubbles;
+    if (skin.isValid()) {
+        bubbles = skin.json.value(u"bubbles"_s).toObject();
+        // those it leaves to be worked out stay so; a .colors file has all
+        colors = skin.json.value(u"colors"_s).isObject() ? skin.json.value(u"colors"_s).toObject() : few(skin.scheme);
+    } else {
+        const QPalette p = m_active.isEmpty() && !m_previewing ? QGuiApplication::palette() : m_systemPalette;
+        const auto hex = [&p](QPalette::ColorRole r) { return p.color(QPalette::Active, r).name(); };
+        colors = {{u"window"_s, hex(QPalette::Window)}, {u"view"_s, hex(QPalette::Base)},
+                  {u"text"_s, hex(QPalette::Text)}, {u"accent"_s, hex(QPalette::Highlight)}};
+    }
+    QVariantMap out;
+    for (const QString &n : names()) {
+        const QColor c = QColor::fromString(colors.value(n).toString());
+        out[n] = c.isValid() ? c.name() : QString();
+    }
+    for (const auto &[key, name] : {std::pair(u"own"_s, u"ownBubble"_s), std::pair(u"other"_s, u"otherBubble"_s)}) {
+        const QColor c = QColor::fromString(bubbles.value(key).toString());
+        out[name] = c.isValid() ? c.name() : QString();
+    }
+    const Settings *now = Settings::instance();
+    out[u"style"_s] = bubbles.contains(u"style"_s) ? int(bubbles.value(u"style"_s).toString() == u"3d"_s)
+                                                  : now ? now->bubbleStyle() : 0;
+    out[u"rounding"_s] = bubbles.contains(u"rounding"_s) ? bubbles.value(u"rounding"_s).toDouble()
+                                                        : now ? now->bubbleRounding() : 1.25;
+    return out;
+}
+
+QJsonObject Skins::jsonOf(const QVariantMap &draft)
+{
+    QJsonObject colors, bubbles;
+    for (const QString &n : names())
+        if (const QColor c = QColor::fromString(draft.value(n).toString()); c.isValid())
+            colors[n] = c.name();
+    // (no colour: "", the scheme's)
+    for (const auto &[key, name] : {std::pair(u"own"_s, u"ownBubble"_s), std::pair(u"other"_s, u"otherBubble"_s)}) {
+        const QColor c = QColor::fromString(draft.value(name).toString());
+        bubbles[key] = c.isValid() ? c.name() : QString();
+    }
+    bubbles[u"style"_s] = draft.value(u"style"_s).toInt() == 1 ? u"3d"_s : u"flat"_s;
+    bubbles[u"rounding"_s] = std::clamp(draft.value(u"rounding"_s, 1.25).toDouble(), 0.2, 1.25);
+    return {{u"format"_s, 1}, {u"colors"_s, colors}, {u"bubbles"_s, bubbles}};
+}
+
+QVariantMap Skins::colorsOf(const QVariantMap &draft) const
+{
+    const Scheme s = fromFew(jsonOf(draft).value(u"colors"_s).toObject());
+    QVariantMap out;
+    if (s.isEmpty())
+        return out;
+    const QJsonObject all = few(s);
+    for (const QString &n : names())
+        out[n] = QColor(all.value(n).toString());
+    const QColor own = QColor::fromString(draft.value(u"ownBubble"_s).toString());
+    const QColor other = QColor::fromString(draft.value(u"otherBubble"_s).toString());
+    out[u"ownBubble"_s] = own.isValid() ? own : ownBubble(s);
+    out[u"otherBubble"_s] = other.isValid() ? other : otherBubble(s);
+    const auto c = [&out](const QString &n) { return out.value(n).value<QColor>(); };
+    out[u"readable"_s] = std::min({contrast(c(u"text"_s), c(u"window"_s)), contrast(c(u"text"_s), c(u"view"_s)),
+                                   contrast(c(u"text"_s), c(u"button"_s))});
+    out[u"accentReadable"_s] = contrast(c(u"accentText"_s), c(u"accent"_s));
+    return out;
+}
+
+void Skins::preview(const QVariantMap &draft)
+{
+    Skin skin;
+    skin.json = jsonOf(draft);
+    skin.scheme = schemeOf(skin.json, {});
+    Settings *settings = Settings::instance();
+    if (skin.scheme.isEmpty() || !settings)
+        return;
+    skin.id = u"preview"_s;
+    if (!m_previewing) {
+        if (m_active.isEmpty())
+            m_systemPalette = QGuiApplication::palette();
+        // nothing of a preview reaches the settings file
+        settings->holdSaving(true);
+        m_lookBefore = settings->look();
+        m_previewing = true;
+    }
+    applyColors(skin);
+    settings->setLook({{u"ownBubble"_s, QColor::fromString(draft.value(u"ownBubble"_s).toString())},
+                       {u"otherBubble"_s, QColor::fromString(draft.value(u"otherBubble"_s).toString())},
+                       {u"bubbleStyle"_s, draft.value(u"style"_s).toInt()},
+                       {u"bubbleRounding"_s, draft.value(u"rounding"_s, 1.25).toDouble()}});
+}
+
+void Skins::endPreview()
+{
+    if (!m_previewing)
+        return;
+    m_previewing = false;
+    applyColors(m_active.isEmpty() ? Skin() : load(m_active));
+    if (Settings *settings = Settings::instance()) {
+        settings->setLook(m_lookBefore);
+        settings->holdSaving(false);
+    }
+    m_lookBefore.clear();
+}
+
+QString Skins::saveDraft(const QString &nameIn, const QVariantMap &draft, const QString &base, bool replace)
+{
+    const auto no = [this](const QString &why) {
+        fail(why);
+        return QString();
+    };
+    fail({});
+    const QString name = nameIn.simplified().left(60);
+    if (name.isEmpty())
+        return no(tr("Give the skin a name."));
+    QString id = slug(name);
+    if (id.isEmpty())
+        id = u"skin-"_s + QString::fromLatin1(QCryptographicHash::hash(name.toUtf8(), QCryptographicHash::Sha1).toHex().left(8));
+    if (isBuiltin(id) || (QFileInfo::exists(folder() + u'/' + id) && !(replace && id == base)))
+        return no(tr("There is a skin with this name already. Choose another one."));
+
+    QJsonObject json = jsonOf(draft);
+    if (schemeOf(json, {}).isEmpty())
+        return no(tr("There are no usable colours in that skin."));
+    json[u"name"_s] = name;
+    json[u"version"_s] = u"1.0"_s;
+    // what the editor doesn't change comes along from the skin it began with
+    QList<zip::Entry> files;
+    if (const Skin from = load(base); from.isValid()) {
+        const bool ownFiles = !from.dir.startsWith(u':');
+        const QJsonObject background = from.json.value(u"background"_s).toObject();
+        const QString image = background.value(u"image"_s).toString(), sound = from.json.value(u"sound"_s).toString();
+        const auto take = [&](const QString &file) {
+            const QByteArray data = ownFiles && fileOk(file) ? readFile(from.dir + u'/' + file) : QByteArray();
+            if (data.isEmpty())
+                return false;
+            files.append({file, data});
+            return true;
+        };
+        if (!background.isEmpty() && (image.isEmpty() || take(image)))
+            json[u"background"_s] = background;
+        if (!sound.isEmpty() && (!sound.contains(u'.') || take(sound)))
+            json[u"sound"_s] = sound;
+        if (const QJsonObject b = from.json.value(u"bubbles"_s).toObject(); b.contains(u"tilt"_s)) {
+            QJsonObject bubbles = json.value(u"bubbles"_s).toObject();
+            bubbles[u"tilt"_s] = b.value(u"tilt"_s);
+            json[u"bubbles"_s] = bubbles;
+        }
+        if (replace)
+            for (const QString &key : {u"author"_s, u"description"_s})
+                if (from.json.contains(key))
+                    json[key] = from.json.value(key);
+    }
+    files.prepend({u"skin.json"_s, QJsonDocument(json).toJson()});
+    endPreview();
+    return place(id, files) ? id : QString();
 }
 
 void Skins::remove(const QString &id)

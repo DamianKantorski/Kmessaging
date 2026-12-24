@@ -766,6 +766,12 @@ bool run(const Job &job, const std::atomic_bool &cancelled, const std::function<
     return false;
 }
 
+QString scaleIntoBox(int longSide, int shortSide)
+{
+    return u"scale='if(gte(iw,ih),min(%1,iw),min(%2,iw))':'if(gte(iw,ih),min(%2,ih),min(%1,ih))'"
+           ":force_original_aspect_ratio=decrease:force_divisible_by=2"_s.arg(longSide).arg(shortSide);
+}
+
 bool hasEncoder(const char *name)
 {
     return avcodec_find_encoder_by_name(name) != nullptr;

@@ -1,8 +1,11 @@
 # Plan
 
-## 0.7 (gałąź `dev`)
+## 0.7: wygląd i bezpieczeństwo danych
 
-Do ustalenia.
+Edytor skórek, tła dla sieci, nowe ikony, ponowne wysyłanie, klucze w portfelu systemowym, kopie
+baz przed aktualizacją bibliotek, osobne konta wersji dev, testy C++ i CI.
+Do sprawdzenia: okno aplikacji na Windows, portfel i ponowne wysyłanie na prawdziwym koncie
+Telegrama i Session.
 
 ## 0.6 — wydana jako 0.6.1 (gałąź `main`): Windows, aktualizacje
 

@@ -17,7 +17,16 @@ Kirigami.Dialog {
     padding: Kirigami.Units.largeSpacing
     preferredWidth: Kirigami.Units.gridUnit * 30
     standardButtons: Kirigami.Dialog.Close
-    onClosed: if (client && loggingIn) client.cancelLogin()
+    onClosed: {
+        if (client && loggingIn)
+            client.cancelLogin();
+        loggingIn = false;
+    }
+    // straight to the login's steps
+    function logIn() {
+        loggingIn = true;
+        open();
+    }
 
     property bool loggingIn: false
     // the login step done: back to the list

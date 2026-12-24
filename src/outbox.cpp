@@ -459,8 +459,7 @@ Outbox::Prepared Outbox::prepareVideo(const Item &item, const QString &tempDir, 
         scale = u"scale=trunc(iw/2)*2:trunc(ih/2)*2"_s;
     } else {
         const int w = kVideoBox[item.quality][0], h = kVideoBox[item.quality][1];
-        scale = u"scale='if(gte(iw,ih),min(%1,iw),min(%2,iw))':'if(gte(iw,ih),min(%2,ih),min(%1,ih))'"
-                ":force_original_aspect_ratio=decrease:force_divisible_by=2"_s.arg(w).arg(h);
+        scale = media::scaleIntoBox(w, h);
     }
     if (encs.isEmpty())
         return {item.path, false, u"no H.264 encoder"_s};

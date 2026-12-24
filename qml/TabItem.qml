@@ -60,18 +60,9 @@ QQC2.AbstractButton {
         onObjectRemoved: tab.refresh()
     }
 
-    // the colours of the services its chats are on, once each
-    readonly property var tints: {
-        const out = [], seen = {};
-        for (const c of tab.chats) {
-            const sv = Messenger.serviceOf(c);
-            if (!seen[sv]) {
-                seen[sv] = true;
-                out.push(Messenger.colorOf(sv));
-            }
-        }
-        return out;
-    }
+    // the services its chats are on, chat by chat; and their colours, once each
+    property var services: tab.chats.map(c => Messenger.serviceOf(c))
+    readonly property var tints: services.filter((s, i) => services.indexOf(s) === i).map(s => Messenger.colorOf(s))
     readonly property color tint: tints.length > 0 ? tints[0] : Kirigami.Theme.highlightColor
 
     readonly property bool anyTyping: {
@@ -107,9 +98,9 @@ QQC2.AbstractButton {
         onCentroidChanged: if (active) tab.dragMoved(centroid.position)
     }
 
-    // clear of the round ends: past the service stripe on the left
+    // clear of the round ends
     readonly property real cornerRadius: Math.round(height * 0.4)
-    leftPadding: Math.round(cornerRadius * 0.45) + 3 + Kirigami.Units.smallSpacing
+    leftPadding: Math.round(cornerRadius * 0.6)
     rightPadding: Math.round(cornerRadius * 0.6)
 
     background: Rectangle {
@@ -123,26 +114,6 @@ QQC2.AbstractButton {
         border.color: tab.dropMode === "merge" ? Kirigami.Theme.highlightColor
                     : tab.isCurrent ? tab.tint : "transparent"
         border.width: tab.dropMode === "merge" ? 2 : 1
-        // the service stripe on the left, split for a group across services;
-        // kept off the rounded corners
-        Column {
-            anchors.left: parent.left
-            anchors.leftMargin: Math.round(parent.radius * 0.45)
-            anchors.verticalCenter: parent.verticalCenter
-            height: parent.height - parent.radius * 1.2
-            width: 3
-            spacing: 1
-            Repeater {
-                model: tab.tints
-                delegate: Rectangle {
-                    required property color modelData
-                    width: 3
-                    height: parent ? (parent.height - (tab.tints.length - 1)) / tab.tints.length : 0
-                    radius: 1.5
-                    color: modelData
-                }
-            }
-        }
         // the current tab's underline, between the corners
         Rectangle {
             visible: tab.isCurrent
@@ -169,6 +140,19 @@ QQC2.AbstractButton {
     contentItem: RowLayout {
         spacing: Kirigami.Units.smallSpacing
 
+        // whose chats they are: the networks' marks, once each
+        Row {
+            spacing: 2
+            Repeater {
+                model: tab.services.filter((s, i) => tab.services.indexOf(s) === i)
+                delegate: NetworkIcon {
+                    required property string modelData
+                    service: modelData
+                    width: 18
+                    height: 18
+                }
+            }
+        }
         // up to three avatars, overlapping for a group
         Item {
             Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium + (tab.avatars.length - 1) * Kirigami.Units.iconSizes.smallMedium * 0.55

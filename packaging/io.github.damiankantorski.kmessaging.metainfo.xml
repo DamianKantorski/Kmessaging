@@ -74,20 +74,20 @@
 
   <screenshots>
     <screenshot type="default">
-      <caption>Two chats side by side in one tab, WhatsApp and Telegram in one window</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.2.0/docs/screenshot.png</image>
+      <caption>Chats from two networks side by side in one tab</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.7.0/docs/screenshot.png</image>
     </screenshot>
     <screenshot>
-      <caption>A chat with emoji suggestions while typing</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.2.0/docs/screenshot-chat.png</image>
+      <caption>A chat in a light skin, with an album</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.7.0/docs/screenshot-chat.png</image>
     </screenshot>
     <screenshot>
-      <caption>Settings: chat background, text size, interface scale, bubble colours</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.2.0/docs/screenshot-settings.png</image>
+      <caption>The skin editor</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.7.0/docs/screenshot-skin.png</image>
     </screenshot>
     <screenshot>
-      <caption>Emoji picker with categories</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.2.0/docs/screenshot-emoji.png</image>
+      <caption>Settings: a chat background for each network</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.7.0/docs/screenshot-settings.png</image>
     </screenshot>
   </screenshots>
 
@@ -123,6 +123,13 @@
   </categories>
 
   <releases>
+    <release version="0.7.0" date="2026-12-25">
+      <description>
+        <p>A skin editor with a colour mixer, seen in the whole app at once; a chat background of its own for each network; new icons, the same on every system, and the networks' own marks.</p>
+        <p>Messages that did not go out can be sent again, one or all of a chat's. The app says at once when a network has logged the account out.</p>
+        <p>The keys of Telegram's and Session's databases can be kept in KWallet or GNOME Keyring. Those databases are copied before a newer library changes them, and a failed change is undone. The app no longer crashes when it is closed.</p>
+      </description>
+    </release>
     <release version="0.6.4" date="2026-12-24">
       <description>
         <p>Emotes: animated sets from 7TV beside the stickers, as big as an emoji and without a bubble. Skins with the app's own colours, bubbles and chat background, and its own notification sounds.</p>

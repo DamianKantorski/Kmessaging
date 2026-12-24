@@ -38,6 +38,9 @@ func (s *Server) network(name string) (*Network, error) {
 	if n == nil {
 		return nil, errf("no_network", "no network %q", name)
 	}
+	if n.Failed != "" {
+		return nil, errf("network_failed", "%s did not start: %s", n.Display, n.Failed)
+	}
 	return n, nil
 }
 
@@ -82,6 +85,8 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.send(ctx, raw)
 	case "send_media":
 		return s.sendMedia(ctx, raw)
+	case "retry":
+		return s.retry(ctx, raw)
 	case "edit":
 		return s.edit(ctx, raw)
 	case "react":
@@ -136,12 +141,20 @@ type networkInfo struct {
 	Flows   []flowInfo  `json:"flows"`
 	Logins  []LoginInfo `json:"logins"`
 	Me      string      `json:"me"`
+	// it did not start: why, and whether its database is a newer version's
+	Failed      string `json:"failed,omitempty"`
+	FailedNewer bool   `json:"failed_newer,omitempty"`
 }
 
 func (s *Server) hello() any {
 	nets := make([]networkInfo, 0, len(s.Order))
 	for _, name := range s.Order {
 		n := s.Networks[name]
+		if n.Failed != "" {
+			nets = append(nets, networkInfo{Name: n.Name, Display: n.Display, Flows: []flowInfo{}, Logins: []LoginInfo{},
+				Failed: n.Failed, FailedNewer: n.FailedNewer})
+			continue
+		}
 		ni := networkInfo{Name: n.Name, Display: n.Display, Logins: n.Logins(), Me: string(n.MX.MeMXID())}
 		for _, f := range n.Conn.GetLoginFlows() {
 			ni.Flows = append(ni.Flows, flowInfo{ID: f.ID, Name: f.Name, Description: f.Description})
@@ -158,8 +171,8 @@ func (s *Server) hello() any {
 // app that finds an older one running (an update doesn't restart the user
 // service) restarts it. 2: logins carry the account's picture, events say
 // what the connector couldn't show. 3: WhatsApp's stars, deleting for me,
-// played receipts, presence and the app's session.
-const APIRevision = 3
+// played receipts, presence and the app's session. 4: retry.
+const APIRevision = 4
 
 // ---- login ----
 
@@ -632,6 +645,26 @@ func (s *Server) sendMedia(ctx context.Context, raw json.RawMessage) (any, error
 		return nil, err
 	}
 	return map[string]any{"event": string(evtID)}, nil
+}
+
+// retry: messages that did not go out, once more
+func (s *Server) retry(ctx context.Context, raw json.RawMessage) (any, error) {
+	p, err := decode[struct {
+		Network string   `json:"network"`
+		Events  []string `json:"events"`
+	}](raw)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.network(p.Network)
+	if err != nil {
+		return nil, err
+	}
+	count, err := n.MX.Retry(ctx, p.Events)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"count": count}, nil
 }
 
 func (s *Server) edit(ctx context.Context, raw json.RawMessage) (any, error) {

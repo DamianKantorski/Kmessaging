@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/DamianKantorski/kmessaging/bridged/internal/mx"
 	"github.com/DamianKantorski/kmessaging/bridged/internal/store"
+	"github.com/DamianKantorski/kmessaging/bridged/internal/upgrade"
 )
 
 // Network: one bridgev2 bridge (one network connector) with our Matrix side,
@@ -37,22 +39,64 @@ type Network struct {
 	User   *bridgev2.User
 	Log    zerolog.Logger
 
+	// why it did not start: the others work without it. FailedNewer: its
+	// database is from a newer version of the bridge's libraries
+	Failed      string
+	FailedNewer bool
+
 	presenceOnce sync.Once
 	presence     *presenceWatch
 }
 
+// Start opens the network's databases and connects its accounts. After an
+// error the network is only a name with Failed set.
 func (n *Network) Start(ctx context.Context, dataDir string, notifier mx.Notifier, log zerolog.Logger) error {
+	err := n.start(ctx, dataDir, notifier, log)
+	if err != nil {
+		n.Failed = err.Error()
+		n.FailedNewer = errors.Is(err, dbutil.ErrUnsupportedDatabaseVersion)
+		n.Bridge, n.Store, n.User = nil, nil, nil
+	}
+	return err
+}
+
+func (n *Network) start(ctx context.Context, dataDir string, notifier mx.Notifier, log zerolog.Logger) (err error) {
 	dir := filepath.Join(dataDir, n.Name)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	n.Log = log.With().Str("network", n.Name).Logger()
 
-	var err error
+	// a copy of the databases while newer libraries change them
+	guard, err := upgrade.Before(dir, upgrade.Libraries())
+	if err != nil {
+		return err
+	}
+	var db *dbutil.Database
+	opened := false
+	defer func() {
+		if err == nil {
+			return
+		}
+		if n.Bridge != nil && opened {
+			n.Bridge.StopWithTimeout(5 * time.Second)
+		}
+		if n.Store != nil {
+			_ = n.Store.Close()
+		}
+		if db != nil {
+			_ = db.Close()
+		}
+		if !opened {
+			if undoErr := guard.Failed(); undoErr != nil {
+				n.Log.Err(undoErr).Msg("could not put the databases back")
+			}
+		}
+	}()
 	if n.Store, err = store.Open(filepath.Join(dir, "store.db")); err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
-	db, err := dbutil.NewFromConfig("kmessaging-bridged/"+n.Name, dbutil.Config{
+	db, err = dbutil.NewFromConfig("kmessaging-bridged/"+n.Name, dbutil.Config{
 		PoolConfig: dbutil.PoolConfig{
 			Type:         "sqlite3-fk-wal",
 			URI:          "file:" + filepath.Join(dir, "bridge.db") + "?_txlock=immediate",
@@ -119,9 +163,25 @@ func (n *Network) Start(ctx context.Context, dataDir string, notifier mx.Notifie
 		},
 	}
 	n.Bridge = bridgev2.NewBridge(networkid.BridgeID(n.Name), db, n.Log, cfg, n.MX, n.Conn, commands.NewProcessor)
-	if err = n.Bridge.Start(ctx); err != nil {
+	// Bridge.Start in its two parts: the databases are changed in the first,
+	// and once the accounts connect no copy of them may come back
+	bctx := n.Log.WithContext(ctx)
+	if err = n.Bridge.StartConnectors(bctx); err != nil {
 		return fmt.Errorf("bridge: %w", err)
 	}
+	if err = guard.Done(); err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	opened = true
+	if stuck, err := n.Store.FailInterrupted(ctx, "Interrupted before it was sent"); err != nil {
+		n.Log.Warn().Err(err).Msg("could not mark interrupted messages")
+	} else if stuck > 0 {
+		n.Log.Info().Int64("messages", stuck).Msg("were being sent when the daemon stopped")
+	}
+	if err = n.Bridge.StartLogins(bctx); err != nil {
+		return fmt.Errorf("bridge: %w", err)
+	}
+	go n.Bridge.PostStart(bctx)
 	if n.User, err = n.Bridge.GetUserByMXID(ctx, n.MX.MeMXID()); err != nil {
 		return fmt.Errorf("local user: %w", err)
 	}

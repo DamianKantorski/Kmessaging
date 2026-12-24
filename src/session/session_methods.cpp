@@ -166,7 +166,18 @@ void SessionClient::cancelSend(const QVariantMap &params, const Reply &reply)
 
 void SessionClient::retrySend(const QVariantMap &params, const Reply &reply)
 {
-    d->client->retry_send(messageOf(params.value(u"message_id"_s).toString()), nullptr, answerBool(reply));
+    // the first failure is the answer, or the last one's success
+    const QStringList ids = retryIds(params);
+    auto left = std::make_shared<qsizetype>(ids.size());
+    const Reply one = [reply, left](const QVariantMap &r, const QVariantMap &error) {
+        if (*left <= 0)
+            return;
+        *left = error.isEmpty() ? *left - 1 : 0;
+        if (*left == 0 && reply)
+            reply(r, error);
+    };
+    for (const QString &id : ids)
+        d->client->retry_send(messageOf(id), nullptr, answerBool(one));
 }
 
 // ---------------------------------------------------------------- chats

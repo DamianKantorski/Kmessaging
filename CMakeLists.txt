@@ -1,11 +1,12 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.6.4 LANGUAGES CXX)
+project(kmessaging VERSION 0.7.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
 # bridge daemon (kmessaging-dev-bridged, with accounts of its own); the stable
 # line (branch main, default OFF) kmessaging. The two packages install side
-# by side. They share the settings, Telegram's data and the D-Bus name, so
+# by side. They share the settings and the D-Bus name (Telegram's and
+# Session's accounts are apart too: src/accountdirs.h), so
 # the two apps never run at once. The packaging
 # (packaging/arch/PKGBUILD, build-local.sh) follows this default: it is the
 # one line the two branches keep different.
@@ -46,7 +47,7 @@ if(WIN32)
     find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami BreezeIcons Sonnet Config Prison)
 else()
     find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
-    find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
+    find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami IconThemes Notifications StatusNotifierItem WindowSystem DBusAddons)
 endif()
 find_package(Protobuf CONFIG REQUIRED)
 # cross-building: the protobuf found is the target's (protoc.exe); the code is
@@ -358,6 +359,12 @@ qt_add_qml_module(kmessaging
         src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
+        src/privatefiles.h src/privatefiles.cpp
+        src/keywallet.h src/keywallet.cpp
+        src/dbcopies.h src/dbcopies.cpp
+        src/accountdirs.h src/accountdirs.cpp
+        src/migrations.h src/migrations.cpp
+        src/bridge/cookies.h src/bridge/cookies.cpp
         src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
         src/autostart.h src/autostart.cpp
         src/voicerecorder.h src/voicerecorder.cpp
@@ -376,6 +383,7 @@ qt_add_qml_module(kmessaging
         src/zip.h src/zip.cpp
         src/sounds.h src/sounds.cpp
         src/skins.h src/skins.cpp
+        src/skinscheme.h src/skinscheme.cpp
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
@@ -394,6 +402,7 @@ qt_add_qml_module(kmessaging
         qml/LottieSticker.qml
         qml/ThinScrollBar.qml
         qml/ServiceRail.qml
+        qml/NetworkIcon.qml
         qml/TelegramLoginPage.qml
         qml/BridgeLoginPage.qml
         qml/BridgeAccountsDialog.qml
@@ -408,6 +417,10 @@ qt_add_qml_module(kmessaging
         qml/Avatar.qml
         qml/TelegramNewChatDialog.qml
         qml/SessionLoginPage.qml
+        qml/DatabaseStatePage.qml
+        qml/SkinEditor.qml
+        qml/SkinPreview.qml
+        qml/ColorMixer.qml
         qml/SessionNewChatDialog.qml
         qml/Helpers.js
 )
@@ -418,6 +431,22 @@ qt_add_resources(kmessaging "backgrounds"
     BASE assets/backgrounds
     FILES assets/backgrounds/blekitny.jpg assets/backgrounds/mietowy.jpg
           assets/backgrounds/grafitowy.jpg assets/backgrounds/gory.jpg
+)
+# the icons, light and dark (tools/make-icons.py makes them; :/icons is where
+# Qt looks for themes by itself)
+file(GLOB_RECURSE KM_ICONS CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/kmessaging-*/*)
+qt_add_resources(kmessaging "icons"
+    PREFIX "/icons"
+    BASE assets/icons
+    FILES ${KM_ICONS}
+)
+# the networks' marks in the rail
+qt_add_resources(kmessaging "networks"
+    PREFIX "/networks"
+    BASE assets/networks
+    FILES assets/networks/whatsapp.svg assets/networks/telegram.svg assets/networks/messenger.svg
+          assets/networks/instagram.svg assets/networks/session.svg
 )
 # the skins that come with the app, the notification sounds
 qt_add_resources(kmessaging "skins"
@@ -516,8 +545,9 @@ if(WIN32)
         qt_add_resources(kmessaging qt_translations PREFIX /i18n BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}" FILES ${_qt_qm})
     endif()
 else()
+    target_sources(kmessaging PRIVATE src/secretservice.h src/secretservice_p.h src/secretservice.cpp)
     target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons
-        KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem)
+        KF6::IconThemes KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem)
 endif()
 if(KMESSAGING_SESSION)
     # Session's work: only with libsession (session_off.cpp stands in without it)

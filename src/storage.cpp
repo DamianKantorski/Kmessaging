@@ -1,5 +1,7 @@
 #include "storage.h"
 
+#include "accountdirs.h"
+
 #include "telegram/telegram.h"
 
 #include <QCoreApplication>
@@ -41,7 +43,8 @@ QString cacheRoot()
 bool skipped(const QString &path)
 {
     static const QString root = cacheRoot() + u'/';
-    static const QStringList kept{u"session-cache/"_s, u"session-network/"_s, u"qmlcache/"_s,
+    static const QStringList kept{u"session-cache/"_s, u"session-network/"_s,
+                                  u"session-cache-dev/"_s, u"session-network-dev/"_s, u"qmlcache/"_s,
                                   u"qtshadercache"_s, u"qtpipelinecache"_s};
     const QString rel = path.mid(root.size());
     return std::any_of(kept.begin(), kept.end(), [&](const QString &k) { return rel.startsWith(k); });
@@ -238,7 +241,12 @@ void Storage::countKept()
         const QString app = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
         const QString bridged = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
             + u'/' + QStringLiteral(KMESSAGING_BRIDGED);
-        const qint64 kept = dirSize(app) - dirSize(app + u"/telegram/files"_s) + dirSize(bridged);
+        // (the dev flavour's accounts are beside the common folder, which has
+        // the stable one's: not this app's to count)
+        qint64 kept = dirSize(app) - dirSize(accountdirs::telegram() + u"/files"_s) + dirSize(bridged);
+        if (accountdirs::kDev)
+            kept += dirSize(accountdirs::data()) - dirSize(accountdirs::telegram(false))
+                - dirSize(accountdirs::session(false));
         QMetaObject::invokeMethod(QCoreApplication::instance(), [self, kept] {
             if (!self)
                 return;

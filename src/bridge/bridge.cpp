@@ -1,5 +1,6 @@
 #include "bridge.h"
 
+#include "cookies.h"
 #include "pbconvert.h"
 #include "view.h"
 #include "whatevr/v2/frame.pb.h"
@@ -184,7 +185,7 @@ void BridgedConnection::startDaemon()
 }
 
 // what this app needs of the daemon (its api.APIRevision)
-constexpr int kBridgedApi = 3;
+constexpr int kBridgedApi = 4;
 
 bool BridgedConnection::restartOutdated(const QJsonObject &info)
 {
@@ -336,6 +337,14 @@ bool BridgeClient::isConnected() const
     return daemonUp() && !m_logins.isEmpty();
 }
 
+bool BridgeClient::loggedOut() const
+{
+    return daemonUp() && std::any_of(m_logins.cbegin(), m_logins.cend(), [](const QVariant &l) {
+        const QString state = l.toMap().value(u"state"_s).toString();
+        return state == "BAD_CREDENTIALS"_L1 || state == "LOGGED_OUT"_L1;
+    });
+}
+
 QString BridgeClient::roomOf(const QString &id) const
 {
     if (!id.startsWith(m_prefix + u':'))
@@ -374,6 +383,10 @@ void BridgeClient::onHello(const QJsonObject &info)
             continue;
         m_flows = localized(n.value("flows"_L1).toArray().toVariantList()).toList();
         m_logins = n.value("logins"_L1).toArray().toVariantList();
+        if (n.value("failed_newer"_L1).toBool())
+            setError(tr("The data of %1 was last used by a newer version of Kmessaging, and this one can't read it. Nothing is lost: update the app. The other networks work.").arg(m_display));
+        else if (const QString why = str(n, "failed"_L1); !why.isEmpty())
+            setError(tr("%1 did not start: %2").arg(m_display, why));
     }
     Q_EMIT stateChanged();
     for (Sub &sub : m_subs)
@@ -735,34 +748,7 @@ void BridgeClient::submitLogin(const QVariantMap &input)
 
 QVariantMap BridgeClient::parseCookies(const QString &pasted)
 {
-    QVariantMap out;
-    const QString t = pasted.trimmed();
-    // a JSON object of name: value
-    if (t.startsWith(u'{')) {
-        const QJsonObject o = QJsonDocument::fromJson(t.toUtf8()).object();
-        for (auto it = o.begin(); it != o.end(); ++it)
-            out.insert(it.key(), it.value().toString());
-        return out;
-    }
-    // a cURL command (-b '...' or -H 'cookie: ...'), or the Cookie header
-    // itself, or name=value; pairs
-    QString header = t;
-    static const QRegularExpression curlB(u"(?:-b|--cookie)\\s+(?:\\$)?'([^']*)'|(?:-b|--cookie)\\s+\"([^\"]*)\""_s);
-    static const QRegularExpression curlH(u"-H\\s+(?:\\$)?'[Cc]ookie:\\s*([^']*)'|-H\\s+\"[Cc]ookie:\\s*([^\"]*)\""_s);
-    auto m = curlB.match(t);
-    if (!m.hasMatch())
-        m = curlH.match(t);
-    if (m.hasMatch())
-        header = m.captured(1).isEmpty() ? m.captured(2) : m.captured(1);
-    else if (header.startsWith(u"cookie:"_s, Qt::CaseInsensitive))
-        header = header.mid(7);
-    for (const QString &part : header.split(u';', Qt::SkipEmptyParts)) {
-        const qsizetype eq = part.indexOf(u'=');
-        if (eq <= 0)
-            continue;
-        out.insert(part.left(eq).trimmed(), part.mid(eq + 1).trimmed());
-    }
-    return out;
+    return cookiesFrom(pasted);
 }
 
 void BridgeClient::submitCookies(const QString &pasted)
@@ -969,6 +955,12 @@ QString BridgeClient::previewText(const QString &preview) const
     return QCoreApplication::translate("BridgeClient", it->text);
 }
 
+// the daemon's word for a message of mine that is not out, or `out`
+static v2::MessageStatus statusOf(const QString &status, v2::MessageStatus out)
+{
+    return status == "sending"_L1 ? v2::MESSAGE_STATUS_PENDING : status == "failed"_L1 ? v2::MESSAGE_STATUS_FAILED : out;
+}
+
 void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
 {
     const QString id = str(room, "id"_L1);
@@ -987,7 +979,7 @@ void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
         p->set_text(sd(text.left(200)));
         p->set_from_me(room.value("preview_mine"_L1).toBool());
         if (p->from_me())
-            p->set_status(v2::MESSAGE_STATUS_SENT);
+            p->set_status(statusOf(str(room, "preview_status"_L1), v2::MESSAGE_STATUS_SENT));
     }
     row->set_last_ms(num(room, "last_ts"_L1));
     row->set_unread(uint(std::max(0, room.value("unread"_L1).toInt())));
@@ -1048,16 +1040,9 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
     const qint64 ts = num(ev, "ts"_L1);
     row->set_t_ms(ts);
     if (mine) {
-        // the daemon's states; READ/SENT come from the receipts, not from status
-        static const QHash<QString, v2::MessageStatus> statuses = {
-            {u"sending"_s, v2::MESSAGE_STATUS_PENDING},
-            {u"failed"_s,  v2::MESSAGE_STATUS_FAILED},
-        };
-        const auto st = statuses.constFind(str(ev, "status"_L1));
-        if (st != statuses.cend())
-            row->set_status(st.value());
-        else
-            row->set_status(ev.value("read"_L1).toBool() ? v2::MESSAGE_STATUS_READ : v2::MESSAGE_STATUS_SENT);
+        // READ/SENT come from the receipts, not from the daemon's status
+        row->set_status(statusOf(str(ev, "status"_L1),
+                                 ev.value("read"_L1).toBool() ? v2::MESSAGE_STATUS_READ : v2::MESSAGE_STATUS_SENT));
         row->set_error(sd(str(ev, "error"_L1)));
         // Messenger takes edits for 15 minutes
         if (row->status() != v2::MESSAGE_STATUS_PENDING)
@@ -1636,6 +1621,12 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         p.insert("event"_L1, event);
         p.insert("text"_L1, params.value(u"text"_s).toString());
         conn->request(u"edit"_s, p, done);
+    } else if (method == "send_retry"_L1) {
+        QJsonArray events;
+        for (const QString &id : retryIds(params))
+            events.append(eventOf(id));
+        p.insert("events"_L1, events);
+        conn->request(u"retry"_s, p, done);
     } else if (method == "message_revoke"_L1 || method == "send_cancel"_L1) {
         p.insert("event"_L1, event);
         conn->request(u"redact"_s, p, done);

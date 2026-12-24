@@ -2,8 +2,9 @@ post_install() {
     cat <<'MSG'
 ==> Kmessaging dev działa obok kmessaging: własny program (kmessaging-dev),
 ==> skrót w menu, ikona i własny demon kmessaging-dev-bridged z osobnymi
-==> kontami WhatsAppa, Messengera i Instagrama (zaloguj je w wersji dev).
-==> Ustawienia i Telegram są wspólne; obie wersje nie działają naraz.
+==> kontami WhatsAppa, Messengera i Instagrama. Telegram i Session też są
+==> osobne (konta zaloguj w wersji dev). Ustawienia są wspólne; obie wersje
+==> nie działają naraz.
 ==> Demon to usługa użytkownika, którą aplikacja uruchamia sama. Żeby
 ==> działał od zalogowania:
 ==>   systemctl --user enable --now kmessaging-dev-bridged

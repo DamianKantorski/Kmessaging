@@ -21,6 +21,14 @@ QQC2.ApplicationWindow {
     // the category shown
     property int page: 0
 
+    readonly property var networks: [{id: "whatsapp", name: "WhatsApp"}, {id: "telegram", name: "Telegram"},
+                                     {id: "messenger", name: "Messenger"}, {id: "instagram", name: "Instagram"},
+                                     {id: "session", name: "Session"}]
+    // whose chat background is being set: a network's, or "" for all
+    property string wallFor: ""
+    readonly property var wall: Settings.backgroundFor(wallFor, Settings.serviceBackgrounds)
+    function setWall(key, value) { Settings.setBackgroundFor(wallFor, key, value); }
+
     function open() {
         show();
         raise();
@@ -36,7 +44,7 @@ QQC2.ApplicationWindow {
         id: wallpaperDialog
         title: qsTr("Choose a background picture")
         nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.avif)")]
-        onAccepted: Settings.customBackground = Desktop.localPath(selectedFile)
+        onAccepted: dialog.setWall("customBackground", Desktop.localPath(selectedFile))
     }
 
     FileDialog {
@@ -91,6 +99,26 @@ QQC2.ApplicationWindow {
                 Sounds.preview(id);
             }
         }
+    }
+
+    // the skin editor, a window of its own beside this one
+    Loader {
+        id: skinEditor
+        active: false
+        sourceComponent: SkinEditor {
+            onClosing: Qt.callLater(() => skinEditor.active = false)
+        }
+    }
+    // base: the skin to begin with ("": the system's colours); name: of the
+    // one being changed, "" for a new one
+    function editSkin(base, name) {
+        if (skinEditor.item) {
+            skinEditor.item.raise();
+            skinEditor.item.requestActivate();
+            return;
+        }
+        skinEditor.active = true;
+        skinEditor.item.edit(base, name);
     }
 
     // the sounds to choose from; `service` for one network's (with "the same
@@ -272,12 +300,12 @@ QQC2.ApplicationWindow {
         clip: true
         Image {
             anchors.fill: parent
-            visible: Settings.backgroundSource.toString() !== ""
-            source: Settings.backgroundSource
-            fillMode: Settings.backgroundTiled ? Image.Tile : Image.PreserveAspectCrop
-            sourceSize.width: Settings.backgroundTiled
-                ? (Settings.tileLogicalWidth > 0 ? Settings.tileLogicalWidth : Settings.tileDecodeWidth) : 0
-            opacity: Settings.backgroundOpacity
+            visible: dialog.wall.source.toString() !== ""
+            source: dialog.wall.source
+            fillMode: dialog.wall.tiled ? Image.Tile : Image.PreserveAspectCrop
+            sourceSize.width: dialog.wall.tiled
+                ? (dialog.wall.tileLogicalWidth > 0 ? dialog.wall.tileLogicalWidth : dialog.wall.tileDecodeWidth) : 0
+            opacity: dialog.wall.backgroundOpacity
         }
         ColumnLayout {
             id: col
@@ -346,7 +374,7 @@ QQC2.ApplicationWindow {
         {name: qsTr("Sounds"), icon: "preferences-desktop-sound"},
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
         {name: qsTr("Autostart"), icon: "system-run"},
-        {name: qsTr("Accounts"), icon: "system-users"},
+        {name: qsTr("Accounts"), icon: "preferences-system-users"},
         {name: qsTr("Storage"), icon: "drive-harddisk"},
         {name: qsTr("Updates"), icon: "update-none"}
     ]
@@ -425,7 +453,53 @@ QQC2.ApplicationWindow {
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
 
-                QQC2.Label { text: qsTr("Background:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    QQC2.Label { text: qsTr("Background for:") }
+                    NetworkIcon {
+                        visible: dialog.wallFor !== ""
+                        service: dialog.wallFor
+                    }
+                    QQC2.ComboBox {
+                        id: wallBox
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+                        textRole: "name"
+                        valueRole: "id"
+                        // those with a background of their own are marked
+                        model: [{id: "", name: qsTr("All networks")}].concat(dialog.networks.map(n =>
+                            ({id: n.id, name: Settings.serviceBackgrounds[n.id] ? qsTr("%1 (its own)").arg(n.name) : n.name})))
+                        currentIndex: Math.max(0, model.findIndex(n => n.id === dialog.wallFor))
+                        delegate: QQC2.ItemDelegate {
+                            required property var modelData
+                            required property int index
+                            width: ListView.view ? ListView.view.width : implicitWidth
+                            highlighted: wallBox.highlightedIndex === index
+                            icon.source: modelData.id !== "" ? "qrc:/networks/" + modelData.id + ".svg" : ""
+                            icon.color: "transparent"
+                            text: modelData.name
+                        }
+                        onActivated: index => {
+                            dialog.wallFor = model[index].id;
+                            currentIndex = Qt.binding(() => Math.max(0, wallBox.model.findIndex(n => n.id === dialog.wallFor)));
+                        }
+                    }
+                    QQC2.Button {
+                        visible: dialog.wallFor !== "" && dialog.wall.own
+                        text: qsTr("As in all networks")
+                        icon.name: "edit-undo"
+                        onClicked: Settings.clearBackgroundFor(dialog.wallFor)
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: dialog.wallFor !== "" && !dialog.wall.own
+                    wrapMode: Text.Wrap
+                    text: qsTr("This network has the common background. Pick one here to give it its own.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
@@ -436,8 +510,12 @@ QQC2.ApplicationWindow {
                             width: Kirigami.Units.gridUnit * 5
                             height: Kirigami.Units.gridUnit * 4.4
                             checkable: true
-                            checked: Settings.background === modelData.id
-                            onClicked: Settings.background = modelData.id
+                            checked: dialog.wall.background === modelData.id
+                            // (a click must not break the binding)
+                            onClicked: {
+                                dialog.setWall("background", modelData.id);
+                                checked = Qt.binding(() => dialog.wall.background === modelData.id);
+                            }
                             background: Rectangle {
                                 radius: Kirigami.Units.cornerRadius
                                 color: Kirigami.Theme.backgroundColor
@@ -468,8 +546,11 @@ QQC2.ApplicationWindow {
                         width: Kirigami.Units.gridUnit * 5
                         height: Kirigami.Units.gridUnit * 4.4
                         checkable: true
-                        checked: Settings.background === "custom"
-                        onClicked: wallpaperDialog.open()
+                        checked: dialog.wall.background === "custom"
+                        onClicked: {
+                            checked = Qt.binding(() => dialog.wall.background === "custom");
+                            wallpaperDialog.open();
+                        }
                         background: Rectangle {
                             radius: Kirigami.Units.cornerRadius
                             color: Kirigami.Theme.backgroundColor
@@ -480,8 +561,8 @@ QQC2.ApplicationWindow {
                                 anchors.fill: parent
                                 anchors.margins: parent.border.width
                                 anchors.bottomMargin: Kirigami.Units.gridUnit * 1.2
-                                visible: Settings.customBackground !== ""
-                                source: Settings.customBackground ? Desktop.fileUrl(Settings.customBackground) : ""
+                                visible: dialog.wall.customBackground !== ""
+                                source: dialog.wall.customBackground ? Desktop.fileUrl(dialog.wall.customBackground) : ""
                                 fillMode: Image.PreserveAspectCrop
                                 sourceSize.width: 200
                             }
@@ -490,7 +571,7 @@ QQC2.ApplicationWindow {
                             Kirigami.Icon {
                                 anchors.centerIn: parent
                                 anchors.verticalCenterOffset: -Kirigami.Units.gridUnit * 0.5
-                                visible: Settings.customBackground === ""
+                                visible: dialog.wall.customBackground === ""
                                 source: "document-open"
                                 width: Kirigami.Units.iconSizes.medium
                                 height: width
@@ -507,18 +588,18 @@ QQC2.ApplicationWindow {
 
                 // an own picture: a pattern to repeat, or a photo to fill with
                 RowLayout {
-                    visible: Settings.background === "custom"
+                    visible: dialog.wall.background === "custom"
                     Layout.fillWidth: true
                     QQC2.Label { text: qsTr("Own picture:") }
                     QQC2.RadioButton {
                         text: qsTr("Tiles")
-                        checked: Settings.customTiled
-                        onToggled: if (checked) Settings.customTiled = true
+                        checked: dialog.wall.customTiled
+                        onToggled: if (checked) dialog.setWall("customTiled", true)
                     }
                     QQC2.RadioButton {
                         text: qsTr("Fill (crop)")
-                        checked: !Settings.customTiled
-                        onToggled: if (checked) Settings.customTiled = false
+                        checked: !dialog.wall.customTiled
+                        onToggled: if (checked) dialog.setWall("customTiled", false)
                     }
                     Item { Layout.fillWidth: true }
                     QQC2.Button {
@@ -531,17 +612,17 @@ QQC2.ApplicationWindow {
                 QQC2.Label { text: qsTr("Background intensity:"); Layout.topMargin: Kirigami.Units.smallSpacing }
                 RowLayout {
                     Layout.fillWidth: true
-                    enabled: Settings.background !== "none"
+                    enabled: dialog.wall.background !== "none"
                     QQC2.Slider {
                         Layout.fillWidth: true
                         from: 0.1
                         to: 1
                         stepSize: 0.05
-                        value: Settings.backgroundOpacity
-                        onMoved: Settings.backgroundOpacity = value
+                        value: dialog.wall.backgroundOpacity
+                        onMoved: dialog.setWall("backgroundOpacity", value)
                     }
                     QQC2.Label {
-                        text: Math.round(Settings.backgroundOpacity * 100) + "%"
+                        text: Math.round(dialog.wall.backgroundOpacity * 100) + "%"
                         Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
                     }
                 }
@@ -817,6 +898,13 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     spacing: Kirigami.Units.smallSpacing
                     QQC2.Button {
+                        readonly property var worn: Skins.skins.find(s => s.id === Skins.active)
+                        readonly property bool mine: worn !== undefined && !worn.builtin
+                        icon.name: "color-management"
+                        text: mine ? qsTr("Edit this skin…") : qsTr("Make a skin from this one…")
+                        onClicked: dialog.editSkin(Skins.active, mine ? worn.name : "")
+                    }
+                    QQC2.Button {
                         icon.name: "document-import"
                         text: qsTr("Install from a file…")
                         onClicked: skinDialog.open()
@@ -1065,13 +1153,12 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     columns: 2
                     Repeater {
-                        model: [{id: "whatsapp", name: "WhatsApp"}, {id: "telegram", name: "Telegram"},
-                                {id: "messenger", name: "Messenger"}, {id: "instagram", name: "Instagram"},
-                                {id: "session", name: "Session"}]
+                        model: dialog.networks
                         delegate: RowLayout {
                             required property var modelData
                             Layout.columnSpan: 2
                             Layout.fillWidth: true
+                            NetworkIcon { service: modelData.id }
                             QQC2.Label {
                                 text: modelData.name + ":"
                                 Layout.preferredWidth: Kirigami.Units.gridUnit * 6
@@ -1176,16 +1263,19 @@ QQC2.ApplicationWindow {
 
                 SettingsPage {
                 // ------------------------------------------------------- accounts
-                Kirigami.Heading {
-                    level: 4
-                    text: qsTr("Telegram")
+                RowLayout {
+                    NetworkIcon { service: "telegram" }
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Telegram")
+                    }
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
                 RowLayout {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: Telegram.ready ? qsTr("Logged in. Chats, files and the login stay in ~/.local/share/kmessaging/telegram.")
+                        text: Telegram.ready ? qsTr("Logged in. Chats, files and the login stay in %1.").arg(Telegram.folder)
                                              : qsTr("Not logged in.")
                     }
                     QQC2.Button {
@@ -1206,11 +1296,14 @@ QQC2.ApplicationWindow {
                 }
 
                 // ------------------------------------------------- Session
-                Kirigami.Heading {
-                    level: 4
-                    text: "Session"
+                RowLayout {
                     visible: SessionNet.available
                     Layout.topMargin: Kirigami.Units.largeSpacing
+                    NetworkIcon { service: "session" }
+                    Kirigami.Heading {
+                        level: 4
+                        text: "Session"
+                    }
                 }
                 Kirigami.Separator { Layout.fillWidth: true; visible: SessionNet.available }
                 QQC2.Label {
@@ -1311,7 +1404,7 @@ QQC2.ApplicationWindow {
                 SettingsPage {
                     id: storagePage
                     // counted again each time the page is shown
-                    onVisibleChanged: if (visible) Storage.refresh()
+                    onVisibleChanged: if (visible) { Storage.refresh(); Migrations.refresh(); }
 
                     Kirigami.Heading {
                         level: 4
@@ -1393,6 +1486,101 @@ QQC2.ApplicationWindow {
                             running: visible
                             Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                         }
+                    }
+                    // --------------------------------- a newer library's form
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Database migration")
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    QQC2.Switch {
+                        text: qsTr("Ask before changing the databases of Telegram and Session")
+                        checked: Migrations.ask
+                        onToggled: Migrations.ask = checked
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("An update of the app can bring a newer library that changes a database's form; older versions can't open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges' databases (WhatsApp, Messenger, Instagram) are copied only for the time of the change.")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
+                    RowLayout {
+                        visible: Migrations.copiesBytes > 0
+                        QQC2.Label { text: qsTr("Copies: %1").arg(Desktop.formatSize(Migrations.copiesBytes)) }
+                        QQC2.Button {
+                            text: qsTr("Delete the copies")
+                            icon.name: "edit-delete"
+                            onClicked: removeCopiesConfirm.open()
+                        }
+                    }
+                    Kirigami.PromptDialog {
+                        id: removeCopiesConfirm
+                        // in this window, not the main one Kirigami would pick
+                        parent: dialog.overlay
+                        title: qsTr("Delete the copies?")
+                        subtitle: qsTr("An older version of the app will not be able to go back to them.")
+                        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                        onAccepted: Migrations.removeCopies()
+                    }
+
+                    // --------------------------------- the databases' keys
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Protection")
+                        visible: KeyWallet.available || KeyWallet.enabled
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true; visible: KeyWallet.available || KeyWallet.enabled }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: KeyWallet.available || KeyWallet.enabled
+                        spacing: Kirigami.Units.smallSpacing
+                        QQC2.Switch {
+                            text: qsTr("Keep the keys of Telegram's and Session's databases in the system wallet")
+                            checked: KeyWallet.enabled
+                            onToggled: {
+                                if (checked)
+                                    walletConfirm.open();
+                                else
+                                    KeyWallet.enabled = false;
+                                checked = Qt.binding(() => KeyWallet.enabled);
+                            }
+                        }
+                        QQC2.Label {
+                            readonly property string where: qsTr("in the wallet")
+                            readonly property string file: qsTr("not in the wallet")
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            visible: text !== ""
+                            text: [Telegram.ready ? "Telegram: " + (Telegram.keyInWallet ? where : file) : "",
+                                   SessionNet.ready ? "Session: " + (SessionNet.keyInWallet ? where : file) : ""]
+                                  .filter(t => t !== "").join(" · ")
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            visible: KeyWallet.error !== ""
+                            text: KeyWallet.error
+                            color: Kirigami.Theme.negativeTextColor
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: qsTr("Someone who copies the app's folder then can't open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger and Instagram.")
+                            color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                            font: Kirigami.Theme.smallFont
+                        }
+                    }
+                    Kirigami.PromptDialog {
+                        id: walletConfirm
+                        // in this window, not the main one Kirigami would pick
+                        parent: dialog.overlay
+                        title: qsTr("Move the keys to the wallet?")
+                        subtitle: qsTr("Kmessaging 0.6.4 and older will not open Telegram and Session until you turn this off again. If the wallet is lost, you have to log in to Telegram again, and only the recovery password brings the Session account back: write it down first (Accounts).")
+                        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                        onAccepted: KeyWallet.enabled = true
                     }
                     Kirigami.PromptDialog {
                         id: clearCacheConfirm
@@ -1535,8 +1723,8 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     wrapMode: Text.Wrap
                     text: Updater.otherHasAccounts
-                          ? qsTr("%1 has WhatsApp, Messenger or Instagram accounts on this computer. They can be moved to this version; Telegram, Session and the settings are shared by both already.").arg(Updater.otherName)
-                          : qsTr("%1 has no WhatsApp, Messenger or Instagram accounts on this computer.").arg(Updater.otherName)
+                          ? qsTr("%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.").arg(Updater.otherName)
+                          : qsTr("%1 has no accounts on this computer.").arg(Updater.otherName)
                 }
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true
@@ -1554,7 +1742,7 @@ QQC2.ApplicationWindow {
                     id: importConfirm
                     parent: dialog.overlay
                     title: qsTr("Move the accounts from %1?").arg(Updater.otherName)
-                    subtitle: qsTr("Kmessaging closes, the accounts are moved and it starts again. %1 will then have no WhatsApp, Messenger or Instagram accounts.").arg(Updater.otherName)
+                    subtitle: qsTr("Kmessaging closes, the accounts are moved and it starts again. %1 will then be logged out of every network.").arg(Updater.otherName)
                     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                     onAccepted: Updater.importOtherAccounts()
                 }

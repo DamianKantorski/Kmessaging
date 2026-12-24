@@ -327,15 +327,35 @@ FocusScope {
         viewerLoader.item.show(message, items || messages.media());
     }
 
+    // messages that did not go out, once more (oldest first)
+    function sendAgain(ids) {
+        if (ids.length === 0)
+            return;
+        Messenger.call("send_retry", {message_id: ids[0], message_ids: ids}, (res, err) => {
+            if (err)
+                root.showError(qsTr("Could not send again: %1").arg(err.message));
+        });
+    }
+
     // --- the message menu
     QQC2.Menu {
         id: messageMenu
         readonly property var m: page.menuMessage
         readonly property var media: H.mediaOf(m || {}) || ({})
-        // ours and not gone out (yet or ever): it can only be taken back
+        // ours and not gone out (yet or ever): sent again or taken back
         readonly property bool unsent: !!m && !!m.from_me
             && (m.status === "MESSAGE_STATUS_PENDING" || m.status === "MESSAGE_STATUS_FAILED")
 
+        // what failed of this message (of an album: its files that did)
+        readonly property var failedIds: H.idsOf(m || {id: ""}).filter(id => messages.failedIds.indexOf(id) >= 0)
+
+        QQC2.MenuItem {
+            text: qsTr("Send again")
+            icon.name: "view-refresh"
+            visible: messageMenu.failedIds.length > 0
+            height: visible ? implicitHeight : 0
+            onTriggered: page.sendAgain(messageMenu.failedIds)
+        }
         QQC2.MenuItem {
             // quick reactions in one row
             contentItem: RowLayout {
@@ -366,20 +386,21 @@ FocusScope {
             }
             background: Item {}
             enabled: !messageMenu.m.revoked
-            visible: page.canDo("react")
+            // (nobody else has an unsent message to see it on)
+            visible: page.canDo("react") && !messageMenu.unsent
             height: visible ? implicitHeight : 0
         }
-        QQC2.MenuSeparator { visible: page.canDo("react") }
+        QQC2.MenuSeparator { visible: page.canDo("react") && !messageMenu.unsent; height: visible ? implicitHeight : 0 }
         QQC2.MenuItem {
             text: qsTr("Reply")
             icon.name: "mail-reply-sender"
-            enabled: !messageMenu.m.revoked && !page.chat.read_only
+            enabled: !messageMenu.m.revoked && !page.chat.read_only && !messageMenu.unsent
             onTriggered: { composer.replyTo = messageMenu.m; composer.editing = null; composer.focusInput(); }
         }
         QQC2.MenuItem {
             text: qsTr("Edit")
             icon.name: "document-edit"
-            visible: H.canEdit(messageMenu.m, Desktop.now())
+            visible: H.canEdit(messageMenu.m, Desktop.now()) && !messageMenu.unsent
             height: visible ? implicitHeight : 0
             onTriggered: composer.startEdit(messageMenu.m)
         }
@@ -427,7 +448,7 @@ FocusScope {
         QQC2.MenuItem {
             text: messageMenu.m.starred ? qsTr("Unstar") : qsTr("Star")
             icon.name: "starred-symbolic"
-            visible: page.canDo("star")
+            visible: page.canDo("star") && !messageMenu.unsent
             height: visible ? implicitHeight : 0
             onTriggered: Messenger.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
         }
@@ -690,22 +711,24 @@ FocusScope {
                 // 150-200% display): a built-in one decoded at its logical
                 // width times the scale, an own one 1:1; a photo is just
                 // cropped to the pane
-                readonly property real k: Settings.backgroundTiled ? Screen.devicePixelRatio : 1
+                // the network's own background, or the common one
+                readonly property var wall: Settings.backgroundFor(Messenger.serviceOf(page.chatId), Settings.serviceBackgrounds)
+                readonly property real k: wall.tiled ? Screen.devicePixelRatio : 1
                 width: parent.width * k
                 height: parent.height * k
                 scale: 1 / k
                 transformOrigin: Item.TopLeft
-                visible: Settings.backgroundSource.toString() !== ""
-                source: Settings.backgroundSource
-                fillMode: Settings.backgroundTiled ? Image.Tile : Image.PreserveAspectCrop
+                visible: wall.source.toString() !== ""
+                source: wall.source
+                fillMode: wall.tiled ? Image.Tile : Image.PreserveAspectCrop
                 // a tile at its own size (an own huge one capped at 2048 px);
                 // a filling photo at the window's size in steps of 512 px, the
                 // same for every pane: one decode for the whole group, and
                 // none again for each small change of a pane's size
-                sourceSize.width: Settings.backgroundTiled
-                    ? (Settings.tileLogicalWidth > 0 ? Math.round(Settings.tileLogicalWidth * k) : Settings.tileDecodeWidth)
+                sourceSize.width: wall.tiled
+                    ? (wall.tileLogicalWidth > 0 ? Math.round(wall.tileLogicalWidth * k) : wall.tileDecodeWidth)
                     : Math.ceil(Math.max(Window.width, Window.height) * Screen.devicePixelRatio / 512) * 512
-                opacity: Settings.backgroundOpacity
+                opacity: wall.backgroundOpacity
                 asynchronous: true
                 cache: true
             }
@@ -889,6 +912,22 @@ FocusScope {
                 }
             }
 
+        }
+
+        // what did not go out in this chat (its loaded part), all at once
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: messages.failedIds.length > 0
+            type: Kirigami.MessageType.Warning
+            position: Kirigami.InlineMessage.Position.Footer
+            text: qsTr("%n message(s) not sent", "", messages.failedIds.length)
+            actions: [
+                Kirigami.Action {
+                    text: messages.failedIds.length > 1 ? qsTr("Send all again") : qsTr("Send again")
+                    icon.name: "view-refresh"
+                    onTriggered: page.sendAgain(messages.failedIds)
+                }
+            ]
         }
 
         Composer {

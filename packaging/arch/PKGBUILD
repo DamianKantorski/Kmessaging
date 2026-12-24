@@ -8,7 +8,7 @@
 # main) makes kmessaging, ON (branch dev) kmessaging-dev, the development
 # build with its own program name, menu entry, icon and bridge daemon
 # (kmessaging-dev-bridged, with its own accounts). The two install side by
-# side; the apps share the settings and Telegram's data.
+# side; the apps share the settings, Telegram and Session are apart too.
 _root="${startdir:-$PWD}/../.."
 _dev="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' "$_root/CMakeLists.txt")"
 pkgver="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' "$_root/CMakeLists.txt")"
@@ -46,7 +46,7 @@ license=(GPL-3.0-or-later BSD-3-Clause BSL-1.0 AGPL-3.0-or-later Apache-2.0)
 depends=(
   glibc libjpeg-turbo
   qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie
-  kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons
+  kirigami kiconthemes knotifications kstatusnotifieritem kwindowsystem kdbusaddons
   qt6-webengine # the login window of Messenger and Instagram
   prison qqc2-desktop-style sonnet zlib
   libva libdrm # the graphics drivers' side of the FFmpeg built in (encoding sent videos)
@@ -211,6 +211,7 @@ package() {
     | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/$_bridged.service"
 
   install -Dm644 "$_root/LICENSE" "$share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$_root/assets/LICENSE.icons" "$share/licenses/$pkgname/LICENSE.icons"
   install -Dm644 "$_root/bridged/LICENSE.md" "$share/licenses/$pkgname/LICENSE.kmessaging-bridged"
   install -Dm644 "$srcdir/td/LICENSE_1_0.txt" "$share/licenses/$pkgname/LICENSE.tdlib"
 

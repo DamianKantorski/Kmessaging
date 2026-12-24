@@ -1,5 +1,7 @@
 #include "workspace.h"
 
+#include "accountdirs.h"
+
 #include "service.h"
 
 #include <QSettings>
@@ -11,7 +13,7 @@
 namespace {
 QSettings settings()
 {
-    return QSettings(QStringLiteral("kmessaging"), QStringLiteral("workspace"));
+    return QSettings(QStringLiteral("kmessaging"), accountdirs::workspace());
 }
 } // namespace
 

@@ -174,6 +174,8 @@ func (c *Connector) SendMessageStatus(ctx context.Context, st *bridgev2.MessageS
 		c.Log.Err(err).Msg("Failed to store message status")
 	}
 	c.notifyEvent(ctx, string(evt.SourceEventID))
+	// the chat list shows it too
+	c.notifyRoom(ctx, string(evt.RoomID))
 }
 
 // direct media is off: media is downloaded and kept locally

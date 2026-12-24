@@ -12,6 +12,7 @@
 // below); everything else goes through View and Messenger.
 #pragma once
 
+#include "dbcopies.h"
 #include "service.h"
 
 #include <QHash>
@@ -40,6 +41,9 @@ class TdReceiver : public QThread
 public:
     using QThread::QThread;
     void stop() { m_stop = true; }
+    // the app quits, TDLib was told to close: goes on until it says it has,
+    // or for so long at most. True when it has
+    bool drain(int ms);
 
 Q_SIGNALS:
     void received(const QByteArray &json);
@@ -49,6 +53,8 @@ protected:
 
 private:
     std::atomic_bool m_stop{false};
+    std::atomic<qint64> m_until{0};   // draining: until when (ms)
+    std::atomic_bool m_closed{false};
 };
 
 class TelegramClient : public Service
@@ -59,7 +65,10 @@ class TelegramClient : public Service
 
     // "off" (never started), "starting", "api" (no api id/hash yet), "phone",
     // "qr", "code", "password", "email", "register", "ready", "closing",
-    // "error"
+    // "error", "key" (the database's key is in the wallet, and did not come
+    // from it: lastError says why), "newer" (the database was changed by a
+    // newer TDLib), "migrate" (ours would change it: migrate() goes on),
+    // "migrating" (its copy is being made)
     Q_PROPERTY(QString authState READ authState NOTIFY authStateChanged)
     Q_PROPERTY(bool ready READ isConnected NOTIFY authStateChanged)
     // the tg://login link to show as a QR code
@@ -76,6 +85,12 @@ class TelegramClient : public Service
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
     // the account's chat folders, in Telegram's order: [{id, name}]
     Q_PROPERTY(QVariantList folders READ folders NOTIFY foldersChanged)
+    // "newer": a copy from before the change is there, for goBack()
+    Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY authStateChanged)
+    // where its data is, for the settings page
+    Q_PROPERTY(QString folder READ folder CONSTANT)
+    // the database's key is in the wallet (KeyWallet)
+    Q_PROPERTY(bool keyInWallet READ keyInWallet NOTIFY keyInWalletChanged)
 
 public:
     // no default argument: QML would then build its own second copy
@@ -85,6 +100,9 @@ public:
 
     static TelegramClient *create(QQmlEngine *engine, QJSEngine *);
     static TelegramClient *instance();
+    // TDLib did not close in time when the app quit: its threads still run,
+    // and would abort the app as it takes its statics down (main.cpp)
+    static bool leftRunning();
 
     QString authState() const { return m_auth; }
     QString qrLink() const { return m_qrLink; }
@@ -96,6 +114,11 @@ public:
     bool hasApiKey() const;
     int unread() const { return m_unread; }
     QVariantList folders() const { return m_folders; }
+    bool keyInWallet() const { return m_keyInWallet; }
+    QString folder() const { return m_dir; }
+    bool canGoBack() const { return dbcopies::usableCopy(database()) > 0; }
+    // the database's folder, files and TDLib's day (dbcopies.h)
+    dbcopies::Database database() const;
 
     // starts TDLib (it starts by itself when an account is already there)
     Q_INVOKABLE void start();
@@ -111,6 +134,16 @@ public:
     // back to the phone number (a mistyped one)
     Q_INVOKABLE void restartLogin();
     Q_INVOKABLE void logOut();
+    // authState "key": asks the wallet again; or a new login, the database
+    // that can't be opened set aside in its folder
+    Q_INVOKABLE void retryKey();
+    Q_INVOKABLE void startOver();
+    // authState "migrate": the database changed for our TDLib, a copy made
+    // first (or not, when there is no room for one)
+    Q_INVOKABLE void migrate(bool copy = true);
+    // authState "newer": the copy our TDLib can read, in place of the
+    // database
+    Q_INVOKABLE void goBack();
 
     // Service
     QString serviceName() const override { return QString(telegram); }
@@ -127,6 +160,7 @@ Q_SIGNALS:
     void busyChanged();
     void unreadChanged();
     void foldersChanged();
+    void keyInWalletChanged();
     // an animated emoji's effect to play over the chat (a Lottie file)
     void emojiEffect(const QString &messageId, const QString &path);
     // a picker's preview file landed (pickerItem's preview_file_id)
@@ -165,14 +199,25 @@ private:
     void handleUpdate(const QJsonObject &u);
     void onAuthState(const QJsonObject &state);
     void setAuth(const QString &state);
-    // whether a newer TDLib than ours has had the database (the development
-    // version's, or an update taken back): ours would end the whole app on it
-    bool databaseIsNewer() const;
+    // whether our TDLib may open the database now; if not, authState says
+    // what it waits for
+    bool databaseReady();
+    void open();
     void setError(const QString &e);
     void setBusy(bool b);
     // a login request: busy until its answer, its error shown
     void loginStep(const QJsonObject &request);
     void sendParameters();
+    // the database's key first (none: empty), then TDLib's parameters; a
+    // key that turns out wrong goes to wrongKey
+    void sendParametersWith(const QByteArray &key, std::function<void()> wrongKey);
+    bool hasDatabase() const;
+    void openWithWalletKey(const QString &entry);
+    void openNew();
+    void keyFailed(const QString &why);
+    void setKeyInWallet(bool in);
+    // the key where the user wants it (KeyWallet.enabled), once logged in
+    void applyKeyPolicy();
     void loadChats(const QString &list);
 
     // caches
@@ -241,6 +286,7 @@ private:
     void callMessageReact(const Call &call);
     void callMessageEdit(const Call &call);
     void callSendCancel(const Call &call);
+    void callSendRetry(const Call &call);
     void callMessageRevoke(const Call &call);
     void callEmojiClick(const Call &call);
     void callMessageMarkPlayed(const Call &call);
@@ -264,6 +310,13 @@ private:
     TdReceiver *m_receiver = nullptr;
     QString m_dir;
     QString m_auth = QStringLiteral("off");
+    bool m_keyInWallet = false;
+    // our TDLib is about to change the database, and the user agreed
+    bool m_migrate = false;
+    // the wallet or TDLib is at the key: one change at a time
+    bool m_keyBusy = false;
+    // goes up with each TDLib client: an answer for an earlier one is dropped
+    int m_keyRound = 0;
     QString m_qrLink;
     QString m_codeVia;
     int m_codeLength = 0;

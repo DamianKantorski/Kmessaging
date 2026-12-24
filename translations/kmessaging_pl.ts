@@ -85,6 +85,14 @@
         <translation>📷 Zdjęcie</translation>
     </message>
     <message>
+        <source>The data of %1 was last used by a newer version of Kmessaging, and this one can&apos;t read it. Nothing is lost: update the app. The other networks work.</source>
+        <translation>Z danych sieci %1 korzystała ostatnio nowsza wersja Kmessaging i ta nie umie ich odczytać. Nic nie przepadło: zaktualizuj aplikację. Pozostałe sieci działają.</translation>
+    </message>
+    <message>
+        <source>%1 did not start: %2</source>
+        <translation>%1 nie uruchomił się: %2</translation>
+    </message>
+    <message>
         <source>🎥 Video</source>
         <translation>🎥 Film</translation>
     </message>
@@ -1082,6 +1090,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Łączenie z siecią Session…</translation>
     </message>
     <message>
+        <source>%1 has logged this computer out. New messages don&apos;t come and yours are not sent until you log in again; the chats stay.</source>
+        <translation>%1 wylogował ten komputer. Nowe wiadomości nie przychodzą, a Twoje nie są wysyłane, dopóki nie zalogujesz się ponownie; czaty zostają.</translation>
+    </message>
+    <message>
+        <source>Log in again</source>
+        <translation>Zaloguj ponownie</translation>
+    </message>
+    <message>
         <source>Search chats…</source>
         <translation>Szukaj czatów…</translation>
     </message>
@@ -1179,6 +1195,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>This message can no longer be edited</source>
         <translation>Tej wiadomości nie można już edytować</translation>
+    </message>
+    <message>
+        <source>Could not send again: %1</source>
+        <translation>Nie udało się wysłać ponownie: %1</translation>
+    </message>
+    <message>
+        <source>Send again</source>
+        <translation>Wyślij ponownie</translation>
     </message>
     <message>
         <source>Other reaction…</source>
@@ -1356,9 +1380,48 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>No messages</source>
         <translation>Brak wiadomości</translation>
     </message>
+    <message numerus="yes">
+        <source>%n message(s) not sent</source>
+        <translation>
+            <numerusform>%n wiadomość nie wyszła</numerusform>
+            <numerusform>%n wiadomości nie wyszły</numerusform>
+            <numerusform>%n wiadomości nie wyszło</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Send all again</source>
+        <translation>Wyślij wszystkie ponownie</translation>
+    </message>
     <message>
         <source>Drop to attach</source>
         <translation>Upuść, aby załączyć</translation>
+    </message>
+</context>
+<context>
+    <name>ColorMixer</name>
+    <message>
+        <source>Saturation and brightness</source>
+        <translation>Nasycenie i jasność</translation>
+    </message>
+    <message>
+        <source>Hue</source>
+        <translation>Barwa</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Czerwony</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Zielony</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Niebieski</translation>
+    </message>
+    <message>
+        <source>Colour as #rrggbb</source>
+        <translation>Kolor jako #rrggbb</translation>
     </message>
 </context>
 <context>
@@ -1470,6 +1533,37 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Send</source>
         <translation>Wyślij</translation>
+    </message>
+</context>
+<context>
+    <name>DatabaseStatePage</name>
+    <message>
+        <source>Your %1 data was last used by a newer version of Kmessaging, and this one can&apos;t read it. Nothing is lost: update the app, or go back to the newer version. The other networks work.</source>
+        <translation>Z Twoich danych %1 korzystała ostatnio nowsza wersja Kmessaging i ta nie umie ich odczytać. Nic nie przepadło: zaktualizuj aplikację albo wróć do nowszej wersji. Pozostałe sieci działają.</translation>
+    </message>
+    <message>
+        <source>Copying the %1 database…</source>
+        <translation>Kopiowanie bazy %1…</translation>
+    </message>
+    <message>
+        <source>This version of Kmessaging has a newer %1 library, which has to change the form of the database. Older versions will not open it afterwards. A copy is made first, so that you can go back.</source>
+        <translation>Ta wersja Kmessaging ma nowszą bibliotekę %1, która musi zmienić postać bazy danych. Starsze wersje już jej potem nie otworzą. Najpierw powstanie kopia, żeby można było wrócić.</translation>
+    </message>
+    <message>
+        <source>Change the database</source>
+        <translation>Zmień bazę</translation>
+    </message>
+    <message>
+        <source>Change it without a copy</source>
+        <translation>Zmień bez kopii</translation>
+    </message>
+    <message>
+        <source>Use the copy from before the change</source>
+        <translation>Użyj kopii sprzed zmiany</translation>
+    </message>
+    <message>
+        <source>Messages that came later are fetched again where the network still has them. The newer database is kept as a copy for 30 days.</source>
+        <translation>Późniejsze wiadomości zostaną pobrane ponownie, o ile sieć jeszcze je ma. Nowsza baza zostaje jako kopia przez 30 dni.</translation>
     </message>
 </context>
 <context>
@@ -1815,9 +1909,41 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>not logged in</source>
         <translation>niezalogowany</translation>
     </message>
+    <message>
+        <source>logged out, log in again</source>
+        <translation>wylogowany, zaloguj ponownie</translation>
+    </message>
 </context>
 <context>
     <name>SessionClient</name>
+    <message>
+        <source>The key of Session&apos;s database is in the wallet, and the wallet could not be opened.</source>
+        <translation>Klucz bazy Session jest w portfelu, a portfela nie udało się otworzyć.</translation>
+    </message>
+    <message>
+        <source>The wallet has no key that opens Session&apos;s database.</source>
+        <translation>W portfelu nie ma klucza, który otwiera bazę Session.</translation>
+    </message>
+    <message>
+        <source>Session&apos;s database could not be moved aside.</source>
+        <translation>Nie udało się odłożyć bazy Session na bok.</translation>
+    </message>
+    <message>
+        <source>The file with Session&apos;s key could not be read.</source>
+        <translation>Nie udało się odczytać pliku z kluczem Session.</translation>
+    </message>
+    <message>
+        <source>The wallet did not take Session&apos;s key.</source>
+        <translation>Portfel nie przyjął klucza Session.</translation>
+    </message>
+    <message>
+        <source>Session&apos;s key could not be taken back from the wallet; it stays there.</source>
+        <translation>Nie udało się zabrać klucza Session z portfela; zostaje tam.</translation>
+    </message>
+    <message>
+        <source>Session&apos;s database could not be changed for this version. It is as it was before.</source>
+        <translation>Nie udało się zmienić bazy Session dla tej wersji. Jest taka jak wcześniej.</translation>
+    </message>
     <message>
         <source>Session&apos;s database could not be opened: %1</source>
         <translation>Nie można otworzyć bazy danych Session: %1</translation>
@@ -1948,6 +2074,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Your contacts and conversations come back from the network; earlier messages do not.</source>
         <translation>Kontakty i rozmowy wrócą z sieci; wcześniejsze wiadomości nie.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>Start with another account</source>
+        <translation>Zacznij z innym kontem</translation>
+    </message>
+    <message>
+        <source>The old account&apos;s data is kept aside. With its recovery password you can bring the account back here.</source>
+        <translation>Dane starego konta zostają odłożone na bok. Hasłem odzyskiwania możesz przywrócić tu to konto.</translation>
     </message>
     <message>
         <source>Back</source>
@@ -2139,10 +2277,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Tło czatu</translation>
     </message>
     <message>
-        <source>Background:</source>
-        <translation>Tło:</translation>
-    </message>
-    <message>
         <source>Own…</source>
         <translation>Własne…</translation>
     </message>
@@ -2225,6 +2359,26 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Sounds</source>
         <translation>Dźwięki</translation>
+    </message>
+    <message>
+        <source>Background for:</source>
+        <translation>Tło dla:</translation>
+    </message>
+    <message>
+        <source>All networks</source>
+        <translation>Wszystkie sieci</translation>
+    </message>
+    <message>
+        <source>%1 (its own)</source>
+        <translation>%1 (własne)</translation>
+    </message>
+    <message>
+        <source>As in all networks</source>
+        <translation>Jak we wszystkich sieciach</translation>
+    </message>
+    <message>
+        <source>This network has the common background. Pick one here to give it its own.</source>
+        <translation>Ta sieć ma wspólne tło. Wybierz tu inne, żeby dostała własne.</translation>
     </message>
     <message>
         <source>Interface scale:</source>
@@ -2341,6 +2495,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>A skin gives the app its own colours, whatever the desktop&apos;s are, and may bring bubbles, a chat background and a sound. These can still be changed on their own pages; “System” brings back what was set before.</source>
         <translation>Skórka daje aplikacji własne kolory, niezależnie od kolorów pulpitu, i może nieść dymki, tło czatu oraz dźwięk. Nadal można je zmieniać na ich stronach; „System” przywraca to, co było ustawione wcześniej.</translation>
+    </message>
+    <message>
+        <source>Edit this skin…</source>
+        <translation>Edytuj tę skórkę…</translation>
+    </message>
+    <message>
+        <source>Make a skin from this one…</source>
+        <translation>Zrób skórkę na podstawie tej…</translation>
     </message>
     <message>
         <source>Install from a file…</source>
@@ -2535,8 +2697,16 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Telegram</translation>
     </message>
     <message>
-        <source>Logged in. Chats, files and the login stay in ~/.local/share/kmessaging/telegram.</source>
-        <translation>Zalogowano. Czaty, pliki i logowanie są w ~/.local/share/kmessaging/telegram.</translation>
+        <source>%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.</source>
+        <translation>%1 ma konta na tym komputerze. Można je przenieść do tej wersji, wszystkie sieci naraz; ustawienia i tak są wspólne.</translation>
+    </message>
+    <message>
+        <source>%1 has no accounts on this computer.</source>
+        <translation>%1 nie ma kont na tym komputerze.</translation>
+    </message>
+    <message>
+        <source>Kmessaging closes, the accounts are moved and it starts again. %1 will then be logged out of every network.</source>
+        <translation>Kmessaging się zamknie, konta zostaną przeniesione i uruchomi się ponownie. %1 będzie potem wylogowany ze wszystkich sieci.</translation>
     </message>
     <message>
         <source>Not logged in.</source>
@@ -2643,6 +2813,62 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wyczyść pamięć podręczną</translation>
     </message>
     <message>
+        <source>Database migration</source>
+        <translation>Migracja baz danych</translation>
+    </message>
+    <message>
+        <source>Ask before changing the databases of Telegram and Session</source>
+        <translation>Pytaj przed zmianą baz Telegrama i Session</translation>
+    </message>
+    <message>
+        <source>An update of the app can bring a newer library that changes a database&apos;s form; older versions can&apos;t open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges&apos; databases (WhatsApp, Messenger, Instagram) are copied only for the time of the change.</source>
+        <translation>Aktualizacja aplikacji może przynieść nowszą bibliotekę, która zmienia postać bazy; starsze wersje już jej wtedy nie otworzą. Najpierw zawsze powstaje kopia, trzymana 30 dni: starsza wersja proponuje powrót do niej. Bazy mostków (WhatsApp, Messenger, Instagram) są kopiowane tylko na czas zmiany.</translation>
+    </message>
+    <message>
+        <source>Copies: %1</source>
+        <translation>Kopie: %1</translation>
+    </message>
+    <message>
+        <source>Delete the copies</source>
+        <translation>Usuń kopie</translation>
+    </message>
+    <message>
+        <source>Delete the copies?</source>
+        <translation>Usunąć kopie?</translation>
+    </message>
+    <message>
+        <source>An older version of the app will not be able to go back to them.</source>
+        <translation>Starsza wersja aplikacji nie będzie mogła do nich wrócić.</translation>
+    </message>
+    <message>
+        <source>Protection</source>
+        <translation>Ochrona</translation>
+    </message>
+    <message>
+        <source>Keep the keys of Telegram&apos;s and Session&apos;s databases in the system wallet</source>
+        <translation>Trzymaj klucze baz Telegrama i Session w portfelu systemowym</translation>
+    </message>
+    <message>
+        <source>in the wallet</source>
+        <translation>w portfelu</translation>
+    </message>
+    <message>
+        <source>not in the wallet</source>
+        <translation>poza portfelem</translation>
+    </message>
+    <message>
+        <source>Someone who copies the app&apos;s folder then can&apos;t open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger and Instagram.</source>
+        <translation>Kto skopiuje folder aplikacji, nie otworzy wtedy tych wiadomości bez portfela. Nie obejmuje to pobranych zdjęć i plików ani niczego z WhatsAppa, Messengera i Instagrama.</translation>
+    </message>
+    <message>
+        <source>Move the keys to the wallet?</source>
+        <translation>Przenieść klucze do portfela?</translation>
+    </message>
+    <message>
+        <source>Kmessaging 0.6.4 and older will not open Telegram and Session until you turn this off again. If the wallet is lost, you have to log in to Telegram again, and only the recovery password brings the Session account back: write it down first (Accounts).</source>
+        <translation>Kmessaging 0.6.4 i starsze nie otworzą Telegrama ani Session, dopóki tego nie wyłączysz. Po utracie portfela trzeba zalogować się do Telegrama od nowa, a konto Session przywróci tylko hasło odzyskiwania: najpierw je zapisz (Konta).</translation>
+    </message>
+    <message>
         <source>Clear the cache?</source>
         <translation>Wyczyścić pamięć podręczną?</translation>
     </message>
@@ -2653,6 +2879,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Updates</source>
         <translation>Aktualizacje</translation>
+    </message>
+    <message>
+        <source>Logged in. Chats, files and the login stay in %1.</source>
+        <translation>Zalogowano. Czaty, pliki i dane logowania są w %1.</translation>
     </message>
     <message>
         <source>Version %1</source>
@@ -2735,14 +2965,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Konta z %1</translation>
     </message>
     <message>
-        <source>%1 has WhatsApp, Messenger or Instagram accounts on this computer. They can be moved to this version; Telegram, Session and the settings are shared by both already.</source>
-        <translation>%1 ma na tym komputerze konta WhatsApp, Messengera lub Instagrama. Można je przenieść do tej wersji; Telegram, Session i ustawienia obie wersje mają już wspólne.</translation>
-    </message>
-    <message>
-        <source>%1 has no WhatsApp, Messenger or Instagram accounts on this computer.</source>
-        <translation>%1 nie ma na tym komputerze kont WhatsApp, Messengera ani Instagrama.</translation>
-    </message>
-    <message>
         <source>This version has accounts of its own: they are set aside (kept in a folder beside, not deleted) and replaced by those of %1.</source>
         <translation>Ta wersja ma własne konta: zostaną odłożone (zachowane w folderze obok, nie usunięte) i zastąpione kontami z %1.</translation>
     </message>
@@ -2754,9 +2976,187 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Move the accounts from %1?</source>
         <translation>Przenieść konta z %1?</translation>
     </message>
+</context>
+<context>
+    <name>SkinEditor</name>
     <message>
-        <source>Kmessaging closes, the accounts are moved and it starts again. %1 will then have no WhatsApp, Messenger or Instagram accounts.</source>
-        <translation>Kmessaging się zamknie, konta zostaną przeniesione i aplikacja uruchomi się ponownie. %1 nie będzie już mieć kont WhatsApp, Messengera ani Instagrama.</translation>
+        <source>Edit the skin “%1”</source>
+        <translation>Edycja skórki „%1”</translation>
+    </message>
+    <message>
+        <source>New skin</source>
+        <translation>Nowa skórka</translation>
+    </message>
+    <message>
+        <source>Window and panels</source>
+        <translation>Okno i panele</translation>
+    </message>
+    <message>
+        <source>Fields and lists</source>
+        <translation>Pola i listy</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>Accent, selection</source>
+        <translation>Akcent, zaznaczenie</translation>
+    </message>
+    <message>
+        <source>My bubbles</source>
+        <translation>Moje dymki</translation>
+    </message>
+    <message>
+        <source>Others&apos; bubbles</source>
+        <translation>Dymki innych</translation>
+    </message>
+    <message>
+        <source>Headers</source>
+        <translation>Nagłówki</translation>
+    </message>
+    <message>
+        <source>Buttons</source>
+        <translation>Przyciski</translation>
+    </message>
+    <message>
+        <source>Less important text</source>
+        <translation>Mniej ważny tekst</translation>
+    </message>
+    <message>
+        <source>Text on the accent</source>
+        <translation>Tekst na akcencie</translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation>Linki</translation>
+    </message>
+    <message>
+        <source>Success</source>
+        <translation>Powodzenie</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Ostrzeżenie</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Błąd</translation>
+    </message>
+    <message>
+        <source>matched by itself</source>
+        <translation>dobierany sam</translation>
+    </message>
+    <message>
+        <source>Match it by itself</source>
+        <translation>Dobieraj sam</translation>
+    </message>
+    <message>
+        <source>Worked out from the window, the text and the accent</source>
+        <translation>Wyliczany z koloru okna, tekstu i akcentu</translation>
+    </message>
+    <message>
+        <source>3D bubbles</source>
+        <translation>Dymki 3D</translation>
+    </message>
+    <message>
+        <source>Round corners:</source>
+        <translation>Zaokrąglenie rogów:</translation>
+    </message>
+    <message>
+        <source>Click a part of the picture to choose its colour.</source>
+        <translation>Kliknij element podglądu, żeby wybrać jego kolor.</translation>
+    </message>
+    <message>
+        <source>The text can hardly be told from its background. The app does not show these colours until it can be read.</source>
+        <translation>Tekst prawie zlewa się z tłem. Aplikacja nie pokaże tych kolorów, dopóki nie da się go odczytać.</translation>
+    </message>
+    <message>
+        <source>The text stands out little from its background and will be hard to read.</source>
+        <translation>Tekst słabo odróżnia się od tła i będzie trudny do czytania.</translation>
+    </message>
+    <message>
+        <source>The text on the accent stands out little and will be hard to read.</source>
+        <translation>Tekst na akcencie słabo się odróżnia i będzie trudny do czytania.</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Nazwa:</translation>
+    </message>
+    <message>
+        <source>Name of the skin</source>
+        <translation>Nazwa skórki</translation>
+    </message>
+    <message>
+        <source>Show in the whole app</source>
+        <translation>Pokazuj w całej aplikacji</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Cofnij</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Zapisz</translation>
+    </message>
+</context>
+<context>
+    <name>SkinPreview</name>
+    <message>
+        <source>Search</source>
+        <translation>Szukaj</translation>
+    </message>
+    <message>
+        <source>See you at six</source>
+        <translation>Do zobaczenia o szóstej</translation>
+    </message>
+    <message>
+        <source>Thanks!</source>
+        <translation>Dzięki!</translation>
+    </message>
+    <message>
+        <source>Family</source>
+        <translation>Rodzina</translation>
+    </message>
+    <message>
+        <source>Photo</source>
+        <translation>Zdjęcie</translation>
+    </message>
+    <message>
+        <source>How do you like it?</source>
+        <translation>Jak Ci się podoba?</translation>
+    </message>
+    <message>
+        <source>Looks great 👍</source>
+        <translation>Wygląda świetnie 👍</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>Wysłano</translation>
+    </message>
+    <message>
+        <source>Waiting</source>
+        <translation>Czeka</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Nie wysłano</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Plik</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Wiadomość</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Wyślij</translation>
     </message>
 </context>
 <context>
@@ -2820,6 +3220,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The skin couldn&apos;t be saved in %1.</source>
         <translation>Nie udało się zapisać skórki w %1.</translation>
+    </message>
+    <message>
+        <source>Give the skin a name.</source>
+        <translation>Nadaj skórce nazwę.</translation>
+    </message>
+    <message>
+        <source>There is a skin with this name already. Choose another one.</source>
+        <translation>Skórka o tej nazwie już jest. Wybierz inną.</translation>
+    </message>
+    <message>
+        <source>There are no usable colours in that skin.</source>
+        <translation>W tej skórce nie ma kolorów, których da się użyć.</translation>
     </message>
     <message>
         <source>The background picture can&apos;t be read.</source>
@@ -2994,8 +3406,40 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>przez fragment.com</translation>
     </message>
     <message>
+        <source>Telegram&apos;s database has a key that is not known here.</source>
+        <translation>Baza Telegrama ma klucz, którego tu nie znamy.</translation>
+    </message>
+    <message>
+        <source>The wallet did not take Telegram&apos;s key.</source>
+        <translation>Portfel nie przyjął klucza Telegrama.</translation>
+    </message>
+    <message>
+        <source>There is no wallet here to give the key of Telegram&apos;s database.</source>
+        <translation>Nie ma tu portfela, który podałby klucz bazy Telegrama.</translation>
+    </message>
+    <message>
+        <source>The key of Telegram&apos;s database is in the wallet, and the wallet could not be opened.</source>
+        <translation>Klucz bazy Telegrama jest w portfelu, a portfela nie udało się otworzyć.</translation>
+    </message>
+    <message>
+        <source>The wallet has no key that opens Telegram&apos;s database.</source>
+        <translation>W portfelu nie ma klucza, który otwiera bazę Telegrama.</translation>
+    </message>
+    <message>
+        <source>Telegram&apos;s database could not be moved aside.</source>
+        <translation>Nie udało się odłożyć bazy Telegrama na bok.</translation>
+    </message>
+    <message>
+        <source>Telegram did not change its database&apos;s key: %1</source>
+        <translation>Telegram nie zmienił klucza swojej bazy: %1</translation>
+    </message>
+    <message>
         <source>in Telegram</source>
         <translation>w Telegramie</translation>
+    </message>
+    <message>
+        <source>Telegram&apos;s database could not be changed for this version. It is as it was before.</source>
+        <translation>Nie udało się zmienić bazy Telegrama dla tej wersji. Jest taka jak wcześniej.</translation>
     </message>
     <message>
         <source>The send was cancelled</source>
@@ -3106,6 +3550,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wiadomość została już wysłana</translation>
     </message>
     <message>
+        <source>Telegram does not let this message be sent again</source>
+        <translation>Telegram nie pozwala wysłać tej wiadomości ponownie</translation>
+    </message>
+    <message>
         <source>No such person</source>
         <translation>Nie ma takiej osoby</translation>
     </message>
@@ -3133,8 +3581,16 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Zaloguj się do Telegrama</translation>
     </message>
     <message>
-        <source>Your Telegram data was last used by a newer version of Kmessaging, and this one can&apos;t read it. Nothing is lost: update the app, or go back to the newer version. The other networks work.</source>
-        <translation>Dane Telegrama były ostatnio używane przez nowszą wersję Kmessaging i ta wersja nie umie ich odczytać. Nic nie przepadło: zaktualizuj aplikację albo wróć do nowszej wersji. Pozostałe sieci działają.</translation>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>Log in anew</source>
+        <translation>Zaloguj się od nowa</translation>
+    </message>
+    <message>
+        <source>Logging in anew keeps the old data aside, in Telegram&apos;s folder.</source>
+        <translation>Logowanie od nowa odkłada stare dane na bok, w folderze Telegrama.</translation>
     </message>
     <message>
         <source>Telegram lets an app in only with its own key. Make one at &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) and enter it here. Everything stays on your computer.</source>
@@ -3310,6 +3766,29 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>A click opens a chat in a new tab. Ctrl+click or the middle mouse button opens it beside the chats of the current tab, to talk to several people at once. Drag a tab onto another to group them.</source>
         <translation>Kliknięcie otwiera czat w nowej karcie. Ctrl+klik albo środkowy przycisk myszy otwiera go obok czatów bieżącej karty, żeby pisać z kilkoma osobami naraz. Kartę można też przeciągnąć na inną, żeby połączyć je w grupę.</translation>
+    </message>
+</context>
+<context>
+    <name>dbcopies</name>
+    <message>
+        <source>The copy of the database could not be made.</source>
+        <translation>Nie udało się zrobić kopii bazy danych.</translation>
+    </message>
+    <message>
+        <source>There is not enough room on the disk for a copy of the database.</source>
+        <translation>Na dysku brakuje miejsca na kopię bazy danych.</translation>
+    </message>
+    <message>
+        <source>The database&apos;s folder can&apos;t be written to.</source>
+        <translation>Nie można pisać w folderze bazy danych.</translation>
+    </message>
+    <message>
+        <source>The copy of the database is gone.</source>
+        <translation>Kopia bazy danych zniknęła.</translation>
+    </message>
+    <message>
+        <source>The database could not be brought back from its copy.</source>
+        <translation>Nie udało się przywrócić bazy danych z kopii.</translation>
     </message>
 </context>
 </TS>

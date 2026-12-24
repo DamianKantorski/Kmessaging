@@ -18,6 +18,9 @@
 #include <QQmlEngine>
 #include <QVariant>
 
+#include "skinscheme.h"
+#include "zip.h"
+
 class Skins : public QObject
 {
     Q_OBJECT
@@ -51,7 +54,24 @@ public:
     Q_INVOKABLE bool exportCurrent(const QString &path, const QString &name);
 
     // a colour scheme as KDE's .colors files have it: group -> key -> value
-    using Scheme = QMap<QString, QMap<QString, QString>>;
+    using Scheme = skinscheme::Scheme;
+
+    // The editor (SkinEditor.qml) works on a draft: a skin's colours by name
+    // (docs/skins.md) as "#rrggbb", or "" where they are worked out, with
+    // ownBubble, otherBubble, style (0 flat, 1 3D) and rounding.
+    // One from a skin ("" the system's colours)
+    Q_INVOKABLE QVariantMap draftOf(const QString &id) const;
+    // every colour of a draft, the worked out ones too; and how readable it
+    // is: readable (text), accentReadable, as contrasts (4.5 is enough)
+    Q_INVOKABLE QVariantMap colorsOf(const QVariantMap &draft) const;
+    // the whole app in a draft's colours, until endPreview() or another
+    // skin is put on; nothing of it is saved
+    Q_INVOKABLE void preview(const QVariantMap &draft);
+    Q_INVOKABLE void endPreview();
+    // a draft as an installed skin: its id, "" if refused (error). base: the
+    // skin it began with, whose background and sound it keeps; replace: base
+    // itself may be written over
+    Q_INVOKABLE QString saveDraft(const QString &name, const QVariantMap &draft, const QString &base, bool replace);
 
 Q_SIGNALS:
     void changed();
@@ -73,12 +93,16 @@ private:
     // bubbles, background and sound
     void applyLook(const Skin &skin);
     bool fail(const QString &why);
+    // a skin's files into its folder, in place of an older one
+    bool place(const QString &id, const QList<zip::Entry> &files);
+    static QJsonObject jsonOf(const QVariantMap &draft);
 
     static Skins *s_instance;
     QString m_active;
     QVariantMap m_before;   // Settings' and Sounds' look without a skin
     QString m_error;
-    QString m_systemIcons;
+    bool m_previewing = false;
+    QVariantMap m_lookBefore;   // Settings' look, while a draft is on
     QString m_systemStyle;
     QPalette m_systemPalette;   // as it was when no skin was worn
 };

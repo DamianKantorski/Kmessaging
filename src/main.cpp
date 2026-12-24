@@ -14,6 +14,8 @@
 #include <QTranslator>
 
 #include <clocale>
+#include <cstdio>
+#include <cstdlib>
 #include <memory>
 
 #if defined(__GLIBC__)
@@ -62,6 +64,8 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #include "telegram/telegram.h"
 #include "bridge/bridge.h"
 #include "session/session.h"
+#include "keywallet.h"
+#include "privatefiles.h"
 #include "storage.h"
 #include "updater.h"
 #include "autostart.h"
@@ -100,7 +104,7 @@ void startLog()
 }
 #endif
 
-int main(int argc, char *argv[])
+static int run(int argc, char *argv[])
 {
 #if defined(__GLIBC__)
     // glibc gives each thread that allocates an arena of its own, up to 8 per
@@ -137,7 +141,7 @@ int main(int argc, char *argv[])
     QApplication::setApplicationDisplayName(QStringLiteral(KMESSAGING_DISPLAY));
     QApplication::setApplicationVersion(QStringLiteral(KMESSAGING_VERSION));
     // the flavour's own entry and icon (kmessaging-dev beside kmessaging); the
-    // name above stays, so both share the data and the D-Bus name
+    // name above stays, so both share the settings and the D-Bus name
     QApplication::setDesktopFileName(QStringLiteral(KMESSAGING_APPID));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral(KMESSAGING_APPID)));
     QApplication::setQuitOnLastWindowClosed(false);
@@ -166,17 +170,16 @@ int main(int argc, char *argv[])
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
 
-    // Outside Plasma (Cinnamon, GNOME, ...) the system's icon theme lacks most
-    // of the names the window asks for (its buttons would show cut text):
-    // Breeze, light or dark after the palette. The AppImage carries it, the
-    // .deb asks for it. Any icon the theme at hand lacks comes from Breeze.
+    // The icons are the app's own, the same on every system: built in
+    // (assets/icons, from the Nordic-Slot theme), light or dark after the
+    // colours (Skins picks). What they lack comes from Breeze: the system's,
+    // the AppImage's, or on Windows the one built in.
 #ifdef Q_OS_WIN
-    // Windows has no icon theme: Breeze (light and dark) comes built in
-    // (KF6::BreezeIcons), picked below like on other desktops
     BreezeIcons::initIcons();
 #endif
-    // (which one: Skins, which also has the colours when one is worn)
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
+    // before anything is written there
+    privatefiles::protect(privatefiles::folders());
     // before the first window: its colours, and the sound that goes with them
     new Sounds(&app);
     new Skins(&app);
@@ -233,11 +236,13 @@ int main(int argc, char *argv[])
 #endif
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
+    // the databases' keys, when the wallet has them: before the services
+    new KeyWallet(&app);
+    // what the other flavour (dev/stable) left when it went over to this one
+    // (its accounts), before anything opens them
+    Updater::takeOverFromOther();
     // the services before any View looks for them
     new TelegramClient(&app);
-    // what the other flavour (dev/stable) left when it went over to this one
-    // (its accounts), before the bridge daemon is started
-    Updater::takeOverFromOther();
     // networks through kmessaging-bridged (WhatsApp, Messenger, Instagram)
     new Bridges(&app);
     // Session, through libsession-util (when built with it)
@@ -305,5 +310,17 @@ int main(int argc, char *argv[])
     delete Bridges::instance();
     delete TelegramClient::instance();
     delete SessionClient::instance();
+    return rc;
+}
+
+int main(int argc, char *argv[])
+{
+    const int rc = run(argc, argv);
+    // Everything of ours is gone and saved by now. With TDLib's threads still
+    // at work the rest of an exit would end in its abort(): without it, then
+    if (TelegramClient::leftRunning()) {
+        std::fflush(nullptr);
+        std::_Exit(rc);
+    }
     return rc;
 }

@@ -13,6 +13,8 @@
 #include <QImageReader>
 #include <QStandardPaths>
 #include <QSettings>
+
+#include <utility>
 #include <QUrl>
 #include <QWheelEvent>
 #include <QWindow>
@@ -93,6 +95,7 @@ Settings::Settings(QObject *parent)
     m_customBackground = s.value(QStringLiteral("customBackground")).toString();
     m_customTiled = s.value(QStringLiteral("customTiled"), true).toBool();
     m_backgroundOpacity = std::clamp(s.value(QStringLiteral("backgroundOpacity"), 1.0).toDouble(), 0.1, 1.0);
+    m_serviceBackgrounds = s.value(QStringLiteral("serviceBackgrounds")).toMap();
     m_fontScale = std::clamp(s.value(QStringLiteral("fontScale"), 1.0).toDouble(), 0.7, 2.0);
     m_listFontScale = std::clamp(s.value(QStringLiteral("listFontScale"), 1.0).toDouble(), 0.7, 2.0);
     m_uiScale = std::clamp(s.value(QStringLiteral("uiScale"), 1.0).toDouble(), kZoomSteps[0], kZoomSteps[std::size(kZoomSteps) - 1]);
@@ -130,7 +133,23 @@ Settings::~Settings()
 
 void Settings::scheduleSave()
 {
-    m_saveTimer.start();
+    if (m_holdSaving)
+        m_unsaved = true;
+    else
+        m_saveTimer.start();
+}
+
+void Settings::holdSaving(bool on)
+{
+    if (m_holdSaving == on)
+        return;
+    if (on && m_saveTimer.isActive()) {
+        m_saveTimer.stop();
+        save();
+    }
+    m_holdSaving = on;
+    if (!on && std::exchange(m_unsaved, false))
+        scheduleSave();
 }
 
 void Settings::save() const
@@ -141,6 +160,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("customBackground"), m_customBackground);
     s.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
     s.setValue(QStringLiteral("customTiled"), m_customTiled);
+    s.setValue(QStringLiteral("serviceBackgrounds"), m_serviceBackgrounds);
     s.setValue(QStringLiteral("fontScale"), m_fontScale);
     s.setValue(QStringLiteral("listFontScale"), m_listFontScale);
     s.setValue(QStringLiteral("uiScale"), m_uiScale);
@@ -197,6 +217,69 @@ QUrl Settings::backgroundSource() const
     if (const Builtin *b = builtin(m_background))
         return builtinSource(*b);
     return {};
+}
+
+QVariantMap Settings::backgroundFor(const QString &service, const QVariantMap &) const
+{
+    QVariantMap out{{QStringLiteral("background"), m_background},
+                    {QStringLiteral("customBackground"), m_customBackground},
+                    {QStringLiteral("customTiled"), m_customTiled},
+                    {QStringLiteral("backgroundOpacity"), m_backgroundOpacity}};
+    const QVariantMap own = service.isEmpty() ? QVariantMap() : m_serviceBackgrounds.value(service).toMap();
+    for (auto it = own.begin(); it != own.end(); ++it)
+        out.insert(it.key(), it.value());
+    out[QStringLiteral("own")] = !own.isEmpty();
+
+    const QString id = out.value(QStringLiteral("background")).toString();
+    const QString file = out.value(QStringLiteral("customBackground")).toString();
+    const bool custom = id == QLatin1String("custom");
+    const Builtin *b = custom ? nullptr : builtin(id);
+    QUrl source;
+    if (b)
+        source = builtinSource(*b);
+    else if (custom && QFileInfo::exists(file))
+        source = QUrl::fromLocalFile(file);
+    out[QStringLiteral("source")] = source;
+    // (from the file these may come as text)
+    out[QStringLiteral("tiled")] = !custom || out.value(QStringLiteral("customTiled")).toBool();
+    out[QStringLiteral("customTiled")] = out.value(QStringLiteral("customTiled")).toBool();
+    out[QStringLiteral("backgroundOpacity")] =
+        std::clamp(out.value(QStringLiteral("backgroundOpacity")).toDouble(), 0.1, 1.0);
+    out[QStringLiteral("tileLogicalWidth")] = b ? b->tileWidth : 0;
+    // the header only, no decode
+    out[QStringLiteral("tileDecodeWidth")] = custom && QImageReader(file).size().width() > 2048 ? 2048 : 0;
+    return out;
+}
+
+void Settings::setBackgroundFor(const QString &service, const QString &key, const QVariant &value)
+{
+    static const QStringList keys{QStringLiteral("background"), QStringLiteral("customBackground"),
+                                  QStringLiteral("customTiled"), QStringLiteral("backgroundOpacity")};
+    if (!keys.contains(key))
+        return;
+    if (service.isEmpty()) {
+        setProperty(key.toLatin1().constData(), value);
+        return;
+    }
+    const QVariantMap now = backgroundFor(service);
+    QVariantMap own;
+    for (const QString &k : keys)
+        own.insert(k, now.value(k));
+    own.insert(key, value);
+    // a picture chosen is a picture shown, as in the common one
+    if (key == QLatin1String("customBackground"))
+        own.insert(QStringLiteral("background"), value.toString().isEmpty() ? QStringLiteral("none") : QStringLiteral("custom"));
+    m_serviceBackgrounds.insert(service, own);
+    Q_EMIT backgroundChanged();
+    scheduleSave();
+}
+
+void Settings::clearBackgroundFor(const QString &service)
+{
+    if (!m_serviceBackgrounds.remove(service))
+        return;
+    Q_EMIT backgroundChanged();
+    scheduleSave();
 }
 
 int Settings::tileLogicalWidth() const
