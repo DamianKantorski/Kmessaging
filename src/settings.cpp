@@ -259,6 +259,22 @@ void Settings::setBackgroundFor(const QString &service, const QString &key, cons
         return;
     if (service.isEmpty()) {
         setProperty(key.toLatin1().constData(), value);
+        // for all networks means all of them: a background picked here takes
+        // the place of their own ones; how strong it is or how it lies
+        // changes in theirs too
+        if (m_serviceBackgrounds.isEmpty())
+            return;
+        if (key == QLatin1String("background") || key == QLatin1String("customBackground")) {
+            m_serviceBackgrounds.clear();
+        } else {
+            for (QVariant &v : m_serviceBackgrounds) {
+                QVariantMap own = v.toMap();
+                own.insert(key, value);
+                v = own;
+            }
+        }
+        Q_EMIT backgroundChanged();
+        scheduleSave();
         return;
     }
     const QVariantMap now = backgroundFor(service);
