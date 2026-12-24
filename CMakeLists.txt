@@ -440,6 +440,13 @@ qt_add_resources(kmessaging "icons"
     BASE assets/icons
     FILES ${KM_ICONS}
 )
+# the networks' marks in the rail
+qt_add_resources(kmessaging "networks"
+    PREFIX "/networks"
+    BASE assets/networks
+    FILES assets/networks/whatsapp.svg assets/networks/telegram.svg assets/networks/messenger.svg
+          assets/networks/instagram.svg assets/networks/session.svg
+)
 # the skins that come with the app, the notification sounds
 qt_add_resources(kmessaging "skins"
     PREFIX "/skins"

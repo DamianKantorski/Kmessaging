@@ -57,6 +57,10 @@ sidebar-collapse-right sidebar-expand-right tools-check-spelling view-hidden vie
 view-list-icons window-close window-close-symbolic window-minimize window-maximize window-restore folder user-home
 """.split()
 
+# the networks' own marks, for the rail (assets/networks, :/networks)
+NETWORKS = {"whatsapp": "whatsapp", "telegram": "telegram", "messenger": "fbmessenger", "instagram": "instagram",
+            "session": "session-messenger"}
+
 # folder in ours -> the theme's folders it is filled from, in this order
 SIZES = {
     "22": ["actions/22", "panel/22", "status/scalable/32", "emblems/scalable", "places/16", "devices/symbolic"],
@@ -141,4 +145,12 @@ for theme in TEXT:
             size, low, high = {"16": (16, 8, 18), "22": (22, 19, 31), "symbolic": (16, 8, 512),
                                "scalable": (48, 32, 512)}[s]
             f.write(f"Size={size}\nMinSize={low}\nMaxSize={high}\nType=Scalable\n")
+networks = os.path.join(ROOT, "assets", "networks")
+shutil.rmtree(networks, ignore_errors=True)
+os.makedirs(networks)
+for name, theirs in NETWORKS.items():
+    svg = clean(open(find(theirs, ["apps/scalable"]), encoding="utf-8").read())
+    with open(os.path.join(networks, name + ".svg"), "w", encoding="utf-8") as f:
+        f.write(svg)
+
 print(f"{total // 1024} KB; from Breeze: {' '.join(missing) or 'none'}")

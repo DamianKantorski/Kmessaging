@@ -65,7 +65,19 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: Kirigami.Units.iconSizes.medium + Kirigami.Units.smallSpacing
                 implicitHeight: implicitWidth
+                // the network's own mark (tools/make-icons.py)
+                Image {
+                    id: mark
+                    anchors.fill: parent
+                    source: ["whatsapp", "telegram", "messenger", "instagram", "session"].indexOf(button.service) >= 0
+                            ? "qrc:/networks/" + button.service + ".svg" : ""
+                    sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio * Settings.uiScale),
+                                        Math.ceil(height * Screen.devicePixelRatio * Settings.uiScale))
+                    opacity: button.ready ? 1 : 0.45
+                }
+                // a network without one (the demo): its letter
                 Rectangle {
+                    visible: mark.status !== Image.Ready
                     anchors.fill: parent
                     radius: width / 2
                     color: button.tint
