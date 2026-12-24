@@ -2381,6 +2381,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ta sieć ma wspólne tło. Wybierz tu inne, żeby dostała własne.</translation>
     </message>
     <message>
+        <source>With a background of their own: %1. One picked here replaces them.</source>
+        <translation>Własne tło mają: %1. Wybrane tutaj je zastąpi.</translation>
+    </message>
+    <message>
         <source>Interface scale:</source>
         <translation>Skala interfejsu:</translation>
     </message>

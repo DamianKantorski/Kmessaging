@@ -500,6 +500,15 @@ QQC2.ApplicationWindow {
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
+                QQC2.Label {
+                    readonly property var own: dialog.networks.filter(n => Settings.serviceBackgrounds[n.id])
+                    Layout.fillWidth: true
+                    visible: dialog.wallFor === "" && own.length > 0
+                    wrapMode: Text.Wrap
+                    text: qsTr("With a background of their own: %1. One picked here replaces them.").arg(own.map(n => n.name).join(", "))
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
