@@ -31,6 +31,8 @@ void SessionClient::restoreAccount(const QString &) {}
 QString SessionClient::recoveryPassword() { return {}; }
 void SessionClient::setDisplayName(const QString &) {}
 void SessionClient::logout() {}
+void SessionClient::retryKey() {}
+void SessionClient::startOver() {}
 
 void SessionClient::fullChats(Sub &sub)
 {

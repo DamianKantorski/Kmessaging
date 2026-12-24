@@ -1394,6 +1394,63 @@ QQC2.ApplicationWindow {
                             Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                         }
                     }
+                    // --------------------------------- the databases' keys
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Protection")
+                        visible: KeyWallet.available || KeyWallet.enabled
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true; visible: KeyWallet.available || KeyWallet.enabled }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: KeyWallet.available || KeyWallet.enabled
+                        spacing: Kirigami.Units.smallSpacing
+                        QQC2.Switch {
+                            text: qsTr("Keep the keys of Telegram's and Session's databases in the system wallet")
+                            checked: KeyWallet.enabled
+                            onToggled: {
+                                if (checked)
+                                    walletConfirm.open();
+                                else
+                                    KeyWallet.enabled = false;
+                                checked = Qt.binding(() => KeyWallet.enabled);
+                            }
+                        }
+                        QQC2.Label {
+                            readonly property string where: qsTr("in the wallet")
+                            readonly property string file: qsTr("not in the wallet")
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            visible: text !== ""
+                            text: [Telegram.ready ? "Telegram: " + (Telegram.keyInWallet ? where : file) : "",
+                                   SessionNet.ready ? "Session: " + (SessionNet.keyInWallet ? where : file) : ""]
+                                  .filter(t => t !== "").join(" · ")
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            visible: KeyWallet.error !== ""
+                            text: KeyWallet.error
+                            color: Kirigami.Theme.negativeTextColor
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: qsTr("Someone who copies the app's folder then can't open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger and Instagram.")
+                            color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                            font: Kirigami.Theme.smallFont
+                        }
+                    }
+                    Kirigami.PromptDialog {
+                        id: walletConfirm
+                        // in this window, not the main one Kirigami would pick
+                        parent: dialog.overlay
+                        title: qsTr("Move the keys to the wallet?")
+                        subtitle: qsTr("Kmessaging 0.6.4 and older will not open Telegram and Session until you turn this off again. If the wallet is lost, you have to log in to Telegram again, and only the recovery password brings the Session account back: write it down first (Accounts).")
+                        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                        onAccepted: KeyWallet.enabled = true
+                    }
                     Kirigami.PromptDialog {
                         id: clearCacheConfirm
                         // in this window, not the main one Kirigami would pick

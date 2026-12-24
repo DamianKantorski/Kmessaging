@@ -58,6 +58,16 @@ Enter your Messenger secure storage PIN to restore encrypted chat history. Leave
     </message>
 </context>
 <context>
+    <name>Emotes</name>
+    <message numerus="yes">
+        <source>%n emote(s) couldn&apos;t be fetched; adding the set again tries them once more.</source>
+        <translation>
+            <numerusform>%n emote couldn&apos;t be fetched; adding the set again tries it once more.</numerusform>
+            <numerusform>%n emotes couldn&apos;t be fetched; adding the set again tries them once more.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>MessageDelegate</name>
     <message numerus="yes">
         <source>%n page(s)</source>

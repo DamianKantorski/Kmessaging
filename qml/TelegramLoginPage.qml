@@ -79,6 +79,34 @@ Item {
                 text: qsTr("Your Telegram data was last used by a newer version of Kmessaging, and this one can't read it. Nothing is lost: update the app, or go back to the newer version. The other networks work.")
             }
 
+            // --- the database's key is in the wallet, and did not come from it
+            // (why: the message below)
+            ColumnLayout {
+                visible: page.step === "key"
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 26
+                spacing: Kirigami.Units.largeSpacing
+                QQC2.Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("Try again")
+                    icon.name: "view-refresh"
+                    onClicked: Telegram.retryKey()
+                }
+                QQC2.Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    flat: true
+                    text: qsTr("Log in anew")
+                    onClicked: Telegram.startOver()
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("Logging in anew keeps the old data aside, in Telegram's folder.")
+                    font: Kirigami.Theme.smallFont
+                }
+            }
+
             // --- the app's key
             ColumnLayout {
                 visible: page.step === "api"

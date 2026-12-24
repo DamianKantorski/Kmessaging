@@ -358,6 +358,9 @@ qt_add_qml_module(kmessaging
         src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
+        src/privatefiles.h src/privatefiles.cpp
+        src/keywallet.h src/keywallet.cpp
+        src/bridge/cookies.h src/bridge/cookies.cpp
         src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
         src/autostart.h src/autostart.cpp
         src/voicerecorder.h src/voicerecorder.cpp
@@ -516,6 +519,7 @@ if(WIN32)
         qt_add_resources(kmessaging qt_translations PREFIX /i18n BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}" FILES ${_qt_qm})
     endif()
 else()
+    target_sources(kmessaging PRIVATE src/secretservice.h src/secretservice_p.h src/secretservice.cpp)
     target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons
         KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem)
 endif()

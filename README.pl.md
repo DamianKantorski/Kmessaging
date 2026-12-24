@@ -248,6 +248,28 @@ pakietach wydania: `-DKMESSAGING_TDLIB_STATIC=ON`.
 Bez instalacji wszystko działa poza powiadomieniami (KNotification potrzebuje
 zainstalowanego `kmessaging.notifyrc`) i ikoną aplikacji.
 
+## Klucze w portfelu systemowym
+
+Domyślnie wyłączone, tylko na Linuksie: Ustawienia → Pamięć → Ochrona trzyma klucze baz
+Telegrama i Session w KWallet albo GNOME Keyring (Secret Service). Bez portfela bazy się
+nie otworzą; nic wtedy nie jest usuwane, a aplikacja proponuje ponowną próbę. Pobrane pliki
+i dane WhatsAppa, Messengera i Instagrama nie są objęte. Kmessaging 0.6.4 i starsze nie
+otworzą tych baz, dopóki opcja jest włączona.
+
+## Testy
+
+Kod C++, który działa samodzielnie (podpisy aktualizacji, podglądy linków, albumy,
+konwersja wideo…), ma testy w `tests/`: to osobny projekt, bez TDLib, libsession i KDE.
+
+```fish
+cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
+cmake --build build/tests
+ctest --test-dir build/tests --output-on-failure
+(cd bridged && go test -race ./...)
+```
+
+GitHub uruchamia jedne i drugie przy każdym pushu na `main` i `dev` (`.github/workflows/tests.yml`).
+
 ## Tłumaczenia
 
 Napisy w kodzie są po angielsku, a tłumaczenia leżą w `translations/` (Qt

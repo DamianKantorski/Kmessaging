@@ -58,6 +58,10 @@ struct Job {
 bool run(const Job &job, const std::atomic_bool &cancelled, const std::function<void(double)> &progress,
          QString *error);
 
+// the filter that scales a picture down into longSide x shortSide (upright
+// ones into it turned), its shape kept, to even sizes; never up
+QString scaleIntoBox(int longSide, int shortSide);
+
 // whether this build of the libraries has the encoder / decoder
 bool hasEncoder(const char *name);
 bool hasDecoder(const char *name);

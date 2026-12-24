@@ -63,6 +63,10 @@ class SessionClient : public Service
     Q_PROPERTY(QString displayName READ displayName NOTIFY displayNameChanged)
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
     Q_PROPERTY(QString display READ display CONSTANT)
+    // the database's key is in the wallet (KeyWallet); it is, and did not
+    // come from it (error says why)
+    Q_PROPERTY(bool keyInWallet READ keyInWallet NOTIFY keyChanged)
+    Q_PROPERTY(bool locked READ locked NOTIFY keyChanged)
 
 public:
     // no default argument: QML has to come through create() and share this instance
@@ -81,6 +85,8 @@ public:
     QString sessionId() const { return m_sessionId; }
     QString displayName() const { return m_displayName; }
     int unread() const { return m_unread; }
+    bool keyInWallet() const { return m_keyInWallet; }
+    bool locked() const { return m_locked; }
     QString display() const { return QStringLiteral("Session"); }
 
     // a new account, with the name others see
@@ -92,6 +98,10 @@ public:
     Q_INVOKABLE void setDisplayName(const QString &name);
     // this device forgets the account: its database goes
     Q_INVOKABLE void logout();
+    // locked: asks the wallet again; or an empty Session, the account that
+    // can't be opened set aside beside its folder
+    Q_INVOKABLE void retryKey();
+    Q_INVOKABLE void startOver();
     // "05…" (66 hex digits), as people paste it
     Q_INVOKABLE static bool isSessionId(const QString &text);
     // what this network does beyond sending text (ChatPane, Composer)
@@ -114,6 +124,7 @@ Q_SIGNALS:
     void errorChanged();
     void displayNameChanged();
     void unreadChanged();
+    void keyChanged();
     // a chat started from its Session ID is there: open it
     void chatStarted(const QString &chatId);
 
@@ -138,6 +149,10 @@ private:
 
     // the account and the network (session_account.cpp)
     void openClient();
+    void openWith(const QByteArray &key);
+    void setKeyState(bool inWallet, bool locked);
+    // the key where the user wants it (KeyWallet.enabled)
+    void applyKeyPolicy();
     void closeClient();
     void accountReady();
     void startNetwork();
@@ -214,6 +229,12 @@ private:
     std::unique_ptr<Impl> d;
     QString m_dir;
     bool m_ready = false;
+    bool m_keyInWallet = false;
+    bool m_locked = false;
+    // the wallet is asked, for the key or for a change of its place
+    bool m_keyBusy = false;
+    // goes up when the account goes: an answer for an earlier one is dropped
+    int m_keyRound = 0;
     bool m_online = false;
     bool m_busy = false;
     QString m_error;

@@ -267,6 +267,30 @@ copy fetched before with `-DKMESSAGING_LIBSESSION_SOURCE=<dir>` (from
 Without installing, everything works except notifications (KNotification needs
 the installed `kmessaging.notifyrc`) and the application icon.
 
+## Keys in the system wallet
+
+Off by default, on Linux only: Settings → Storage → Protection keeps the keys of
+Telegram's and Session's databases in KWallet or GNOME Keyring (the Secret Service).
+Without the wallet the databases don't open; nothing is deleted then, and the app
+asks to try again. Downloaded files and the data of WhatsApp, Messenger and Instagram
+are not covered. Kmessaging 0.6.4 and older can't open these databases until the
+option is turned off.
+
+## Tests
+
+The C++ code that stands on its own (update signatures, link previews, albums,
+video conversion, …) has tests in `tests/`, a project apart from the app's:
+no TDLib, libsession or KDE needed.
+
+```fish
+cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
+cmake --build build/tests
+ctest --test-dir build/tests --output-on-failure
+(cd bridged && go test -race ./...)
+```
+
+GitHub runs both on every push to `main` and `dev` (`.github/workflows/tests.yml`).
+
 ## Translations
 
 The strings in the code are in English; translations live in `translations/`

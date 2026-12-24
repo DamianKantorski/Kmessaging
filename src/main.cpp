@@ -62,6 +62,8 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #include "telegram/telegram.h"
 #include "bridge/bridge.h"
 #include "session/session.h"
+#include "keywallet.h"
+#include "privatefiles.h"
 #include "storage.h"
 #include "updater.h"
 #include "autostart.h"
@@ -177,6 +179,8 @@ int main(int argc, char *argv[])
 #endif
     // (which one: Skins, which also has the colours when one is worn)
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
+    // before anything is written there
+    privatefiles::protect(privatefiles::folders());
     // before the first window: its colours, and the sound that goes with them
     new Sounds(&app);
     new Skins(&app);
@@ -233,6 +237,8 @@ int main(int argc, char *argv[])
 #endif
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
+    // the databases' keys, when the wallet has them: before the services
+    new KeyWallet(&app);
     // the services before any View looks for them
     new TelegramClient(&app);
     // what the other flavour (dev/stable) left when it went over to this one

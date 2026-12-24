@@ -59,7 +59,8 @@ class TelegramClient : public Service
 
     // "off" (never started), "starting", "api" (no api id/hash yet), "phone",
     // "qr", "code", "password", "email", "register", "ready", "closing",
-    // "error"
+    // "error", "key" (the database's key is in the wallet, and did not come
+    // from it: lastError says why)
     Q_PROPERTY(QString authState READ authState NOTIFY authStateChanged)
     Q_PROPERTY(bool ready READ isConnected NOTIFY authStateChanged)
     // the tg://login link to show as a QR code
@@ -76,6 +77,8 @@ class TelegramClient : public Service
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
     // the account's chat folders, in Telegram's order: [{id, name}]
     Q_PROPERTY(QVariantList folders READ folders NOTIFY foldersChanged)
+    // the database's key is in the wallet (KeyWallet)
+    Q_PROPERTY(bool keyInWallet READ keyInWallet NOTIFY keyInWalletChanged)
 
 public:
     // no default argument: QML would then build its own second copy
@@ -96,6 +99,7 @@ public:
     bool hasApiKey() const;
     int unread() const { return m_unread; }
     QVariantList folders() const { return m_folders; }
+    bool keyInWallet() const { return m_keyInWallet; }
 
     // starts TDLib (it starts by itself when an account is already there)
     Q_INVOKABLE void start();
@@ -111,6 +115,10 @@ public:
     // back to the phone number (a mistyped one)
     Q_INVOKABLE void restartLogin();
     Q_INVOKABLE void logOut();
+    // authState "key": asks the wallet again; or a new login, the database
+    // that can't be opened set aside in its folder
+    Q_INVOKABLE void retryKey();
+    Q_INVOKABLE void startOver();
 
     // Service
     QString serviceName() const override { return QString(telegram); }
@@ -127,6 +135,7 @@ Q_SIGNALS:
     void busyChanged();
     void unreadChanged();
     void foldersChanged();
+    void keyInWalletChanged();
     // an animated emoji's effect to play over the chat (a Lottie file)
     void emojiEffect(const QString &messageId, const QString &path);
     // a picker's preview file landed (pickerItem's preview_file_id)
@@ -173,6 +182,16 @@ private:
     // a login request: busy until its answer, its error shown
     void loginStep(const QJsonObject &request);
     void sendParameters();
+    // the database's key first (none: empty), then TDLib's parameters; a
+    // key that turns out wrong goes to wrongKey
+    void sendParametersWith(const QByteArray &key, std::function<void()> wrongKey);
+    bool hasDatabase() const;
+    void openWithWalletKey(const QString &entry);
+    void openNew();
+    void keyFailed(const QString &why);
+    void setKeyInWallet(bool in);
+    // the key where the user wants it (KeyWallet.enabled), once logged in
+    void applyKeyPolicy();
     void loadChats(const QString &list);
 
     // caches
@@ -264,6 +283,11 @@ private:
     TdReceiver *m_receiver = nullptr;
     QString m_dir;
     QString m_auth = QStringLiteral("off");
+    bool m_keyInWallet = false;
+    // the wallet or TDLib is at the key: one change at a time
+    bool m_keyBusy = false;
+    // goes up with each TDLib client: an answer for an earlier one is dropped
+    int m_keyRound = 0;
     QString m_qrLink;
     QString m_codeVia;
     int m_codeLength = 0;

@@ -2,12 +2,14 @@
 // or restored), the network, logging out.
 #include "session_p.h"
 
+#include "keywallet.h"
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QMimeDatabase>
-#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
@@ -17,22 +19,34 @@ using namespace sess;
 
 namespace {
 
+const QString kKeyFor = u"session"_s;
+
+// the key in its file, or empty
+QByteArray readKeyFile(const QString &dir)
+{
+    QFile f(dir + u"/database.key"_s);
+    const QByteArray k = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    return k.size() == 32 ? k : QByteArray();
+}
+
+bool writeKeyFile(const QString &dir, const QByteArray &key)
+{
+    QFile out(dir + u"/database.key"_s);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    const bool written = out.write(key) == key.size() && out.flush();
+    out.close();
+    return written && readKeyFile(dir) == key;
+}
+
 // the database's key: 32 random bytes in a file only we read, made once
 QByteArray databaseKey(const QString &dir)
 {
-    QFile f(dir + u"/database.key"_s);
-    if (f.open(QIODevice::ReadOnly)) {
-        const QByteArray k = f.readAll();
-        if (k.size() == 32)
-            return k;
-    }
-    QByteArray k(32, '\0');
-    QRandomGenerator::system()->generate(reinterpret_cast<quint32 *>(k.data()),
-                                         reinterpret_cast<quint32 *>(k.data() + k.size()));
-    QFile out(dir + u"/database.key"_s);
-    if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-        out.write(k);
+    QByteArray k = readKeyFile(dir);
+    if (k.isEmpty()) {
+        k = KeyWallet::newKey();
+        writeKeyFile(dir, k);
     }
     return k;
 }
@@ -101,6 +115,8 @@ SessionClient::SessionClient(QObject *parent)
     s_self = this;
     m_dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/session"_s;
     d->filesDir = cacheDir(u"session-files"_s);
+    if (KeyWallet *w = KeyWallet::instance())
+        connect(w, &KeyWallet::enabledChanged, this, &SessionClient::applyKeyPolicy);
     // after the event loop starts: opening runs the database's migrations
     QTimer::singleShot(0, this, &SessionClient::openClient);
 }
@@ -114,14 +130,140 @@ SessionClient::~SessionClient()
 
 void SessionClient::openClient()
 {
-    if (d->client)
+    if (d->client || m_keyBusy)
         return;
     routeLibraryLog();
     QDir().mkpath(m_dir);
     QFile::setPermissions(m_dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     QDir().mkpath(d->filesDir);
-    const QByteArray key = databaseKey(m_dir);
+    const QString entry = KeyWallet::entryOf(m_dir);
+    if (entry.isEmpty()) {
+        setKeyState(false, false);
+        openWith(databaseKey(m_dir));
+        applyKeyPolicy();
+        return;
+    }
+    // never a new key here: the account's database has the wallet's
+    KeyWallet *w = KeyWallet::instance();
+    if (!w) {
+        setKeyState(true, true);
+        return;
+    }
+    m_keyBusy = true;
+    setBusy(true);
+    const int round = m_keyRound;
+    w->read(entry, [this, round](KeyWallet::Status s, const QByteArray &key) {
+        if (round != m_keyRound)
+            return;
+        m_keyBusy = false;
+        setBusy(false);
+        if (s != KeyWallet::Found || key.size() != 32) {
+            setError(s == KeyWallet::Failed
+                         ? tr("The key of Session's database is in the wallet, and the wallet could not be opened.")
+                         : tr("The wallet has no key that opens Session's database."));
+            setKeyState(true, true);
+            return;
+        }
+        setKeyState(true, false);
+        openWith(key);
+        // a file a move cut short left, or one an older version made when it
+        // found none
+        if (d->client)
+            QFile::remove(m_dir + u"/database.key"_s);
+        applyKeyPolicy();
+    });
+}
 
+void SessionClient::setKeyState(bool inWallet, bool locked)
+{
+    if (m_keyInWallet == inWallet && m_locked == locked)
+        return;
+    m_keyInWallet = inWallet;
+    m_locked = locked;
+    Q_EMIT keyChanged();
+}
+
+void SessionClient::retryKey()
+{
+    if (!m_locked)
+        return;
+    setError({});
+    setKeyState(true, false);
+    openClient();
+}
+
+void SessionClient::startOver()
+{
+    if (!m_locked)
+        return;
+    // kept, not deleted: the wallet may come back
+    if (!QDir().rename(m_dir, m_dir + u".locked-"_s + QDateTime::currentDateTime().toString(u"yyyyMMdd-HHmmss"_s))) {
+        setError(tr("Session's database could not be moved aside."));
+        return;
+    }
+    ++m_keyRound;
+    setError({});
+    setKeyState(false, false);
+    openClient();
+}
+
+void SessionClient::applyKeyPolicy()
+{
+    KeyWallet *w = KeyWallet::instance();
+    // (a database that did not open keeps its key where it is)
+    if (!w || !d->client || m_keyBusy || w->enabled() == m_keyInWallet)
+        return;
+    m_keyBusy = true;
+    const int round = m_keyRound;
+    const auto end = [this, w](const QString &error) {
+        m_keyBusy = false;
+        if (!error.isEmpty())
+            w->setError(error);
+        else
+            applyKeyPolicy(); // the switch may have been turned back meanwhile
+    };
+    // the key stays the same, only its place changes; the old place is
+    // emptied after the new one was read back
+    if (w->enabled()) {
+        const QByteArray key = readKeyFile(m_dir);
+        if (key.isEmpty()) {
+            end(tr("The file with Session's key could not be read."));
+            return;
+        }
+        const QString entry = KeyWallet::newEntry(kKeyFor);
+        w->store(entry, key, [this, w, entry, round, end](bool ok) {
+            if (round != m_keyRound) {
+                if (ok)
+                    w->remove(entry);
+                return;
+            }
+            if (!ok || !KeyWallet::setEntry(m_dir, entry)) {
+                end(tr("The wallet did not take Session's key."));
+                return;
+            }
+            QFile::remove(m_dir + u"/database.key"_s);
+            setKeyState(true, false);
+            end({});
+        });
+        return;
+    }
+    const QString entry = KeyWallet::entryOf(m_dir);
+    w->read(entry, [this, w, entry, round, end](KeyWallet::Status s, const QByteArray &key) {
+        if (round != m_keyRound)
+            return;
+        if (s != KeyWallet::Found || key.size() != 32 || !writeKeyFile(m_dir, key)
+            || !KeyWallet::setEntry(m_dir, {})) {
+            end(tr("Session's key could not be taken back from the wallet; it stays there."));
+            return;
+        }
+        w->remove(entry);
+        setKeyState(false, false);
+        end({});
+    });
+}
+
+void SessionClient::openWith(const QByteArray &key)
+{
     // every handler on our thread: libsession runs them through this
     QPointer<SessionClient> self(this);
     sc::dispatcher dispatch = [self](std::function<void()> f) {
@@ -323,6 +465,10 @@ void SessionClient::setDisplayName(const QString &name)
 void SessionClient::logout()
 {
     closeClient();
+    ++m_keyRound;
+    m_keyBusy = false;
+    if (const QString entry = KeyWallet::entryOf(m_dir); !entry.isEmpty() && KeyWallet::instance())
+        KeyWallet::instance()->remove(entry);
     // the database and what came with it; the files fetched for it too
     QDir(m_dir).removeRecursively();
     QDir(d->filesDir).removeRecursively();

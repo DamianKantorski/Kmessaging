@@ -37,6 +37,8 @@ public:
 
     static QString firstUrl(const QString &text);
     static bool knownSite(const QString &host, const QStringList &sites = {});
+    // http(s) to a public address: not this computer, nor its local network
+    static bool safeUrl(const QUrl &url);
     // Open Graph (and <title>) of an HTML page: title, description, image, site_name
     static QVariantMap parseHtml(const QByteArray &html, const QUrl &base);
 

@@ -1819,6 +1819,30 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>SessionClient</name>
     <message>
+        <source>The key of Session&apos;s database is in the wallet, and the wallet could not be opened.</source>
+        <translation>Klucz bazy Session jest w portfelu, a portfela nie udało się otworzyć.</translation>
+    </message>
+    <message>
+        <source>The wallet has no key that opens Session&apos;s database.</source>
+        <translation>W portfelu nie ma klucza, który otwiera bazę Session.</translation>
+    </message>
+    <message>
+        <source>Session&apos;s database could not be moved aside.</source>
+        <translation>Nie udało się odłożyć bazy Session na bok.</translation>
+    </message>
+    <message>
+        <source>The file with Session&apos;s key could not be read.</source>
+        <translation>Nie udało się odczytać pliku z kluczem Session.</translation>
+    </message>
+    <message>
+        <source>The wallet did not take Session&apos;s key.</source>
+        <translation>Portfel nie przyjął klucza Session.</translation>
+    </message>
+    <message>
+        <source>Session&apos;s key could not be taken back from the wallet; it stays there.</source>
+        <translation>Nie udało się zabrać klucza Session z portfela; zostaje tam.</translation>
+    </message>
+    <message>
         <source>Session&apos;s database could not be opened: %1</source>
         <translation>Nie można otworzyć bazy danych Session: %1</translation>
     </message>
@@ -1948,6 +1972,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Your contacts and conversations come back from the network; earlier messages do not.</source>
         <translation>Kontakty i rozmowy wrócą z sieci; wcześniejsze wiadomości nie.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>Start with another account</source>
+        <translation>Zacznij z innym kontem</translation>
+    </message>
+    <message>
+        <source>The old account&apos;s data is kept aside. With its recovery password you can bring the account back here.</source>
+        <translation>Dane starego konta zostają odłożone na bok. Hasłem odzyskiwania możesz przywrócić tu to konto.</translation>
     </message>
     <message>
         <source>Back</source>
@@ -2643,6 +2679,34 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wyczyść pamięć podręczną</translation>
     </message>
     <message>
+        <source>Protection</source>
+        <translation>Ochrona</translation>
+    </message>
+    <message>
+        <source>Keep the keys of Telegram&apos;s and Session&apos;s databases in the system wallet</source>
+        <translation>Trzymaj klucze baz Telegrama i Session w portfelu systemowym</translation>
+    </message>
+    <message>
+        <source>in the wallet</source>
+        <translation>w portfelu</translation>
+    </message>
+    <message>
+        <source>not in the wallet</source>
+        <translation>poza portfelem</translation>
+    </message>
+    <message>
+        <source>Someone who copies the app&apos;s folder then can&apos;t open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger and Instagram.</source>
+        <translation>Kto skopiuje folder aplikacji, nie otworzy wtedy tych wiadomości bez portfela. Nie obejmuje to pobranych zdjęć i plików ani niczego z WhatsAppa, Messengera i Instagrama.</translation>
+    </message>
+    <message>
+        <source>Move the keys to the wallet?</source>
+        <translation>Przenieść klucze do portfela?</translation>
+    </message>
+    <message>
+        <source>Kmessaging 0.6.4 and older will not open Telegram and Session until you turn this off again. If the wallet is lost, you have to log in to Telegram again, and only the recovery password brings the Session account back: write it down first (Accounts).</source>
+        <translation>Kmessaging 0.6.4 i starsze nie otworzą Telegrama ani Session, dopóki tego nie wyłączysz. Po utracie portfela trzeba zalogować się do Telegrama od nowa, a konto Session przywróci tylko hasło odzyskiwania: najpierw je zapisz (Konta).</translation>
+    </message>
+    <message>
         <source>Clear the cache?</source>
         <translation>Wyczyścić pamięć podręczną?</translation>
     </message>
@@ -2994,6 +3058,34 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>przez fragment.com</translation>
     </message>
     <message>
+        <source>Telegram&apos;s database has a key that is not known here.</source>
+        <translation>Baza Telegrama ma klucz, którego tu nie znamy.</translation>
+    </message>
+    <message>
+        <source>The wallet did not take Telegram&apos;s key.</source>
+        <translation>Portfel nie przyjął klucza Telegrama.</translation>
+    </message>
+    <message>
+        <source>There is no wallet here to give the key of Telegram&apos;s database.</source>
+        <translation>Nie ma tu portfela, który podałby klucz bazy Telegrama.</translation>
+    </message>
+    <message>
+        <source>The key of Telegram&apos;s database is in the wallet, and the wallet could not be opened.</source>
+        <translation>Klucz bazy Telegrama jest w portfelu, a portfela nie udało się otworzyć.</translation>
+    </message>
+    <message>
+        <source>The wallet has no key that opens Telegram&apos;s database.</source>
+        <translation>W portfelu nie ma klucza, który otwiera bazę Telegrama.</translation>
+    </message>
+    <message>
+        <source>Telegram&apos;s database could not be moved aside.</source>
+        <translation>Nie udało się odłożyć bazy Telegrama na bok.</translation>
+    </message>
+    <message>
+        <source>Telegram did not change its database&apos;s key: %1</source>
+        <translation>Telegram nie zmienił klucza swojej bazy: %1</translation>
+    </message>
+    <message>
         <source>in Telegram</source>
         <translation>w Telegramie</translation>
     </message>
@@ -3135,6 +3227,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Your Telegram data was last used by a newer version of Kmessaging, and this one can&apos;t read it. Nothing is lost: update the app, or go back to the newer version. The other networks work.</source>
         <translation>Dane Telegrama były ostatnio używane przez nowszą wersję Kmessaging i ta wersja nie umie ich odczytać. Nic nie przepadło: zaktualizuj aplikację albo wróć do nowszej wersji. Pozostałe sieci działają.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>Log in anew</source>
+        <translation>Zaloguj się od nowa</translation>
+    </message>
+    <message>
+        <source>Logging in anew keeps the old data aside, in Telegram&apos;s folder.</source>
+        <translation>Logowanie od nowa odkłada stare dane na bok, w folderze Telegrama.</translation>
     </message>
     <message>
         <source>Telegram lets an app in only with its own key. Make one at &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) and enter it here. Everything stays on your computer.</source>

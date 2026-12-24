@@ -1,0 +1,14 @@
+build-essential
+cmake
+ninja-build
+pkg-config
+qt6-base-dev
+qt6-declarative-dev
+zlib1g-dev
+libssl-dev
+libavformat-dev
+libavcodec-dev
+libavfilter-dev
+libswresample-dev
+libavutil-dev
+dbus

@@ -1,5 +1,7 @@
 #include "telegram_p.h"
 
+#include "keywallet.h"
+
 Q_LOGGING_CATEGORY(lcTg, "kmessaging.telegram", QtInfoMsg)
 
 namespace {
@@ -57,8 +59,11 @@ TelegramClient::TelegramClient(QObject *parent)
     m_unreadTimer.setInterval(200);
     connect(&m_unreadTimer, &QTimer::timeout, this, &TelegramClient::recountUnread);
 
+    if (KeyWallet *w = KeyWallet::instance())
+        connect(w, &KeyWallet::enabledChanged, this, &TelegramClient::applyKeyPolicy);
+
     // an account from before: come up by ourselves, as WhatsApp does
-    if (QFileInfo::exists(m_dir + u"/db/td.binlog"_s))
+    if (hasDatabase())
         QTimer::singleShot(0, this, &TelegramClient::start);
 }
 
@@ -113,7 +118,7 @@ static constexpr int kTdlibDay = 20261221;
 
 bool TelegramClient::databaseIsNewer() const
 {
-    if (!QFileInfo::exists(m_dir + u"/db/td.binlog"_s))   // none (logged out)
+    if (!hasDatabase())   // none (logged out)
         return false;
     QFile f(m_dir + u"/tdlib-day"_s);
     return f.open(QIODevice::ReadOnly) && f.read(16).trimmed().toInt() > kTdlibDay;
