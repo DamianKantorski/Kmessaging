@@ -129,21 +129,23 @@ Budowanie potrzebuje dostępu do sieci (moduły Go).
 ## Pakiety do wydania
 
 `./build-local.sh` buduje wszystkie formaty do `dist/` (każdy z sumą `.sha256`),
-`./release.sh v<wersja>` wysyła je jako wydanie na GitHubie (jak w VideoPipeline):
+`./release.sh v<wersja>` wysyła je jako wydanie na GitHubie, gdy są wszystkie i zgadzają się ich sumy:
 
 | plik | dla kogo | jak powstaje |
 |---|---|---|
 | `kmessaging_<wersja>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
 | `Kmessaging-<wersja>-x86_64.AppImage` | inne dystrybucje z glibc ≥ 2.41 | Docker, Debian 13; Qt, KF i QML w środku |
 | `kmessaging-<wersja>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | `packaging/arch/PKGBUILD`: na Archu/CachyOS natywnie z pakietów systemowych, gdzie indziej Docker `archlinux:latest` |
+| `Kmessaging-<wersja>-windows-x64-setup.exe`, `….zip` | Windows 10/11 x64 | Docker, MinGW i MSYS2 (obraz ma kilka GB i powstaje około godziny, raz) |
 
 ```fish
 ./build-local.sh                 # wszystko (Docker albo DOCKER=podman)
-./build-local.sh deb appimage    # wybrane: deb, appimage, arch
+./build-local.sh deb appimage    # wybrane: deb, appimage, arch, windows
 ./build-local.sh arch            # na Archu/CachyOS bez Dockera, przyrostowo; ARCH_DOCKER=1 wymusza kontener
 ./build-local.sh arch-v3         # to samo jako …-x86_64_v3.pkg.tar.zst dla repozytoriów v3 CachyOS (tylko natywnie)
 git push origin main v0.6.6
 ./release.sh v0.6.6              # wymaga gh (gh auth login); opis z docs/release-notes/v0.6.6.md
+./release.sh v0.6.6 --niepelne   # bez pakietów, których brakuje w dist/
 ```
 
 Natywny pakiet Arch powstaje dla `x86-64-v3` (Intel od Haswella, 4. generacji, i każdy AMD
