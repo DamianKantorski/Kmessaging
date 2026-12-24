@@ -374,7 +374,7 @@ QQC2.ApplicationWindow {
         {name: qsTr("Sounds"), icon: "preferences-desktop-sound"},
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
         {name: qsTr("Autostart"), icon: "system-run"},
-        {name: qsTr("Accounts"), icon: "system-users"},
+        {name: qsTr("Accounts"), icon: "preferences-system-users"},
         {name: qsTr("Storage"), icon: "drive-harddisk"},
         {name: qsTr("Updates"), icon: "update-none"}
     ]
@@ -457,6 +457,10 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     QQC2.Label { text: qsTr("Background for:") }
+                    NetworkIcon {
+                        visible: dialog.wallFor !== ""
+                        service: dialog.wallFor
+                    }
                     QQC2.ComboBox {
                         id: wallBox
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 14
@@ -466,6 +470,15 @@ QQC2.ApplicationWindow {
                         model: [{id: "", name: qsTr("All networks")}].concat(dialog.networks.map(n =>
                             ({id: n.id, name: Settings.serviceBackgrounds[n.id] ? qsTr("%1 (its own)").arg(n.name) : n.name})))
                         currentIndex: Math.max(0, model.findIndex(n => n.id === dialog.wallFor))
+                        delegate: QQC2.ItemDelegate {
+                            required property var modelData
+                            required property int index
+                            width: ListView.view ? ListView.view.width : implicitWidth
+                            highlighted: wallBox.highlightedIndex === index
+                            icon.source: modelData.id !== "" ? "qrc:/networks/" + modelData.id + ".svg" : ""
+                            icon.color: "transparent"
+                            text: modelData.name
+                        }
                         onActivated: index => {
                             dialog.wallFor = model[index].id;
                             currentIndex = Qt.binding(() => Math.max(0, wallBox.model.findIndex(n => n.id === dialog.wallFor)));
@@ -1145,6 +1158,7 @@ QQC2.ApplicationWindow {
                             required property var modelData
                             Layout.columnSpan: 2
                             Layout.fillWidth: true
+                            NetworkIcon { service: modelData.id }
                             QQC2.Label {
                                 text: modelData.name + ":"
                                 Layout.preferredWidth: Kirigami.Units.gridUnit * 6
@@ -1249,9 +1263,12 @@ QQC2.ApplicationWindow {
 
                 SettingsPage {
                 // ------------------------------------------------------- accounts
-                Kirigami.Heading {
-                    level: 4
-                    text: qsTr("Telegram")
+                RowLayout {
+                    NetworkIcon { service: "telegram" }
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Telegram")
+                    }
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
                 RowLayout {
@@ -1279,11 +1296,14 @@ QQC2.ApplicationWindow {
                 }
 
                 // ------------------------------------------------- Session
-                Kirigami.Heading {
-                    level: 4
-                    text: "Session"
+                RowLayout {
                     visible: SessionNet.available
                     Layout.topMargin: Kirigami.Units.largeSpacing
+                    NetworkIcon { service: "session" }
+                    Kirigami.Heading {
+                        level: 4
+                        text: "Session"
+                    }
                 }
                 Kirigami.Separator { Layout.fillWidth: true; visible: SessionNet.available }
                 QQC2.Label {

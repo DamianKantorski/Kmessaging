@@ -402,6 +402,7 @@ qt_add_qml_module(kmessaging
         qml/LottieSticker.qml
         qml/ThinScrollBar.qml
         qml/ServiceRail.qml
+        qml/NetworkIcon.qml
         qml/TelegramLoginPage.qml
         qml/BridgeLoginPage.qml
         qml/BridgeAccountsDialog.qml

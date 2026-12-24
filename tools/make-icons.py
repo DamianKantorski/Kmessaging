@@ -39,7 +39,11 @@ ALIAS = {
 }
 # the theme has these, but not as the app means them (its update-none is a
 # tray icon at rest, greyed out)
-INSTEAD = {"update-none": "system-software-update"}
+INSTEAD = {"update-none": "system-software-update", "preferences-system-users": "system-users"}
+# the coloured drawings are for the settings' categories only: a small button
+# asks for one too on a scaled screen (22 px at 150%), and would turn from a
+# line drawing into a picture there
+COLOURED = {"tools-check-spelling", "system-run", "preferences-system-users", "update-none"}
 # asked for by the frameworks (Kirigami, qqc2-desktop-style, Sonnet, Qt's menus)
 FRAMEWORKS = """
 application-exit application-exit-symbolic application-menu application-menu-symbolic arrow-down arrow-left
@@ -75,7 +79,7 @@ BIG = 40_000   # a drawing with pictures or filters inside: only when there is n
 
 def used():
     """names in the app's own code: any quoted word that is one of the theme's or an alias"""
-    known = set(ALIAS)
+    known = set(ALIAS) | set(INSTEAD)
     for _, _, files in os.walk(SRC):
         known.update(f[:-4] for f in files if f.endswith(".svg"))
     text = "".join(open(f, encoding="utf-8").read()
@@ -116,6 +120,10 @@ for name in sorted(used() | set(FRAMEWORKS)):
         p = find(INSTEAD.get(name, name), folders) or (find(ALIAS[name], folders) if name in ALIAS else None)
         if p and (svg := clean(open(p, encoding="utf-8").read())):
             files[size] = svg
+    if name == "preferences-system-users":
+        files = {"scalable": files["scalable"]}
+    elif "22" in files and name not in COLOURED:
+        files.pop("scalable", None)
     if len(files) > 1:
         small = {k: v for k, v in files.items() if len(v) < BIG}
         files = small or files

@@ -29,7 +29,6 @@ Rectangle {
         id: button
         required property string service
         required property string label
-        required property color tint
         property int unread: 0
         property bool ready: false
         // logged out by the network: a mark over the corner
@@ -65,30 +64,11 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: Kirigami.Units.iconSizes.medium + Kirigami.Units.smallSpacing
                 implicitHeight: implicitWidth
-                // the network's own mark (tools/make-icons.py)
-                Image {
-                    id: mark
+                NetworkIcon {
                     anchors.fill: parent
-                    source: ["whatsapp", "telegram", "messenger", "instagram", "session"].indexOf(button.service) >= 0
-                            ? "qrc:/networks/" + button.service + ".svg" : ""
-                    sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio * Settings.uiScale),
-                                        Math.ceil(height * Screen.devicePixelRatio * Settings.uiScale))
+                    service: button.service
+                    label: button.label
                     opacity: button.ready ? 1 : 0.45
-                }
-                // a network without one (the demo): its letter
-                Rectangle {
-                    visible: mark.status !== Image.Ready
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: button.tint
-                    opacity: button.ready ? 1 : 0.45
-                    Text {
-                        anchors.centerIn: parent
-                        text: button.label.charAt(0)
-                        color: "white"
-                        font.bold: true
-                        font.pixelSize: parent.height * 0.5
-                    }
                 }
                 Rectangle {
                     visible: button.loggedOut
@@ -165,7 +145,6 @@ Rectangle {
                 readonly property var client: isSession ? SessionNet : Bridges.client(modelData)
                 service: modelData
                 label: client ? client.display : "Telegram"
-                tint: Messenger.colorOf(modelData)
                 unread: client ? client.unread : rail.telegramUnread
                 ready: client ? client.ready : rail.telegramReady
                 loggedOut: !!client && client.loggedOut === true
