@@ -282,6 +282,7 @@ ustawień systemu. Dostępne: angielski i polski (`kmessaging_pl.ts`).
 - `kmessaging-bridged --debug`: szczegółowy dziennik demona (`journalctl --user -u kmessaging-bridged`)
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: zostawia tylko ten koder sprzętowy (programowy zostaje jako zapasowy)
 - `tools/memprofile.fish`: pomiar pamięci (pusta Kirigami vs kmessaging, pmap, heaptrack)
+- `tools/update-protocols.sh`: na czym stoją przypięte biblioteki protokołów (mostki z whatsmeow, TDLib, libsession) i co jest najnowsze; `bridges`, `tdlib`, `session` albo `all` je podnosi
 - `QT_LOGGING_RULES="kmessaging.*.debug=true;whatevr.*.debug=true"`: logi protokołu i widoków
 
 ## Budowa

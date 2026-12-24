@@ -85,4 +85,10 @@ RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache /tmp/wv2 /opt/web
     echo '#include <eventtoken.h>' > /opt/webview2/EventToken.h; \
     rm -rf /tmp/msys2-cache /tmp/wv2
 
+# TDLib at the commit the Linux packages have it (packaging/windows/build-tdlib.sh),
+# in place of MSYS2's, whose version is whatever the day gave; last, so that a
+# new commit builds nothing else again
+COPY build-tdlib.sh /opt/kmstatic-src/
+RUN bash /opt/kmstatic-src/build-tdlib.sh /opt/kmstatic && rm -rf /tmp/kmstatic-build
+
 WORKDIR /src

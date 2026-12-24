@@ -25,7 +25,7 @@ else
   install=kmessaging.install
 fi
 # TDLib for Telegram, linked statically (the same commit as docker/build-tdlib.sh)
-_tdcommit=d18edaa2992e9caf2968d44b5fb8bec52ebd1e66
+_tdcommit=efc8bd090f5e26358dab9019714202c79ce5723e
 # its folder in KMESSAGING_TDLIB_CACHE: the commit and how it was built (a
 # cache built with debug info and LTO is dropped, not reused)
 _tdkey=$_tdcommit-plain

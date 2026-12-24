@@ -301,6 +301,7 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 - `kmessaging-bridged --debug`: the daemon's debug log (`journalctl --user -u kmessaging-bridged`)
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
 - `tools/memprofile.fish`: memory measurement (empty Kirigami vs kmessaging, pmap, heaptrack)
+- `tools/update-protocols.sh`: what the pinned protocol libraries (the bridges with whatsmeow, TDLib, libsession) are at and what is newest; `bridges`, `tdlib`, `session` or `all` moves them
 - `QT_LOGGING_RULES="kmessaging.*.debug=true;whatevr.*.debug=true"`: protocol and view logs
 
 ## Structure
