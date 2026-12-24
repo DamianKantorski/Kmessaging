@@ -41,6 +41,9 @@ class TdReceiver : public QThread
 public:
     using QThread::QThread;
     void stop() { m_stop = true; }
+    // the app quits, TDLib was told to close: goes on until it says it has,
+    // or for so long at most. True when it has
+    bool drain(int ms);
 
 Q_SIGNALS:
     void received(const QByteArray &json);
@@ -50,6 +53,8 @@ protected:
 
 private:
     std::atomic_bool m_stop{false};
+    std::atomic<qint64> m_until{0};   // draining: until when (ms)
+    std::atomic_bool m_closed{false};
 };
 
 class TelegramClient : public Service
@@ -95,6 +100,9 @@ public:
 
     static TelegramClient *create(QQmlEngine *engine, QJSEngine *);
     static TelegramClient *instance();
+    // TDLib did not close in time when the app quit: its threads still run,
+    // and would abort the app as it takes its statics down (main.cpp)
+    static bool leftRunning();
 
     QString authState() const { return m_auth; }
     QString qrLink() const { return m_qrLink; }

@@ -10,6 +10,9 @@ Q_LOGGING_CATEGORY(lcTg, "kmessaging.telegram", QtInfoMsg)
 
 namespace {
 TelegramClient *s_instance = nullptr;
+bool s_leftRunning = false;
+// closing writes the database out; a slow disk may take a while
+constexpr int kCloseMs = 10 * 1000;
 }
 
 namespace {
@@ -25,11 +28,31 @@ void TdReceiver::run()
     if (g_receivers.fetch_add(1) > 0)
         qCWarning(lcTg) << "a second TDLib receiver thread started" << this;
     while (!m_stop) {
+        const qint64 until = m_until;
+        if (until && QDateTime::currentMSecsSinceEpoch() > until)
+            break;
         std::lock_guard lock(g_receiveLock);
-        if (const char *r = td_receive(1.0))
-            Q_EMIT received(QByteArray(r)); // copied before the lock goes
+        const char *r = td_receive(until ? 0.1 : 1.0);
+        if (!r)
+            continue;
+        const QByteArray json(r); // copied before the lock goes
+        // by this TDLib has let go of the client, and of its threads with
+        // it: only receiving it does that
+        if (until && json.contains("\"authorizationStateClosed\"")) {
+            m_closed = true;
+            break;
+        }
+        Q_EMIT received(json);
     }
     g_receivers.fetch_sub(1);
+}
+
+bool TdReceiver::drain(int ms)
+{
+    m_until = QDateTime::currentMSecsSinceEpoch() + ms;
+    if (!wait(ms + 2000)) // (a receive that began before takes a second more)
+        stop();
+    return m_closed;
 }
 
 TelegramClient::TelegramClient(QObject *parent)
@@ -87,6 +110,11 @@ TelegramClient *TelegramClient::create(QQmlEngine *engine, QJSEngine *)
     QQmlEngine::setObjectOwnership(c, QQmlEngine::CppOwnership);
     c->m_engine = engine;
     return c;
+}
+
+bool TelegramClient::leftRunning()
+{
+    return s_leftRunning;
 }
 
 TelegramClient *TelegramClient::instance()
@@ -221,10 +249,16 @@ void TelegramClient::open()
         connect(m_receiver, &TdReceiver::received, this, &TelegramClient::onReceived, Qt::QueuedConnection);
         m_receiver->start();
         connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
-            if (m_client)
-                send(QJsonObject{{"@type"_L1, u"close"_s}});
-            m_receiver->stop();
-            m_receiver->wait(3000);
+            if (!m_client) {
+                // none open (logged out): nothing to wait for
+                m_receiver->stop();
+                m_receiver->wait(3000);
+                return;
+            }
+            send(QJsonObject{{"@type"_L1, u"close"_s}});
+            s_leftRunning = !m_receiver->drain(kCloseMs);
+            if (s_leftRunning)
+                qCWarning(lcTg) << "TDLib did not close in time";
         });
     }
     setAuth(u"starting"_s);

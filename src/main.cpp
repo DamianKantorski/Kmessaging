@@ -14,6 +14,8 @@
 #include <QTranslator>
 
 #include <clocale>
+#include <cstdio>
+#include <cstdlib>
 #include <memory>
 
 #if defined(__GLIBC__)
@@ -102,7 +104,7 @@ void startLog()
 }
 #endif
 
-int main(int argc, char *argv[])
+static int run(int argc, char *argv[])
 {
 #if defined(__GLIBC__)
     // glibc gives each thread that allocates an arena of its own, up to 8 per
@@ -308,5 +310,17 @@ int main(int argc, char *argv[])
     delete Bridges::instance();
     delete TelegramClient::instance();
     delete SessionClient::instance();
+    return rc;
+}
+
+int main(int argc, char *argv[])
+{
+    const int rc = run(argc, argv);
+    // Everything of ours is gone and saved by now. With TDLib's threads still
+    // at work the rest of an exit would end in its abort(): without it, then
+    if (TelegramClient::leftRunning()) {
+        std::fflush(nullptr);
+        std::_Exit(rc);
+    }
     return rc;
 }
