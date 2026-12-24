@@ -1,4 +1,5 @@
 {
+"Check that this code matches the one shown in the WhatsApp mobile app": "Sprawdź, czy ten kod zgadza się z kodem w aplikacji WhatsApp na telefonie",
 "{service} rejected that captcha solution": "{service} odrzucił to rozwiązanie captcha",
 "Instagram didn't offer another way to confirm it's you": "Instagram nie zaproponował innego sposobu potwierdzenia tożsamości",
 "That code was not sent to {service}; please try again": "Kod nie został wysłany do serwisu {service}; spróbuj ponownie",
@@ -141,8 +142,8 @@
 "Complete Instagram's CAPTCHA in the embedded browser. Your login will continue here afterwards.": "Rozwiąż CAPTCHA Instagrama we wbudowanej przeglądarce. Potem logowanie będzie kontynuowane tutaj.",
 "Complete a fresh CAPTCHA to continue this login.": "Rozwiąż nową CAPTCHA, żeby kontynuować logowanie.",
 "Instagram rejected or expired that CAPTCHA. Complete a fresh challenge.": "Instagram odrzucił tę CAPTCHA albo wygasła. Rozwiąż nową.",
-"Instagram needs you to finish a verification step. Complete it in the browser (you may need to sign in again), then your login will continue here.": "Instagram wymaga dokończenia weryfikacji. Zrób to w przeglądarce (być może trzeba będzie zalogować się ponownie), a potem logowanie będzie kontynuowane tutaj.",
-"Instagram couldn't sign you in here. Sign in on Instagram's page instead, then your login will continue here.": "Instagram nie mógł Cię tu zalogować. Zaloguj się na stronie Instagrama, a potem logowanie będzie kontynuowane tutaj.",
+"Instagram needs you to confirm it's you on its page.": "Instagram prosi o potwierdzenie na jego stronie, że to Ty.",
+"Instagram needs you to sign in on its page to confirm it's you.": "Instagram prosi o zalogowanie się na jego stronie, żeby potwierdzić, że to Ty.",
 "Enter your Instagram verification code.": "Wpisz kod weryfikacyjny Instagrama.",
 "Enter the verification code Instagram sent to your email.": "Wpisz kod weryfikacyjny wysłany przez Instagram na Twój e-mail.",
 "Enter the verification code to continue creating the Instagram messaging session.": "Wpisz kod weryfikacyjny, żeby dokończyć tworzenie sesji wiadomości Instagrama.",

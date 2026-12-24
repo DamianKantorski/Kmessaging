@@ -190,14 +190,6 @@ systemctl --user enable --now kmessaging-bridged</translation>
         <translation>Dalej</translation>
     </message>
     <message>
-        <source>1. Open &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt; in a private browser window and log in.&lt;br&gt;2. Open the developer tools (F12), the Network tab, reload the page.&lt;br&gt;3. Right-click the first request, &lt;i&gt;Copy → Copy as cURL&lt;/i&gt;, and paste it below.</source>
-        <translation>1. Otwórz &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt; w prywatnym oknie przeglądarki i zaloguj się.&lt;br&gt;2. Otwórz narzędzia deweloperskie (F12), kartę Sieć i odśwież stronę.&lt;br&gt;3. Kliknij prawym pierwsze żądanie, &lt;i&gt;Kopiuj → Kopiuj jako cURL&lt;/i&gt; i wklej poniżej.</translation>
-    </message>
-    <message>
-        <source>Needed: %1. The Cookie header or a JSON object of them works too.</source>
-        <translation>Potrzebne: %1. Nagłówek Cookie albo obiekt JSON z nimi też zadziała.</translation>
-    </message>
-    <message>
         <source>Log in</source>
         <translation>Zaloguj</translation>
     </message>
@@ -812,6 +804,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Instagram nie zwrócił danych zabezpieczeń potrzebnych do kontynuacji. Spróbuj ponownie.</translation>
     </message>
     <message>
+        <source>Instagram needs you to confirm it&apos;s you on its page.</source>
+        <translation>Instagram prosi o potwierdzenie na jego stronie, że to Ty.</translation>
+    </message>
+    <message>
+        <source>Instagram needs you to sign in on its page to confirm it&apos;s you.</source>
+        <translation>Instagram prosi o zalogowanie się na jego stronie, żeby potwierdzić, że to Ty.</translation>
+    </message>
+    <message>
         <source>Your WhatsApp phone number in international format</source>
         <translation>Twój numer WhatsAppa w formacie międzynarodowym, np. +48 600 111 222</translation>
     </message>
@@ -842,6 +842,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Successfully logged in as {phone}</source>
         <translation>Zalogowano jako {phone}</translation>
+    </message>
+    <message>
+        <source>Check that this code matches the one shown in the WhatsApp mobile app</source>
+        <translation>Sprawdź, czy ten kod zgadza się z kodem w aplikacji WhatsApp na telefonie</translation>
     </message>
     <message>
         <source>Scan the QR code with the WhatsApp mobile app to log in</source>
@@ -922,14 +926,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Instagram rejected or expired that CAPTCHA. Complete a fresh challenge.</source>
         <translation>Instagram odrzucił tę CAPTCHA albo wygasła. Rozwiąż nową.</translation>
-    </message>
-    <message>
-        <source>Instagram needs you to finish a verification step. Complete it in the browser (you may need to sign in again), then your login will continue here.</source>
-        <translation>Instagram wymaga dokończenia weryfikacji. Zrób to w przeglądarce (być może trzeba będzie zalogować się ponownie), a potem logowanie będzie kontynuowane tutaj.</translation>
-    </message>
-    <message>
-        <source>Instagram couldn&apos;t sign you in here. Sign in on Instagram&apos;s page instead, then your login will continue here.</source>
-        <translation>Instagram nie mógł Cię tu zalogować. Zaloguj się na stronie Instagrama, a potem logowanie będzie kontynuowane tutaj.</translation>
     </message>
     <message>
         <source>Enter your Instagram verification code.</source>
@@ -1432,8 +1428,12 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Emotki</translation>
     </message>
     <message>
-        <source>Stickers and GIFs</source>
-        <translation>Naklejki i GIF-y</translation>
+        <source>Stickers, GIFs and emotes</source>
+        <translation>Naklejki, GIF-y i emotki</translation>
+    </message>
+    <message>
+        <source>Emotes</source>
+        <translation>Emotki</translation>
     </message>
     <message>
         <source>Recording %1</source>
@@ -1602,6 +1602,45 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Recently used emoji will appear here</source>
         <translation>Tu pojawią się ostatnio używane</translation>
+    </message>
+</context>
+<context>
+    <name>Emotes</name>
+    <message>
+        <source>That isn&apos;t the address of an emote set (7tv.app/emote-sets/…).</source>
+        <translation>To nie jest adres zbioru emotek (7tv.app/emote-sets/…).</translation>
+    </message>
+    <message>
+        <source>There is no such set on 7TV.</source>
+        <translation>Nie ma takiego zbioru w 7TV.</translation>
+    </message>
+    <message>
+        <source>The set couldn&apos;t be fetched: %1</source>
+        <translation>Nie udało się pobrać zbioru: %1</translation>
+    </message>
+    <message>
+        <source>That set is empty.</source>
+        <translation>Ten zbiór jest pusty.</translation>
+    </message>
+    <message>
+        <source>The emotes couldn&apos;t be saved in %1.</source>
+        <translation>Nie udało się zapisać emotek w %1.</translation>
+    </message>
+    <message>
+        <source>no picture came</source>
+        <translation>nie przyszedł żaden obrazek</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n emote(s) couldn&apos;t be fetched; adding the set again tries them once more.</source>
+        <translation>
+            <numerusform>Nie udało się pobrać %n emotki; ponowne dodanie zbioru spróbuje jeszcze raz.</numerusform>
+            <numerusform>Nie udało się pobrać %n emotek; ponowne dodanie zbioru spróbuje jeszcze raz.</numerusform>
+            <numerusform>Nie udało się pobrać %n emotek; ponowne dodanie zbioru spróbuje jeszcze raz.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The emote couldn&apos;t be prepared for sending.</source>
+        <translation>Nie udało się przygotować emotki do wysłania.</translation>
     </message>
 </context>
 <context>
@@ -2056,10 +2095,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Motyw</translation>
     </message>
     <message>
-        <source>Colours from the current Plasma colour scheme</source>
-        <translation>Kolory z bieżącego schematu kolorów Plasmy</translation>
-    </message>
-    <message>
         <source>Other…</source>
         <translation>Inny…</translation>
     </message>
@@ -2081,7 +2116,7 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
     <message>
         <source>Typing</source>
-        <translation type="unfinished">Pisownia</translation>
+        <translation>Pisownia</translation>
     </message>
     <message>
         <source>Autostart</source>
@@ -2146,6 +2181,50 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Reset to 100%</source>
         <translation>Przywróć 100%</translation>
+    </message>
+    <message>
+        <source>Install a skin</source>
+        <translation>Instalacja skórki</translation>
+    </message>
+    <message>
+        <source>Skins and colour schemes (*.kmskin *.colors *.zip)</source>
+        <translation>Skórki i schematy kolorów (*.kmskin *.colors *.zip)</translation>
+    </message>
+    <message>
+        <source>Save my look as a skin</source>
+        <translation>Zapisz mój wygląd jako skórkę</translation>
+    </message>
+    <message>
+        <source>Kmessaging skins (*.kmskin)</source>
+        <translation>Skórki Kmessaging (*.kmskin)</translation>
+    </message>
+    <message>
+        <source>Choose a sound</source>
+        <translation>Wybierz dźwięk</translation>
+    </message>
+    <message>
+        <source>Sounds (*.wav *.ogg *.oga *.opus *.mp3 *.flac *.m4a)</source>
+        <translation>Dźwięki (*.wav *.ogg *.oga *.opus *.mp3 *.flac *.m4a)</translation>
+    </message>
+    <message>
+        <source>As above</source>
+        <translation>Jak wyżej</translation>
+    </message>
+    <message>
+        <source>By %1</source>
+        <translation>Autor: %1</translation>
+    </message>
+    <message>
+        <source>Colours from the skin or the system&apos;s colour scheme</source>
+        <translation>Kolory ze skórki albo z systemowego schematu kolorów</translation>
+    </message>
+    <message>
+        <source>Skins</source>
+        <translation>Skórki</translation>
+    </message>
+    <message>
+        <source>Sounds</source>
+        <translation>Dźwięki</translation>
     </message>
     <message>
         <source>Interface scale:</source>
@@ -2236,6 +2315,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>3D</translation>
     </message>
     <message>
+        <source>Rounded corners:</source>
+        <translation>Zaokrąglenie rogów:</translation>
+    </message>
+    <message>
         <source>Scattered bubbles</source>
         <translation>Porozrzucane dymki</translation>
     </message>
@@ -2254,6 +2337,46 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Off: stickers and big emoji show their still picture. Less work for the processor and the graphics card in chats full of stickers, and a way round glitches some graphics drivers show where a picture keeps changing.</source>
         <translation>Wyłączone: naklejki i duże emotki pokazują nieruchomy obrazek. Mniej pracy dla procesora i karty graficznej w czatach pełnych naklejek, a także sposób na artefakty, które niektóre sterowniki grafiki pokazują w miejscu stale zmieniającego się obrazu.</translation>
+    </message>
+    <message>
+        <source>A skin gives the app its own colours, whatever the desktop&apos;s are, and may bring bubbles, a chat background and a sound. These can still be changed on their own pages; “System” brings back what was set before.</source>
+        <translation>Skórka daje aplikacji własne kolory, niezależnie od kolorów pulpitu, i może nieść dymki, tło czatu oraz dźwięk. Nadal można je zmieniać na ich stronach; „System” przywraca to, co było ustawione wcześniej.</translation>
+    </message>
+    <message>
+        <source>Install from a file…</source>
+        <translation>Zainstaluj z pliku…</translation>
+    </message>
+    <message>
+        <source>Save my look as a skin…</source>
+        <translation>Zapisz mój wygląd jako skórkę…</translation>
+    </message>
+    <message>
+        <source>Remove this skin</source>
+        <translation>Usuń tę skórkę</translation>
+    </message>
+    <message>
+        <source>Takes .kmskin files and KDE colour schemes (.colors), such as those on store.kde.org. A skin holds colours, pictures and sounds only, no programs.</source>
+        <translation>Pasują pliki .kmskin i schematy kolorów KDE (.colors), na przykład ze store.kde.org. Skórka zawiera tylko kolory, obrazy i dźwięki, żadnych programów.</translation>
+    </message>
+    <message>
+        <source>Remove this skin?</source>
+        <translation>Usunąć tę skórkę?</translation>
+    </message>
+    <message>
+        <source>The app goes back to the system&apos;s colours and what was set before. The skin&apos;s file isn&apos;t kept.</source>
+        <translation>Aplikacja wróci do kolorów systemu i wcześniejszych ustawień. Plik skórki nie zostanie zachowany.</translation>
+    </message>
+    <message>
+        <source>My skin</source>
+        <translation>Moja skórka</translation>
+    </message>
+    <message>
+        <source>The colours, the bubbles, the chat background and the sound go into one file, to keep or to give to others.</source>
+        <translation>Kolory, dymki, tło czatu i dźwięk trafią do jednego pliku, który możesz zachować albo dać innym.</translation>
+    </message>
+    <message>
+        <source>Name of the skin</source>
+        <translation>Nazwa skórki</translation>
     </message>
     <message>
         <source>Link previews</source>
@@ -2338,6 +2461,42 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Video encoder: %1, then %2</source>
         <translation>Koder wideo: %1, a gdy zawiedzie: %2</translation>
+    </message>
+    <message>
+        <source>New message sound</source>
+        <translation>Dźwięk nowej wiadomości</translation>
+    </message>
+    <message>
+        <source>Sound:</source>
+        <translation>Dźwięk:</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Odtwórz</translation>
+    </message>
+    <message>
+        <source>Volume:</source>
+        <translation>Głośność:</translation>
+    </message>
+    <message>
+        <source>Add my own…</source>
+        <translation>Dodaj własny…</translation>
+    </message>
+    <message>
+        <source>Remove this one</source>
+        <translation>Usuń ten</translation>
+    </message>
+    <message>
+        <source>That file can&apos;t be used (sounds may have up to 10 MB).</source>
+        <translation>Nie można użyć tego pliku (dźwięk może mieć najwyżej 10 MB).</translation>
+    </message>
+    <message>
+        <source>For each network</source>
+        <translation>Dla każdego komunikatora</translation>
+    </message>
+    <message>
+        <source>“The system&apos;s sound” is the one set in the desktop&apos;s own notification settings. With “Do not disturb” on in Plasma, no sound is played.</source>
+        <translation>„Dźwięk systemowy” to ten z ustawień powiadomień pulpitu. Gdy w Plasmie jest włączone „Nie przeszkadzać”, żaden dźwięk nie gra.</translation>
     </message>
     <message>
         <source>Spell checking</source>
@@ -2601,7 +2760,149 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>Skins</name>
+    <message>
+        <source>Midnight</source>
+        <translation>Północ</translation>
+    </message>
+    <message>
+        <source>Graphite</source>
+        <translation>Grafit</translation>
+    </message>
+    <message>
+        <source>Forest</source>
+        <translation>Las</translation>
+    </message>
+    <message>
+        <source>Sand</source>
+        <translation>Piasek</translation>
+    </message>
+    <message>
+        <source>Lavender</source>
+        <translation>Lawenda</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <source>That file is too big for a skin.</source>
+        <translation>Ten plik jest za duży na skórkę.</translation>
+    </message>
+    <message>
+        <source>That file can&apos;t be read.</source>
+        <translation>Nie można odczytać tego pliku.</translation>
+    </message>
+    <message>
+        <source>That file is damaged or holds too much.</source>
+        <translation>Ten plik jest uszkodzony albo zawiera zbyt dużo.</translation>
+    </message>
+    <message>
+        <source>There is no readable skin.json in that file: it isn&apos;t a Kmessaging skin.</source>
+        <translation>W tym pliku nie ma czytelnego skin.json: to nie jest skórka Kmessaging.</translation>
+    </message>
+    <message>
+        <source>This skin is for a newer version of Kmessaging.</source>
+        <translation>Ta skórka jest dla nowszej wersji Kmessaging.</translation>
+    </message>
+    <message>
+        <source>There are no usable colours in that file.</source>
+        <translation>W tym pliku nie ma kolorów, których da się użyć.</translation>
+    </message>
+    <message>
+        <source>The skin&apos;s background picture is missing or can&apos;t be read.</source>
+        <translation>Brakuje obrazu tła ze skórki albo nie można go odczytać.</translation>
+    </message>
+    <message>
+        <source>The skin&apos;s sound file is missing.</source>
+        <translation>Brakuje pliku dźwięku ze skórki.</translation>
+    </message>
+    <message>
+        <source>The skin couldn&apos;t be saved in %1.</source>
+        <translation>Nie udało się zapisać skórki w %1.</translation>
+    </message>
+    <message>
+        <source>The background picture can&apos;t be read.</source>
+        <translation>Nie można odczytać obrazu tła.</translation>
+    </message>
+    <message>
+        <source>The background picture is too big for a skin.</source>
+        <translation>Obraz tła jest za duży na skórkę.</translation>
+    </message>
+</context>
+<context>
+    <name>Sounds</name>
+    <message>
+        <source>Drop</source>
+        <translation>Kropla</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>Dzwonek</translation>
+    </message>
+    <message>
+        <source>Chord</source>
+        <translation>Akord</translation>
+    </message>
+    <message>
+        <source>Knock</source>
+        <translation>Stuknięcie</translation>
+    </message>
+    <message>
+        <source>Glass</source>
+        <translation>Szkło</translation>
+    </message>
+    <message>
+        <source>Spark</source>
+        <translation>Iskra</translation>
+    </message>
+    <message>
+        <source>The skin&apos;s sound</source>
+        <translation>Dźwięk skórki</translation>
+    </message>
+    <message>
+        <source>The system&apos;s sound</source>
+        <translation>Dźwięk systemowy</translation>
+    </message>
+    <message>
+        <source>No sound</source>
+        <translation>Bez dźwięku</translation>
+    </message>
+</context>
+<context>
     <name>StickerPicker</name>
+    <message>
+        <source>Add a set of emotes</source>
+        <translation>Dodaj zbiór emotek</translation>
+    </message>
+    <message>
+        <source>Search emotes</source>
+        <translation>Szukaj emotek</translation>
+    </message>
+    <message>
+        <source>Remove this set</source>
+        <translation>Usuń ten zbiór</translation>
+    </message>
+    <message>
+        <source>No such emote</source>
+        <translation>Nie ma takiej emotki</translation>
+    </message>
+    <message>
+        <source>Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this computer.</source>
+        <translation>Animowane emotki do wysłania jednym kliknięciem. Zbiór jest pobierany z 7TV (7tv.app) na ten komputer.</translation>
+    </message>
+    <message>
+        <source>Download the Gadu-Gadu emotes (19 MB)</source>
+        <translation>Pobierz emotki Gadu-Gadu (19 MB)</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Dodaj</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
     <message>
         <source>Stickers</source>
         <translation>Naklejki</translation>
@@ -2609,6 +2910,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>GIFs</source>
         <translation>GIF-y</translation>
+    </message>
+    <message>
+        <source>Emotes</source>
+        <translation>Emotki</translation>
     </message>
     <message>
         <source>Recent</source>
@@ -2826,6 +3131,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Log in to Telegram</source>
         <translation>Zaloguj się do Telegrama</translation>
+    </message>
+    <message>
+        <source>Your Telegram data was last used by a newer version of Kmessaging, and this one can&apos;t read it. Nothing is lost: update the app, or go back to the newer version. The other networks work.</source>
+        <translation>Dane Telegrama były ostatnio używane przez nowszą wersję Kmessaging i ta wersja nie umie ich odczytać. Nic nie przepadło: zaktualizuj aplikację albo wróć do nowszej wersji. Pozostałe sieci działają.</translation>
     </message>
     <message>
         <source>Telegram lets an app in only with its own key. Make one at &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) and enter it here. Everything stays on your computer.</source>

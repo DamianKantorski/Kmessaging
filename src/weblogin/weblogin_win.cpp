@@ -238,6 +238,14 @@ struct Window
                 cookies->AddOrUpdateCookie(cookie.p);
             }
         }
+        // WebView2 runs these in every frame, before the page's own scripts
+        std::string script;
+        if (!req.startScript.empty())
+            script += "{\n" + req.startScript + "\n}\n";
+        if (!req.readyScript.empty())
+            script += "document.addEventListener(\"DOMContentLoaded\", () => {\n" + req.readyScript + "\n});\n";
+        if (!script.empty())
+            view->AddScriptToExecuteOnDocumentCreated(wide("if (window.top === window) {\n" + script + "}").c_str(), nullptr);
         fit();
         controller->put_IsVisible(TRUE);
         view->Navigate(wide(req.url).c_str());

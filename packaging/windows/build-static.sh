@@ -142,14 +142,14 @@ build_ffmpeg() {
     # every decoder, demuxer, parser and filter (what Qt Multimedia plays,
     # what the outbox reads); encoders and muxers only those used: the
     # outbox's H.264 (x264, NVENC, AMF, QSV) and AAC into MP4, stickers'
-    # animated WebP, voice messages' Opus in Ogg (Qt's recorder)
+    # animated WebP and Telegram's WebM (VP9), voice messages' Opus in Ogg (Qt's recorder)
     (cd "$src" && ./configure --prefix="$PREFIX" --target-os=mingw32 --arch=x86_64 --cross-prefix=$T- \
         --pkg-config="$PKG_CONFIG" --enable-static --disable-shared --enable-gpl --enable-version3 \
         --disable-programs --disable-doc --disable-network --disable-avdevice --disable-debug \
         --disable-autodetect --enable-w32threads --enable-zlib \
         --enable-d3d11va --enable-dxva2 --enable-ffnvcodec --enable-nvenc --enable-nvdec --enable-amf \
         --enable-libvpl --enable-libx264 --enable-libvpx --enable-libwebp --enable-libdav1d --enable-libopus \
-        --disable-encoders --enable-encoder=libx264,h264_nvenc,h264_amf,h264_qsv,aac,libopus,opus,libwebp,libwebp_anim,png,mjpeg,pcm_s16le,flac \
+        --disable-encoders --enable-encoder=libx264,h264_nvenc,h264_amf,h264_qsv,aac,libopus,opus,libwebp,libwebp_anim,libvpx_vp9,png,mjpeg,pcm_s16le,flac \
         --disable-muxers --enable-muxer=mp4,mov,ipod,ogg,opus,webp,matroska,webm,wav,flac,mp3,adts,null \
         --extra-cflags="-I$SYS/include" --extra-ldflags="-L$SYS/lib" \
         >"$WORK/ffmpeg.configure.log" 2>&1) || { tail -n 30 "$WORK/ffmpeg.configure.log" >&2; tail -n 30 "$src/ffbuild/config.log" >&2; return 1; }

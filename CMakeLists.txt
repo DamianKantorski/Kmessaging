@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.6.3 LANGUAGES CXX)
+project(kmessaging VERSION 0.6.4 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -370,8 +370,12 @@ qt_add_qml_module(kmessaging
         src/telegram/telegram_auth.cpp src/telegram/telegram_chats.cpp src/telegram/telegram_files.cpp
         src/telegram/telegram_messages.cpp src/telegram/telegram_views.cpp src/telegram/telegram_methods.cpp
         src/stickers.h src/stickers.cpp
+        src/emotes.h src/emotes.cpp
         src/waveforms.h src/waveforms.cpp
         src/updater.h src/updater.cpp
+        src/zip.h src/zip.cpp
+        src/sounds.h src/sounds.cpp
+        src/skins.h src/skins.cpp
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
@@ -414,6 +418,19 @@ qt_add_resources(kmessaging "backgrounds"
     BASE assets/backgrounds
     FILES assets/backgrounds/blekitny.jpg assets/backgrounds/mietowy.jpg
           assets/backgrounds/grafitowy.jpg assets/backgrounds/gory.jpg
+)
+# the skins that come with the app, the notification sounds
+qt_add_resources(kmessaging "skins"
+    PREFIX "/skins"
+    BASE assets/skins
+    FILES assets/skins/breeze-light.json assets/skins/breeze-dark.json assets/skins/midnight.json
+          assets/skins/graphite.json assets/skins/forest.json assets/skins/sand.json assets/skins/lavender.json
+)
+qt_add_resources(kmessaging "sounds"
+    PREFIX "/sounds"
+    BASE assets/sounds
+    FILES assets/sounds/drop.ogg assets/sounds/bell.ogg assets/sounds/chord.ogg
+          assets/sounds/knock.ogg assets/sounds/glass.ogg assets/sounds/spark.ogg
 )
 # the tray icons, as pixmaps for trays that can't find ours by name (an
 # AppImage on Cinnamon, ...)

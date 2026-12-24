@@ -58,6 +58,158 @@ QQC2.ApplicationWindow {
         }
     }
 
+    FileDialog {
+        id: skinDialog
+        title: qsTr("Install a skin")
+        nameFilters: [qsTr("Skins and colour schemes (*.kmskin *.colors *.zip)")]
+        onAccepted: {
+            const id = Skins.install(Desktop.localPath(selectedFile));
+            if (id !== "")
+                Skins.active = id;
+        }
+    }
+
+    FileDialog {
+        id: skinExportDialog
+        property string skinName
+        title: qsTr("Save my look as a skin")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "kmskin"
+        nameFilters: [qsTr("Kmessaging skins (*.kmskin)")]
+        onAccepted: Skins.exportCurrent(Desktop.localPath(selectedFile), skinName)
+    }
+
+    FileDialog {
+        id: soundDialog
+        title: qsTr("Choose a sound")
+        nameFilters: [qsTr("Sounds (*.wav *.ogg *.oga *.opus *.mp3 *.flac *.m4a)")]
+        onAccepted: {
+            const id = Sounds.addFile(Desktop.localPath(selectedFile));
+            soundError.visible = id === "";
+            if (id !== "") {
+                Sounds.sound = id;
+                Sounds.preview(id);
+            }
+        }
+    }
+
+    // the sounds to choose from; `service` for one network's (with "the same
+    // as above" first), "" for the general one
+    component SoundBox: QQC2.ComboBox {
+        id: box
+        property string service: ""
+        readonly property string chosen: service === "" ? Sounds.sound : (Sounds.perService[service] ?? "")
+        model: (service === "" ? [] : [{id: "", name: qsTr("As above")}]).concat(Sounds.choices)
+        textRole: "name"
+        valueRole: "id"
+        // (indexOfValue has nothing to look in before the model is there)
+        currentIndex: Math.max(0, model.findIndex(c => c.id === chosen))
+        onActivated: index => {
+            const id = model[index].id;
+            if (service === "")
+                Sounds.sound = id;
+            else
+                Sounds.setServiceSound(service, id);
+            if (id !== "")
+                Sounds.preview(id);
+            currentIndex = Qt.binding(() => Math.max(0, box.model.findIndex(c => c.id === box.chosen)));
+        }
+    }
+
+    // a skin to pick: a small window in its colours with two bubbles
+    component SkinCard: QQC2.AbstractButton {
+        id: card
+        property var skin
+        readonly property bool system: skin.id === ""
+        padding: Kirigami.Units.smallSpacing
+        bottomPadding: 0
+        width: Kirigami.Units.gridUnit * 9
+        height: Kirigami.Units.gridUnit * 7.5
+        checkable: true
+        checked: Skins.active === skin.id
+        // (a click must not break the binding: the C++ side decides)
+        onClicked: {
+            Skins.active = skin.id;
+            checked = Qt.binding(() => Skins.active === card.skin.id);
+        }
+        Accessible.name: skin.name
+        QQC2.ToolTip.visible: hovered && QQC2.ToolTip.text !== ""
+        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        QQC2.ToolTip.text: system ? "" : [skin.description, skin.author !== "" ? qsTr("By %1").arg(skin.author) : "", skin.version]
+                                         .filter(s => s !== "").join("\n")
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: card.skin.window
+            border.width: card.checked ? 3 : 1
+            border.color: card.checked ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.2)
+        }
+        contentItem: Item {
+            Rectangle {
+                id: chat
+                anchors.fill: parent
+                anchors.bottomMargin: caption.height
+                color: "transparent"
+                Rectangle {
+                    x: Kirigami.Units.smallSpacing
+                    y: Kirigami.Units.smallSpacing * 1.5
+                    width: parent.width * 0.55
+                    height: Kirigami.Units.gridUnit * 1.2
+                    radius: height / 2
+                    color: card.skin.other
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: parent.radius
+                        width: parent.width - 2 * x
+                        height: 3
+                        radius: 1.5
+                        color: Settings.dimTextOn(card.skin.other)
+                    }
+                }
+                Rectangle {
+                    x: parent.width - width - Kirigami.Units.smallSpacing
+                    y: Kirigami.Units.smallSpacing * 2.5 + Kirigami.Units.gridUnit * 1.2
+                    width: parent.width * 0.6
+                    height: Kirigami.Units.gridUnit * 1.2
+                    radius: height / 2
+                    color: card.skin.own
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: parent.radius
+                        width: parent.width - 2 * x
+                        height: 3
+                        radius: 1.5
+                        color: Settings.dimTextOn(card.skin.own)
+                    }
+                }
+                // the message field and its button
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Kirigami.Units.smallSpacing }
+                    height: Kirigami.Units.gridUnit
+                    radius: height / 2
+                    color: card.skin.view
+                    border.width: 1
+                    border.color: Qt.alpha(card.skin.text, 0.15)
+                    Rectangle {
+                        anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 3 }
+                        width: height * 2
+                        radius: height / 2
+                        color: card.skin.accent
+                    }
+                }
+            }
+            QQC2.Label {
+                id: caption
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                topPadding: Kirigami.Units.smallSpacing
+                bottomPadding: Kirigami.Units.smallSpacing
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: card.skin.name
+                color: Settings.textOn(card.skin.window)
+            }
+        }
+    }
+
     // a row of colour swatches, "Motyw" first and "Inny…" last
     component SwatchRow: Flow {
         id: row
@@ -77,7 +229,7 @@ QQC2.ApplicationWindow {
             checkable: true
             checked: !row.current.valid
             onClicked: Settings.useThemeBubble(row.own)
-            QQC2.ToolTip.text: qsTr("Colours from the current Plasma colour scheme")
+            QQC2.ToolTip.text: qsTr("Colours from the skin or the system's colour scheme")
             QQC2.ToolTip.visible: hovered
         }
         Repeater {
@@ -141,7 +293,7 @@ QQC2.ApplicationWindow {
                         ? (Settings.ownBubble.valid ? Settings.ownBubble : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.28)))
                         : (Settings.otherBubble.valid ? Settings.otherBubble : Kirigami.Theme.alternateBackgroundColor)
                     Layout.alignment: modelData.mine ? Qt.AlignRight : Qt.AlignLeft
-                    radius: Kirigami.Units.cornerRadius * 2
+                    radius: Math.min(height / 2, Math.round(Settings.chatPixelSize * Settings.bubbleRounding))
                     color: bg
                     // the look and the tilt chosen below, as the chat draws them
                     gradient: Settings.bubbleStyle === 1 ? shading : null
@@ -189,7 +341,9 @@ QQC2.ApplicationWindow {
 
     readonly property var categories: [
         {name: qsTr("Appearance"), icon: "preferences-desktop-theme-global"},
+        {name: qsTr("Skins"), icon: "preferences-desktop-color"},
         {name: qsTr("Messages"), icon: "mail-message"},
+        {name: qsTr("Sounds"), icon: "preferences-desktop-sound"},
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
         {name: qsTr("Autostart"), icon: "system-run"},
         {name: qsTr("Accounts"), icon: "system-users"},
@@ -577,6 +731,17 @@ QQC2.ApplicationWindow {
                 }
                 RowLayout {
                     Layout.fillWidth: true
+                    QQC2.Label { text: qsTr("Rounded corners:") }
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        from: 0.2
+                        to: 1.25
+                        value: Settings.bubbleRounding
+                        onMoved: Settings.bubbleRounding = value
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
                     QQC2.Switch {
                         id: scatter
                         text: qsTr("Scattered bubbles")
@@ -619,6 +784,101 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
+                }
+
+                SettingsPage {
+                // -------------------------------------------------------- skins
+                Kirigami.Heading {
+                    level: 4
+                    text: qsTr("Skins")
+                }
+                Kirigami.Separator { Layout.fillWidth: true }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("A skin gives the app its own colours, whatever the desktop's are, and may bring bubbles, a chat background and a sound. These can still be changed on their own pages; “System” brings back what was set before.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    spacing: Kirigami.Units.smallSpacing
+                    Repeater {
+                        model: Skins.skins
+                        delegate: SkinCard {
+                            required property var modelData
+                            skin: modelData
+                        }
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    spacing: Kirigami.Units.smallSpacing
+                    QQC2.Button {
+                        icon.name: "document-import"
+                        text: qsTr("Install from a file…")
+                        onClicked: skinDialog.open()
+                    }
+                    QQC2.Button {
+                        icon.name: "document-save-as"
+                        text: qsTr("Save my look as a skin…")
+                        onClicked: skinName.open()
+                    }
+                    QQC2.Button {
+                        readonly property var worn: Skins.skins.find(s => s.id === Skins.active)
+                        icon.name: "edit-delete"
+                        text: qsTr("Remove this skin")
+                        visible: worn !== undefined && !worn.builtin
+                        onClicked: skinRemove.open()
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Skins.error !== ""
+                    wrapMode: Text.Wrap
+                    text: Skins.error
+                    color: Kirigami.Theme.negativeTextColor
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Takes .kmskin files and KDE colour schemes (.colors), such as those on store.kde.org. A skin holds colours, pictures and sounds only, no programs.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+                Kirigami.PromptDialog {
+                    id: skinRemove
+                    parent: dialog.overlay
+                    title: qsTr("Remove this skin?")
+                    subtitle: qsTr("The app goes back to the system's colours and what was set before. The skin's file isn't kept.")
+                    standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                    onAccepted: Skins.remove(Skins.active)
+                }
+                Kirigami.PromptDialog {
+                    id: skinName
+                    parent: dialog.overlay
+                    title: qsTr("Save my look as a skin")
+                    standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                    onAccepted: {
+                        skinExportDialog.skinName = nameField.text.trim() || qsTr("My skin");
+                        skinExportDialog.open();
+                    }
+                    ColumnLayout {
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: qsTr("The colours, the bubbles, the chat background and the sound go into one file, to keep or to give to others.")
+                        }
+                        QQC2.TextField {
+                            id: nameField
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Name of the skin")
+                            maximumLength: 60
+                        }
+                    }
+                }
                 }
 
                 SettingsPage {
@@ -732,6 +992,102 @@ QQC2.ApplicationWindow {
                         : Outbox.videoEncoders.length === 1 ? qsTr("Video encoder: %1").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
                         : qsTr("Video encoder: %1, then %2").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
                               .arg(Outbox.videoEncoders.slice(1).map(e => names[e] || e).join(", "))
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+                }
+
+                SettingsPage {
+                // ------------------------------------------------------- sounds
+                Kirigami.Heading {
+                    level: 4
+                    text: qsTr("New message sound")
+                }
+                Kirigami.Separator { Layout.fillWidth: true }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    QQC2.Label { text: qsTr("Sound:") }
+                    SoundBox { Layout.fillWidth: true }
+                    QQC2.Button {
+                        icon.name: "media-playback-start"
+                        text: qsTr("Play")
+                        enabled: Sounds.sound !== "system" && Sounds.sound !== "silent"
+                        onClicked: Sounds.preview("")
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    QQC2.Label { text: qsTr("Volume:") }
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        value: Sounds.volume
+                        onMoved: Sounds.volume = value
+                        onPressedChanged: if (!pressed) Sounds.preview("")
+                    }
+                    QQC2.Label {
+                        text: Math.round(Sounds.volume * 100) + "%"
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    QQC2.Button {
+                        icon.name: "document-open"
+                        text: qsTr("Add my own…")
+                        onClicked: soundDialog.open()
+                    }
+                    QQC2.Button {
+                        icon.name: "edit-delete"
+                        text: qsTr("Remove this one")
+                        visible: Sounds.sound.startsWith("file:")
+                        onClicked: Sounds.removeFile(Sounds.sound)
+                    }
+                }
+                QQC2.Label {
+                    id: soundError
+                    visible: false
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("That file can't be used (sounds may have up to 10 MB).")
+                    color: Kirigami.Theme.negativeTextColor
+                }
+
+                Kirigami.Heading {
+                    level: 4
+                    text: qsTr("For each network")
+                    Layout.topMargin: Kirigami.Units.largeSpacing
+                }
+                Kirigami.Separator { Layout.fillWidth: true }
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    columns: 2
+                    Repeater {
+                        model: [{id: "whatsapp", name: "WhatsApp"}, {id: "telegram", name: "Telegram"},
+                                {id: "messenger", name: "Messenger"}, {id: "instagram", name: "Instagram"},
+                                {id: "session", name: "Session"}]
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            QQC2.Label {
+                                text: modelData.name + ":"
+                                Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                            }
+                            SoundBox {
+                                Layout.fillWidth: true
+                                service: modelData.id
+                            }
+                        }
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("“The system's sound” is the one set in the desktop's own notification settings. With “Do not disturb” on in Plasma, no sound is played.")
+                    visible: Qt.platform.os !== "windows"
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }

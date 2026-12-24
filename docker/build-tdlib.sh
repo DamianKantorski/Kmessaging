@@ -2,9 +2,10 @@
 # Buduje TDLib (oficjalna biblioteka klienta Telegrama) do /opt/tdlib, z
 # bibliotekami statycznymi: aplikacja linkuje tdjson_static i pakiety nie
 # zależą od TDLib w czasie działania (tylko od OpenSSL i zlib z systemu).
-# Wersja: przypięty commit, ten sam co w packaging/arch/PKGBUILD (_tdcommit).
+# Wersja: przypięty commit, ten sam co w packaging/arch/PKGBUILD (_tdcommit) i
+# packaging/windows/build-tdlib.sh; zmienia go tools/update-protocols.sh.
 set -euo pipefail
-TD_COMMIT="${TD_COMMIT:-d18edaa2992e9caf2968d44b5fb8bec52ebd1e66}"
+TD_COMMIT="${TD_COMMIT:-efc8bd090f5e26358dab9019714202c79ce5723e}"
 PREFIX="${PREFIX:-/opt/tdlib}"
 JOBS="${JOBS:-$(nproc)}"
 

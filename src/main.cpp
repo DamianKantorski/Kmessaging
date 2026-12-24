@@ -57,6 +57,8 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 
 #include "desktop.h"
 #include "settings.h"
+#include "skins.h"
+#include "sounds.h"
 #include "telegram/telegram.h"
 #include "bridge/bridge.h"
 #include "session/session.h"
@@ -173,19 +175,11 @@ int main(int argc, char *argv[])
     // (KF6::BreezeIcons), picked below like on other desktops
     BreezeIcons::initIcons();
 #endif
-    if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
-        // the system's light or dark mode (Windows' too), else the palette;
-        // again when the mode changes
-        const auto pickIcons = [] {
-            const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
-            const bool dark = scheme == Qt::ColorScheme::Dark
-                || (scheme == Qt::ColorScheme::Unknown && QGuiApplication::palette().window().color().lightness() < 128);
-            QIcon::setThemeName(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze"));
-        };
-        pickIcons();
-        QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, &app, pickIcons);
-    }
+    // (which one: Skins, which also has the colours when one is worn)
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
+    // before the first window: its colours, and the sound that goes with them
+    new Sounds(&app);
+    new Skins(&app);
 
     QCommandLineParser parser;
     parser.addHelpOption();

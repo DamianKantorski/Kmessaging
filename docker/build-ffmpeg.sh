@@ -64,10 +64,11 @@ if [[ "$CODECS" == source ]]; then
     checkout x264 "$X264_COMMIT" https://code.videolan.org/videolan/x264.git https://github.com/mirror/x264.git
     (cd x264 && ./configure --prefix="$PREFIX" --enable-static --enable-pic --disable-cli --disable-opencl \
         && make -j"$(nproc)" && make install) > x264.log 2>&1 || { tail -30 x264.log; exit 1; }
-    # only read here (WebM stickers with transparency): no encoders
+    # WebM stickers with transparency: read, and written (the emotes sent to
+    # Telegram); VP8 only read
     checkout libvpx "$VPX_COMMIT" https://github.com/webmproject/libvpx.git https://chromium.googlesource.com/webm/libvpx
     (cd libvpx && ./configure --prefix="$PREFIX" --enable-static --disable-shared --enable-pic --enable-vp9-highbitdepth \
-        --disable-vp8-encoder --disable-vp9-encoder --disable-examples --disable-tools --disable-docs \
+        --disable-vp8-encoder --disable-examples --disable-tools --disable-docs \
         --disable-unit-tests --disable-install-bins --as=nasm \
         && make -j"$(nproc)" && make install) > libvpx.log 2>&1 || { tail -30 libvpx.log; exit 1; }
 else
@@ -88,7 +89,7 @@ PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure --prefix="$PREFIX" \
     --disable-autodetect --enable-pthreads --enable-zlib \
     --enable-vaapi --enable-libdrm --enable-ffnvcodec --enable-nvenc --enable-nvdec --enable-libvpl \
     --enable-libx264 --enable-libvpx --enable-libwebp --enable-libdav1d \
-    --disable-encoders --enable-encoder=libx264,h264_nvenc,h264_vaapi,h264_qsv,aac,opus,libwebp,libwebp_anim,png,mjpeg,pcm_s16le,flac \
+    --disable-encoders --enable-encoder=libx264,h264_nvenc,h264_vaapi,h264_qsv,aac,opus,libwebp,libwebp_anim,libvpx_vp9,png,mjpeg,pcm_s16le,flac \
     --disable-muxers --enable-muxer=mp4,mov,ipod,ogg,opus,webp,matroska,webm,wav,flac,mp3,adts,null \
     --extra-ldflags="-L$PREFIX/lib" \
     > "$W/configure.log" 2>&1 || { tail -30 "$W/configure.log"; tail -30 ffbuild/config.log; exit 1; }

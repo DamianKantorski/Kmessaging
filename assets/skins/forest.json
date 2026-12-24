@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "Forest",
+  "colors": {
+    "window": "#17211b",
+    "view": "#101813",
+    "text": "#e3ece4",
+    "button": "#223127",
+    "header": "#1c2921",
+    "accent": "#4fae74",
+    "accentText": "#08130c",
+    "link": "#7bcf9b"
+  },
+  "bubbles": {
+    "own": "#245a3b",
+    "other": "#1f2d25"
+  },
+  "sound": "drop"
+}

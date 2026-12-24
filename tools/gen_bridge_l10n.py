@@ -2,7 +2,7 @@
 """The texts the bridge connectors show during login, translatable in the app.
 
   cd bridged && GOEXPERIMENT=jsonv2 go run ./cmd/l10ndump > /tmp/catalog.json
-  tools/gen_bridge_l10n.py table /tmp/catalog.json   # writes src/bridge_l10n.inc
+  tools/gen_bridge_l10n.py table /tmp/catalog.json   # writes src/bridge/bridge_l10n.inc
   (lupdate: cmake --build <build> --target update_translations)
   tools/gen_bridge_l10n.py fill                      # Polish from tools/bridge_l10n_pl.json
 """
@@ -26,7 +26,7 @@ def table(catalog_path):
                 cstr(e["key"]), CTX, cstr(e["english"]), cstr(e["english_one"]), cstr(e["plural_param"])))
         else:
             out.append("{%s, QT_TRANSLATE_NOOP(\"%s\", %s), nullptr, nullptr}," % (cstr(e["key"]), CTX, cstr(e["english"])))
-    path = os.path.join(ROOT, "src", "bridge_l10n.inc")
+    path = os.path.join(ROOT, "src", "bridge", "bridge_l10n.inc")
     open(path, "w", encoding="utf-8").write("\n".join(out) + "\n")
     print(f"{path}: {len(entries)} texts")
 

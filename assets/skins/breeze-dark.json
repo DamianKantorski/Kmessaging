@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "Breeze Dark",
+  "colors": {
+    "window": "#202326",
+    "view": "#141618",
+    "text": "#fcfcfc",
+    "button": "#292c30",
+    "header": "#292c30",
+    "accent": "#3daee9",
+    "accentText": "#ffffff",
+    "link": "#1d99f3",
+    "negative": "#da4453",
+    "neutral": "#f67400",
+    "positive": "#27ae60"
+  }
+}

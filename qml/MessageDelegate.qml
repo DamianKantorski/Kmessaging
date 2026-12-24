@@ -84,6 +84,8 @@ Item {
     // a picture's bubble: a photo, a video, or an album of them
     readonly property bool pictures: visual || kind === "album"
     readonly property bool sticker: kind === "sticker"
+    // an emote sent on its own: like a big emoji, without a bubble
+    readonly property bool emote: !!bodyLoader.item && bodyLoader.item.isEmote && !m.text
     readonly property bool jumbo: kind === "text_body" && !m.reply_to && Desktop.isJumbo(m.text)
     // strings here use qsTranslate with this file's context: qsTr has to work
     // the context out from the file name on every call, once per bubble
@@ -105,7 +107,7 @@ Item {
     readonly property real avatarSlot: withAvatar ? avatarSize + Kirigami.Units.smallSpacing : 0
     // the tail: how far it reaches out of the bubble and the corner it replaces
     readonly property real tailOut: Math.round(Settings.chatPixelSize * 0.6)
-    readonly property real tailR: Math.round(Settings.chatPixelSize * 1.25)
+    readonly property real tailR: Math.round(Settings.chatPixelSize * Settings.bubbleRounding)
     readonly property real edge: Kirigami.Units.largeSpacing + tailOut
     readonly property real maxBubble: Math.min(width * 0.75, Kirigami.Units.gridUnit * 32) - avatarSlot - tailOut
 
@@ -236,7 +238,7 @@ Item {
 
                 Rectangle {
                     id: bubble
-                    readonly property bool bare: del.sticker || del.jumbo
+                    readonly property bool bare: del.sticker || del.jumbo || del.emote
                     readonly property real pad: Kirigami.Units.smallSpacing * 1.5
                     // text gets the roomier sides of a chat bubble; pictures
                     // keep a thin frame
@@ -453,6 +455,7 @@ Item {
 
                         // body
                         Loader {
+                            id: bodyLoader
                             active: !del.m.revoked && del.visual
                             visible: active
                             sourceComponent: MediaBox {

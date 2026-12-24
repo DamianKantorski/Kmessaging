@@ -54,6 +54,9 @@ func (c *Connector) storeEvent(ctx context.Context, evtID id.EventID, roomID id.
 	if err != nil {
 		return err
 	}
+	if evtType == event.EventMessage || evtType == event.EventSticker {
+		raw = unwrapForwarded(raw)
+	}
 	if evtType == event.EventMessage {
 		raw = withAlbum(raw, album)
 	}
@@ -85,6 +88,50 @@ func (c *Connector) storeEvent(ctx context.Context, evtID id.EventID, roomID id.
 	}
 	return nil
 }
+
+// unwrapForwarded: a forwarded message comes inside another one (MSC4553)
+// that says "Forwarded message" to clients that don't know it, a photo too;
+// the store keeps the message itself, with the relations and the rest the
+// outer one has. In an edit, the new content likewise.
+func unwrapForwarded(raw json.RawMessage) json.RawMessage {
+	var outer map[string]json.RawMessage
+	if json.Unmarshal(raw, &outer) != nil {
+		return raw
+	}
+	changed := false
+	if nc, ok := outer["m.new_content"]; ok {
+		if inner := unwrapForwarded(nc); string(inner) != string(nc) {
+			outer["m.new_content"] = inner
+			changed = true
+		}
+	}
+	var fwd struct {
+		Content map[string]json.RawMessage `json:"content"`
+	}
+	if f, ok := outer[forwardedKey]; ok && json.Unmarshal(f, &fwd) == nil && len(fwd.Content) > 0 {
+		delete(outer, forwardedKey)
+		// what the outer one only repeats or makes up as a fallback
+		for _, k := range []string{"msgtype", "body", "format", "formatted_body", "m.mentions",
+			"com.beeper.linkpreviews", "m.url_previews"} {
+			delete(outer, k)
+		}
+		for k, v := range fwd.Content {
+			outer[k] = v
+		}
+		outer["km.forwarded"] = json.RawMessage("true")
+		changed = true
+	}
+	if !changed {
+		return raw
+	}
+	out, err := json.Marshal(outer)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
+const forwardedKey = "org.matrix.msc4553.forwarded"
 
 // withAlbum: the content with "km.album" and "km.album_part" set (a message
 // sent whole leaves it as it is)

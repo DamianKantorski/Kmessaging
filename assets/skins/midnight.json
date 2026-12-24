@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "Midnight",
+  "colors": {
+    "window": "#131a2b",
+    "view": "#0d1322",
+    "text": "#dfe6f5",
+    "button": "#1d2740",
+    "header": "#172036",
+    "accent": "#5b8cff",
+    "accentText": "#ffffff",
+    "link": "#86abff"
+  },
+  "bubbles": {
+    "own": "#2b4a9b",
+    "other": "#1c2640"
+  },
+  "sound": "glass"
+}

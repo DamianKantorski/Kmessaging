@@ -76,6 +76,8 @@ class Settings : public QObject
     Q_PROPERTY(QStringList linkPreviewSites READ linkPreviewSites NOTIFY linkPreviewsChanged)
     // bubbles: 0 flat, 1 3D (shaded, with a shine and a shadow)
     Q_PROPERTY(int bubbleStyle READ bubbleStyle WRITE setBubbleStyle NOTIFY bubblesChanged)
+    // how round a bubble's corners are, in its text's heights (0.2 to 1.25)
+    Q_PROPERTY(double bubbleRounding READ bubbleRounding WRITE setBubbleRounding NOTIFY bubblesChanged)
     // scattered bubbles: each tilted by up to this many degrees either way (0: level)
     Q_PROPERTY(int bubbleTilt READ bubbleTilt WRITE setBubbleTilt NOTIFY bubblesChanged)
     // animated stickers and emoji play in the chat (off: their still picture)
@@ -88,6 +90,12 @@ class Settings : public QObject
 public:
     explicit Settings(QObject *parent = nullptr);
     ~Settings() override;
+    // the QML engine's one; null before the QML asks for it
+    static Settings *instance() { return s_instance; }
+
+    // what a skin sets (Skins): bubbles and background, as {property: value}
+    QVariantMap look() const;
+    void setLook(const QVariantMap &look);
 
     QString currentService() const { return m_currentService; }
     void setCurrentService(const QString &s);
@@ -142,6 +150,8 @@ public:
     Q_INVOKABLE void removeLinkPreviewSite(const QString &site);
     int bubbleStyle() const { return m_bubbleStyle; }
     void setBubbleStyle(int style);
+    double bubbleRounding() const { return m_bubbleRounding; }
+    void setBubbleRounding(double r);
     int bubbleTilt() const { return m_bubbleTilt; }
     bool animatedStickers() const { return m_animatedStickers; }
     void setAnimatedStickers(bool on);
@@ -226,6 +236,7 @@ private:
     QStringList m_linkPreviewSites;
     int m_bubbleStyle = 0;
     int m_bubbleTilt = 0;
+    double m_bubbleRounding = 1.25;
     bool m_animatedStickers = true;
     QString m_selfAvatar;
     int m_bubbleAvatars = 0;
@@ -233,4 +244,5 @@ private:
     void updateBasePixelSize();
     int m_wheelAccumulated = 0;
     QTimer m_saveTimer;
+    static Settings *s_instance;
 };

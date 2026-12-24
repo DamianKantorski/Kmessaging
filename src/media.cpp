@@ -550,6 +550,8 @@ struct Runner {
             if (r < 0)
                 return fail(r, "create");
         }
+        for (const auto &[k, v] : job.metadata)
+            av_dict_set(&out->metadata, k.constData(), v.constData(), 0);
         AVDictionary *d = dictionary(job.formatOptions);
         const int r = avformat_write_header(out.get(), &d);
         warnUnused(d, job.format.constData());

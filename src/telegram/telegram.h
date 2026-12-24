@@ -165,6 +165,9 @@ private:
     void handleUpdate(const QJsonObject &u);
     void onAuthState(const QJsonObject &state);
     void setAuth(const QString &state);
+    // whether a newer TDLib than ours has had the database (the development
+    // version's, or an update taken back): ours would end the whole app on it
+    bool databaseIsNewer() const;
     void setError(const QString &e);
     void setBusy(bool b);
     // a login request: busy until its answer, its error shown

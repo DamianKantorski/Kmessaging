@@ -37,6 +37,12 @@ if [[ ! -f "$STATIC/.done-kf-prison" || ! -f "$STATIC/.done-breeze-dark-links" ]
     echo "  docker build -t kmessaging-build:windows -f docker/Dockerfile.windows packaging/windows" >&2
     exit 1
 fi
+TD_COMMIT="$(sed -n 's/^TD_COMMIT=//p' packaging/windows/build-tdlib.sh)"
+if [[ ! -f "$STATIC/.done-td-$TD_COMMIT" ]]; then
+    echo "BŁĄD [Windows]: w obrazie inna wersja TDLib niż w packaging/windows/build-tdlib.sh; przebuduj obraz:" >&2
+    echo "  docker build -t kmessaging-build:windows -f docker/Dockerfile.windows packaging/windows" >&2
+    exit 1
+fi
 
 # the two Qts: the build machine's tools write for their own version
 qhost="$(sed -nE 's/^set\(PACKAGE_VERSION "([0-9.]+)"\)/\1/p' /usr/lib/cmake/Qt6/Qt6ConfigVersion.cmake)"
@@ -80,6 +86,7 @@ cmake -S . -B "$WORK/build" -G Ninja \
     -DKMESSAGING_LIBSESSION_SOURCE="$LIBSESSION" \
     -DCMAKE_TOOLCHAIN_FILE="$PWD/packaging/windows/toolchain-mingw64-static.cmake" \
     -DMSYS2_ROOT=$MSYS2 -DKMSTATIC_PREFIX=$STATIC -DCMAKE_BUILD_TYPE=Release -DKMESSAGING_TDLIB_STATIC=ON \
+    -DTd_DIR="$STATIC/lib/cmake/Td" \
     -DKMESSAGING_HOST_PROTOC="$PROTOC" -DECM_DIR=/usr/share/ECM/cmake -DKMESSAGING_DEV=$DEV -DKMESSAGING_WEBVIEW2_DIR=/opt/webview2 >"$WORK/cmake.log" \
     || { tail -30 "$WORK/cmake.log" >&2; exit 1; }
 cmake --build "$WORK/build"

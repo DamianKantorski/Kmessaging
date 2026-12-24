@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "Graphite",
+  "colors": {
+    "window": "#1b1b1d",
+    "view": "#101011",
+    "text": "#ececee",
+    "button": "#2a2a2d",
+    "header": "#222225",
+    "accent": "#c7a15a",
+    "accentText": "#17130a",
+    "link": "#dcb974"
+  },
+  "bubbles": {
+    "own": "#4a3f29",
+    "other": "#262629"
+  },
+  "sound": "knock"
+}

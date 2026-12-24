@@ -68,9 +68,12 @@ double contrast(const QColor &a, const QColor &b)
 }
 } // namespace
 
+Settings *Settings::s_instance = nullptr;
+
 Settings::Settings(QObject *parent)
     : QObject(parent)
 {
+    s_instance = this;
     // the real size the system font renders at; scaling this keeps chat text
     // exactly the theme's size at 100% (again when the system's font changes:
     // Windows' text size, a new theme font)
@@ -105,6 +108,7 @@ Settings::Settings(QObject *parent)
     m_linkPreviewSites = s.value(QStringLiteral("linkPreviewSites")).toStringList();
     m_bubbleStyle = std::clamp(s.value(QStringLiteral("bubbleStyle"), 0).toInt(), 0, 1);
     m_bubbleTilt = std::clamp(s.value(QStringLiteral("bubbleTilt"), 0).toInt(), 0, 30);
+    m_bubbleRounding = std::clamp(s.value(QStringLiteral("bubbleRounding"), 1.25).toDouble(), 0.2, 1.25);
     m_animatedStickers = s.value(QStringLiteral("animatedStickers"), true).toBool();
     m_selfAvatar = s.value(QStringLiteral("selfAvatar")).toString();
     if (!m_selfAvatar.isEmpty() && !QFileInfo::exists(m_selfAvatar))
@@ -118,6 +122,8 @@ Settings::Settings(QObject *parent)
 
 Settings::~Settings()
 {
+    if (s_instance == this)
+        s_instance = nullptr;
     if (m_saveTimer.isActive())
         save();
 }
@@ -150,6 +156,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("linkPreviewSites"), m_linkPreviewSites);
     s.setValue(QStringLiteral("bubbleStyle"), m_bubbleStyle);
     s.setValue(QStringLiteral("bubbleTilt"), m_bubbleTilt);
+    s.setValue(QStringLiteral("bubbleRounding"), m_bubbleRounding);
     s.setValue(QStringLiteral("animatedStickers"), m_animatedStickers);
     s.setValue(QStringLiteral("selfAvatar"), m_selfAvatar);
     s.setValue(QStringLiteral("bubbleAvatars"), m_bubbleAvatars);
@@ -488,6 +495,40 @@ void Settings::setBubbleTilt(int degrees)
     m_bubbleTilt = degrees;
     Q_EMIT bubblesChanged();
     scheduleSave();
+}
+
+void Settings::setBubbleRounding(double r)
+{
+    r = std::clamp(r, 0.2, 1.25);
+    if (qFuzzyCompare(m_bubbleRounding, r))
+        return;
+    m_bubbleRounding = r;
+    Q_EMIT bubblesChanged();
+    scheduleSave();
+}
+
+namespace {
+constexpr const char *kLook[] = {"ownBubble", "otherBubble", "bubbleStyle", "bubbleTilt", "bubbleRounding",
+                                 // (the own picture before the choice of background: setting it chooses it)
+                                 "customBackground", "customTiled", "background", "backgroundOpacity"};
+}
+
+QVariantMap Settings::look() const
+{
+    QVariantMap out;
+    for (const char *key : kLook)
+        out.insert(QLatin1String(key), property(key));
+    return out;
+}
+
+void Settings::setLook(const QVariantMap &look)
+{
+    for (const char *key : kLook)
+        if (const auto it = look.constFind(QLatin1String(key)); it != look.constEnd())
+            setProperty(key, *it);
+    // a background that isn't there (from a skin's file)
+    if (m_background != QLatin1String("none") && m_background != QLatin1String("custom") && !builtin(m_background))
+        setBackground(QStringLiteral("none"));
 }
 
 void Settings::setAnimatedStickers(bool on)

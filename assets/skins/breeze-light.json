@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "Breeze Light",
+  "colors": {
+    "window": "#eff0f1",
+    "view": "#ffffff",
+    "text": "#232629",
+    "button": "#fcfcfc",
+    "header": "#dee0e2",
+    "accent": "#3daee9",
+    "accentText": "#ffffff",
+    "link": "#2980b9",
+    "negative": "#da4453",
+    "neutral": "#f67400",
+    "positive": "#27ae60"
+  }
+}
