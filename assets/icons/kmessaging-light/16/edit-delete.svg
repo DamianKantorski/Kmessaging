@@ -1,0 +1,37 @@
+<svg
+   width="22"
+   height="22"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="entry-delete.svg"
+   inkscape:version="1.4.4 (unknown)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"><sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="33.45499"
+     inkscape:cx="12.599018"
+     inkscape:cy="11.70229"
+     inkscape:window-width="1920"
+     inkscape:window-height="994"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg1" /><defs
+     id="defs1"><style
+       id="current-color-scheme"
+       type="text/css">
+   .ColorScheme-Text { color:#232629; } .ColorScheme-Highlight { color:#367bf0; } .ColorScheme-NeutralText { color:#ffcc44; } .ColorScheme-PositiveText { color:#3db47e; } .ColorScheme-NegativeText { color:#dd4747; }
+  </style></defs><path
+     style="fill:#ff5555;stroke-width:1.1428"
+     class="ColorScheme-Text"
+     d="M 9.285716,3 C 8.142858,3 8.142858,4.142858 8.142858,4.142858 h -3.42857 c 0,0 -1.142858,0 -1.142858,1.142856 V 6.428572 H 18.42857 V 5.285714 c 0,-1.142856 -1.14286,-1.142856 -1.14286,-1.142856 h -3.42856 c 0,0 0,-1.142858 -1.142862,-1.142858 z M 4.714288,7.571428 V 17.85714 C 4.714288,18.45142 5.262858,19 5.857144,19 H 16.14285 c 0.5943,0 1.14286,-0.54858 1.14286,-1.14286 V 7.571428 Z"
+     id="path1" /></svg>

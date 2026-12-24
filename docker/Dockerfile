@@ -56,6 +56,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         qt6-webengine-dev libnss3 \
     && rm -rf /var/lib/apt/lists/*
 
+# ikony aplikacji w KDE (src/skins.cpp)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libkf6iconthemes-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 # narzędzia AppImage (uruchamiane bez FUSE: APPIMAGE_EXTRACT_AND_RUN=1)
 RUN mkdir -p /opt/appimage && cd /opt/appimage \
     && for t in linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \

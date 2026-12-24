@@ -231,7 +231,7 @@ Go (dla `kmessaging-bridged`), TDLib (AUR `telegram-tdlib` albo ze źródeł jak
 
 ```fish
 sudo pacman -S --needed qt6-base qt6-declarative qt6-webengine qt6-multimedia qt6-multimedia-ffmpeg \
-    kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
+    kirigami kiconthemes knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
     qqc2-desktop-style sonnet protobuf ffmpeg qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib
 (cd bridged && go build -o ../build/kmessaging-bridged ./cmd/kmessaging-bridged)
@@ -338,7 +338,7 @@ ustawień systemu. Dostępne: angielski i polski (`kmessaging_pl.ts`).
 | `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
 | `src/outbox.*` | wysyłanie plików: zmniejszanie zdjęć, przeliczanie filmów (`media.*`), kolejka, postęp |
 | `src/media.*` | biblioteki FFmpeg: badanie plików, przepakowanie i przeliczanie (kodery sprzętowe), naklejki WebM na WebP, fale wiadomości głosowych |
-| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) wkompilowane w program |
+| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) oraz ikony (`assets/icons`, z zestawu [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki, GPL-3.0, przygotowane przez `tools/make-icons.py`) wkompilowane w program |
 | `src/view.*` | widok demona jako `QAbstractListModel` (subskrypcja, upsert/remove, sortowanie po kluczu demona, `extend`) |
 | `src/pbconvert.*` | refleksja protobuf ↔ `QVariantMap`, dzięki czemu QML czyta każdy wiersz i wywołuje każdą metodę bez ręcznego mapowania |
 | `src/desktop.*` | KNotification, KStatusNotifierItem, plakietka, schowek, pliki |

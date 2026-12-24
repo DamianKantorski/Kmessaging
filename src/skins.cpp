@@ -22,6 +22,10 @@
 #include <QStyle>
 #include <QStyleHints>
 
+#ifndef Q_OS_WIN
+#include <KIconLoader>
+#endif
+
 using namespace Qt::StringLiterals;
 using namespace skinscheme;
 
@@ -149,7 +153,6 @@ Skins::Skins(QObject *parent)
     : QObject(parent)
 {
     s_instance = this;
-    m_systemIcons = QIcon::themeName();
     m_systemStyle = QApplication::style()->name();
     m_systemPalette = QGuiApplication::palette();
     QSettings s = store();
@@ -268,18 +271,18 @@ QVariantList Skins::skins() const
 
 void Skins::pickIcons(bool skinned, bool dark)
 {
-    // Outside Plasma the system's icon theme lacks most of the names the
-    // window asks for: Breeze, light or dark after the colours. On Plasma
-    // the user's own theme, unless the skin is dark where the desktop is
-    // light or the other way round.
+    // the app's own icons on every desktop (assets/icons, built in under
+    // :/icons), with light or dark lines after the colours; what they lack
+    // comes from Breeze
     const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
-    const bool plasma = qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(u"KDE"_s, Qt::CaseInsensitive);
     const bool systemDark = scheme == Qt::ColorScheme::Dark
         || (scheme == Qt::ColorScheme::Unknown && isDark(QGuiApplication::palette().window().color()));
-    if (plasma && (!skinned || dark == systemDark))
-        QIcon::setThemeName(m_systemIcons);
-    else
-        QIcon::setThemeName((skinned ? dark : systemDark) ? u"breeze-dark"_s : u"breeze"_s);
+    QIcon::setThemeName((skinned ? dark : systemDark) ? u"kmessaging-dark"_s : u"kmessaging-light"_s);
+#ifndef Q_OS_WIN
+    // KDE's icon loader, which draws Kirigami's icons, asks for the theme's
+    // name once, on Plasma before we are here
+    KIconLoader::global()->newIconLoader();
+#endif
 }
 
 void Skins::applyColors(const Skin &skin)

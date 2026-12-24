@@ -103,7 +103,6 @@ private:
     QString m_error;
     bool m_previewing = false;
     QVariantMap m_lookBefore;   // Settings' look, while a draft is on
-    QString m_systemIcons;
     QString m_systemStyle;
     QPalette m_systemPalette;   // as it was when no skin was worn
 };

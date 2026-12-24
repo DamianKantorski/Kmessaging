@@ -168,16 +168,13 @@ int main(int argc, char *argv[])
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
 
-    // Outside Plasma (Cinnamon, GNOME, ...) the system's icon theme lacks most
-    // of the names the window asks for (its buttons would show cut text):
-    // Breeze, light or dark after the palette. The AppImage carries it, the
-    // .deb asks for it. Any icon the theme at hand lacks comes from Breeze.
+    // The icons are the app's own, the same on every system: built in
+    // (assets/icons, from the Nordic-Slot theme), light or dark after the
+    // colours (Skins picks). What they lack comes from Breeze: the system's,
+    // the AppImage's, or on Windows the one built in.
 #ifdef Q_OS_WIN
-    // Windows has no icon theme: Breeze (light and dark) comes built in
-    // (KF6::BreezeIcons), picked below like on other desktops
     BreezeIcons::initIcons();
 #endif
-    // (which one: Skins, which also has the colours when one is worn)
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
     // before anything is written there
     privatefiles::protect(privatefiles::folders());

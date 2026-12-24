@@ -245,7 +245,7 @@ as in `docker/build-tdlib.sh`) and the KDE/Qt libraries:
 
 ```fish
 sudo pacman -S --needed qt6-base qt6-declarative qt6-webengine qt6-multimedia qt6-multimedia-ffmpeg qt6-lottie \
-    kirigami knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
+    kirigami kiconthemes knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
     qqc2-desktop-style sonnet protobuf ffmpeg qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib
 (cd bridged && go build -o ../build/kmessaging-bridged ./cmd/kmessaging-bridged)
@@ -361,7 +361,7 @@ the system settings. Available: English and Polish (`kmessaging_pl.ts`).
 | `src/emojimodel.*` | emoji: categories, search, suggestions, recently used |
 | `src/outbox.*` | sending files: scaling photos, converting videos (`media.*`), the queue, progress |
 | `src/media.*` | FFmpeg's libraries: probing, remuxing and transcoding (hardware encoders), WebM stickers to WebP, voice waveforms |
-| `assets/` | chat backgrounds and emoji data (`emoji.json` from [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) compiled into the program |
+| `assets/` | chat backgrounds and emoji data (`emoji.json` from [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`), and the icons (`assets/icons`, from [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) by L4ki, GPL-3.0, made by `tools/make-icons.py`) compiled into the program |
 | `src/view.*` | a daemon view as a `QAbstractListModel` (subscription, upsert/remove, sorting by the daemon's key, `extend`) |
 | `src/pbconvert.*` | protobuf ↔ `QVariantMap` reflection, so QML reads every row and calls every method without hand-written mapping |
 | `src/desktop.*` | KNotification, KStatusNotifierItem, badge, clipboard, files |

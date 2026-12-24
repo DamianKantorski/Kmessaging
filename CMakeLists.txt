@@ -47,7 +47,7 @@ if(WIN32)
     find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami BreezeIcons Sonnet Config Prison)
 else()
     find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
-    find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami Notifications StatusNotifierItem WindowSystem DBusAddons)
+    find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami IconThemes Notifications StatusNotifierItem WindowSystem DBusAddons)
 endif()
 find_package(Protobuf CONFIG REQUIRED)
 # cross-building: the protobuf found is the target's (protoc.exe); the code is
@@ -431,6 +431,15 @@ qt_add_resources(kmessaging "backgrounds"
     FILES assets/backgrounds/blekitny.jpg assets/backgrounds/mietowy.jpg
           assets/backgrounds/grafitowy.jpg assets/backgrounds/gory.jpg
 )
+# the icons, light and dark (tools/make-icons.py makes them; :/icons is where
+# Qt looks for themes by itself)
+file(GLOB_RECURSE KM_ICONS CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/kmessaging-*/*)
+qt_add_resources(kmessaging "icons"
+    PREFIX "/icons"
+    BASE assets/icons
+    FILES ${KM_ICONS}
+)
 # the skins that come with the app, the notification sounds
 qt_add_resources(kmessaging "skins"
     PREFIX "/skins"
@@ -530,7 +539,7 @@ if(WIN32)
 else()
     target_sources(kmessaging PRIVATE src/secretservice.h src/secretservice_p.h src/secretservice.cpp)
     target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons
-        KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem)
+        KF6::IconThemes KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem)
 endif()
 if(KMESSAGING_SESSION)
     # Session's work: only with libsession (session_off.cpp stands in without it)

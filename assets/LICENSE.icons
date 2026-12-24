@@ -1,0 +1,7 @@
+The icons in assets/icons are a selection of the Nordic-Slot-Dark-Icons theme
+by L4ki, https://github.com/L4ki/Slot-Plasma-Themes, under the GNU General
+Public License, version 3 (the text is in this repository's LICENSE).
+
+Changed for Kmessaging by tools/make-icons.py: only the icons the app uses,
+some under another name, comments and metadata taken out, and a second set
+with dark lines for light colours.
