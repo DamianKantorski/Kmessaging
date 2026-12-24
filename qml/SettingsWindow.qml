@@ -1185,7 +1185,7 @@ QQC2.ApplicationWindow {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: Telegram.ready ? qsTr("Logged in. Chats, files and the login stay in ~/.local/share/kmessaging/telegram.")
+                        text: Telegram.ready ? qsTr("Logged in. Chats, files and the login stay in %1.").arg(Telegram.folder)
                                              : qsTr("Not logged in.")
                     }
                     QQC2.Button {
@@ -1311,7 +1311,7 @@ QQC2.ApplicationWindow {
                 SettingsPage {
                     id: storagePage
                     // counted again each time the page is shown
-                    onVisibleChanged: if (visible) Storage.refresh()
+                    onVisibleChanged: if (visible) { Storage.refresh(); Migrations.refresh(); }
 
                     Kirigami.Heading {
                         level: 4
@@ -1394,6 +1394,44 @@ QQC2.ApplicationWindow {
                             Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                         }
                     }
+                    // --------------------------------- a newer library's form
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Database migration")
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    QQC2.Switch {
+                        text: qsTr("Ask before changing the databases of Telegram and Session")
+                        checked: Migrations.ask
+                        onToggled: Migrations.ask = checked
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("An update of the app can bring a newer library that changes a database's form; older versions can't open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges' databases (WhatsApp, Messenger, Instagram) are copied only for the time of the change.")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
+                    RowLayout {
+                        visible: Migrations.copiesBytes > 0
+                        QQC2.Label { text: qsTr("Copies: %1").arg(Desktop.formatSize(Migrations.copiesBytes)) }
+                        QQC2.Button {
+                            text: qsTr("Delete the copies")
+                            icon.name: "edit-delete"
+                            onClicked: removeCopiesConfirm.open()
+                        }
+                    }
+                    Kirigami.PromptDialog {
+                        id: removeCopiesConfirm
+                        // in this window, not the main one Kirigami would pick
+                        parent: dialog.overlay
+                        title: qsTr("Delete the copies?")
+                        subtitle: qsTr("An older version of the app will not be able to go back to them.")
+                        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                        onAccepted: Migrations.removeCopies()
+                    }
+
                     // --------------------------------- the databases' keys
                     Kirigami.Heading {
                         level: 4
@@ -1592,8 +1630,8 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     wrapMode: Text.Wrap
                     text: Updater.otherHasAccounts
-                          ? qsTr("%1 has WhatsApp, Messenger or Instagram accounts on this computer. They can be moved to this version; Telegram, Session and the settings are shared by both already.").arg(Updater.otherName)
-                          : qsTr("%1 has no WhatsApp, Messenger or Instagram accounts on this computer.").arg(Updater.otherName)
+                          ? qsTr("%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.").arg(Updater.otherName)
+                          : qsTr("%1 has no accounts on this computer.").arg(Updater.otherName)
                 }
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true
@@ -1611,7 +1649,7 @@ QQC2.ApplicationWindow {
                     id: importConfirm
                     parent: dialog.overlay
                     title: qsTr("Move the accounts from %1?").arg(Updater.otherName)
-                    subtitle: qsTr("Kmessaging closes, the accounts are moved and it starts again. %1 will then have no WhatsApp, Messenger or Instagram accounts.").arg(Updater.otherName)
+                    subtitle: qsTr("Kmessaging closes, the accounts are moved and it starts again. %1 will then be logged out of every network.").arg(Updater.otherName)
                     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                     onAccepted: Updater.importOtherAccounts()
                 }

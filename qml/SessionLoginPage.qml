@@ -11,6 +11,8 @@ Item {
 
     // "choose", "create" or "restore"
     property string mode: "choose"
+    // an account can be made or brought back
+    readonly property bool usable: SessionNet.available && !SessionNet.locked && SessionNet.dataState === ""
 
     ColumnLayout {
         anchors.centerIn: parent
@@ -33,7 +35,7 @@ Item {
         // ------------------------------------------------ what to do
         ColumnLayout {
             Layout.fillWidth: true
-            visible: SessionNet.available && !SessionNet.locked && page.mode === "choose"
+            visible: page.usable && page.mode === "choose"
             spacing: Kirigami.Units.largeSpacing
             QQC2.Label {
                 Layout.fillWidth: true
@@ -61,7 +63,7 @@ Item {
         // ------------------------------------------------ a new account
         ColumnLayout {
             Layout.fillWidth: true
-            visible: SessionNet.available && !SessionNet.locked && page.mode === "create"
+            visible: page.usable && page.mode === "create"
             spacing: Kirigami.Units.smallSpacing
             QQC2.Label {
                 Layout.fillWidth: true
@@ -81,7 +83,7 @@ Item {
         // ------------------------------------------------ an existing one
         ColumnLayout {
             Layout.fillWidth: true
-            visible: SessionNet.available && !SessionNet.locked && page.mode === "restore"
+            visible: page.usable && page.mode === "restore"
             spacing: Kirigami.Units.smallSpacing
             QQC2.Label {
                 Layout.fillWidth: true
@@ -113,6 +115,16 @@ Item {
             color: Kirigami.Theme.negativeTextColor
         }
 
+        DatabaseStatePage {
+            Layout.fillWidth: true
+            network: "Session"
+            dataState: SessionNet.dataState
+            canGoBack: SessionNet.canGoBack
+            failed: SessionNet.error !== ""
+            onMigrate: copy => SessionNet.migrate(copy)
+            onGoBack: SessionNet.goBack()
+        }
+
         // --------------------------- the key is in the wallet, and did not come
         ColumnLayout {
             Layout.fillWidth: true
@@ -141,7 +153,7 @@ Item {
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
-            visible: SessionNet.available && !SessionNet.locked && page.mode !== "choose"
+            visible: page.usable && page.mode !== "choose"
             QQC2.Button {
                 text: qsTr("Back")
                 icon.name: "go-previous"

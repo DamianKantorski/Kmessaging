@@ -1,6 +1,10 @@
 #include "telegram_p.h"
 
+#include "accountdirs.h"
 #include "keywallet.h"
+#include "migrations.h"
+
+#include <QThreadPool>
 
 Q_LOGGING_CATEGORY(lcTg, "kmessaging.telegram", QtInfoMsg)
 
@@ -32,7 +36,7 @@ TelegramClient::TelegramClient(QObject *parent)
     : Service(parent)
 {
     s_instance = this;
-    m_dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/telegram"_s;
+    m_dir = accountdirs::telegram();
 
     m_typingExpiry.setInterval(1000);
     connect(&m_typingExpiry, &QTimer::timeout, this, [this] {
@@ -116,27 +120,99 @@ void TelegramClient::setApiKey(int apiId, const QString &apiHash)
 // commit). The newest one that had the database is kept beside it.
 static constexpr int kTdlibDay = 20261221;
 
-bool TelegramClient::databaseIsNewer() const
+dbcopies::Database TelegramClient::database() const
 {
-    if (!hasDatabase())   // none (logged out)
+    // (without the day: 0.6.3 and older, all from before it)
+    return {m_dir, {u"db"_s}, u"db/td.binlog"_s, u"tdlib-day"_s, kTdlibDay, 20260101};
+}
+
+bool TelegramClient::databaseReady()
+{
+    const dbcopies::Database db = database();
+    if (dbcopies::state(db) == dbcopies::State::CutShort) {
+        qCWarning(lcTg) << "changing the database did not end last time: back to its copy";
+        const QString error = dbcopies::undo(db);
+        setError(!error.isEmpty() ? error
+                                  : tr("Telegram's database could not be changed for this version. It is as it was before."));
+        setAuth(u"migrate"_s);
         return false;
-    QFile f(m_dir + u"/tdlib-day"_s);
-    return f.open(QIODevice::ReadOnly) && f.read(16).trimmed().toInt() > kTdlibDay;
+    }
+    switch (dbcopies::state(db)) {
+    case dbcopies::State::Newer:
+        // the development version's, or an update taken back: TDLib would
+        // end the whole app on it
+        qCWarning(lcTg) << "the database is from a newer TDLib than" << kTdlibDay << "- not opened";
+        setAuth(u"newer"_s);
+        return false;
+    case dbcopies::State::Older:
+        if (m_migrate)
+            return true;
+        if (Migrations::asks() || dbcopies::failedBefore(db))
+            setAuth(u"migrate"_s);
+        else
+            migrate();
+        return false;
+    default:
+        dbcopies::prune(db);
+        return true;
+    }
+}
+
+void TelegramClient::migrate(bool copy)
+{
+    if (m_client || m_auth == "migrating"_L1)
+        return;
+    setError({});
+    if (dbcopies::state(database()) == dbcopies::State::CutShort) {
+        // the copy could not be brought back: once more
+        start();
+        return;
+    }
+    if (!copy) {
+        dbcopies::removeCopies(database());
+        m_migrate = true;
+        open();
+        return;
+    }
+    setAuth(u"migrating"_s);
+    // a big one takes a while
+    QThreadPool::globalInstance()->start([self = QPointer(this), db = database()] {
+        const QString error = dbcopies::save(db);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, error] {
+            if (!self)
+                return;
+            if (!error.isEmpty()) {
+                self->setError(error);
+                self->setAuth(u"migrate"_s);
+                return;
+            }
+            self->m_migrate = true;
+            self->open();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void TelegramClient::goBack()
+{
+    if (m_client || m_auth != "newer"_L1)
+        return;
+    const QString error = dbcopies::goBack(database());
+    setError(error);
+    if (error.isEmpty())
+        start();
 }
 
 void TelegramClient::start()
 {
+    if (m_client || m_auth == "migrating"_L1 || !databaseReady())
+        return;
+    open();
+}
+
+void TelegramClient::open()
+{
     if (m_client)
         return;
-    if (databaseIsNewer()) {
-        qCWarning(lcTg) << "the database is from a newer TDLib than" << kTdlibDay << "- not opened";
-        setAuth(u"newer"_s);
-        return;
-    }
-    // (before TDLib opens it: from then on an older one may not)
-    QDir().mkpath(m_dir);
-    if (QFile f(m_dir + u"/tdlib-day"_s); f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        f.write(QByteArray::number(kTdlibDay) + '\n');
     td_execute(R"({"@type":"setLogVerbosityLevel","new_verbosity_level":1})");
     m_client = td_create_client_id();
     qCInfo(lcTg) << "TDLib client" << m_client << "in process" << QCoreApplication::applicationPid();

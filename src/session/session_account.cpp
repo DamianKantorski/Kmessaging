@@ -2,7 +2,9 @@
 // or restored), the network, logging out.
 #include "session_p.h"
 
+#include "accountdirs.h"
 #include "keywallet.h"
+#include "migrations.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -12,6 +14,7 @@
 #include <QMimeDatabase>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QThreadPool>
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
@@ -20,6 +23,14 @@ using namespace sess;
 namespace {
 
 const QString kKeyFor = u"session"_s;
+
+// The day of the libsession commit the packages are built with, as TDLib's
+// kTdlibDay (telegram.cpp): tools/update-protocols.sh changes it with the
+// commit. A patch of ours that changes the database's form
+// (packaging/libsession, src/*/schema) needs a later day too, by hand.
+constexpr int kLibsessionDay = 20261208;
+// databases without a day: 0.6.4's and older, that did not keep it
+constexpr int kFirstLibsessionDay = 20261208;
 
 // the key in its file, or empty
 QByteArray readKeyFile(const QString &dir)
@@ -74,7 +85,7 @@ void routeLibraryLog()
 
 QString cacheDir(const QString &name)
 {
-    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u'/' + name;
+    return accountdirs::sessionCache(name);
 }
 
 } // namespace
@@ -113,7 +124,7 @@ SessionClient::SessionClient(QObject *parent)
     , d(std::make_unique<Impl>())
 {
     s_self = this;
-    m_dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/session"_s;
+    m_dir = accountdirs::session();
     d->filesDir = cacheDir(u"session-files"_s);
     if (KeyWallet *w = KeyWallet::instance())
         connect(w, &KeyWallet::enabledChanged, this, &SessionClient::applyKeyPolicy);
@@ -130,8 +141,9 @@ SessionClient::~SessionClient()
 
 void SessionClient::openClient()
 {
-    if (d->client || m_keyBusy)
+    if (d->client || m_keyBusy || m_dataState == "migrating"_L1 || !databaseReady())
         return;
+    setDataState({});
     routeLibraryLog();
     QDir().mkpath(m_dir);
     QFile::setPermissions(m_dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
@@ -262,8 +274,102 @@ void SessionClient::applyKeyPolicy()
     });
 }
 
+dbcopies::Database SessionClient::database() const
+{
+    // (not its key, which stays the same and has a place of its own)
+    return {m_dir, {u"session.db"_s, u"session.db-wal"_s, u"session.db-shm"_s}, u"session.db"_s,
+            u"libsession-day"_s, kLibsessionDay, kFirstLibsessionDay};
+}
+
+void SessionClient::setDataState(const QString &s)
+{
+    if (m_dataState == s)
+        return;
+    m_dataState = s;
+    Q_EMIT dataStateChanged();
+}
+
+bool SessionClient::databaseReady()
+{
+    const dbcopies::Database db = database();
+    if (dbcopies::state(db) == dbcopies::State::CutShort) {
+        qCWarning(lcSession) << "changing the database did not end last time: back to its copy";
+        const QString error = dbcopies::undo(db);
+        setError(!error.isEmpty() ? error
+                                  : tr("Session's database could not be changed for this version. It is as it was before."));
+        setDataState(u"migrate"_s);
+        return false;
+    }
+    switch (dbcopies::state(db)) {
+    case dbcopies::State::Newer:
+        qCWarning(lcSession) << "the database is from a newer libsession than" << kLibsessionDay << "- not opened";
+        setDataState(u"newer"_s);
+        return false;
+    case dbcopies::State::Older:
+        if (m_migrate)
+            return true;
+        if (Migrations::asks() || dbcopies::failedBefore(db))
+            setDataState(u"migrate"_s);
+        else
+            migrate();
+        return false;
+    default:
+        dbcopies::prune(db);
+        return true;
+    }
+}
+
+void SessionClient::migrate(bool copy)
+{
+    if (d->client || m_dataState == "migrating"_L1)
+        return;
+    setError({});
+    if (dbcopies::state(database()) == dbcopies::State::CutShort) {
+        openClient();
+        return;
+    }
+    if (!copy) {
+        dbcopies::removeCopies(database());
+        m_migrate = true;
+        openClient();
+        return;
+    }
+    setDataState(u"migrating"_s);
+    QThreadPool::globalInstance()->start([self = QPointer(this), db = database()] {
+        const QString error = dbcopies::save(db);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, error] {
+            if (!self)
+                return;
+            if (!error.isEmpty()) {
+                self->setError(error);
+                self->setDataState(u"migrate"_s);
+                return;
+            }
+            self->m_migrate = true;
+            self->setDataState({});
+            self->openClient();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void SessionClient::goBack()
+{
+    if (d->client || m_dataState != "newer"_L1)
+        return;
+    const QString error = dbcopies::goBack(database());
+    setError(error);
+    if (error.isEmpty())
+        openClient();
+}
+
 void SessionClient::openWith(const QByteArray &key)
 {
+    // the database is our libsession's from here on: an older one may not
+    // open it
+    if (const QString error = dbcopies::begin(database(), m_migrate); !error.isEmpty()) {
+        setError(error);
+        return;
+    }
     // every handler on our thread: libsession runs them through this
     QPointer<SessionClient> self(this);
     sc::dispatcher dispatch = [self](std::function<void()> f) {
@@ -281,11 +387,22 @@ void SessionClient::openWith(const QByteArray &key)
     } catch (const std::exception &e) {
         qCWarning(lcSession) << "cannot open the account:" << e.what();
         setError(tr("Session's database could not be opened: %1").arg(QString::fromUtf8(e.what())));
+        if (m_migrate) {
+            // as it was before
+            m_migrate = false;
+            dbcopies::undo(database());
+            setDataState(u"migrate"_s);
+        }
         return;
     }
+    if (m_migrate)
+        dbcopies::ended(database());
+    m_migrate = false;
     d->client->set_cache_dir(std::filesystem::path(sd(cacheDir(u"session-cache"_s))));
     if (d->client->core.globals.have_account())
         accountReady();
+    else
+        accountdirs::note(m_dir, false);
 }
 
 void SessionClient::closeClient()
@@ -303,6 +420,7 @@ void SessionClient::accountReady()
     m_sessionId = qs(d->client->core.globals.session_id_hex());
     qCInfo(lcSession) << "account" << m_sessionId;
     m_ready = true;
+    accountdirs::note(m_dir, true);
     setBusy(false);
     setError({});
     // after the error is cleared: the network's own stays on show

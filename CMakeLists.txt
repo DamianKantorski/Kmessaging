@@ -5,7 +5,8 @@ project(kmessaging VERSION 0.7.0 LANGUAGES CXX)
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
 # bridge daemon (kmessaging-dev-bridged, with accounts of its own); the stable
 # line (branch main, default OFF) kmessaging. The two packages install side
-# by side. They share the settings, Telegram's data and the D-Bus name, so
+# by side. They share the settings and the D-Bus name (Telegram's and
+# Session's accounts are apart too: src/accountdirs.h), so
 # the two apps never run at once. The packaging
 # (packaging/arch/PKGBUILD, build-local.sh) follows this default: it is the
 # one line the two branches keep different.
@@ -360,6 +361,9 @@ qt_add_qml_module(kmessaging
         src/desktop.h src/desktop.cpp
         src/privatefiles.h src/privatefiles.cpp
         src/keywallet.h src/keywallet.cpp
+        src/dbcopies.h src/dbcopies.cpp
+        src/accountdirs.h src/accountdirs.cpp
+        src/migrations.h src/migrations.cpp
         src/bridge/cookies.h src/bridge/cookies.cpp
         src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
         src/autostart.h src/autostart.cpp
@@ -411,6 +415,7 @@ qt_add_qml_module(kmessaging
         qml/Avatar.qml
         qml/TelegramNewChatDialog.qml
         qml/SessionLoginPage.qml
+        qml/DatabaseStatePage.qml
         qml/SessionNewChatDialog.qml
         qml/Helpers.js
 )

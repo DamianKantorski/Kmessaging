@@ -12,6 +12,7 @@
 // below); everything else goes through View and Messenger.
 #pragma once
 
+#include "dbcopies.h"
 #include "service.h"
 
 #include <QHash>
@@ -60,7 +61,9 @@ class TelegramClient : public Service
     // "off" (never started), "starting", "api" (no api id/hash yet), "phone",
     // "qr", "code", "password", "email", "register", "ready", "closing",
     // "error", "key" (the database's key is in the wallet, and did not come
-    // from it: lastError says why)
+    // from it: lastError says why), "newer" (the database was changed by a
+    // newer TDLib), "migrate" (ours would change it: migrate() goes on),
+    // "migrating" (its copy is being made)
     Q_PROPERTY(QString authState READ authState NOTIFY authStateChanged)
     Q_PROPERTY(bool ready READ isConnected NOTIFY authStateChanged)
     // the tg://login link to show as a QR code
@@ -77,6 +80,10 @@ class TelegramClient : public Service
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
     // the account's chat folders, in Telegram's order: [{id, name}]
     Q_PROPERTY(QVariantList folders READ folders NOTIFY foldersChanged)
+    // "newer": a copy from before the change is there, for goBack()
+    Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY authStateChanged)
+    // where its data is, for the settings page
+    Q_PROPERTY(QString folder READ folder CONSTANT)
     // the database's key is in the wallet (KeyWallet)
     Q_PROPERTY(bool keyInWallet READ keyInWallet NOTIFY keyInWalletChanged)
 
@@ -100,6 +107,10 @@ public:
     int unread() const { return m_unread; }
     QVariantList folders() const { return m_folders; }
     bool keyInWallet() const { return m_keyInWallet; }
+    QString folder() const { return m_dir; }
+    bool canGoBack() const { return dbcopies::usableCopy(database()) > 0; }
+    // the database's folder, files and TDLib's day (dbcopies.h)
+    dbcopies::Database database() const;
 
     // starts TDLib (it starts by itself when an account is already there)
     Q_INVOKABLE void start();
@@ -119,6 +130,12 @@ public:
     // that can't be opened set aside in its folder
     Q_INVOKABLE void retryKey();
     Q_INVOKABLE void startOver();
+    // authState "migrate": the database changed for our TDLib, a copy made
+    // first (or not, when there is no room for one)
+    Q_INVOKABLE void migrate(bool copy = true);
+    // authState "newer": the copy our TDLib can read, in place of the
+    // database
+    Q_INVOKABLE void goBack();
 
     // Service
     QString serviceName() const override { return QString(telegram); }
@@ -174,9 +191,10 @@ private:
     void handleUpdate(const QJsonObject &u);
     void onAuthState(const QJsonObject &state);
     void setAuth(const QString &state);
-    // whether a newer TDLib than ours has had the database (the development
-    // version's, or an update taken back): ours would end the whole app on it
-    bool databaseIsNewer() const;
+    // whether our TDLib may open the database now; if not, authState says
+    // what it waits for
+    bool databaseReady();
+    void open();
     void setError(const QString &e);
     void setBusy(bool b);
     // a login request: busy until its answer, its error shown
@@ -284,6 +302,8 @@ private:
     QString m_dir;
     QString m_auth = QStringLiteral("off");
     bool m_keyInWallet = false;
+    // our TDLib is about to change the database, and the user agreed
+    bool m_migrate = false;
     // the wallet or TDLib is at the key: one change at a time
     bool m_keyBusy = false;
     // goes up with each TDLib client: an answer for an earlier one is dropped

@@ -1,5 +1,6 @@
 #include "telegram_p.h"
 
+#include "accountdirs.h"
 #include "keywallet.h"
 
 #include <QDir>
@@ -34,6 +35,8 @@ void TelegramClient::openNew()
     if (const QString old = KeyWallet::entryOf(m_dir); !old.isEmpty() && w && KeyWallet::setEntry(m_dir, {}))
         w->remove(old);
     setKeyInWallet(false);
+    dbcopies::removeCopies(database());
+    accountdirs::note(m_dir, false);
     const auto plain = [this] {
         sendParametersWith({}, [this] { keyFailed(tr("Telegram's database has a key that is not known here.")); });
     };
@@ -171,6 +174,8 @@ void TelegramClient::applyKeyPolicy()
             }
             // (applyKeyPolicy, called again, clears the entry)
             setKeyInWallet(false);
+            // copies have the earlier key, which now goes from the wallet
+            dbcopies::removeCopies(database());
             end({});
         });
         return;
@@ -200,6 +205,8 @@ void TelegramClient::applyKeyPolicy()
                 return;
             }
             setKeyInWallet(true);
+            // copies from before have no key at all
+            dbcopies::removeCopies(database());
             end({});
         });
     });
@@ -236,8 +243,21 @@ void TelegramClient::sendParametersWith(const QByteArray &key, std::function<voi
         {"system_version"_L1, QSysInfo::prettyProductName()},
         {"application_version"_L1, QStringLiteral("Kmessaging " KMESSAGING_VERSION)},
     };
+    // the database is our TDLib's from here on: an older one may not open it
+    if (const QString error = dbcopies::begin(database(), m_migrate); !error.isEmpty()) {
+        setError(error);
+        setAuth(u"error"_s);
+        return;
+    }
     send(p, [this, wrongKey = std::move(wrongKey)](const QJsonObject &r) {
-        if (type(r) == "error"_L1) {
+        if (type(r) != "error"_L1) {
+            if (m_migrate)
+                dbcopies::ended(database());
+            m_migrate = false;
+        } else {
+            // nothing was changed, or not all of it
+            if (m_migrate)
+                dbcopies::undo(database());
             // TDLib leaves the database alone then, and waits for another try
             if (str(r, "message"_L1).contains("encryption key"_L1, Qt::CaseInsensitive)) {
                 wrongKey();
@@ -319,6 +339,7 @@ void TelegramClient::onAuthState(const QJsonObject &state)
         loadFolders();
         m_phoneLogin = false;
         setAuth(u"ready"_s);
+        accountdirs::note(m_dir, true);
         applyKeyPolicy();
     } else if (t == "authorizationStateLoggingOut"_L1 || t == "authorizationStateClosing"_L1) {
         setAuth(u"closing"_s);

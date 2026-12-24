@@ -129,7 +129,8 @@ func main() {
 	for _, name := range srv.Order {
 		n := srv.Networks[name]
 		if err := n.Start(ctx, *dataDir, srv, log); err != nil {
-			log.Fatal().Err(err).Str("network", name).Msg("Network failed to start")
+			// the others work without it; the app says why
+			log.Err(err).Str("network", name).Msg("Network failed to start")
 		}
 	}
 	log.Info().Str("socket", *socket).Str("version", version).Msg("Listening")

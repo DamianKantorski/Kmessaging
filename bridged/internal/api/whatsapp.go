@@ -180,6 +180,9 @@ func (s *Server) session(ctx context.Context, raw json.RawMessage) (any, error) 
 		return nil, err
 	}
 	for _, n := range s.Networks {
+		if n.Failed != "" {
+			continue
+		}
 		if wc, err := n.waClient(); err == nil {
 			state := types.PresenceUnavailable
 			if p.Focused {

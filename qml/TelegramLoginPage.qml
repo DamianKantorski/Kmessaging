@@ -68,15 +68,17 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
             }
 
-            // --- used by a newer version of the app: this one can't read it
-            QQC2.Label {
-                visible: page.step === "newer"
+            // --- used by a newer version of the app, or this one has to change it
+            DatabaseStatePage {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 26
-                wrapMode: Text.WordWrap
-                horizontalAlignment: Text.AlignHCenter
-                text: qsTr("Your Telegram data was last used by a newer version of Kmessaging, and this one can't read it. Nothing is lost: update the app, or go back to the newer version. The other networks work.")
+                network: "Telegram"
+                dataState: page.step
+                canGoBack: Telegram.canGoBack
+                failed: Telegram.lastError !== ""
+                onMigrate: copy => Telegram.migrate(copy)
+                onGoBack: Telegram.goBack()
             }
 
             // --- the database's key is in the wallet, and did not come from it

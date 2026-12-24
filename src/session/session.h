@@ -18,6 +18,7 @@
 // with `available` false, so the QML needs no second version.
 #pragma once
 
+#include "dbcopies.h"
 #include "service.h"
 
 #include <QHash>
@@ -67,6 +68,10 @@ class SessionClient : public Service
     // come from it (error says why)
     Q_PROPERTY(bool keyInWallet READ keyInWallet NOTIFY keyChanged)
     Q_PROPERTY(bool locked READ locked NOTIFY keyChanged)
+    // what the database waits for, as Telegram's authState: "" (nothing),
+    // "newer", "migrate", "migrating"
+    Q_PROPERTY(QString dataState READ dataState NOTIFY dataStateChanged)
+    Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY dataStateChanged)
 
 public:
     // no default argument: QML has to come through create() and share this instance
@@ -87,6 +92,10 @@ public:
     int unread() const { return m_unread; }
     bool keyInWallet() const { return m_keyInWallet; }
     bool locked() const { return m_locked; }
+    QString dataState() const { return m_dataState; }
+    bool canGoBack() const { return dbcopies::usableCopy(database()) > 0; }
+    // the database's folder, files and libsession's day (dbcopies.h)
+    dbcopies::Database database() const;
     QString display() const { return QStringLiteral("Session"); }
 
     // a new account, with the name others see
@@ -102,6 +111,9 @@ public:
     // can't be opened set aside beside its folder
     Q_INVOKABLE void retryKey();
     Q_INVOKABLE void startOver();
+    // dataState "migrate" and "newer": as Telegram's
+    Q_INVOKABLE void migrate(bool copy = true);
+    Q_INVOKABLE void goBack();
     // "05…" (66 hex digits), as people paste it
     Q_INVOKABLE static bool isSessionId(const QString &text);
     // what this network does beyond sending text (ChatPane, Composer)
@@ -125,6 +137,7 @@ Q_SIGNALS:
     void displayNameChanged();
     void unreadChanged();
     void keyChanged();
+    void dataStateChanged();
     // a chat started from its Session ID is there: open it
     void chatStarted(const QString &chatId);
 
@@ -150,6 +163,8 @@ private:
     // the account and the network (session_account.cpp)
     void openClient();
     void openWith(const QByteArray &key);
+    bool databaseReady();
+    void setDataState(const QString &s);
     void setKeyState(bool inWallet, bool locked);
     // the key where the user wants it (KeyWallet.enabled)
     void applyKeyPolicy();
@@ -231,6 +246,9 @@ private:
     bool m_ready = false;
     bool m_keyInWallet = false;
     bool m_locked = false;
+    QString m_dataState;
+    // our libsession is about to change the database, and the user agreed
+    bool m_migrate = false;
     // the wallet is asked, for the key or for a change of its place
     bool m_keyBusy = false;
     // goes up when the account goes: an answer for an earlier one is dropped

@@ -85,6 +85,14 @@
         <translation>📷 Zdjęcie</translation>
     </message>
     <message>
+        <source>The data of %1 was last used by a newer version of Kmessaging, and this one can&apos;t read it. Nothing is lost: update the app. The other networks work.</source>
+        <translation>Z danych sieci %1 korzystała ostatnio nowsza wersja Kmessaging i ta nie umie ich odczytać. Nic nie przepadło: zaktualizuj aplikację. Pozostałe sieci działają.</translation>
+    </message>
+    <message>
+        <source>%1 did not start: %2</source>
+        <translation>%1 nie uruchomił się: %2</translation>
+    </message>
+    <message>
         <source>🎥 Video</source>
         <translation>🎥 Film</translation>
     </message>
@@ -1473,6 +1481,37 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>DatabaseStatePage</name>
+    <message>
+        <source>Your %1 data was last used by a newer version of Kmessaging, and this one can&apos;t read it. Nothing is lost: update the app, or go back to the newer version. The other networks work.</source>
+        <translation>Z Twoich danych %1 korzystała ostatnio nowsza wersja Kmessaging i ta nie umie ich odczytać. Nic nie przepadło: zaktualizuj aplikację albo wróć do nowszej wersji. Pozostałe sieci działają.</translation>
+    </message>
+    <message>
+        <source>Copying the %1 database…</source>
+        <translation>Kopiowanie bazy %1…</translation>
+    </message>
+    <message>
+        <source>This version of Kmessaging has a newer %1 library, which has to change the form of the database. Older versions will not open it afterwards. A copy is made first, so that you can go back.</source>
+        <translation>Ta wersja Kmessaging ma nowszą bibliotekę %1, która musi zmienić postać bazy danych. Starsze wersje już jej potem nie otworzą. Najpierw powstanie kopia, żeby można było wrócić.</translation>
+    </message>
+    <message>
+        <source>Change the database</source>
+        <translation>Zmień bazę</translation>
+    </message>
+    <message>
+        <source>Change it without a copy</source>
+        <translation>Zmień bez kopii</translation>
+    </message>
+    <message>
+        <source>Use the copy from before the change</source>
+        <translation>Użyj kopii sprzed zmiany</translation>
+    </message>
+    <message>
+        <source>Messages that came later are fetched again where the network still has them. The newer database is kept as a copy for 30 days.</source>
+        <translation>Późniejsze wiadomości zostaną pobrane ponownie, o ile sieć jeszcze je ma. Nowsza baza zostaje jako kopia przez 30 dni.</translation>
+    </message>
+</context>
+<context>
     <name>Desktop</name>
     <message>
         <source>Open Kmessaging</source>
@@ -1841,6 +1880,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Session&apos;s key could not be taken back from the wallet; it stays there.</source>
         <translation>Nie udało się zabrać klucza Session z portfela; zostaje tam.</translation>
+    </message>
+    <message>
+        <source>Session&apos;s database could not be changed for this version. It is as it was before.</source>
+        <translation>Nie udało się zmienić bazy Session dla tej wersji. Jest taka jak wcześniej.</translation>
     </message>
     <message>
         <source>Session&apos;s database could not be opened: %1</source>
@@ -2571,8 +2614,16 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Telegram</translation>
     </message>
     <message>
-        <source>Logged in. Chats, files and the login stay in ~/.local/share/kmessaging/telegram.</source>
-        <translation>Zalogowano. Czaty, pliki i logowanie są w ~/.local/share/kmessaging/telegram.</translation>
+        <source>%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.</source>
+        <translation>%1 ma konta na tym komputerze. Można je przenieść do tej wersji, wszystkie sieci naraz; ustawienia i tak są wspólne.</translation>
+    </message>
+    <message>
+        <source>%1 has no accounts on this computer.</source>
+        <translation>%1 nie ma kont na tym komputerze.</translation>
+    </message>
+    <message>
+        <source>Kmessaging closes, the accounts are moved and it starts again. %1 will then be logged out of every network.</source>
+        <translation>Kmessaging się zamknie, konta zostaną przeniesione i uruchomi się ponownie. %1 będzie potem wylogowany ze wszystkich sieci.</translation>
     </message>
     <message>
         <source>Not logged in.</source>
@@ -2679,6 +2730,34 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wyczyść pamięć podręczną</translation>
     </message>
     <message>
+        <source>Database migration</source>
+        <translation>Migracja baz danych</translation>
+    </message>
+    <message>
+        <source>Ask before changing the databases of Telegram and Session</source>
+        <translation>Pytaj przed zmianą baz Telegrama i Session</translation>
+    </message>
+    <message>
+        <source>An update of the app can bring a newer library that changes a database&apos;s form; older versions can&apos;t open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges&apos; databases (WhatsApp, Messenger, Instagram) are copied only for the time of the change.</source>
+        <translation>Aktualizacja aplikacji może przynieść nowszą bibliotekę, która zmienia postać bazy; starsze wersje już jej wtedy nie otworzą. Najpierw zawsze powstaje kopia, trzymana 30 dni: starsza wersja proponuje powrót do niej. Bazy mostków (WhatsApp, Messenger, Instagram) są kopiowane tylko na czas zmiany.</translation>
+    </message>
+    <message>
+        <source>Copies: %1</source>
+        <translation>Kopie: %1</translation>
+    </message>
+    <message>
+        <source>Delete the copies</source>
+        <translation>Usuń kopie</translation>
+    </message>
+    <message>
+        <source>Delete the copies?</source>
+        <translation>Usunąć kopie?</translation>
+    </message>
+    <message>
+        <source>An older version of the app will not be able to go back to them.</source>
+        <translation>Starsza wersja aplikacji nie będzie mogła do nich wrócić.</translation>
+    </message>
+    <message>
         <source>Protection</source>
         <translation>Ochrona</translation>
     </message>
@@ -2717,6 +2796,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Updates</source>
         <translation>Aktualizacje</translation>
+    </message>
+    <message>
+        <source>Logged in. Chats, files and the login stay in %1.</source>
+        <translation>Zalogowano. Czaty, pliki i dane logowania są w %1.</translation>
     </message>
     <message>
         <source>Version %1</source>
@@ -2799,14 +2882,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Konta z %1</translation>
     </message>
     <message>
-        <source>%1 has WhatsApp, Messenger or Instagram accounts on this computer. They can be moved to this version; Telegram, Session and the settings are shared by both already.</source>
-        <translation>%1 ma na tym komputerze konta WhatsApp, Messengera lub Instagrama. Można je przenieść do tej wersji; Telegram, Session i ustawienia obie wersje mają już wspólne.</translation>
-    </message>
-    <message>
-        <source>%1 has no WhatsApp, Messenger or Instagram accounts on this computer.</source>
-        <translation>%1 nie ma na tym komputerze kont WhatsApp, Messengera ani Instagrama.</translation>
-    </message>
-    <message>
         <source>This version has accounts of its own: they are set aside (kept in a folder beside, not deleted) and replaced by those of %1.</source>
         <translation>Ta wersja ma własne konta: zostaną odłożone (zachowane w folderze obok, nie usunięte) i zastąpione kontami z %1.</translation>
     </message>
@@ -2817,10 +2892,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Move the accounts from %1?</source>
         <translation>Przenieść konta z %1?</translation>
-    </message>
-    <message>
-        <source>Kmessaging closes, the accounts are moved and it starts again. %1 will then have no WhatsApp, Messenger or Instagram accounts.</source>
-        <translation>Kmessaging się zamknie, konta zostaną przeniesione i aplikacja uruchomi się ponownie. %1 nie będzie już mieć kont WhatsApp, Messengera ani Instagrama.</translation>
     </message>
 </context>
 <context>
@@ -3090,6 +3161,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>w Telegramie</translation>
     </message>
     <message>
+        <source>Telegram&apos;s database could not be changed for this version. It is as it was before.</source>
+        <translation>Nie udało się zmienić bazy Telegrama dla tej wersji. Jest taka jak wcześniej.</translation>
+    </message>
+    <message>
         <source>The send was cancelled</source>
         <translation>Wysyłanie anulowano</translation>
     </message>
@@ -3223,10 +3298,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Log in to Telegram</source>
         <translation>Zaloguj się do Telegrama</translation>
-    </message>
-    <message>
-        <source>Your Telegram data was last used by a newer version of Kmessaging, and this one can&apos;t read it. Nothing is lost: update the app, or go back to the newer version. The other networks work.</source>
-        <translation>Dane Telegrama były ostatnio używane przez nowszą wersję Kmessaging i ta wersja nie umie ich odczytać. Nic nie przepadło: zaktualizuj aplikację albo wróć do nowszej wersji. Pozostałe sieci działają.</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3414,6 +3485,29 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>A click opens a chat in a new tab. Ctrl+click or the middle mouse button opens it beside the chats of the current tab, to talk to several people at once. Drag a tab onto another to group them.</source>
         <translation>Kliknięcie otwiera czat w nowej karcie. Ctrl+klik albo środkowy przycisk myszy otwiera go obok czatów bieżącej karty, żeby pisać z kilkoma osobami naraz. Kartę można też przeciągnąć na inną, żeby połączyć je w grupę.</translation>
+    </message>
+</context>
+<context>
+    <name>dbcopies</name>
+    <message>
+        <source>The copy of the database could not be made.</source>
+        <translation>Nie udało się zrobić kopii bazy danych.</translation>
+    </message>
+    <message>
+        <source>There is not enough room on the disk for a copy of the database.</source>
+        <translation>Na dysku brakuje miejsca na kopię bazy danych.</translation>
+    </message>
+    <message>
+        <source>The database&apos;s folder can&apos;t be written to.</source>
+        <translation>Nie można pisać w folderze bazy danych.</translation>
+    </message>
+    <message>
+        <source>The copy of the database is gone.</source>
+        <translation>Kopia bazy danych zniknęła.</translation>
+    </message>
+    <message>
+        <source>The database could not be brought back from its copy.</source>
+        <translation>Nie udało się przywrócić bazy danych z kopii.</translation>
     </message>
 </context>
 </TS>

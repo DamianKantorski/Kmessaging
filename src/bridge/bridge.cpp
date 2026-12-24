@@ -375,6 +375,10 @@ void BridgeClient::onHello(const QJsonObject &info)
             continue;
         m_flows = localized(n.value("flows"_L1).toArray().toVariantList()).toList();
         m_logins = n.value("logins"_L1).toArray().toVariantList();
+        if (n.value("failed_newer"_L1).toBool())
+            setError(tr("The data of %1 was last used by a newer version of Kmessaging, and this one can't read it. Nothing is lost: update the app. The other networks work.").arg(m_display));
+        else if (const QString why = str(n, "failed"_L1); !why.isEmpty())
+            setError(tr("%1 did not start: %2").arg(m_display, why));
     }
     Q_EMIT stateChanged();
     for (Sub &sub : m_subs)

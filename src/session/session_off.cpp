@@ -33,6 +33,9 @@ void SessionClient::setDisplayName(const QString &) {}
 void SessionClient::logout() {}
 void SessionClient::retryKey() {}
 void SessionClient::startOver() {}
+void SessionClient::migrate(bool) {}
+void SessionClient::goBack() {}
+dbcopies::Database SessionClient::database() const { return {}; }
 
 void SessionClient::fullChats(Sub &sub)
 {

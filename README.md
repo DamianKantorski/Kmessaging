@@ -177,9 +177,9 @@ The installed Windows version and the AppImage update themselves from the GitHub
 on by default; Settings → Updates turns it off. Stable versions always come; development ones
 (pre-releases, the `Kmessaging-dev-…` files) only with “Update to development versions too”
 (on by default in the dev app). The newest one is installed; when it is of the other flavour
-the app goes over to it (dev → stable, or back): the WhatsApp/Messenger/Instagram accounts go
-with it (that flavour's earlier ones are kept aside as `…-bridged.before-<date>`), Telegram,
-Session and the settings are shared, and the previous install is removed. A new version downloads in the background and goes in when the app quits, or at once
+the app goes over to it (dev → stable, or back): the accounts go with it (that flavour's
+earlier ones are kept aside as `….before-<date>`), the settings are shared, and the previous
+install is removed. A new version downloads in the background and goes in when the app quits, or at once
 with “Restart and update”. The .deb and Arch packages are updated by the system, the
 portable zip by hand.
 
@@ -226,8 +226,10 @@ after an update.
 The `dev` branch builds **kmessaging-dev**, which installs beside `kmessaging`:
 its own program name, menu entry and icon (DEV badge), and its own daemon,
 `kmessaging-dev-bridged` (data in `~/.local/share/kmessaging-dev-bridged`, so
-WhatsApp, Messenger and Instagram are logged in separately). The two apps
-share the settings and Telegram's data, and don't run at once.
+WhatsApp, Messenger and Instagram are logged in separately). Telegram and Session
+are separate too, in `~/.local/share/kmessaging-dev` (before 0.7.0 they were shared), so a
+newer library in the dev version doesn't touch the stable one's databases. The two apps
+share the settings, and don't run at once. Settings → Updates moves the accounts from one to the other.
 `./build-local.sh` builds its Arch package; `./build-local.sh deb appimage`
 builds `kmessaging-dev_<version>_amd64.deb` and
 `Kmessaging-dev-<version>-x86_64.AppImage` in Docker (Debian 13), as for the
@@ -266,6 +268,21 @@ copy fetched before with `-DKMESSAGING_LIBSESSION_SOURCE=<dir>` (from
 
 Without installing, everything works except notifications (KNotification needs
 the installed `kmessaging.notifyrc`) and the application icon.
+
+## Newer libraries and older versions
+
+A newer TDLib or libsession changes the form of its database, and older ones can't read it
+afterwards. The day of the newest library that had a database is kept beside it
+(`tdlib-day`, `libsession-day`), and an older app does not open it. Before a change the
+database is copied to `before-update/<day>` (kept for 30 days, the two newest); a change that
+fails or is cut short is undone from the copy, and an older app (0.7.0 or later) offers to go
+back to it. Settings → Storage → Database migration: whether to ask first (off by default). The day in the code moves with the
+library's commit (`tools/update-protocols.sh`); a patch of ours that changes libsession's
+schema needs a later day by hand.
+
+The bridges' databases are copied only until the bridge connects: an old copy of WhatsApp's
+encryption state must not come back later. A network whose database can't be opened stays off,
+and the others work.
 
 ## Keys in the system wallet
 

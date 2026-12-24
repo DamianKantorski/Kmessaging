@@ -1,5 +1,7 @@
 #include "privatefiles.h"
 
+#include "accountdirs.h"
+
 #include <QDir>
 #include <QFile>
 #include <QLoggingCategory>
@@ -11,10 +13,12 @@ using namespace Qt::StringLiterals;
 
 QStringList privatefiles::folders()
 {
-    return {QStandardPaths::writableLocation(QStandardPaths::AppDataLocation),
+    QStringList all{QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), accountdirs::data(),
             QStandardPaths::writableLocation(QStandardPaths::CacheLocation),
             // QSettings("kmessaging", ...)
             QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/kmessaging"_s};
+    all.removeDuplicates(); // the stable flavour's accounts are in the first
+    return all;
 }
 
 bool privatefiles::protect(const QStringList &folders)

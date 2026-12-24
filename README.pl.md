@@ -165,9 +165,8 @@ Zainstalowana wersja Windows i AppImage aktualizują się same z wydań na GitHu
 włączone; wyłącza się je w Ustawieniach → Aktualizacje. Wersje stabilne przychodzą zawsze,
 rozwojowe (wydania próbne, pliki `Kmessaging-dev-…`) tylko z opcją „Aktualizuj także do wersji
 rozwojowych” (w wersji dev domyślnie włączoną). Instaluje się najnowsza z nich; gdy jest drugiej
-odmiany, aplikacja przechodzi na nią (dev → stabilna albo z powrotem): konta WhatsApp/Messenger/
-Instagram przechodzą z nią (poprzednie konta tej odmiany zostają obok jako `…-bridged.before-<data>`),
-Telegram, Session i ustawienia są wspólne, a poprzednia instalacja zostaje usunięta. Nowa wersja pobiera się w tle i instaluje przy zamknięciu albo od razu
+odmiany, aplikacja przechodzi na nią (dev → stabilna albo z powrotem): konta przechodzą z nią
+(poprzednie konta tej odmiany zostają obok jako `….before-<data>`), ustawienia są wspólne, a poprzednia instalacja zostaje usunięta. Nowa wersja pobiera się w tle i instaluje przy zamknięciu albo od razu
 przyciskiem „Uruchom ponownie i zaktualizuj”. Pakiety .deb/Arch aktualizuje system, wersja
 przenośna (zip) — ręcznie.
 
@@ -215,8 +214,10 @@ aktualizacji.
 Gałąź `dev` buduje **kmessaging-dev**, który instaluje się obok `kmessaging`:
 własna nazwa programu, skrót w menu i ikona (plakietka DEV) oraz własny demon
 `kmessaging-dev-bridged` (dane w `~/.local/share/kmessaging-dev-bridged`, więc
-WhatsApp, Messenger i Instagram logują się w nim osobno). Obie aplikacje
-dzielą ustawienia i dane Telegrama i nie działają naraz.
+WhatsApp, Messenger i Instagram logują się w nim osobno). Telegram i Session też są osobne,
+w `~/.local/share/kmessaging-dev` (przed 0.7.0 były wspólne), więc nowsza biblioteka w wersji
+dev nie rusza baz stabilnej. Obie aplikacje dzielą ustawienia i nie działają naraz. Konta przenosi
+z jednej do drugiej Ustawienia → Aktualizacje.
 `./build-local.sh` buduje jej pakiet Arch, a `./build-local.sh appimage`
 `Kmessaging-dev-<wersja>-x86_64.AppImage` w Dockerze (Debian 13), tak jak
 stabilny AppImage. Odmianę wyznacza domyślna wartość opcji `KMESSAGING_DEV` w
@@ -247,6 +248,20 @@ pakietach wydania: `-DKMESSAGING_TDLIB_STATIC=ON`.
 
 Bez instalacji wszystko działa poza powiadomieniami (KNotification potrzebuje
 zainstalowanego `kmessaging.notifyrc`) i ikoną aplikacji.
+
+## Nowsze biblioteki a starsze wersje
+
+Nowszy TDLib albo libsession zmienia postać swojej bazy i starsze już jej nie odczytają. Obok
+bazy zapisany jest dzień najnowszej biblioteki, która z niej korzystała (`tdlib-day`,
+`libsession-day`); starsza aplikacja takiej bazy nie otwiera. Przed zmianą baza jest kopiowana do
+`before-update/<dzień>` (30 dni, dwie najnowsze kopie); zmiana nieudana lub przerwana jest cofana
+z kopii, a starsza aplikacja (od 0.7.0) proponuje powrót do niej. Ustawienia → Pamięć → Migracja
+baz danych: czy najpierw pytać (domyślnie nie).
+Dzień w kodzie zmienia się razem z commitem biblioteki (`tools/update-protocols.sh`); nasza łatka
+zmieniająca schemat libsession wymaga ręcznego podniesienia dnia.
+
+Bazy mostków są kopiowane tylko do chwili połączenia: stara kopia stanu szyfrowania WhatsAppa nie
+może później wrócić. Sieć, której bazy nie da się otworzyć, zostaje wyłączona, a pozostałe działają.
 
 ## Klucze w portfelu systemowym
 

@@ -38,6 +38,9 @@ func (s *Server) network(name string) (*Network, error) {
 	if n == nil {
 		return nil, errf("no_network", "no network %q", name)
 	}
+	if n.Failed != "" {
+		return nil, errf("network_failed", "%s did not start: %s", n.Display, n.Failed)
+	}
 	return n, nil
 }
 
@@ -136,12 +139,20 @@ type networkInfo struct {
 	Flows   []flowInfo  `json:"flows"`
 	Logins  []LoginInfo `json:"logins"`
 	Me      string      `json:"me"`
+	// it did not start: why, and whether its database is a newer version's
+	Failed      string `json:"failed,omitempty"`
+	FailedNewer bool   `json:"failed_newer,omitempty"`
 }
 
 func (s *Server) hello() any {
 	nets := make([]networkInfo, 0, len(s.Order))
 	for _, name := range s.Order {
 		n := s.Networks[name]
+		if n.Failed != "" {
+			nets = append(nets, networkInfo{Name: n.Name, Display: n.Display, Flows: []flowInfo{}, Logins: []LoginInfo{},
+				Failed: n.Failed, FailedNewer: n.FailedNewer})
+			continue
+		}
 		ni := networkInfo{Name: n.Name, Display: n.Display, Logins: n.Logins(), Me: string(n.MX.MeMXID())}
 		for _, f := range n.Conn.GetLoginFlows() {
 			ni.Flows = append(ni.Flows, flowInfo{ID: f.ID, Name: f.Name, Description: f.Description})

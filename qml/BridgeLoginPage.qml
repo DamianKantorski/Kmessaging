@@ -66,7 +66,9 @@ Item {
 
             // --- how to log in
             ColumnLayout {
-                visible: page.client && page.client.daemonUp && page.stepType === ""
+                // (no ways to log in: the network did not start, and the
+                // message below says why)
+                visible: page.client && page.client.daemonUp && page.stepType === "" && page.client.flows.length > 0
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 28
                 spacing: Kirigami.Units.largeSpacing
