@@ -38,6 +38,7 @@ struct Job {
     QString output;
     QByteArray format;           // the muxer: "mp4", "webp"
     Options formatOptions;       // movflags=+faststart, loop=0
+    Options metadata;            // title=...
 
     QByteArray videoDecoder;     // a decoder by name ("libvpx-vp9"); empty: the stream's own
     bool copyVideo = false;      // the packets as they are

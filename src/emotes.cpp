@@ -21,8 +21,11 @@
 #include <QThread>
 #include <QThreadPool>
 #include <QUrl>
+#include <QtEndian>
 
 #include <algorithm>
+#include <cmath>
+#include <cstring>
 
 Q_LOGGING_CATEGORY(lcEmotes, "kmessaging.emotes")
 
@@ -36,6 +39,14 @@ constexpr qint64 kMaxFile = 5 * 1024 * 1024;
 constexpr int kParallel = 6;
 // WhatsApp takes no larger animated sticker, nor another size
 constexpr qint64 kMaxSticker = 500 * 1024;
+// Telegram's: that large and that long
+constexpr qint64 kMaxWebm = 256 * 1024;
+constexpr double kMaxSeconds = 2.95;
+constexpr int kCanvas = 512;
+// a face is as high in 7TV's 4x pictures, and that high in the canvas
+constexpr int kFace = 128, kFaceInCanvas = 224;
+// in the files made here, with the emote's size after it (264x128)
+constexpr char kMark[] = "kmessaging-emote";
 
 QString folder()
 {
@@ -48,6 +59,123 @@ bool idOk(const QString &id)
 {
     static const QRegularExpression ok(u"^[0-9A-Za-z]{24,26}$"_s);
     return ok.match(id).hasMatch();
+}
+
+// the canvas' side in the emote's own pixels: the same for all, so that faces
+// come out equally large, but for those too wide for it
+double canvasSide(int width, int height)
+{
+    return std::max({double(kCanvas) * kFace / kFaceInCanvas, double(width), double(height)});
+}
+
+// the emote in the middle of the canvas, the rest transparent
+QString onCanvas(int width, int height)
+{
+    const double k = kCanvas / canvasSide(width, height);
+    return u"format=bgra,scale=%1:%2,pad=%3:%3:(ow-iw)/2:(oh-ih)/2:color=black@0"_s
+        .arg(std::max(1, int(std::lround(width * k)))).arg(std::max(1, int(std::lround(height * k)))).arg(kCanvas);
+}
+
+QByteArray sizeText(int width, int height)
+{
+    return QByteArray::number(width) + 'x' + QByteArray::number(height) + ';';
+}
+
+double gifSeconds(const QString &path)
+{
+    QImageReader r(path);
+    double ms = 0;
+    while (r.canRead() && !r.read().isNull())
+        ms += r.nextImageDelay();
+    return ms / 1000;
+}
+
+// The mark in a WebP: an EXIF chunk holding JSON, where WhatsApp's stickers
+// have their pack's name
+bool markWebp(const QString &path, int width, int height)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadWrite))
+        return false;
+    QByteArray d = f.readAll();
+    if (d.size() < 30 || !d.startsWith("RIFF") || d.mid(8, 8) != "WEBPVP8X")
+        return false;
+    const QByteArray json = QByteArray(R"({"sticker-pack-id":"kmessaging.emotes","sticker-pack-name":"Kmessaging","sticker-pack-publisher":"7TV",")")
+        + kMark + R"(":")" + sizeText(width, height) + R"("})";
+    const auto le32 = [](qsizetype n) {
+        QByteArray b(4, 0);
+        qToLittleEndian(quint32(n), b.data());
+        return b;
+    };
+    QByteArray exif = QByteArray::fromHex("49492a0008000000010041570700") + le32(json.size()) + QByteArray::fromHex("16000000") + json;
+    const qsizetype size = exif.size();
+    if (size % 2)
+        exif.append('\0');
+    d[20] = char(uchar(d[20]) | 0x08);
+    d += "EXIF" + le32(size) + exif;
+    d.replace(4, 4, le32(d.size() - 8));
+    return f.seek(0) && f.write(d) == d.size();
+}
+
+// WhatsApp's stickers, and Telegram's that don't move
+bool makeWebp(const QString &in, const QString &out, int width, int height, bool animated, QString *error)
+{
+    // smaller until it fits: quality first, then fewer pictures a second
+    struct Try {
+        const char *quality;
+        int rate;
+    };
+    bool ok = false;
+    for (const auto &[quality, rate] : {Try{"80", 0}, {"50", 0}, {"40", 15}, {"30", 10}, {"20", 8}}) {
+        media::Job job;
+        job.input = in;
+        job.output = out;
+        job.format = "webp";
+        job.formatOptions = {{"loop", "0"}};
+        job.videoFilter = (rate ? u"fps=%1,"_s.arg(rate) : QString()) + onCanvas(width, height);
+        job.videoEncoder = animated ? "libwebp_anim" : "libwebp";
+        job.videoOptions = {{"lossless", "0"}, {"quality", quality}};
+        std::atomic_bool never{false};
+        ok = media::run(job, never, [](double) {}, error) && QFileInfo(out).size() > 0 && markWebp(out, width, height);
+        if (!ok || QFileInfo(out).size() <= kMaxSticker)
+            break;
+    }
+    return ok;
+}
+
+// Telegram's moving ones: VP9 with transparency, 30 pictures a second, 3 s.
+// A longer emote plays faster, up to twice; what is still over is cut off
+bool makeWebm(const QString &in, const QString &out, int width, int height, QString *error)
+{
+    const double seconds = gifSeconds(in);
+    const double speed = std::clamp(seconds / kMaxSeconds, 1.0, 2.0);
+    bool ok = false;
+    for (const char *crf : {"24", "34", "44", "56"}) {
+        media::Job job;
+        job.input = in;
+        job.output = out;
+        job.format = "webm";
+        job.metadata = {{"title", QByteArray(kMark) + ' ' + sizeText(width, height)}};
+        job.videoFilter = u"setpts=PTS/%1,fps=30,select='lt(t,%2)',"_s.arg(speed, 0, 'f', 4).arg(kMaxSeconds)
+            + onCanvas(width, height) + u",format=yuva420p"_s;
+        job.videoEncoder = "libvpx-vp9";
+        // (select, as trim ends the input early, which counts as an error here;
+        // alternate reference frames can't have an alpha channel)
+        job.videoOptions = {{"b", "0"}, {"crf", crf}, {"auto-alt-ref", "0"}, {"deadline", "realtime"}, {"cpu-used", "8"}};
+        std::atomic_bool never{false};
+        ok = media::run(job, never, [](double) {}, error) && QFileInfo(out).size() > 0;
+        if (!ok || QFileInfo(out).size() <= kMaxWebm)
+            break;
+    }
+    return ok;
+}
+
+// the same picture with the mark
+bool makePng(const QString &in, const QString &out, int width, int height)
+{
+    QImage i(in);
+    i.setText(QString::fromLatin1(kMark), QString::fromLatin1(sizeText(width, height)));
+    return !i.isNull() && i.save(out, "PNG");
 }
 }
 
@@ -329,54 +457,77 @@ void Emotes::send(const QString &chatId, const QString &setId, const QString &em
         return;
     const Emote e = *it;
     const QString path = folder() + u'/' + s.id + u'/' + e.file;
-    if (Service::nameForId(chatId) != Service::whatsapp)
+    const QString network = Service::nameForId(chatId);
+    const bool whatsapp = network == Service::whatsapp;
+    // Telegram's moving stickers are WebM; without the encoder (an FFmpeg
+    // built without it) it gets the GIF
+    const bool webm = network == Service::telegram && e.animated && media::hasEncoder("libvpx-vp9");
+    const bool sticker = whatsapp || webm || (network == Service::telegram && !e.animated);
+    if (!sticker && e.animated)
         return deliver(chatId, path, e, replyTo, false);
 
-    // WhatsApp: a WebP of 512x512 with the picture in its middle, made once
+    // made once: -2, as the first ones were as big as any sticker
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/emotes"_s;
-    const QString out = dir + u'/' + e.id + u".webp"_s;
-    Emote square = e;
-    square.width = square.height = 512;
+    const QString ext = webm ? u"webm"_s : sticker ? u"webp"_s : u"png"_s;
+    const QString out = dir + u'/' + e.id + u"-2."_s + ext;
+    Emote sent = e;
+    if (sticker)
+        sent.width = sent.height = kCanvas;
     if (QFileInfo(out).size() > 0)
-        return deliver(chatId, out, square, replyTo, true);
+        return deliver(chatId, out, sent, replyTo, sticker);
     QDir().mkpath(dir);
     QPointer<Emotes> self(this);
-    QThreadPool::globalInstance()->start([self, path, out, square, chatId, replyTo] {
-        const QString part = out + u".%1.part.webp"_s.arg(quintptr(QThread::currentThreadId()));
+    QThreadPool::globalInstance()->start([self, path, out, ext, e, sent, chatId, replyTo, sticker] {
+        const QString part = out + u".%1.part."_s.arg(quintptr(QThread::currentThreadId())) + ext;
         QString error;
-        bool ok = false;
-        // smaller until it fits: quality first, then fewer pictures a second,
-        // then a smaller picture in the middle
-        struct Try {
-            const char *quality;
-            int rate, box;
-        };
-        for (const auto &[quality, rate, box] : {Try{"75", 0, 512}, {"50", 0, 512}, {"40", 15, 512}, {"40", 12, 320}, {"30", 8, 256}}) {
-            media::Job job;
-            job.input = path;
-            job.output = part;
-            job.format = "webp";
-            job.formatOptions = {{"loop", "0"}};
-            job.videoFilter = (rate ? u"fps=%1,"_s.arg(rate) : QString())
-                + u"format=bgra,scale=%1:%1:force_original_aspect_ratio=decrease,pad=512:512:-1:-1:color=black@0"_s.arg(box);
-            job.videoEncoder = "libwebp_anim";
-            job.videoOptions = {{"lossless", "0"}, {"quality", quality}};
-            std::atomic_bool never{false};
-            ok = media::run(job, never, [](double) {}, &error) && QFileInfo(part).size() > 0;
-            if (!ok || QFileInfo(part).size() <= kMaxSticker)
-                break;
-        }
+        bool ok = ext == "webm"_L1 ? makeWebm(path, part, e.width, e.height, &error)
+            : ext == "webp"_L1     ? makeWebp(path, part, e.width, e.height, e.animated, &error)
+                                   : makePng(path, part, e.width, e.height);
         ok = ok && (QFile::rename(part, out) || QFileInfo(out).size() > 0);
         QFile::remove(part);
-        QMetaObject::invokeMethod(qApp, [self, ok, error, out, square, chatId, replyTo] {
+        QMetaObject::invokeMethod(qApp, [self, ok, error, out, sent, chatId, replyTo, sticker] {
             if (!self)
                 return;
             if (ok)
-                return self->deliver(chatId, out, square, replyTo, true);
+                return self->deliver(chatId, out, sent, replyTo, sticker);
             qCWarning(lcEmotes) << "sticker:" << error;
             Q_EMIT self->failed(chatId, tr("The emote couldn't be prepared for sending."));
         });
     });
+}
+
+QVariantMap Emotes::shape(const QString &path, const QString &kind) const
+{
+    if (path.isEmpty() || (kind != "sticker"_L1 && kind != "gif"_L1 && kind != "image"_L1))
+        return {};
+    if (const auto it = m_shapes.constFind(path); it != m_shapes.cend())
+        return *it;
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))   // not here yet: asked again when it is
+        return {};
+    QSize size;
+    if (f.size() <= kMaxFile) {
+        const QByteArray head = f.peek(6);
+        if (head.startsWith("GIF8")) {
+            // no mark there: any GIF of an emote's size
+            size = QImageReader(path).size();
+            if (size.width() > 384 || size.height() > kFace)
+                size = {};
+        } else if (head.startsWith("RIFF") || head.startsWith("\x89PNG") || head.startsWith("\x1A\x45\xDF\xA3")) {
+            const QByteArray data = f.readAll();
+            if (const qsizetype at = data.lastIndexOf(kMark); at >= 0) {
+                static const QRegularExpression sizeRe(u"^\\D{1,4}(\\d{1,4})x(\\d{1,4});"_s);
+                const auto m = sizeRe.match(QString::fromLatin1(data.mid(at + qsizetype(strlen(kMark)), 16)));
+                size = QSize(m.captured(1).toInt(), m.captured(2).toInt());
+            }
+        }
+    }
+    QVariantMap out;
+    if (size.width() > 0 && size.height() > 0 && size.width() <= 1024 && size.height() <= 1024)
+        out = {{u"width"_s, size.width()}, {u"height"_s, size.height()},
+               {u"canvas"_s, kind == "sticker"_L1 ? canvasSide(size.width(), size.height()) : 0.0}};
+    m_shapes.insert(path, out);
+    return out;
 }
 
 void Emotes::deliver(const QString &chatId, const QString &path, const Emote &e, const QString &replyTo, bool sticker)

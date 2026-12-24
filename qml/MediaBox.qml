@@ -19,11 +19,23 @@ Item {
     // Telegram's animated emoji: plays once, a click plays it again and an
     // effect over the chat, on both sides
     readonly property bool isEmoji: isSticker && !!message.sticker && !!message.sticker.animated_emoji
+    // an emote (Emotes): as big as an emoji typed on its own, no bubble; a
+    // click throws copies of it about, as Telegram's emoji do
+    readonly property var emote: hasFile ? Emotes.shape(media.path, kind) : ({})
+    readonly property bool isEmote: !!emote.width
+    // its pixels to ours: a face, 128 high there, is as high as that emoji
+    readonly property real emoteScale: isEmote ? Math.min(Settings.chatJumboPixelSize * 1.05 / 128, maxWidth / emote.width) : 1
+    property bool bursting: false
     // the effect playing over the chat (a Lottie file), "" when none
     property string effectPath: ""
-    readonly property bool effectRunning: effectPath !== ""
+    readonly property bool effectRunning: effectPath !== "" || bursting
     // scrolled away or the window left: the effect goes with it
-    onVisibleNowChanged: if (!visibleNow) effectPath = ""
+    onVisibleNowChanged: {
+        if (!visibleNow) {
+            effectPath = "";
+            bursting = false;
+        }
+    }
     // a GIF file plays in the bubble itself, like a sticker
     readonly property bool gifFile: H.isGifFile(message)
     readonly property bool isVideo: H.isVideo(kind) && !gifFile
@@ -62,25 +74,35 @@ Item {
     readonly property real scale_: isSticker ? Math.min(1, Kirigami.Units.gridUnit * (isEmoji ? 6 : 8) / Math.max(naturalW, naturalH))
                                              : Math.min(1, maxWidth / naturalW, maxHeight / naturalH)
 
-    implicitWidth: Math.max(Kirigami.Units.gridUnit * 6, naturalW * scale_)
-    implicitHeight: Math.max(Kirigami.Units.gridUnit * (isSticker ? 4 : 5), naturalH * scale_)
+    implicitWidth: isEmote ? emote.width * emoteScale : Math.max(Kirigami.Units.gridUnit * 6, naturalW * scale_)
+    implicitHeight: isEmote ? emote.height * emoteScale : Math.max(Kirigami.Units.gridUnit * (isSticker ? 4 : 5), naturalH * scale_)
 
     Rectangle {
+        id: picture
         anchors.fill: parent
         radius: box.kind === "video_note" ? width / 2 : Kirigami.Units.cornerRadius
-        color: box.isSticker ? "transparent" : Qt.rgba(0, 0, 0, 0.15)
+        color: box.isSticker || box.isEmote ? "transparent" : Qt.rgba(0, 0, 0, 0.15)
         clip: true
+
+        // where the file is drawn: over the box, and beyond it for an emote
+        // in the middle of a sticker's emptiness
+        Item {
+            id: canvas
+            anchors.centerIn: parent
+            width: box.isEmote && box.emote.canvas > 0 ? box.emote.canvas * box.emoteScale : parent.width
+            height: box.isEmote && box.emote.canvas > 0 ? width : parent.height
+        }
 
         Image {
             id: img
-            anchors.fill: parent
+            anchors.fill: canvas
             source: Desktop.thumbUrl(box.shownPath)
             visible: !box.animating
             fillMode: box.isSticker ? Image.PreserveAspectFit : Image.PreserveAspectCrop
             asynchronous: true
             smooth: true
-            sourceSize.width: Math.ceil(box.implicitWidth * Screen.devicePixelRatio)
-            sourceSize.height: Math.ceil(box.implicitHeight * Screen.devicePixelRatio)
+            sourceSize.width: Math.ceil(canvas.width * Screen.devicePixelRatio)
+            sourceSize.height: Math.ceil(canvas.height * Screen.devicePixelRatio)
             // the thumbnail is tiny; let it be a blur until the real one lands
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
@@ -88,7 +110,7 @@ Item {
 
         AnimatedImage {
             id: animated
-            anchors.fill: parent
+            anchors.fill: canvas
             visible: source.toString() !== ""
             // WhatsApp's animated WebP as it is; Telegram's WebM converted
             source: box.animUrl
@@ -145,7 +167,7 @@ Item {
         x: mine ? box.width - side + box.width * 0.15 : -box.width * 0.15
         y: (box.height - side) / 2
         transform: Scale { origin.x: effectLoader.side / 2; xScale: effectLoader.mine ? 1 : -1 }
-        active: box.effectRunning && box.visibleNow
+        active: box.effectPath !== "" && box.visibleNow
         source: "LottieSticker.qml"
         onLoaded: {
             item.once = true;
@@ -154,6 +176,41 @@ Item {
         Connections {
             target: effectLoader.item
             function onFinished() { box.effectPath = "" }
+        }
+    }
+
+    // an emote's burst: copies of the playing picture (drawn once, shown
+    // many times), thrown to the chat's middle and falling
+    Loader {
+        active: box.bursting && box.visibleNow
+        z: 10
+        sourceComponent: Item {
+            id: burst
+            property real t: 0
+            NumberAnimation on t {
+                from: 0; to: 1
+                duration: 1700
+                onFinished: box.bursting = false
+            }
+            Repeater {
+                model: 12
+                delegate: ShaderEffectSource {
+                    readonly property real angle: (box.message.from_me ? Math.PI : 0) + (Math.random() - 0.5) * 2.6
+                    readonly property real far: box.height * (1.5 + Math.random() * 4)
+                    readonly property real turn: (Math.random() - 0.5) * 80
+                    readonly property real size: 0.45 + Math.random() * 0.8
+                    readonly property real out_: 1 - Math.pow(1 - burst.t, 3)
+                    sourceItem: picture
+                    live: true
+                    width: box.width
+                    height: box.height
+                    x: Math.cos(angle) * far * out_
+                    y: Math.sin(angle) * far * out_ + burst.t * burst.t * box.height * 1.5
+                    rotation: turn * burst.t
+                    scale: size * Math.min(1, burst.t * 6)
+                    opacity: Math.min(1, (1 - burst.t) * 3)
+                }
+            }
         }
     }
 
@@ -239,6 +296,11 @@ Item {
                     if ((!res || !res.effect) && lottieLoader.item)
                         lottieLoader.item.replay();
                 });
+                return;
+            }
+            if (box.isEmote) {
+                box.bursting = false;
+                box.bursting = true;
                 return;
             }
             if (box.isVideo || box.hasFile)

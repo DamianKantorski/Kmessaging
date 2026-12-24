@@ -7,6 +7,7 @@
 #include <utility>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QFile>
 #include <QFileInfo>
 #include <QJSEngine>
 #include <QJsonArray>
@@ -1119,6 +1120,13 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
         fillMediaRow(ev, st->mutable_media());
         if (st->media().mime().empty())
             st->mutable_media()->set_mime("image/webp");
+        // whether it moves, by the file's own header
+        QFile f(str(ev, "media_path"_L1));
+        if (f.open(QIODevice::ReadOnly)) {
+            const QByteArray head = f.read(21);
+            st->set_animated(head.startsWith("GIF8") || head.startsWith("\x1A\x45\xDF\xA3")
+                             || (head.size() == 21 && head.mid(8, 8) == "WEBPVP8X" && (uchar(head[20]) & 0x02)));
+        }
         return;
     }
     if (msgtype == "m.image"_L1) {

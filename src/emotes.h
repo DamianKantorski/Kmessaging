@@ -3,8 +3,12 @@
 // with the app: the pictures are other people's, fetched to this computer
 // (the data folder's emotes/<set>/) when asked for.
 //
-// Sent as an animated sticker on WhatsApp, as a GIF (a PNG when it doesn't
-// move) elsewhere: only those reach the other side as pictures that move.
+// Sent as an animated sticker on WhatsApp (WebP) and Telegram (WebM), as a
+// GIF (a PNG when it doesn't move) elsewhere: only those reach the other side
+// as pictures that move. In a sticker the emote is small, in the middle of an
+// empty 512x512: other apps draw it about as big as an emoji too. The files
+// carry its size (a mark), so that this app, here and on the other side,
+// draws it without the emptiness around (shape()).
 #pragma once
 
 #include <QHash>
@@ -48,6 +52,10 @@ public:
     Q_INVOKABLE void remove(const QString &set);
     // [{id, name, source, animated, width, height}] whose name has `search` in it
     Q_INVOKABLE QVariantList emotes(const QString &set, const QString &search = {}) const;
+    // a message's picture that is an emote: {width, height} in 7TV's pixels (a
+    // face is 128 high) and canvas, the side of the square it is in the
+    // middle of (0: it fills the file); {} for any other picture
+    Q_INVOKABLE QVariantMap shape(const QString &path, const QString &kind) const;
     Q_INVOKABLE void send(const QString &chatId, const QString &set, const QString &emote, const QString &replyTo);
 
 Q_SIGNALS:
@@ -79,6 +87,7 @@ private:
     void deliver(const QString &chatId, const QString &path, const Emote &e, const QString &replyTo, bool sticker);
 
     mutable QHash<QString, Set> m_loaded;
+    mutable QHash<QString, QVariantMap> m_shapes;
     // the one being fetched
     QString m_id;
     Set m_set;
