@@ -73,7 +73,7 @@ check() {
 
 tdlib() {
     local a b T v
-    clean "${TD_FILES[@]}"
+    clean "${TD_FILES[@]}" src/telegram/telegram.cpp
     a="$(td_pinned)" b="$(newest "$TD_URL" HEAD)"
     [[ -n "$b" ]] || fail "nie odczytano najnowszego commita TDLib"
     for f in "${TD_FILES[@]}"; do grep -q "$a" "$f" || fail "$f ma inny commit TDLib niż PKGBUILD"; done
@@ -87,8 +87,12 @@ tdlib() {
     if ! python3 tools/tdlib-api-diff.py "$T/${a:0:12}.tl" "$T/${b:0:12}.tl"; then
         echo "UWAGA: aplikacja używa czegoś, co się zmieniło: popraw src/telegram." >&2
     fi
+    # the day, by which an older app knows a newer one's database
+    v="$(TZ=UTC git -C "$T/td" show -s --format=%cd --date=format-local:%Y%m%d "$b")"
     rm -rf "$T"
+    [[ "$v" =~ ^[0-9]{8}$ ]] || fail "nie odczytano dnia commita TDLib"
     sed -i "s/$a/$b/" "${TD_FILES[@]}"
+    sed -i "s/kTdlibDay = [0-9]*;/kTdlibDay = $v;/" src/telegram/telegram.cpp
     echo "TDLib: zmieniony commit; zbuduje się od nowa przy następnym budowaniu każdego pakietu"
     echo "(Windows: razem z obrazem Dockera). Bazy otwartej przez nową wersję starsza może nie otworzyć."
 }

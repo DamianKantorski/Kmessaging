@@ -106,10 +106,32 @@ void TelegramClient::setApiKey(int apiId, const QString &apiHash)
         Q_EMIT authStateChanged();
 }
 
+// The day of the TDLib commit the packages are built with, as a number: which
+// of two TDLibs is newer (tools/update-protocols.sh changes it with the
+// commit). The newest one that had the database is kept beside it.
+static constexpr int kTdlibDay = 20261221;
+
+bool TelegramClient::databaseIsNewer() const
+{
+    if (!QFileInfo::exists(m_dir + u"/db/td.binlog"_s))   // none (logged out)
+        return false;
+    QFile f(m_dir + u"/tdlib-day"_s);
+    return f.open(QIODevice::ReadOnly) && f.read(16).trimmed().toInt() > kTdlibDay;
+}
+
 void TelegramClient::start()
 {
     if (m_client)
         return;
+    if (databaseIsNewer()) {
+        qCWarning(lcTg) << "the database is from a newer TDLib than" << kTdlibDay << "- not opened";
+        setAuth(u"newer"_s);
+        return;
+    }
+    // (before TDLib opens it: from then on an older one may not)
+    QDir().mkpath(m_dir);
+    if (QFile f(m_dir + u"/tdlib-day"_s); f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        f.write(QByteArray::number(kTdlibDay) + '\n');
     td_execute(R"({"@type":"setLogVerbosityLevel","new_verbosity_level":1})");
     m_client = td_create_client_id();
     qCInfo(lcTg) << "TDLib client" << m_client << "in process" << QCoreApplication::applicationPid();

@@ -3133,6 +3133,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Zaloguj się do Telegrama</translation>
     </message>
     <message>
+        <source>Your Telegram data was last used by a newer version of Kmessaging, and this one can&apos;t read it. Nothing is lost: update the app, or go back to the newer version. The other networks work.</source>
+        <translation>Dane Telegrama były ostatnio używane przez nowszą wersję Kmessaging i ta wersja nie umie ich odczytać. Nic nie przepadło: zaktualizuj aplikację albo wróć do nowszej wersji. Pozostałe sieci działają.</translation>
+    </message>
+    <message>
         <source>Telegram lets an app in only with its own key. Make one at &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) and enter it here. Everything stays on your computer.</source>
         <translation>Telegram wpuszcza aplikację tylko z jej własnym kluczem. Utwórz go na &lt;a href=&quot;https://my.telegram.org/apps&quot;&gt;my.telegram.org&lt;/a&gt; (API development tools) i wpisz go tutaj. Wszystko zostaje na twoim komputerze.</translation>
     </message>
