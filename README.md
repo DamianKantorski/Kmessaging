@@ -140,21 +140,23 @@ The build needs network access (Go modules).
 ## Release packages
 
 `./build-local.sh` builds every format into `dist/` (each with a `.sha256`),
-`./release.sh v<version>` uploads them as a GitHub release:
+`./release.sh v<version>` uploads them as a GitHub release, once all of them are there and their sums match:
 
 | file | for | built with |
 |---|---|---|
 | `kmessaging_<version>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
 | `Kmessaging-<version>-x86_64.AppImage` | other distributions with glibc ≥ 2.41 | Docker, Debian 13; Qt, KF and QML inside |
 | `kmessaging-<version>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | `packaging/arch/PKGBUILD`: natively from system packages on Arch/CachyOS, elsewhere Docker `archlinux:latest` |
+| `Kmessaging-<version>-windows-x64-setup.exe`, `….zip` | Windows 10/11 x64 | Docker, MinGW and MSYS2 (the image is a few GB and takes about an hour, once) |
 
 ```fish
 ./build-local.sh                 # everything (Docker, or DOCKER=podman)
-./build-local.sh deb appimage    # a selection: deb, appimage, arch
+./build-local.sh deb appimage    # a selection: deb, appimage, arch, windows
 ./build-local.sh arch            # on Arch/CachyOS without Docker, incremental; ARCH_DOCKER=1 forces the container
 ./build-local.sh arch-v3         # the same, as …-x86_64_v3.pkg.tar.zst for CachyOS v3 repositories (native only)
 git push origin main v0.6.6
 ./release.sh v0.6.6              # needs gh (gh auth login); notes from docs/release-notes/v0.6.6.md
+./release.sh v0.6.6 --niepelne   # without the packages missing from dist/
 ```
 
 The native Arch package is built for `x86-64-v3` (Intel from Haswell, 4th generation, and

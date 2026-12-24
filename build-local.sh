@@ -11,7 +11,7 @@
 #   dist/Kmessaging-<wersja>-windows-x64.zip        + MSYS2 + własne statyczne FFmpeg/KF6); wersja przenośna; z gałęzi dev: Kmessaging-dev-…; cel windows)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
-# Użycie:  ./build-local.sh                  # wszystko
+# Użycie:  ./build-local.sh                  # wszystko do wydania: deb, appimage, arch, windows (z gałęzi dev: arch)
 #          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch, arch-v3, windows
 #
 # Arch na hoście z pacmanem buduje się bez kontenera, z pakietami systemowymi
@@ -26,7 +26,7 @@ VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.
 # wersja rozwojowa (gałąź dev, KMESSAGING_DEV domyślnie ON): pakiet Arch
 # kmessaging-dev, a na żądanie .deb kmessaging-dev i AppImage Kmessaging-dev
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
-if [[ "$DEV" == ON ]]; then TARGETS="${*:-arch}"; else TARGETS="${*:-deb appimage arch}"; fi
+if [[ "$DEV" == ON ]]; then TARGETS="${*:-arch}"; else TARGETS="${*:-deb appimage arch windows}"; fi
 for t in $TARGETS; do
     [[ "$t" =~ ^(deb|appimage|arch|arch-v3|windows)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, arch-v3, windows)" >&2; exit 1; }
 done
@@ -64,8 +64,10 @@ has deb      && rm -f dist/$debs.deb dist/$debs.deb.sha256
 # AppImage tylko tej odmiany: stabilny Kmessaging-<wersja>, rozwojowy Kmessaging-dev-<wersja>
 if [[ "$DEV" == ON ]]; then appimg="Kmessaging-dev-*"; else appimg="Kmessaging-[0-9]*"; fi
 has appimage && rm -f dist/$appimg.AppImage dist/$appimg.AppImage.sha256
-has arch     && rm -f dist/*-x86_64.pkg.tar.zst dist/*-x86_64.pkg.tar.zst.sha256
-has arch-v3  && rm -f dist/*-x86_64_v3.pkg.tar.zst dist/*-x86_64_v3.pkg.tar.zst.sha256
+# tak samo pakiet Arch: budowanie stabilnego nie zabiera rozwojowego
+if [[ "$DEV" == ON ]]; then archpkg="kmessaging-dev-*"; else archpkg="kmessaging-[0-9]*"; fi
+has arch     && rm -f dist/$archpkg-x86_64.pkg.tar.zst dist/$archpkg-x86_64.pkg.tar.zst.sha256
+has arch-v3  && rm -f dist/$archpkg-x86_64_v3.pkg.tar.zst dist/$archpkg-x86_64_v3.pkg.tar.zst.sha256
 if [[ "$DEV" == ON ]]; then winpkg="Kmessaging-dev-*-windows-x64"; else winpkg="Kmessaging-[0-9]*-windows-x64"; fi
 has windows  && rm -f dist/$winpkg.zip dist/$winpkg.zip.sha256 dist/$winpkg-setup.exe dist/$winpkg-setup.exe.sha256
 

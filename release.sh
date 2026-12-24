@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Wysyła pliki BIEŻĄCEJ wersji z dist/ jako wydanie na GitHubie:  ./release.sh v0.5.2
+# Zanim cokolwiek podpisze i wyśle, sprawdza, czy jest komplet (deb, AppImage, Arch, instalator
+# i zip Windows, każdy z sumą .sha256) i czy sumy się zgadzają. Wydanie bez któregoś z pakietów,
+# na przykład próbne z dev:  ./release.sh v0.5.2 --niepelne
 # Bierze tylko pliki z numerem wersji z tagu (starsze buildy leżące w dist/ są pomijane),
 # a tag musi zgadzać się z wersją w CMakeLists.txt i istnieć na GitHubie (git push origin <tag>).
 # Wymaga zalogowanego `gh` (gh auth login). Istniejące wydanie dostaje pliki podmienione (--clobber),
@@ -13,7 +16,15 @@
 {
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-TAG="${1:?podaj tag, np. ./release.sh v0.5.2}"
+TAG="" PARTIAL=0
+for a in "$@"; do
+    case "$a" in
+        --niepelne) PARTIAL=1 ;;
+        -*) echo "BŁĄD: nieznana opcja $a (jest --niepelne)" >&2; exit 1 ;;
+        *) [[ -z "$TAG" ]] || { echo "BŁĄD: podaj jeden tag" >&2; exit 1; }; TAG="$a" ;;
+    esac
+done
+[[ -n "$TAG" ]] || { echo "BŁĄD: podaj tag, np. ./release.sh v0.5.2" >&2; exit 1; }
 VER="${TAG#v}"
 CMAKE_VER="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 [[ "$VER" = "$CMAKE_VER" ]] || { echo "BŁĄD: tag $TAG nie zgadza się z wersją w CMakeLists.txt ($CMAKE_VER)" >&2; exit 1; }
@@ -21,6 +32,9 @@ git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "BŁĄD: brak ta
 
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
 if [[ "$DEV" == ON ]]; then B=Kmessaging-dev b=kmessaging-dev; else B=Kmessaging b=kmessaging; fi
+# main i dev mogą mieć ten sam numer: tag stabilnej wydany z dev (albo odwrotnie) zmieniłby jej wydanie w próbne
+TAG_DEV="$(git show "$TAG^{commit}:CMakeLists.txt" | sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p')"
+[[ "$TAG_DEV" == "$DEV" ]] || { echo "BŁĄD: tag $TAG jest z drugiej odmiany (KMESSAGING_DEV: tag $TAG_DEV, tu $DEV) — przejdź na jej gałąź (stabilna: main, rozwojowa: dev)" >&2; exit 1; }
 
 shopt -s nullglob
 FILES=(dist/"$b"_"$VER"_*.deb dist/"$b"_"$VER"_*.deb.sha256
@@ -29,12 +43,46 @@ FILES=(dist/"$b"_"$VER"_*.deb dist/"$b"_"$VER"_*.deb.sha256
        dist/"$b"-"$VER"-*-x86_64_v3.pkg.tar.zst dist/"$b"-"$VER"-*-x86_64_v3.pkg.tar.zst.sha256
        dist/"$B"-"$VER"-windows-x64-setup.exe dist/"$B"-"$VER"-windows-x64-setup.exe.sha256
        dist/"$B"-"$VER"-windows-x64.zip dist/"$B"-"$VER"-windows-x64.zip.sha256)
+# tylko istniejące (nazwa bez * zostaje na liście także wtedy, gdy pliku nie ma)
+only() { local f; EXIST=(); for f in "$@"; do [[ -f "$f" ]] && EXIST+=("$f"); done; return 0; }
+only "${FILES[@]}"; FILES=("${EXIST[@]}")
 [[ ${#FILES[@]} -gt 0 ]] || { echo "BŁĄD: brak plików wersji $VER w dist/ — najpierw ./build-local.sh" >&2; exit 1; }
+
+# --- komplet pakietów: cel build-local.sh i jego pliki
+MISSING=() TARGETS=()
+need() { # <cel> <wzorzec pliku>…
+    local t="$1" p f found; shift
+    for p in "$@"; do
+        found=0
+        for f in $p; do [[ -f "$f" && -f "$f.sha256" ]] && found=1; done
+        (( found )) && continue
+        MISSING+=("${p#dist/} (z .sha256)")
+        [[ " ${TARGETS[*]:-} " == *" $t "* ]] || TARGETS+=("$t")
+    done
+}
+need deb      "dist/${b}_${VER}_*.deb"
+need appimage "dist/$B-$VER-*.AppImage"
+need arch     "dist/$b-$VER-*-x86_64.pkg.tar.zst"
+need windows  "dist/$B-$VER-windows-x64-setup.exe" "dist/$B-$VER-windows-x64.zip"
+if [[ ${#MISSING[@]} -gt 0 ]]; then
+    if (( PARTIAL )); then echo "UWAGA: wydanie niepełne, w dist/ brakuje:" >&2; else echo "BŁĄD: wydanie nie jest kompletne, w dist/ brakuje:" >&2; fi
+    printf '  %s\n' "${MISSING[@]}" >&2
+    if (( ! PARTIAL )); then
+        echo "Zbuduj je:  ./build-local.sh ${TARGETS[*]}" >&2
+        echo "Albo wydaj bez nich:  ./release.sh $TAG --niepelne" >&2
+        exit 1
+    fi
+fi
+# sumy: plik podmieniony albo urwany po zbudowaniu
+for f in "${FILES[@]}"; do
+    [[ "$f" == *.sha256 ]] || continue
+    (cd dist && sha256sum --quiet -c "$(basename "$f")") || { echo "BŁĄD: suma z $f się nie zgadza — zbuduj ten pakiet od nowa" >&2; exit 1; }
+done
 
 # --- podpisy aktualizacji: Ed25519 nad "kmessaging-update-v1\n<nazwa>\n<sha256>\n"
 # (src/update/updatesig.h), base64 w <plik>.sig
 PUB="$(grep -E '^[A-Za-z0-9+/]+=*$' packaging/update-pubkey.txt 2>/dev/null | head -1 || true)"
-UPDATABLE=(dist/"$B"-"$VER"-*.AppImage dist/"$B"-"$VER"-windows-x64-setup.exe)
+only dist/"$B"-"$VER"-*.AppImage dist/"$B"-"$VER"-windows-x64-setup.exe; UPDATABLE=("${EXIST[@]}")
 if [[ -z "$PUB" ]]; then
     echo "UWAGA: brak klucza w packaging/update-pubkey.txt — pliki bez podpisów, aplikacja się z nich nie zaktualizuje" >&2
     echo "       (raz: ./packaging/update-key.sh, zatwierdź klucz publiczny, zbuduj pakiety od nowa)" >&2
