@@ -644,6 +644,23 @@ QQC2.ApplicationWindow {
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
 
+                RowLayout {
+                    visible: Settings.ownEmojiAvailable
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    QQC2.Label { text: qsTr("Emoji:") }
+                    QQC2.RadioButton {
+                        text: qsTr("Fluent (built in)")
+                        checked: Settings.ownEmoji
+                        onToggled: if (checked) Settings.ownEmoji = true
+                    }
+                    QQC2.RadioButton {
+                        text: qsTr("The system's")
+                        checked: !Settings.ownEmoji
+                        onToggled: if (checked) Settings.ownEmoji = false
+                    }
+                    QQC2.Label { text: "😀 😎 🫶 👍 🎉"; font.pixelSize: Settings.chatPixelSize * 1.4 }
+                }
+
                 QQC2.Label { text: qsTr("Chat text size:"); Layout.topMargin: Kirigami.Units.smallSpacing }
                 RowLayout {
                     Layout.fillWidth: true

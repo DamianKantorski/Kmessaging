@@ -1,5 +1,7 @@
 #include "settings.h"
 
+#include "emojifont.h"
+
 #include <QUrl>
 #include "autostart.h"
 
@@ -104,6 +106,14 @@ Settings::Settings(QObject *parent)
     m_spellcheck = s.value(QStringLiteral("spellcheck"), true).toBool();
     m_spellAutoLanguage = s.value(QStringLiteral("spellAutoLanguage"), false).toBool();
     m_autostartAsked = s.value(QStringLiteral("autostart"), false).toBool();
+#ifdef Q_OS_WIN
+    const bool ownEmoji = true; // Windows 10's lack the newer ones
+#else
+    const bool ownEmoji = false;
+#endif
+    m_ownEmoji = emojifont::available() && s.value(QStringLiteral("ownEmoji"), ownEmoji).toBool();
+    if (m_ownEmoji)
+        m_ownEmoji = emojifont::use(true);
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_cacheLimitMb = std::max(0, s.value(QStringLiteral("cacheLimitMb"), 0).toInt());
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
@@ -163,6 +173,8 @@ void Settings::save() const
     s.setValue(QStringLiteral("serviceBackgrounds"), m_serviceBackgrounds);
     s.setValue(QStringLiteral("fontScale"), m_fontScale);
     s.setValue(QStringLiteral("listFontScale"), m_listFontScale);
+    if (emojifont::available())
+        s.setValue(QStringLiteral("ownEmoji"), m_ownEmoji);
     s.setValue(QStringLiteral("uiScale"), m_uiScale);
     s.setValue(QStringLiteral("ownBubble"), m_ownBubble.isValid() ? m_ownBubble.name() : QString());
     s.setValue(QStringLiteral("otherBubble"), m_otherBubble.isValid() ? m_otherBubble.name() : QString());
@@ -362,6 +374,30 @@ void Settings::updateBasePixelSize()
     m_basePixelSize = QFontInfo(QGuiApplication::font()).pixelSize();
     if (m_basePixelSize <= 0)
         m_basePixelSize = 13;
+}
+
+bool Settings::ownEmojiAvailable() const
+{
+    return emojifont::available();
+}
+
+void Settings::setOwnEmoji(bool on)
+{
+    if (m_ownEmoji == on || !emojifont::use(on))
+        return;
+    m_ownEmoji = on;
+    Q_EMIT ownEmojiChanged();
+    scheduleSave();
+}
+
+QString Settings::emojiFamily(const QString &emoji, bool) const
+{
+    return emojifont::familyFor(emoji);
+}
+
+QString Settings::emojiHtml(const QString &html, bool) const
+{
+    return emojifont::html(html);
 }
 
 void Settings::setListFontScale(double s)

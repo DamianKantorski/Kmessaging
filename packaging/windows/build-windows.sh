@@ -112,6 +112,7 @@ cp /opt/webview2/WebView2Loader.dll "$APP/"
 cp /opt/webview2/LICENSE "$APP/LICENSE.WebView2Loader.txt"
 cp LICENSE "$APP/LICENSE.txt"
 cp assets/LICENSE.icons "$APP/LICENSE.icons.txt"
+cp assets/LICENSE.fluentemoji "$APP/LICENSE.fluentemoji.txt"
 python3 packaging/windows/check-imports.py --sysroot $SYS "$APP/$EXE.exe" "$APP/$BRIDGED.exe" "$APP/$EXE-weblogin.exe" "$WORK/$EXE-update.exe"
 
 name="$BASE-$VERSION-windows-x64"

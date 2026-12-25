@@ -2980,6 +2980,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Move the accounts from %1?</source>
         <translation>Przenieść konta z %1?</translation>
     </message>
+    <message>
+        <source>Emoji:</source>
+        <translation>Emotki:</translation>
+    </message>
+    <message>
+        <source>Fluent (built in)</source>
+        <translation>Fluent (wbudowane)</translation>
+    </message>
+    <message>
+        <source>The system&apos;s</source>
+        <translation>Systemowe</translation>
+    </message>
 </context>
 <context>
     <name>SkinEditor</name>

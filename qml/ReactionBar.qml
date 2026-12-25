@@ -51,6 +51,7 @@ Row {
                 Text {
                     color: bar.themeText
                     text: chip.modelData.emoji
+                    font.family: Settings.ownEmoji ? Settings.emojiFamily(text, true) : Application.font.family
                     font.pixelSize: Settings.chatPixelSize
                     anchors.verticalCenter: parent.verticalCenter
                 }

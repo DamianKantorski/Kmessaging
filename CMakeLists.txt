@@ -355,6 +355,7 @@ qt_add_qml_module(kmessaging
         src/workspace.h src/workspace.cpp
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
+        src/emojifont.h src/emojifont.cpp
         src/outbox.h src/outbox.cpp
         src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
@@ -441,6 +442,16 @@ qt_add_resources(kmessaging "icons"
     BASE assets/icons
     FILES ${KM_ICONS}
 )
+# the app's own emoji (tools/make-emoji-font.py), where Qt can use them
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
+    qt_add_resources(kmessaging "emoji-font"
+        PREFIX "/emoji-font"
+        BASE assets/emoji-font
+        FILES assets/emoji-font/FluentEmoji.ttf
+        OPTIONS -no-compress
+    )
+    target_compile_definitions(kmessaging PRIVATE KMESSAGING_OWN_EMOJI)
+endif()
 # the networks' marks in the rail
 qt_add_resources(kmessaging "networks"
     PREFIX "/networks"

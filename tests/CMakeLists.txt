@@ -46,6 +46,7 @@ km_test(tst_privatefiles SOURCES privatefiles.h privatefiles.cpp accountdirs.h a
 km_test(tst_accountdirs SOURCES accountdirs.h accountdirs.cpp)
 km_test(tst_dbcopies SOURCES dbcopies.h dbcopies.cpp)
 km_test(tst_skinscheme SOURCES skinscheme.h skinscheme.cpp LIBS Qt6::Gui)
+km_test(tst_emojifont SOURCES emojifont.h emojifont.cpp LIBS Qt6::Gui)
 km_test(tst_zip SOURCES zip.h zip.cpp LIBS ZLIB::ZLIB)
 km_test(tst_cookies SOURCES bridge/cookies.h bridge/cookies.cpp)
 km_test(tst_messagegroups SOURCES messagegroups.h messagegroups.cpp LIBS Qt6::Qml)

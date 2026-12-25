@@ -47,6 +47,8 @@ class Settings : public QObject
     Q_PROPERTY(int chatSmallPixelSize READ chatSmallPixelSize NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatJumboPixelSize READ chatJumboPixelSize NOTIFY fontScaleChanged)
     // the chat list's text, the same way
+    Q_PROPERTY(bool ownEmoji READ ownEmoji WRITE setOwnEmoji NOTIFY ownEmojiChanged)
+    Q_PROPERTY(bool ownEmojiAvailable READ ownEmojiAvailable CONSTANT)
     Q_PROPERTY(double listFontScale READ listFontScale WRITE setListFontScale NOTIFY listFontScaleChanged)
     Q_PROPERTY(int listPixelSize READ listPixelSize NOTIFY listFontScaleChanged)
     Q_PROPERTY(int listSmallPixelSize READ listSmallPixelSize NOTIFY listFontScaleChanged)
@@ -137,6 +139,14 @@ public:
     int chatPixelSize() const;
     int chatSmallPixelSize() const;
     int chatJumboPixelSize() const;
+    // the app's own emoji (emojifont.h) or the system's
+    bool ownEmoji() const { return m_ownEmoji; }
+    void setOwnEmoji(bool on);
+    bool ownEmojiAvailable() const;
+    // the font for one emoji, and HTML text with its families as the system
+    // draws them. For a binding: pass ownEmoji as `watch`
+    Q_INVOKABLE QString emojiFamily(const QString &emoji, bool watch) const;
+    Q_INVOKABLE QString emojiHtml(const QString &html, bool watch) const;
     double listFontScale() const { return m_listFontScale; }
     void setListFontScale(double s);
     int listPixelSize() const;
@@ -218,6 +228,7 @@ Q_SIGNALS:
     void backgroundChanged();
     void fontScaleChanged();
     void listFontScaleChanged();
+    void ownEmojiChanged();
     void uiScaleChanged();
     void bubblesChanged();
     void mediaQualityChanged();
@@ -244,6 +255,7 @@ private:
     bool m_unsaved = false;
     double m_fontScale = 1.0;
     double m_listFontScale = 1.0;
+    bool m_ownEmoji = false;
     double m_uiScale = 1.0;
     QColor m_ownBubble;
     QColor m_otherBubble;
