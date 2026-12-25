@@ -69,16 +69,14 @@ cp -a "$vipsmod/vips-heif.so" "$APPDIR/usr/lib/x86_64-linux-gnu/$(basename "$vip
 # AppRun ustawia VIPSHOME=$APPDIR/usr/lib)
 cp -a "$LIBDIR/libheif/plugins" "$APPDIR/usr/lib/libheif/"
 
-# ikony Breeze: poza Plasmą motyw systemu nie ma większości nazw, o które
-# pyta okno (aplikacja wybiera Breeze sama, gdy pulpit to nie KDE)
+# (bez ikon Breeze: wszystkie, o które pyta aplikacja i jej biblioteki, ma
+# jej własny zestaw, tools/make-icons.py)
 # okna plików i jasny/ciemny wygląd z pulpitu przez XDG Desktop Portal (poza
 # Plasmą; AppRun go wybiera)
 [[ -f "$QT_PLUGINS/platformthemes/libqxdgdesktopportal.so" ]] \
     || fail "brak wtyczki libqxdgdesktopportal.so (pakiet qt6-xdgdesktopportal-platformtheme; przebuduj obraz Dockera)"
 mkdir -p "$APPDIR/usr/plugins/platformthemes"
 cp -a "$QT_PLUGINS/platformthemes/libqxdgdesktopportal.so" "$APPDIR/usr/plugins/platformthemes/"
-copy /usr/share/icons/breeze share/icons
-copy /usr/share/icons/breeze-dark share/icons
 
 # QtWebEngine okna logowania (kmessaging-weblogin): osobny proces silnika,
 # zasoby i tłumaczenia (AppRun mówi, gdzie są), a dla NSS moduły ładowane w
@@ -128,6 +126,15 @@ rm -f "$APPDIR"/usr/resources/*devtools* "$APPDIR"/usr/resources/*.debug.*
 find "$APPDIR/usr/translations/qtwebengine_locales" -name '*.pak' ! -name pl.pak ! -name en-US.pak -delete
 [[ -f "$APPDIR/usr/lib/libQt6WebEngineCore.so.6" ]] || fail "linuxdeploy nie dołączył libQt6WebEngineCore"
 
+# KIconThemes rejestruje przy starcie ikony Breeze z biblioteki (26 MB): w jej
+# miejscu taka, która nie robi nic
+breeze="$APPDIR/usr/lib/libKF6BreezeIcons.so.6"
+[[ -f "$breeze" ]] || fail "linuxdeploy nie dołączył libKF6BreezeIcons"
+[[ "$(nm -D --defined-only "$breeze" | awk '$2=="T"{print $3}')" == _ZN11BreezeIcons9initIconsEv ]] \
+    || fail "libKF6BreezeIcons ma inne funkcje niż initIcons: sprawdź, czego potrzebuje KIconThemes"
+echo 'namespace BreezeIcons { __attribute__((visibility("default"))) void initIcons() {} }' \
+    | g++ -shared -fPIC -O2 -s -Wl,-soname,libKF6BreezeIcons.so.6 -x c++ - -o "$breeze"
+
 # AppRun: linuxdeploy-plugin-qt nie robi zaczepów dla Qt 6 (AppRun to samo
 # dowiązanie do programu), więc własny skrypt ze środowiskiem.
 rm -f "$APPDIR/AppRun"
@@ -141,7 +148,9 @@ chmod 755 "$APPDIR/AppRun"
 
 out="$DIST/$NAME-$VERSION-x86_64.AppImage"
 rm -f "$out"
-ARCH=x86_64 VERSION="$VERSION" appimagetool-x86_64.AppImage --no-appstream "$APPDIR" "$out" > "$WORK/appimagetool.log" 2>&1 \
+# (mocniej niż domyślnie, większymi blokami: 15 MB mniej, czyta się tak samo szybko)
+ARCH=x86_64 VERSION="$VERSION" appimagetool-x86_64.AppImage --no-appstream \
+    --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 --mksquashfs-opt -b --mksquashfs-opt 512K "$APPDIR" "$out" > "$WORK/appimagetool.log" 2>&1 \
     || { tail -20 "$WORK/appimagetool.log"; fail "appimagetool"; }
 (cd "$DIST" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
 log "AppImage: $out ($(du -h "$out" | cut -f1))"

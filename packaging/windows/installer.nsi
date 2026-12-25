@@ -153,6 +153,15 @@ Section "Install"
         Rename "$INSTDIR\${EXE}-update.exe" "$INSTDIR\${EXE}-update.exe.old"
     File /r "${SRC}\*.*"
     Delete "$INSTDIR\${EXE}-update.exe.old"
+    ; the big programs kept compressed on the disk by Windows itself (10 and
+    ; later, NTFS): it reads and unpacks only the parts in use, and to
+    ; everyone else they look as they are. Where it can't, they stay as they
+    ; are. (Sysnative: the 64-bit one, from this 32-bit installer)
+    StrCpy $0 "$WINDIR\Sysnative\compact.exe"
+    IfFileExists $0 +2
+        StrCpy $0 "$SYSDIR\compact.exe"
+    nsExec::Exec /TIMEOUT=120000 '"$0" /c /i /q /exe:xpress16k "$INSTDIR\${EXE}.exe" "$INSTDIR\${BRIDGED}.exe"'
+    Pop $0
     ; (re)registered: any user may start it, nothing more
     nsExec::ExecToLog '"$INSTDIR\${EXE}-update.exe" --install'
 

@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """The app's own icons (assets/icons), taken from the Nordic-Slot-Dark-Icons theme.
 
-  tools/make-icons.py <unpacked Nordic-Slot-Dark-Icons folder>
+  tools/make-icons.py <unpacked Nordic-Slot-Dark-Icons folder> [Breeze folder]
 
 Only what the app, Kirigami and the desktop style ask for, in two themes built
 into the program (CMakeLists.txt): kmessaging-dark, light lines for dark
 colours, as the theme is, and kmessaging-light, the same with dark lines. What
-the theme has under another name is named below; what it lacks altogether
-comes from Breeze, which both inherit. Run again after using a new icon name.
+the theme has under another name is named below; the few it lacks altogether
+are taken from Breeze (/usr/share/icons/breeze), which is not in the Windows
+program: a name in neither is an icon missing there, said at the end. Run
+again after using a new icon name.
 """
 import glob, os, re, shutil, sys
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else sys.exit(__doc__)
+BREEZE = sys.argv[2] if len(sys.argv) > 2 else "/usr/share/icons/breeze"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets", "icons")
 TEXT = {"kmessaging-dark": "#eeeeec", "kmessaging-light": "#232629"}
@@ -26,6 +29,7 @@ ALIAS = {
     "headphones-symbolic": "emoji-objects-symbolic",
     "love-symbolic": "emoji-symbols-symbolic",
     "preferences-desktop-emoticons-symbolic": "emoji-people-symbolic",
+    "system-log-in": "user-identity",
     "user-symbolic": "emoji-body-symbolic",
     "view-list-icons-symbolic": "view-list-icons",
     "data-error": "emblem-error",
@@ -57,7 +61,9 @@ emblem-success emblem-warning expand-all go-down go-down-symbolic go-home go-nex
 go-next-symbolic-rtl go-previous go-previous-symbolic go-previous-symbolic-rtl go-up go-up-symbolic handle-sort
 help-contents help-contextual link-symbolic list-add list-add-symbolic list-remove list-remove-symbolic open-link
 overflow-menu overflow-menu-left overflow-menu-right password-show-off password-show-on process-working-symbolic
-sidebar-collapse-right sidebar-expand-right tools-check-spelling view-hidden view-visible view-list-details
+sidebar-collapse-right sidebar-expand-right group data-error data-information data-success data-warning
+edit-delete-remove-symbolic folder-sync go-next-rtl-symbolic help-contextual-symbolic open-link-symbolic
+open-link-symbolic-rtl overflow-menu-symbolic system-search-symbolic tag-symbolic tools-check-spelling view-hidden view-visible view-list-details
 view-list-icons window-close window-close-symbolic window-minimize window-maximize window-restore folder user-home
 """.split()
 
@@ -85,8 +91,12 @@ def used():
     text = "".join(open(f, encoding="utf-8").read()
                    for pattern in ("qml/*.qml", "qml/*.js", "src/*.cpp", "src/*/*.cpp", "src/*.h")
                    for f in glob.glob(os.path.join(ROOT, pattern)))
-    one_word = {"download", "configure", "search", "favorite", "help"}
-    return {w for w in re.findall(r'"([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"', text) if w in known and ("-" in w or w in one_word)}
+    one_word = {"download", "configure", "search", "favorite", "help", "group", "notifications", "pin", "smartphone", "user"}
+    names = {w for w in re.findall(r'"([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"', text) if w in known and ("-" in w or w in one_word)}
+    # a button's icon by any name, so that one nobody has is noticed
+    for line in re.findall(r"(?:icon\.name|iconName|fromTheme)\W[^\n]*", text):
+        names.update(re.findall(r'"([a-z][a-z0-9]*(?:-[a-z0-9]+)+)"', line))
+    return names
 
 
 def find(name, folders):
@@ -97,11 +107,21 @@ def find(name, folders):
             return p
 
 
+def from_breeze(name):
+    """the size a button takes, else the nearest"""
+    for d in ("actions/22", "actions/16", "status/22", "status/16", "actions/symbolic", "actions/24", "places/22"):
+        p = os.path.join(BREEZE, d, name + ".svg")
+        if os.path.isfile(p):
+            return {"22": clean(open(p, encoding="utf-8").read())}
+    return {}
+
+
 def clean(svg):
     if re.search(r"<script|<foreignObject|\son\w+=|href=\"(?!#|data:image)", svg, re.I):
         return None
     svg = re.sub(r"<!--.*?-->|<\?xml.*?\?>|<!DOCTYPE.*?>|<metadata.*?</metadata>", "", svg, flags=re.S)
-    return re.sub(r">\s+<", "><", svg).strip() + "\n"
+    svg = re.sub(r">\s+<", "><", svg).strip() + "\n"
+    return re.sub(r"[ \t]+$", "", svg, flags=re.M)
 
 
 def coloured(svg, text):
@@ -113,7 +133,7 @@ def coloured(svg, text):
 
 
 shutil.rmtree(OUT, ignore_errors=True)
-missing, total = [], 0
+missing, borrowed, total = [], [], 0
 for name in sorted(used() | set(FRAMEWORKS)):
     files = {}
     for size, folders in SIZES.items():
@@ -130,7 +150,8 @@ for name in sorted(used() | set(FRAMEWORKS)):
     if files.get("16") and files.get("16") == files.get("22"):
         del files["16"]
     if not files:
-        missing.append(name)
+        files = from_breeze(name)
+        (borrowed if files else missing).append(name)
     for size, svg in files.items():
         for theme, text in TEXT.items():
             path = os.path.join(OUT, theme, size, name + ".svg")
@@ -161,4 +182,5 @@ for name, theirs in NETWORKS.items():
     with open(os.path.join(networks, name + ".svg"), "w", encoding="utf-8") as f:
         f.write(svg)
 
-print(f"{total // 1024} KB; from Breeze: {' '.join(missing) or 'none'}")
+print(f"{total // 1024} KB; from Breeze: {' '.join(borrowed) or 'none'}; "
+      f"nowhere: {' '.join(missing) or 'none'}")

@@ -6,5 +6,10 @@ Changed for Kmessaging by tools/make-icons.py: only the icons the app uses,
 some under another name, comments and metadata taken out, and a second set
 with dark lines for light colours.
 
+What that theme lacks (collapse-all, expand-all, dialog-positive, group and
+open-link) is from KDE's Breeze icons, https://invent.kde.org/frameworks/breeze-icons,
+under the GNU Lesser General Public License, version 3 or later
+(https://www.gnu.org/licenses/lgpl-3.0.txt).
+
 WhatsApp, Telegram, Messenger, Instagram and Session are names and marks of
 their owners, used here only to tell the networks apart.

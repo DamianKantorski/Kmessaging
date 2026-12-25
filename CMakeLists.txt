@@ -39,12 +39,13 @@ include(KDEInstallDirs)
 include(KDECMakeSettings)
 
 # Windows (packaging/windows, cross-built from Linux, one static .exe): no
-# D-Bus; one instance through a local socket instead of KDBusService, Breeze
-# built in, as Windows has no icon theme, and Qt's tray icon and its
-# messages instead of KStatusNotifierItem and KNotifications
+# D-Bus; one instance through a local socket instead of KDBusService, and
+# Qt's tray icon and its messages instead of KStatusNotifierItem and
+# KNotifications. No Breeze icons (20 MB): the app's own have all it asks for
+# (tools/make-icons.py)
 if(WIN32)
     find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
-    find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami BreezeIcons Sonnet Config Prison)
+    find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami Sonnet Config Prison)
 else()
     find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
     find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami IconThemes Notifications StatusNotifierItem WindowSystem DBusAddons)
@@ -526,7 +527,7 @@ if(WIN32)
                                       src/wintaskbar.h src/wintaskbar.cpp
                                       src/wintextscale.h src/wintextscale.cpp
                                       src/crashlog.h src/crashlog.cpp ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
-    target_link_libraries(kmessaging PRIVATE KF6::BreezeIcons ole32 uuid)
+    target_link_libraries(kmessaging PRIVATE ole32 uuid)
     # a window program: no console beside it
     set_target_properties(kmessaging PROPERTIES WIN32_EXECUTABLE ON)
     # everything in the one .exe: Qt's plugins (Windows platform, image

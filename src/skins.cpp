@@ -272,8 +272,7 @@ QVariantList Skins::skins() const
 void Skins::pickIcons(bool skinned, bool dark)
 {
     // the app's own icons on every desktop (assets/icons, built in under
-    // :/icons), with light or dark lines after the colours; what they lack
-    // comes from Breeze
+    // :/icons), with light or dark lines after the colours
     const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
     const bool systemDark = scheme == Qt::ColorScheme::Dark
         || (scheme == Qt::ColorScheme::Unknown && isDark(QGuiApplication::palette().window().color()));
