@@ -108,7 +108,7 @@ rozwojowych” (w wersji dev domyślnie włączoną). Instaluje się najnowsza z
 odmiany, aplikacja przechodzi na nią (dev → stabilna albo z powrotem): konta przechodzą z nią
 (poprzednie konta tej odmiany zostają obok jako `….before-<data>`), ustawienia są wspólne, a poprzednia instalacja zostaje usunięta. Nowa wersja pobiera się w tle i instaluje przy zamknięciu albo od razu
 przyciskiem „Uruchom ponownie i zaktualizuj”. Pakiety .deb i Arch czekają na kliknięcie i hasło
-administratora, wersję przenośną (zip) aktualizuje się ręcznie.
+administratora.
 
 - **Windows**: instalator prosi o uprawnienia administratora i instaluje do Program Files
   (instalację per-użytkownik z 0.6 przenosi) razem z usługą `kmessaging-update`
@@ -116,6 +116,10 @@ administratora, wersję przenośną (zip) aktualizuje się ręcznie.
   Działa jako SYSTEM, więc aktualizacja nie pyta o UAC; sama sprawdza podpis i wersję,
   zanim uruchomi instalator po cichu (`/S /UPDATE`). Dziennik: `update-service.log` w folderze
   instalacji.
+- **Windows, przenośna**: zip rozpakowuje się w folderze aplikacji (musi być zapisywalny), a przy
+  zamknięciu jego pliki zamieniają się miejscami ze starymi; te znikają przy następnym starcie.
+  Gdy któregoś nie da się podmienić, zostają wszystkie stare. Kopie przenośne do 0.7.1 trzeba
+  raz podmienić ręcznie.
 - **AppImage**: nowy plik pobiera się obok starego i podmienia go (folder musi być zapisywalny).
 - **.deb i Arch**: pakiet pobiera się do prywatnego folderu pamięci podręcznej aplikacji.
   „Zainstaluj…” uruchamia `/usr/lib/<program>/package-update` przez `pkexec`, który za każdym
@@ -135,7 +139,7 @@ wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
 git add packaging/update-pubkey.txt   # publiczny w repozytorium, wbudowywany przy budowaniu
 ```
 
-Potem `./release.sh` podpisuje AppImage, instalator, .deb i pakiet Arch sam. Aktualizacja przychodzi tylko
+Potem `./release.sh` podpisuje AppImage, instalator, zip, .deb i pakiet Arch sam. Aktualizacja przychodzi tylko
 z wyższym numerem wersji, także dla wydań próbnych dev.
 
 ## Wersja rozwojowa (gałąź `dev`)

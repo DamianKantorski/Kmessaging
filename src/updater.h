@@ -29,8 +29,12 @@ class QTimer;
 // or pacman. Then the bridge daemon and the app start again. Each package
 // follows its own flavour: the two install side by side.
 //
-// The portable zip and builds without a public key do not update themselves:
-// supported is false, with the reason.
+// The portable Windows folder: the zip is unpacked inside it, and its files
+// change places with the old ones as the app quits (update/folderupdate.h);
+// the folder has to be writable.
+//
+// Builds without a public key do not update themselves: supported is false,
+// with the reason.
 class Updater : public QObject
 {
     Q_OBJECT
@@ -68,7 +72,9 @@ public:
     enum State { Idle, Checking, UpToDate, Downloading, Verifying, Ready, Failed, Installing };
     Q_ENUM(State)
 
-    explicit Updater(QObject *parent = nullptr);
+    // (no default parent: QML would make one of its own with it, a second
+    // one, instead of asking create())
+    explicit Updater(QObject *parent);
     ~Updater() override;
     static Updater *create(QQmlEngine *, QJSEngine *);
 
@@ -118,7 +124,7 @@ Q_SIGNALS:
     void progressChanged();
 
 private:
-    enum Kind { None, AppImage, WindowsService, Deb, Pacman };
+    enum Kind { None, AppImage, WindowsService, Portable, Deb, Pacman };
 
     void setState(State s, const QString &error = {});
     void onReleases(QNetworkReply *reply);

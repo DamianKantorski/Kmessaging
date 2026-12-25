@@ -3,6 +3,7 @@
 #include "accountdirs.h"
 
 #include "autostart.h"
+#include "update/folderupdate.h"
 #include "update/updatesig.h"
 
 #include <QCoreApplication>
@@ -164,8 +165,13 @@ Updater::Updater(QObject *parent)
         const QString here = QCoreApplication::applicationDirPath();
         if (!service.isEmpty() && QFileInfo(service).absolutePath().compare(here, Qt::CaseInsensitive) == 0)
             m_kind = WindowsService;
+        // (an installed one whose service is gone is not the portable one)
+        else if (QFile::exists(here + u"/uninstall.exe"_s) || !QFile::exists(here + u"/" KMESSAGING_BRIDGED ".exe"_s))
+            m_reason = tr("The update service is missing: install the new version with its installer.");
+        else if (!folderupdate::writable(here))
+            m_reason = tr("The app's folder is not writable (%1): it can't update itself there.").arg(QDir::toNativeSeparators(here));
         else
-            m_reason = tr("This copy was not installed with the installer (portable version): download new versions yourself.");
+            m_kind = Portable;
 #else
         const QString appImage = qEnvironmentVariable("APPIMAGE");
         if (appImage.isEmpty() || !QFileInfo(appImage).isFile()) {
@@ -206,11 +212,14 @@ Updater::Updater(QObject *parent)
                 dir.remove(f);
         }
     }
+    // the files the last update replaced
+    if (m_kind == Portable)
+        folderupdate::clean(QCoreApplication::applicationDirPath());
 #ifdef Q_OS_WIN
     // what the service has put in (or a version since passed): gone
     {
         const QRegularExpression re(u"^(?:Kmessaging|Kmessaging-dev)"_s
-                                    + u"-(\\d+(?:\\.\\d+){1,3})-windows-x64-setup\\.exe(?:\\.sig|\\.part)?$"_s);
+                                    + u"-(\\d+(?:\\.\\d+){1,3})-windows-x64(?:-setup\\.exe|\\.zip)(?:\\.sig|\\.part)?$"_s);
         QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/updates"_s);
         const QStringList files = dir.entryList(QDir::Files);
         for (const QString &f : files) {
@@ -334,6 +343,7 @@ void Updater::onReleases(QNetworkReply *reply)
     const QString suffix = m_kind == AppImage ? u"-x86_64\\.AppImage"_s
         : m_kind == Deb                       ? u"_amd64\\.deb"_s
         : m_kind == Pacman                    ? u"-\\d+-x86_64\\.pkg\\.tar\\.zst"_s
+        : m_kind == Portable                  ? u"-windows-x64\\.zip"_s
                                               : u"-windows-x64-setup\\.exe"_s;
     // the stable releases always; the development ones (pre-releases, the
     // dev app's files) when chosen. The newest wins, at the same version the
@@ -508,10 +518,14 @@ void Updater::verifyDownloaded()
     const std::string name = m_assetName.toStdString();
     const std::string sig = m_signature.toStdString();
     QPointer<Updater> self(this);
-    QThreadPool::globalInstance()->start([self, path, name, sig] {
+    const QString folder = m_kind == Portable ? QCoreApplication::applicationDirPath() : QString();
+    QThreadPool::globalInstance()->start([self, path, name, sig, folder] {
         const std::string sha = kmupdate::sha256File(QFile::encodeName(path).toStdString());
         const bool ok = !sha.empty() && kmupdate::verify(name, sha, sig);
-        QMetaObject::invokeMethod(qApp, [self, ok, path] {
+        // unpacked now, so that quitting takes no time
+        QString trouble;
+        const bool unpacked = !ok || folder.isEmpty() || folderupdate::unpack(path, folder, &trouble);
+        QMetaObject::invokeMethod(qApp, [self, ok, path, unpacked, trouble] {
             if (!self)
                 return;
             if (!ok) {
@@ -519,7 +533,11 @@ void Updater::verifyDownloaded()
                 self->setState(Failed, tr("The downloaded update has no valid signature; it was deleted."));
                 return;
             }
-            if (self->m_kind != AppImage) {
+            if (!unpacked) {
+                self->setState(Failed, tr("Could not unpack the update: %1").arg(trouble));
+                return;
+            }
+            if (self->m_kind != AppImage && self->m_kind != Portable) {
                 // the signature beside it, for the service or the helper to
                 // check again
                 QFile sigFile(path + u".sig"_s);
@@ -606,6 +624,28 @@ bool Updater::install(bool restart)
             f.write(QByteArray(KMESSAGING_VERSION "\n"));
     }
 #ifdef Q_OS_WIN
+    if (m_kind == Portable) {
+        const QString here = QCoreApplication::applicationDirPath();
+        // over to the other flavour: its programs have other names
+        QStringList gone;
+        if (m_switching)
+            gone = {u"" KMESSAGING_EXE ".exe"_s, u"" KMESSAGING_BRIDGED ".exe"_s, u"" KMESSAGING_EXE "-weblogin.exe"_s};
+        QString trouble;
+        const bool done = folderupdate::apply(here, gone, &trouble);
+        if (done) {
+            qCInfo(lcUpdate) << here << "is now" << m_version;
+            QFile::remove(path);
+            // the old one still runs; the new app starts the new one
+            restartBridged();
+        } else {
+            qCWarning(lcUpdate) << "could not replace" << trouble << "- the old version stays";
+            if (m_switching)
+                QFile::remove(movedMarker(QLatin1StringView(KMESSAGING_EXE)));
+        }
+        if (restart)
+            startAfterExit(here + u"/"_s + (done && m_switching ? QString(kOther.exe) : QStringLiteral(KMESSAGING_EXE)) + u".exe"_s);
+        return done;
+    }
     ScHandle scm(OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT));
     ScHandle svc(scm ? OpenServiceW(scm, serviceName(), SERVICE_START) : nullptr);
     if (!svc) {
@@ -743,7 +783,9 @@ void stopBridged(const QString &name)
 // service again, or, started by the app itself, stopped (the app starts it)
 void restartBridgedNow()
 {
-#ifndef Q_OS_WIN
+#ifdef Q_OS_WIN
+    stopBridged(QStringLiteral(KMESSAGING_BRIDGED));
+#else
     const QString unit = QStringLiteral(KMESSAGING_BRIDGED ".service");
     const bool systemd = !QStandardPaths::findExecutable(u"systemctl"_s).isEmpty();
     if (systemd) {

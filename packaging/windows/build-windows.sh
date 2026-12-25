@@ -93,7 +93,7 @@ cmake --build "$WORK/build"
 # the unstripped one stays in the build folder: crash logs name module+offset,
 # its symbols turn them into functions
 x86_64-w64-mingw32-strip -o "$WORK/$EXE.exe" "$WORK/build/bin/$EXE.exe"
-# the update service (installer only: the portable folder updates by hand)
+# the update service (installer only: the portable app replaces its files itself)
 x86_64-w64-mingw32-strip -o "$WORK/$EXE-update.exe" "$WORK/build/bin/$EXE-update.exe"
 
 # the bridges' login window

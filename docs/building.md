@@ -111,13 +111,17 @@ the app goes over to it (dev → stable, or back): the accounts go with it (that
 earlier ones are kept aside as `….before-<date>`), the settings are shared, and the previous
 install is removed. A new version downloads in the background and goes in when the app quits, or at once
 with “Restart and update”. The .deb and Arch packages wait for a click and the
-administrator's password; the portable zip is updated by hand.
+administrator's password.
 
 - **Windows**: the installer asks for administrator rights and installs into Program Files
   (moving 0.6's per-user install) with the `kmessaging-update` (`kmessaging-dev-update`)
   service, started on demand like browsers' update services. It runs as SYSTEM, so an update
   asks for no UAC; it checks the signature and the version itself before running the
   installer silently (`/S /UPDATE`). Log: `update-service.log` in the install folder.
+- **Windows, portable**: the zip is unpacked into the app's folder (which must be writable) and
+  its files change places with the old ones as the app quits; those are deleted at the next
+  start. If one can't be replaced, all the old ones stay. Portable copies up to 0.7.1 have to
+  be replaced by hand once.
 - **AppImage**: the new file is downloaded beside the old one and replaces it (the folder
   must be writable).
 - **.deb and Arch**: the package is downloaded to the app's own cache folder. “Install…” runs
@@ -137,7 +141,7 @@ into the app; nothing without a good one is installed. Once:
 git add packaging/update-pubkey.txt   # the public one in the repository, built in
 ```
 
-From then on `./release.sh` signs the AppImage, the installer, the .deb and the Arch package itself. An update needs a
+From then on `./release.sh` signs the AppImage, the installer, the zip, the .deb and the Arch package itself. An update needs a
 higher version number, dev pre-releases included.
 
 ## Development version (branch `dev`)

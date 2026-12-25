@@ -3839,8 +3839,12 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ta wersja nie ma klucza do sprawdzania aktualizacji; nowe wersje trzeba pobrać samemu.</translation>
     </message>
     <message>
-        <source>This copy was not installed with the installer (portable version): download new versions yourself.</source>
-        <translation>Ta kopia nie została zainstalowana instalatorem (wersja przenośna): nowe wersje pobierz samodzielnie.</translation>
+        <source>The update service is missing: install the new version with its installer.</source>
+        <translation>Brakuje usługi aktualizacji: zainstaluj nową wersję instalatorem.</translation>
+    </message>
+    <message>
+        <source>The app&apos;s folder is not writable (%1): it can&apos;t update itself there.</source>
+        <translation>Folder aplikacji nie jest zapisywalny (%1): nie może się tam sama aktualizować.</translation>
     </message>
     <message>
         <source>Updates come from your system&apos;s packages.</source>
@@ -3867,12 +3871,20 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Pobrana aktualizacja nie ma ważnego podpisu; została usunięta.</translation>
     </message>
     <message>
+        <source>Could not unpack the update: %1</source>
+        <translation>Nie udało się rozpakować aktualizacji: %1</translation>
+    </message>
+    <message>
         <source>The system could not install the update: %1</source>
         <translation>System nie zainstalował aktualizacji: %1</translation>
     </message>
     <message>
         <source>The administrator&apos;s password was not accepted, or the system could not ask for it.</source>
         <translation>Hasło administratora nie zostało przyjęte albo system nie mógł o nie zapytać.</translation>
+    </message>
+    <message>
+        <source>the file is damaged</source>
+        <translation>plik jest uszkodzony</translation>
     </message>
 </context>
 <context>

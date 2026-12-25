@@ -9,7 +9,7 @@
 # a pliki innych wersji są z niego usuwane. Opis wydania z docs/release-notes/<tag>.md, jeśli istnieje.
 # Gałąź dev (KMESSAGING_DEV ON) wydaje pliki Kmessaging-dev-… jako wydanie próbne (pre-release):
 # z takich aktualizuje się wersja dev, stabilna tylko z pełnych wydań.
-# Aktualizacje (AppImage, instalator Windows) dostają podpis <plik>.sig kluczem
+# Aktualizacje (AppImage, instalator i zip Windows, deb, Arch) dostają podpis <plik>.sig kluczem
 # z packaging/update-key.sh (${KMESSAGING_SIGN_KEY:-~/.config/kmessaging/update-ed25519.pem});
 # aplikacja bez ważnego podpisu niczego nie zainstaluje.
 # całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
@@ -83,7 +83,7 @@ done
 # (src/update/updatesig.h), base64 w <plik>.sig
 PUB="$(grep -E '^[A-Za-z0-9+/]+=*$' packaging/update-pubkey.txt 2>/dev/null | head -1 || true)"
 only dist/"$B"-"$VER"-*.AppImage dist/"$B"-"$VER"-windows-x64-setup.exe \
-     dist/"$b"_"$VER"_*.deb dist/"$b"-"$VER"-*-x86_64.pkg.tar.zst; UPDATABLE=("${EXIST[@]}")
+     dist/"$B"-"$VER"-windows-x64.zip dist/"$b"_"$VER"_*.deb dist/"$b"-"$VER"-*-x86_64.pkg.tar.zst; UPDATABLE=("${EXIST[@]}")
 if [[ -z "$PUB" ]]; then
     echo "UWAGA: brak klucza w packaging/update-pubkey.txt — pliki bez podpisów, aplikacja się z nich nie zaktualizuje" >&2
     echo "       (raz: ./packaging/update-key.sh, zatwierdź klucz publiczny, zbuduj pakiety od nowa)" >&2

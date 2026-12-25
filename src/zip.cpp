@@ -63,7 +63,7 @@ bool deflateRaw(const QByteArray &in, QByteArray *out)
 }
 }
 
-std::optional<QList<zip::Entry>> zip::read(const QByteArray &a, int maxFiles, qint64 maxBytes)
+bool zip::each(const QByteArray &a, int maxFiles, qint64 maxBytes, const std::function<bool(const Entry &)> &take)
 {
     // the end record: 22 bytes, then a comment of up to 64 KB
     qint64 end = -1;
@@ -74,45 +74,58 @@ std::optional<QList<zip::Entry>> zip::read(const QByteArray &a, int maxFiles, qi
         }
     }
     if (end < 0)
-        return std::nullopt;
+        return false;
     const int count = u16(a, end + 10);
     qint64 at = u32(a, end + 16);
     qint64 total = 0;
-    QList<Entry> out;
+    int files = 0;
     for (int i = 0; i < count; ++i) {
         if (at + 46 > a.size() || u32(a, at) != kCentral)
-            return std::nullopt;
+            return false;
         const quint16 flags = u16(a, at + 8), method = u16(a, at + 10);
         const quint32 sum = u32(a, at + 16);
         const qint64 packed = u32(a, at + 20), size = u32(a, at + 24);
         const qint64 nameLen = u16(a, at + 28), next = at + 46 + nameLen + u16(a, at + 30) + u16(a, at + 32);
         const qint64 local = u32(a, at + 42);
         if (at + 46 + nameLen > a.size())
-            return std::nullopt;
+            return false;
         const QByteArray name = a.mid(at + 46, nameLen);
         at = next;
         if (name.endsWith('/'))
             continue;
         total += size;
-        if ((flags & 1) || out.size() >= maxFiles || total > maxBytes)
-            return std::nullopt;
+        if ((flags & 1) || files >= maxFiles || total > maxBytes)
+            return false;
         if (local + 30 > a.size() || u32(a, local) != kLocal)
-            return std::nullopt;
+            return false;
         const qint64 data = local + 30 + u16(a, local + 26) + u16(a, local + 28);
         if (data + packed > a.size())
-            return std::nullopt;
+            return false;
         Entry e{QString::fromUtf8(name), {}};
         if (method == 0) {
             if (packed != size)
-                return std::nullopt;
+                return false;
             e.data = a.mid(data, size);
         } else if (method != 8 || !inflateRaw(a.mid(data, packed), size, &e.data)) {
-            return std::nullopt;
+            return false;
         }
         if (crc(e.data) != sum)
-            return std::nullopt;
-        out.append(e);
+            return false;
+        ++files;
+        if (!take(e))
+            return false;
     }
+    return true;
+}
+
+std::optional<QList<zip::Entry>> zip::read(const QByteArray &archive, int maxFiles, qint64 maxBytes)
+{
+    QList<Entry> out;
+    if (!each(archive, maxFiles, maxBytes, [&out](const Entry &e) {
+            out.append(e);
+            return true;
+        }))
+        return std::nullopt;
     return out;
 }
 

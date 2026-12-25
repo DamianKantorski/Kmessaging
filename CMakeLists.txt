@@ -393,6 +393,7 @@ qt_add_qml_module(kmessaging
         src/emotes.h src/emotes.cpp
         src/waveforms.h src/waveforms.cpp
         src/updater.h src/updater.cpp
+        src/update/folderupdate.h src/update/folderupdate.cpp
         src/zip.h src/zip.cpp
         src/sounds.h src/sounds.cpp
         src/skins.h src/skins.cpp

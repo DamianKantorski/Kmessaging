@@ -47,7 +47,7 @@ Packages are on the [releases page](https://github.com/DamianKantorski/Kmessagin
 | Ubuntu 26.04 LTS and newer | `kmessaging_…_amd64.deb`: `sudo apt install ./<file>` | from the app, with a password |
 | other Linux, glibc ≥ 2.43 | `Kmessaging-…-x86_64.AppImage` | by itself |
 | Windows 10/11 x64 | `Kmessaging-…-windows-x64-setup.exe` | by itself |
-| Windows, portable | `Kmessaging-…-windows-x64.zip` | by hand |
+| Windows, portable | `Kmessaging-…-windows-x64.zip` | by itself |
 
 ## Shortcuts
 
