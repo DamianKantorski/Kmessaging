@@ -48,6 +48,7 @@ private:
     QAudioInput m_input;
     QMediaRecorder m_recorder;
     QTimer m_tick;
+    QTimer m_errorGone;
     QElapsedTimer m_clock;
     QString m_path;
     QString m_error;

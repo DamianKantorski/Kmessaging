@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QAudioDevice>
+#include <QAudioFormat>
 #include <QMediaDevices>
 #include <QMediaFormat>
 #include <QCoreApplication>
@@ -67,6 +68,11 @@ VoiceRecorder::VoiceRecorder(QObject *parent)
     m_recorder.setAudioBitRate(32000);
     m_recorder.setEncodingMode(QMediaRecorder::ConstantBitRateEncoding);
 
+    // the error stands over the chat: long enough to read it, no longer
+    m_errorGone.setSingleShot(true);
+    m_errorGone.setInterval(10000);
+    connect(&m_errorGone, &QTimer::timeout, this, [this] { setError({}); });
+
     m_tick.setInterval(200);
     connect(&m_tick, &QTimer::timeout, this, &VoiceRecorder::durationChanged);
     connect(&m_recorder, &QMediaRecorder::recorderStateChanged, this, [this](QMediaRecorder::RecorderState s) {
@@ -103,12 +109,22 @@ void VoiceRecorder::start()
     if (m_recording)
         return;
     setError({});
-    if (QMediaDevices::audioInputs().isEmpty()) {
+    const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
+    if (inputs.isEmpty()) {
         setError(tr("No microphone found"));
         return;
     }
-    // the one the system uses now (it may have changed since)
-    m_input.setDevice(QMediaDevices::defaultAudioInput());
+    // the one the system uses now (it may have changed since); one that is
+    // listed and can't be opened (a virtual machine's) has no format, and
+    // recording from it is an error Qt says only after it has begun
+    QAudioDevice device = QMediaDevices::defaultAudioInput();
+    if (device.isNull())
+        device = inputs.constFirst();
+    if (!device.preferredFormat().isValid()) {
+        setError(tr("The microphone can't be used"));
+        return;
+    }
+    m_input.setDevice(device);
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/voice"_s;
     QDir().mkpath(dir);
     m_path = dir + u"/voice-%1.ogg"_s.arg(QDateTime::currentMSecsSinceEpoch());
@@ -145,6 +161,7 @@ void VoiceRecorder::setRecording(bool on)
 
 void VoiceRecorder::setError(const QString &e)
 {
+    e.isEmpty() ? m_errorGone.stop() : m_errorGone.start();
     if (m_error == e)
         return;
     m_error = e;
@@ -152,7 +169,8 @@ void VoiceRecorder::setError(const QString &e)
 }
 
 // the file is written: its waveform from FFmpeg's libraries (decoded to s16
-// mono at 8 kHz, on a worker thread), then out; unreadable, it goes without one
+// mono at 8 kHz, on a worker thread), then out; without any sound in it, an
+// error instead
 void VoiceRecorder::deliver()
 {
     const QString path = m_path;
@@ -162,9 +180,18 @@ void VoiceRecorder::deliver()
     const QString file = actual.isEmpty() ? path : actual;
     QPointer<VoiceRecorder> self(this);
     QThreadPool::globalInstance()->start([self, file, duration] {
-        const QString wave = packWaveform(media::decodeAudio(file, 8000));
-        QMetaObject::invokeMethod(qApp, [self, file, duration, wave] {
-            if (self)
+        const QByteArray pcm = media::decodeAudio(file, 8000);
+        // nothing to hear: said, not sent
+        const bool silent = media::isSilent(pcm);
+        const QString wave = silent ? QString() : packWaveform(pcm);
+        if (silent)
+            QFile::remove(file);
+        QMetaObject::invokeMethod(qApp, [self, file, duration, wave, silent] {
+            if (!self)
+                return;
+            if (silent)
+                self->setError(tr("No sound from the microphone, so nothing was sent. Check that it is connected, not muted, and that the app may use it."));
+            else
                 Q_EMIT self->finished(file, duration, wave);
         });
     });

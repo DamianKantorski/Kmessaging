@@ -3744,6 +3744,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>No microphone found</source>
         <translation>Nie znaleziono mikrofonu</translation>
     </message>
+    <message>
+        <source>The microphone can&apos;t be used</source>
+        <translation>Nie można użyć mikrofonu</translation>
+    </message>
+    <message>
+        <source>No sound from the microphone, so nothing was sent. Check that it is connected, not muted, and that the app may use it.</source>
+        <translation>Mikrofon nie daje dźwięku, więc nic nie wysłano. Sprawdź, czy jest podłączony i niewyciszony oraz czy aplikacja może z niego korzystać.</translation>
+    </message>
 </context>
 <context>
     <name>WorkspaceView</name>

@@ -74,5 +74,9 @@ bool encoderWorks(const QByteArray &encoder, const QString &filter, const Option
 
 // the file's first audio stream as signed 16-bit mono samples at rate Hz
 QByteArray decodeAudio(const QString &path, int rate, QString *error = nullptr);
+// such samples with no sound at all in them, or none: a microphone that is
+// not there (a virtual machine's), is muted, or that the system keeps from
+// the app. A real one's noise, however faint, is a sound
+bool isSilent(const QByteArray &pcm);
 
 } // namespace media
