@@ -17,8 +17,8 @@ talk to the networks straight from your computer, with no bridge server in betwe
 ## Features
 
 - **Tabs and groups**: chats from every network as tabs, up to 6 side by side in one
-- **Messages**: replies, reactions, editing, deleting, forwarding, formatting, search in a chat, drafts; what didn't go out can be sent again
-- **Media**: photos, videos, albums, files and voice messages, sent in Standard, HD or Original quality
+- **Messages**: replies, reactions, editing, deleting, forwarding, formatting, search in a chat, drafts; a send can be cancelled, and what didn't go out sent again
+- **Media**: photos, videos, files and voice messages; several at once go as an album, in Standard, HD or Original quality
 - **Emoji, stickers, GIFs** and animated 7TV emotes; emoji suggestions while typing
 - **Looks**: seven skins and an [editor for your own](docs/skins.md), a chat background for each network, 3D bubbles, interface scale
 - **Desktop**: notifications with a reply, own sounds, tray, spell checking, autostart

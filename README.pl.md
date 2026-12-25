@@ -17,8 +17,8 @@ konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredni
 ## Możliwości
 
 - **Karty i grupy**: czaty ze wszystkich sieci jako karty, do 6 obok siebie w jednej
-- **Wiadomości**: odpowiedzi, reakcje, edycja, usuwanie, przekazywanie, formatowanie, szukanie w czacie, szkice; to, co nie wyszło, można wysłać ponownie
-- **Media**: zdjęcia, filmy, albumy, pliki i wiadomości głosowe, wysyłane w jakości Standardowa, HD albo Oryginał
+- **Wiadomości**: odpowiedzi, reakcje, edycja, usuwanie, przekazywanie, formatowanie, szukanie w czacie, szkice; wysyłanie można anulować, a to, co nie wyszło, wysłać ponownie
+- **Media**: zdjęcia, filmy, pliki i wiadomości głosowe; kilka naraz idzie jako album, w jakości Standardowa, HD albo Oryginał
 - **Emoji, naklejki, GIF-y** i animowane emotki z 7TV; podpowiedzi emoji przy pisaniu
 - **Wygląd**: siedem skórek i [edytor własnych](docs/skins.md), osobne tło czatu dla każdej sieci, dymki 3D, skala interfejsu
 - **Pulpit**: powiadomienia z odpowiedzią, własne dźwięki, zasobnik, sprawdzanie pisowni, autostart

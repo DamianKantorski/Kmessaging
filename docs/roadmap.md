@@ -1,5 +1,11 @@
 # Plan
 
+## 0.8: albumy, emotki, Ubuntu 26.04
+
+Wysyłanie albumów we wszystkich sieciach, anulowanie wysyłania, kopiowanie zdjęć, emotki Fluent,
+pakiety .deb i AppImage na Ubuntu 26.04 LTS.
+Do sprawdzenia na prawdziwych kontach: albumy u odbiorcy w WhatsAppie i Messengerze.
+
 ## 0.7: wygląd i bezpieczeństwo danych
 
 Edytor skórek, tła dla sieci, nowe ikony, ponowne wysyłanie, klucze w portfelu systemowym, kopie
