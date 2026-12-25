@@ -133,7 +133,7 @@ administrator's password.
   package was installed by hand. Stable and dev packages install side by side, so each follows
   its own kind only. The first version that can do this (0.8.0) has to be installed by hand.
 
-Every update file has an Ed25519 signature (`<file>.sig`), checked with the public key built
+Every update file has an Ed25519 signature (`<file>.sig`; for the Arch package `<file>.ed25519`, as pacman takes a `.sig` for a PGP one), checked with the public key built
 into the app; nothing without a good one is installed. Once:
 
 ```fish

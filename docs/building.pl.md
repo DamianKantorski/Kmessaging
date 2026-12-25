@@ -131,7 +131,7 @@ administratora.
   się obok siebie, więc każdy trzyma się swojej odmiany. Pierwszą wersję, która to umie
   (0.8.0), trzeba zainstalować ręcznie.
 
-Każdy plik aktualizacji ma podpis Ed25519 (`<plik>.sig`), sprawdzany kluczem publicznym
+Każdy plik aktualizacji ma podpis Ed25519 (`<plik>.sig`; dla pakietu Arch `<plik>.ed25519`, bo pacman bierze `.sig` za podpis PGP), sprawdzany kluczem publicznym
 wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
 
 ```fish

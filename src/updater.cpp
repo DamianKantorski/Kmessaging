@@ -386,10 +386,12 @@ void Updater::onReleases(QNetworkReply *reply)
                     || (found && ch.stable && !bestStable && !kmupdate::newerVersion(bestVersion.toStdString(), v));
                 if (!better)
                     continue;
-                // only with its signature beside it
+                // only with its signature beside it (.sig; not for pacman,
+                // which takes a .sig for a PGP one and refuses the package)
+                const QString sigName = name + (m_kind == Pacman ? u".ed25519"_s : u".sig"_s);
                 for (const auto &sv : assets) {
                     const QJsonObject sig = sv.toObject();
-                    if (sig.value("name"_L1).toString() == name + u".sig"_s) {
+                    if (sig.value("name"_L1).toString() == sigName) {
                         bestVersion = m.captured(1);
                         bestAsset = asset;
                         bestRelease = rel;

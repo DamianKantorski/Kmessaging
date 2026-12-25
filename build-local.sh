@@ -60,16 +60,16 @@ mkdir -p build-dist dist
 # dist/ zawiera tylko wynik bieżącego budowania danego celu (starsze wersje są na GitHub Releases)
 # .deb tylko tej odmiany: stabilny kmessaging_<wersja>, rozwojowy kmessaging-dev_<wersja>
 if [[ "$DEV" == ON ]]; then debs="kmessaging-dev_*"; else debs="kmessaging_*"; fi
-has deb      && rm -f dist/$debs.deb dist/$debs.deb.sha256
+has deb      && rm -f dist/$debs.deb dist/$debs.deb.sha256 dist/$debs.deb.sig
 # AppImage tylko tej odmiany: stabilny Kmessaging-<wersja>, rozwojowy Kmessaging-dev-<wersja>
 if [[ "$DEV" == ON ]]; then appimg="Kmessaging-dev-*"; else appimg="Kmessaging-[0-9]*"; fi
-has appimage && rm -f dist/$appimg.AppImage dist/$appimg.AppImage.sha256
+has appimage && rm -f dist/$appimg.AppImage dist/$appimg.AppImage.sha256 dist/$appimg.AppImage.sig
 # tak samo pakiet Arch: budowanie stabilnego nie zabiera rozwojowego
 if [[ "$DEV" == ON ]]; then archpkg="kmessaging-dev-*"; else archpkg="kmessaging-[0-9]*"; fi
-has arch     && rm -f dist/$archpkg-x86_64.pkg.tar.zst dist/$archpkg-x86_64.pkg.tar.zst.sha256
-has arch-v3  && rm -f dist/$archpkg-x86_64_v3.pkg.tar.zst dist/$archpkg-x86_64_v3.pkg.tar.zst.sha256
+has arch     && rm -f dist/$archpkg-x86_64.pkg.tar.zst dist/$archpkg-x86_64.pkg.tar.zst.sha256 dist/$archpkg-x86_64.pkg.tar.zst.sig dist/$archpkg-x86_64.pkg.tar.zst.ed25519
+has arch-v3  && rm -f dist/$archpkg-x86_64_v3.pkg.tar.zst dist/$archpkg-x86_64_v3.pkg.tar.zst.sha256 dist/$archpkg-x86_64_v3.pkg.tar.zst.sig dist/$archpkg-x86_64_v3.pkg.tar.zst.ed25519
 if [[ "$DEV" == ON ]]; then winpkg="Kmessaging-dev-*-windows-x64"; else winpkg="Kmessaging-[0-9]*-windows-x64"; fi
-has windows  && rm -f dist/$winpkg.zip dist/$winpkg.zip.sha256 dist/$winpkg-setup.exe dist/$winpkg-setup.exe.sha256
+has windows  && rm -f dist/$winpkg.zip dist/$winpkg.zip.sha256 dist/$winpkg-setup.exe dist/$winpkg-setup.exe.sha256 dist/$winpkg-setup.exe.sig dist/$winpkg.zip.sig
 
 if has deb || has appimage; then
     IMAGE="kmessaging-build:resolute"
