@@ -24,7 +24,6 @@
 #include <QTimer>
 
 #ifdef Q_OS_WIN
-#include <BreezeIcons>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -172,11 +171,9 @@ static int run(int argc, char *argv[])
 
     // The icons are the app's own, the same on every system: built in
     // (assets/icons, from the Nordic-Slot theme), light or dark after the
-    // colours (Skins picks). What they lack comes from Breeze: the system's,
-    // the AppImage's, or on Windows the one built in.
-#ifdef Q_OS_WIN
-    BreezeIcons::initIcons();
-#endif
+    // colours (Skins picks). All the app and its libraries ask for is among
+    // them; for anything else on Linux there is Breeze, the system's or the
+    // AppImage's. Windows has only them.
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
     // before anything is written there
     privatefiles::protect(privatefiles::folders());
