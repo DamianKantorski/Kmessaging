@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="62" height="62" viewBox="0 0 62 62">
+  <defs>
+    <linearGradient id="tile" x1="6" y1="57" x2="56" y2="5" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d74e8"/><stop offset=".5" stop-color="#2aa5f5"/><stop offset=".82" stop-color="#7f8cf8"/><stop offset="1" stop-color="#9955ff"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="18" y1="14" x2="42" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d3e2f5"/>
+    </linearGradient>
+    <linearGradient id="dots" x1="20" y1="34" x2="42" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d74e8"/><stop offset="1" stop-color="#8a5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="56" height="56" rx="10.77" fill="url(#tile)"/>
+  <path d="M20 14h22a7 7 0 0 1 7 7v14.5a7 7 0 0 1-7 7H31.500l-8.600 7.200a1.150 1.150 0 0 1-1.900-.9v-6.300h-1a7 7 0 0 1-7-7V21a7 7 0 0 1 7-7z" fill="#123a7a" fill-opacity=".22" transform="translate(0 1.500)"/>
+  <path d="M20 14h22a7 7 0 0 1 7 7v14.5a7 7 0 0 1-7 7H31.500l-8.600 7.200a1.150 1.150 0 0 1-1.900-.9v-6.300h-1a7 7 0 0 1-7-7V21a7 7 0 0 1 7-7z" fill="url(#bubble)"/>
+  <circle cx="22" cy="28.300" r="3" fill="url(#dots)"/><circle cx="31" cy="28.300" r="3" fill="url(#dots)"/><circle cx="40" cy="28.300" r="3" fill="url(#dots)"/>
+</svg>

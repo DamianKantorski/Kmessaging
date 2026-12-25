@@ -485,7 +485,8 @@ qt_add_resources(kmessaging "sounds"
     FILES assets/sounds/drop.ogg assets/sounds/bell.ogg assets/sounds/chord.ogg
           assets/sounds/knock.ogg assets/sounds/glass.ogg assets/sounds/spark.ogg
 )
-# the tray icons, as pixmaps for trays that can't find ours by name (an
+# the app's icons (tools/make-app-icon.py makes them): for Settings > About
+# and, as pixmaps, for trays that can't find ours by name (an
 # AppImage on Cinnamon, ...)
 if(KMESSAGING_DEV)
     set(KM_ICONDIR packaging/dev)
@@ -518,6 +519,8 @@ if(WIN32)
         set(KM_WIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/kmessaging-stable.ico")
     endif()
     configure_file(packaging/windows/kmessaging.rc.in ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc @ONLY)
+    # (the resource compiler does not tell that it read the icon)
+    set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc PROPERTIES OBJECT_DEPENDS "${KM_WIN_ICON}")
     target_sources(kmweblogin PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
     target_sources(kmessaging PRIVATE src/singleinstance.h src/singleinstance.cpp
                                       src/wintaskbar.h src/wintaskbar.cpp

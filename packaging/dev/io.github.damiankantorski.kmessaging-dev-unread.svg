@@ -1,7 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <path d="M14 8h36a8 8 0 0 1 8 8v24a8 8 0 0 1-8 8H30l-12 10v-10h-4a8 8 0 0 1-8-8V16a8 8 0 0 1 8-8z" fill="#1d99f3"/>
-  <circle cx="22" cy="28" r="3.5" fill="#fff"/><circle cx="32" cy="28" r="3.5" fill="#fff"/><circle cx="42" cy="28" r="3.5" fill="#fff"/>
-  <rect x="30" y="46" width="32" height="16" rx="4" fill="#f67400" stroke="#fff" stroke-width="2"/>
-  <text x="46" y="58.5" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">DEV</text>
-  <circle cx="53" cy="11" r="9" fill="#da4453" stroke="#fff" stroke-width="2.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="62" height="62" viewBox="0 0 62 62">
+  <defs>
+    <linearGradient id="tile" x1="6" y1="57" x2="56" y2="5" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d74e8"/><stop offset=".5" stop-color="#2aa5f5"/><stop offset=".82" stop-color="#7f8cf8"/><stop offset="1" stop-color="#9955ff"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="18" y1="14" x2="42" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d3e2f5"/>
+    </linearGradient>
+    <linearGradient id="dots" x1="20" y1="34" x2="42" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d74e8"/><stop offset="1" stop-color="#8a5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="56" height="56" rx="10.77" fill="url(#tile)"/>
+  <path d="M20 14h22a7 7 0 0 1 7 7v14.5a7 7 0 0 1-7 7H31.500l-8.600 7.200a1.150 1.150 0 0 1-1.900-.9v-6.300h-1a7 7 0 0 1-7-7V21a7 7 0 0 1 7-7z" fill="#123a7a" fill-opacity=".22" transform="translate(0 1.500)"/>
+  <path d="M20 14h22a7 7 0 0 1 7 7v14.5a7 7 0 0 1-7 7H31.500l-8.600 7.200a1.150 1.150 0 0 1-1.900-.9v-6.300h-1a7 7 0 0 1-7-7V21a7 7 0 0 1 7-7z" fill="url(#bubble)"/>
+  <circle cx="22" cy="28.300" r="3" fill="url(#dots)"/><circle cx="31" cy="28.300" r="3" fill="url(#dots)"/><circle cx="40" cy="28.300" r="3" fill="url(#dots)"/>
+  <rect x="27" y="43" width="34" height="17.500" rx="4.500" fill="#f67400" stroke="#fff" stroke-width="2"/>
+  <path d="M33.500 47.800v8h1.900a4 4 0 0 0 0-8zM47.300 47.800h-4.600v8h4.600M42.700 51.800h4.100M50.600 47.800l2.800 8 2.800-8" fill="none" stroke="#fff" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="51" cy="11" r="9" fill="#da4453" stroke="#fff" stroke-width="2.500"/>
 </svg>

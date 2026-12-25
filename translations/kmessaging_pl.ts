@@ -2013,6 +2013,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>logged out, log in again</source>
         <translation>wylogowany, zaloguj ponownie</translation>
     </message>
+    <message>
+        <source>About</source>
+        <translation>O aplikacji</translation>
+    </message>
+    <message>
+        <source>About Kmessaging</source>
+        <translation>O aplikacji Kmessaging</translation>
+    </message>
 </context>
 <context>
     <name>SessionClient</name>
@@ -2461,6 +2469,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Dźwięki</translation>
     </message>
     <message>
+        <source>About</source>
+        <translation>O aplikacji</translation>
+    </message>
+    <message>
         <source>Background for:</source>
         <translation>Tło dla:</translation>
     </message>
@@ -2831,6 +2843,42 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Kmessaging closes, the accounts are moved and it starts again. %1 will then be logged out of every network.</source>
         <translation>Kmessaging się zamknie, konta zostaną przeniesione i uruchomi się ponownie. %1 będzie potem wylogowany ze wszystkich sieci.</translation>
+    </message>
+    <message>
+        <source>WhatsApp, Telegram, Messenger, Instagram and Session in one native app: chats from every network in one window, side by side when you like.</source>
+        <translation>WhatsApp, Telegram, Messenger, Instagram i Session w jednej natywnej aplikacji: czaty ze wszystkich sieci w jednym oknie, w razie potrzeby obok siebie.</translation>
+    </message>
+    <message>
+        <source>The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE&apos;s Kirigami, for Linux and Windows.</source>
+        <translation>Konta łączą się z sieciami prosto z tego komputera, bez serwera pośredniczącego. Zbudowana na Qt i Kirigami z KDE, dla Linuksa i Windows.</translation>
+    </message>
+    <message>
+        <source>An unofficial app, not affiliated with WhatsApp, Telegram, Meta or Session.</source>
+        <translation>Nieoficjalna aplikacja, niezwiązana z WhatsAppem, Telegramem, Metą ani Session.</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Source code, new versions and bug reports are on GitHub:</source>
+        <translation>Kod źródłowy, nowe wersje i zgłaszanie błędów są na GitHubie:</translation>
+    </message>
+    <message>
+        <source>License</source>
+        <translation>Licencja</translation>
+    </message>
+    <message>
+        <source>Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram) is under the GNU Affero General Public License, version 3 or later.</source>
+        <translation>Wolne oprogramowanie na licencji GNU General Public License w wersji 3 lub nowszej. Demon mostków (WhatsApp, Messenger, Instagram) jest na licencji GNU Affero General Public License w wersji 3 lub nowszej.</translation>
+    </message>
+    <message>
+        <source>The license&apos;s text</source>
+        <translation>Tekst licencji</translation>
+    </message>
+    <message>
+        <source>Icons: Nordic-Slot by L4ki (GPL-3.0). Fluent emoji: Microsoft (MIT).</source>
+        <translation>Ikony: Nordic-Slot, autor L4ki (GPL-3.0). Emotki Fluent: Microsoft (MIT).</translation>
     </message>
     <message>
         <source>Not logged in.</source>

@@ -34,6 +34,11 @@ QQC2.ApplicationWindow {
         raise();
         requestActivate();
     }
+    // the last category
+    function openAbout() {
+        page = categories.length - 1;
+        open();
+    }
 
     Shortcut {
         sequences: [StandardKey.Cancel, StandardKey.Close]
@@ -376,7 +381,8 @@ QQC2.ApplicationWindow {
         {name: qsTr("Autostart"), icon: "system-run"},
         {name: qsTr("Accounts"), icon: "preferences-system-users"},
         {name: qsTr("Storage"), icon: "drive-harddisk"},
-        {name: qsTr("Updates"), icon: "update-none"}
+        {name: qsTr("Updates"), icon: "update-none"},
+        {name: qsTr("About"), icon: "help-about"}
     ]
 
     FontMetrics { id: categoryFont; font: categoryProbe.font }
@@ -1781,6 +1787,93 @@ QQC2.ApplicationWindow {
                 }
                 // looked at again each time the page is shown
                 onVisibleChanged: if (visible) Updater.refreshAccounts()
+                }
+
+                // ------------------------------------------------------- about
+                SettingsPage {
+                    id: aboutPage
+                    readonly property string project: "https://github.com/DamianKantorski/Kmessaging"
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing * 2
+                        Image {
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.enormous
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.enormous
+                            source: "qrc:/appicons/io.github.damiankantorski.kmessaging" + (Updater.dev ? "-dev" : "") + ".svg"
+                            sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio * Settings.uiScale),
+                                                Math.ceil(height * Screen.devicePixelRatio * Settings.uiScale))
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+                            Kirigami.Heading {
+                                level: 1
+                                text: Updater.dev ? "Kmessaging dev" : "Kmessaging"
+                            }
+                            QQC2.Label {
+                                text: qsTr("Version %1").arg(Updater.currentVersion)
+                                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                            }
+                        }
+                    }
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        wrapMode: Text.Wrap
+                        text: qsTr("WhatsApp, Telegram, Messenger, Instagram and Session in one native app: chats from every network in one window, side by side when you like.")
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE's Kirigami, for Linux and Windows.")
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("An unofficial app, not affiliated with WhatsApp, Telegram, Meta or Session.")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
+
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Project")
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        wrapMode: Text.Wrap
+                        text: qsTr("Source code, new versions and bug reports are on GitHub:")
+                    }
+                    Kirigami.UrlButton { url: aboutPage.project }
+
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("License")
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        wrapMode: Text.Wrap
+                        text: qsTr("Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram) is under the GNU Affero General Public License, version 3 or later.")
+                    }
+                    Kirigami.UrlButton {
+                        url: aboutPage.project + "/blob/main/LICENSE"
+                        text: qsTr("The license's text")
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Icons: Nordic-Slot by L4ki (GPL-3.0). Fluent emoji: Microsoft (MIT).")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
                 }
             }
 

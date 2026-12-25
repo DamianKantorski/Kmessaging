@@ -10,6 +10,7 @@ Rectangle {
 
     property int telegramUnread: 0
     property bool telegramReady: false
+    signal aboutClicked()
     // Session (libsession, in the app), at the end
     // the order down the rail: WhatsApp, Telegram, then the other networks
     // of kmessaging-bridged (Messenger, Instagram, ...)
@@ -151,6 +152,44 @@ Rectangle {
             }
         }
         Item { Layout.fillHeight: true }
+
+        // about the app, at the bottom: opens its page in the settings
+        QQC2.AbstractButton {
+            id: about
+            Layout.fillWidth: true
+            Layout.bottomMargin: Kirigami.Units.smallSpacing
+            implicitHeight: Kirigami.Units.gridUnit * 3.5
+            hoverEnabled: true
+            text: qsTr("About")
+            onClicked: rail.aboutClicked()
+            QQC2.ToolTip.text: qsTr("About Kmessaging")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            background: Rectangle {
+                color: about.hovered || about.visualFocus ? Qt.alpha(Kirigami.Theme.textColor, 0.07) : "transparent"
+            }
+            contentItem: ColumnLayout {
+                spacing: Kirigami.Units.smallSpacing / 2
+                Kirigami.Icon {
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: Kirigami.Units.iconSizes.medium
+                    implicitHeight: implicitWidth
+                    source: "help-about"
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: about.width - Kirigami.Units.smallSpacing
+                    text: about.text
+                    elide: Text.ElideRight
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPointSize: Kirigami.Theme.smallFont.pointSize * 0.8
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.75
+                    font: Kirigami.Theme.smallFont
+                }
+            }
+        }
     }
 
     // Ctrl+Shift+1..9: the services in the rail's order

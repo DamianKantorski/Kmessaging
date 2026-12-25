@@ -40,10 +40,10 @@ ALIAS = {
 # the theme has these, but not as the app means them (its update-none is a
 # tray icon at rest, greyed out)
 INSTEAD = {"update-none": "system-software-update", "preferences-system-users": "system-users"}
-# the coloured drawings are for the settings' categories only: a small button
+# the coloured drawings are for the settings' categories (and the rail's About) only: a small button
 # asks for one too on a scaled screen (22 px at 150%), and would turn from a
 # line drawing into a picture there
-COLOURED = {"tools-check-spelling", "system-run", "preferences-system-users", "update-none"}
+COLOURED = {"help-about", "tools-check-spelling", "system-run", "preferences-system-users", "update-none"}
 # asked for by the frameworks (Kirigami, qqc2-desktop-style, Sonnet, Qt's menus)
 FRAMEWORKS = """
 application-exit application-exit-symbolic application-menu application-menu-symbolic arrow-down arrow-left
