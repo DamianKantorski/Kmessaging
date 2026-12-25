@@ -172,8 +172,8 @@ static int run(int argc, char *argv[])
     // The icons are the app's own, the same on every system: built in
     // (assets/icons, from the Nordic-Slot theme), light or dark after the
     // colours (Skins picks). All the app and its libraries ask for is among
-    // them; for anything else on Linux there is Breeze, the system's or the
-    // AppImage's. Windows has only them.
+    // them; for anything else on Linux there is the system's Breeze, when it
+    // has one. Windows and the AppImage have only them.
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
     // before anything is written there
     privatefiles::protect(privatefiles::folders());
