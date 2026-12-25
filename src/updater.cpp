@@ -179,7 +179,11 @@ Updater::Updater(QObject *parent)
             else
                 m_reason = tr("Updates come from your system's packages.");
         }
-        else if (!QFileInfo(QFileInfo(appImage).absolutePath()).isWritable() || !QFileInfo(appImage).isWritable())
+        // (replaced by a rename: that takes the folder. A file of the user's
+        // own may be read-only: until 0.8.1 one that came with a change of
+        // flavour was)
+        else if (!QFileInfo(QFileInfo(appImage).absolutePath()).isWritable()
+                 || (!QFileInfo(appImage).isWritable() && QFileInfo(appImage).ownerId() != uint(getuid())))
             m_reason = tr("The AppImage's folder is not writable (%1): it can't update itself there.")
                            .arg(QDir::toNativeSeparators(QFileInfo(appImage).absolutePath()));
         else
@@ -629,15 +633,28 @@ bool Updater::install(bool restart)
                                             + u"-\\d+(?:\\.\\d+){1,3}-x86_64\\.AppImage$"_s);
     if (m_switching && ownName.match(QFileInfo(self).fileName()).hasMatch())
         target = QFileInfo(self).absolutePath() + u"/"_s + m_assetName;
-    QFile f(path);
-    f.setPermissions(QFileInfo(target).permissions() | QFileDevice::ExeOwner | QFileDevice::ReadOwner
-                     | QFileDevice::ExeGroup | QFileDevice::ReadGroup | QFileDevice::ExeOther
-                     | QFileDevice::ReadOther);
-    // a rename over it: the running AppImage keeps the old file open
-    if (std::rename(QFile::encodeName(path).constData(), QFile::encodeName(target).constData()) != 0) {
-        qCWarning(lcUpdate) << "could not replace" << target << ":" << qt_error_string();
+    // the rights of the file running now, and those it can't do without: to
+    // be started, and written over by the next update. Without them the old
+    // file stays.
+    constexpr auto needed = QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner;
+    const auto failed = [&](const char *what, const QString &why) {
+        qCWarning(lcUpdate) << what << target << ":" << why;
+        // (this app stays: its accounts are not to be taken over)
+        if (m_switching)
+            QFile::remove(movedMarker(QLatin1StringView(KMESSAGING_EXE)));
+        if (restart)
+            startAfterExit(self);
         return false;
-    }
+    };
+    QFile f(path);
+    if (!f.setPermissions(QFileInfo(self).permissions() | needed | QFileDevice::ExeGroup | QFileDevice::ReadGroup
+                          | QFileDevice::ExeOther | QFileDevice::ReadOther))
+        return failed("could not make the new file executable, kept", f.errorString());
+    if (!QFileInfo(path).isExecutable())
+        return failed("the new file can't be executed here, kept", path);
+    // a rename over it: the running AppImage keeps the old file open
+    if (std::rename(QFile::encodeName(path).constData(), QFile::encodeName(target).constData()) != 0)
+        return failed("could not replace", qt_error_string());
     if (target != self)
         QFile::remove(self);
     qCInfo(lcUpdate) << target << "is now" << m_version;
