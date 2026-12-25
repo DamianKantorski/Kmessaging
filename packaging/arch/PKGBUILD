@@ -49,6 +49,7 @@ depends=(
   kirigami kiconthemes knotifications kstatusnotifieritem kwindowsystem kdbusaddons
   qt6-webengine # the login window of Messenger and Instagram
   prison qqc2-desktop-style sonnet zlib
+  polkit # the password before an update from the app (Settings > Updates)
   libva libdrm # the graphics drivers' side of the FFmpeg built in (encoding sent videos)
 )
 optdepends=(

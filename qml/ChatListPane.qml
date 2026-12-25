@@ -203,16 +203,18 @@ Item {
         // a downloaded update, waiting for the app to quit
         Kirigami.InlineMessage {
             Layout.fillWidth: true
-            visible: Updater.state === Updater.Ready && !page.collapsed
+            visible: (Updater.state === Updater.Ready || Updater.state === Updater.Installing) && !page.collapsed
             type: Kirigami.MessageType.Positive
-            text: Updater.switching
+            text: Updater.state === Updater.Installing ? qsTr("Installing Kmessaging %1…").arg(Updater.availableVersion)
+                  : Updater.switching
                   ? (Updater.availableDev ? qsTr("The development version Kmessaging dev %1 is ready; it replaces this stable version.")
                                           : qsTr("The stable Kmessaging %1 is ready; it replaces this development version.")).arg(Updater.availableVersion)
                   : qsTr("Kmessaging %1 is ready to install.").arg(Updater.availableVersion)
             actions: [
                 Kirigami.Action {
-                    text: qsTr("Restart and update")
-                    icon.name: "system-reboot"
+                    visible: Updater.state === Updater.Ready
+                    text: Updater.asksPassword ? qsTr("Install…") : qsTr("Restart and update")
+                    icon.name: Updater.asksPassword ? "system-software-update" : "system-reboot"
                     onTriggered: Updater.restartAndUpdate()
                 }
             ]

@@ -49,7 +49,7 @@ rm -rf "$PKG/usr/share/licenses"
 tmp="$(mktemp -d)"
 mkdir -p "$tmp/debian"
 printf 'Source: %s\n\nPackage: %s\nArchitecture: amd64\n' "$NAME" "$NAME" > "$tmp/debian/control"
-shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/$NAME" "$PKG/usr/bin/$BRIDGED" "$PKG/usr/bin/$NAME-weblogin" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/$NAME" "$PKG/usr/bin/$BRIDGED" "$PKG/usr/bin/$NAME-weblogin" "$PKG/usr/lib/$NAME/package-update" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
 rm -rf "$tmp"
 # kod QML skompilowany do C++ sięga prywatnej części Qt, więc shlibdeps
 # przypina pakiet do jednej wersji Qt i nie wszedłby na następne Ubuntu;
@@ -68,7 +68,7 @@ Version: $VERSION
 Architecture: amd64
 Maintainer: Damian Kantorski <noreply@github.com>
 Installed-Size: $size
-Depends: $shlibs, $qml
+Depends: $shlibs, $qml, pkexec, polkitd
 Recommends: qt6-wayland
 Suggests: hunspell-pl, hunspell-en-us
 Provides: $BRIDGED

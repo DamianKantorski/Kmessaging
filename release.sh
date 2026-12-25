@@ -82,7 +82,8 @@ done
 # --- podpisy aktualizacji: Ed25519 nad "kmessaging-update-v1\n<nazwa>\n<sha256>\n"
 # (src/update/updatesig.h), base64 w <plik>.sig
 PUB="$(grep -E '^[A-Za-z0-9+/]+=*$' packaging/update-pubkey.txt 2>/dev/null | head -1 || true)"
-only dist/"$B"-"$VER"-*.AppImage dist/"$B"-"$VER"-windows-x64-setup.exe; UPDATABLE=("${EXIST[@]}")
+only dist/"$B"-"$VER"-*.AppImage dist/"$B"-"$VER"-windows-x64-setup.exe \
+     dist/"$b"_"$VER"_*.deb dist/"$b"-"$VER"-*-x86_64.pkg.tar.zst; UPDATABLE=("${EXIST[@]}")
 if [[ -z "$PUB" ]]; then
     echo "UWAGA: brak klucza w packaging/update-pubkey.txt — pliki bez podpisów, aplikacja się z nich nie zaktualizuje" >&2
     echo "       (raz: ./packaging/update-key.sh, zatwierdź klucz publiczny, zbuduj pakiety od nowa)" >&2

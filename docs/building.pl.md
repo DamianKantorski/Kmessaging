@@ -99,7 +99,7 @@ Każdy pakiet zawiera też `kmessaging-bridged`. Pakiety .deb i Arch instalują 
 systemd użytkownika (`kmessaging-bridged.service`), którą uruchamia aplikacja; AppImage uruchamia
 demona z siebie.
 
-## Aktualizacje (Windows i AppImage)
+## Aktualizacje
 
 Zainstalowana wersja Windows i AppImage aktualizują się same z wydań na GitHubie, domyślnie
 włączone; wyłącza się je w Ustawieniach → Aktualizacje. Wersje stabilne przychodzą zawsze,
@@ -107,8 +107,8 @@ rozwojowe (wydania próbne, pliki `Kmessaging-dev-…`) tylko z opcją „Aktual
 rozwojowych” (w wersji dev domyślnie włączoną). Instaluje się najnowsza z nich; gdy jest drugiej
 odmiany, aplikacja przechodzi na nią (dev → stabilna albo z powrotem): konta przechodzą z nią
 (poprzednie konta tej odmiany zostają obok jako `….before-<data>`), ustawienia są wspólne, a poprzednia instalacja zostaje usunięta. Nowa wersja pobiera się w tle i instaluje przy zamknięciu albo od razu
-przyciskiem „Uruchom ponownie i zaktualizuj”. Pakiety .deb/Arch aktualizuje system, wersja
-przenośna (zip) — ręcznie.
+przyciskiem „Uruchom ponownie i zaktualizuj”. Pakiety .deb i Arch czekają na kliknięcie i hasło
+administratora, wersję przenośną (zip) aktualizuje się ręcznie.
 
 - **Windows**: instalator prosi o uprawnienia administratora i instaluje do Program Files
   (instalację per-użytkownik z 0.6 przenosi) razem z usługą `kmessaging-update`
@@ -117,6 +117,15 @@ przenośna (zip) — ręcznie.
   zanim uruchomi instalator po cichu (`/S /UPDATE`). Dziennik: `update-service.log` w folderze
   instalacji.
 - **AppImage**: nowy plik pobiera się obok starego i podmienia go (folder musi być zapisywalny).
+- **.deb i Arch**: pakiet pobiera się do prywatnego folderu pamięci podręcznej aplikacji.
+  „Zainstaluj…” uruchamia `/usr/lib/<program>/package-update` przez `pkexec`, który za każdym
+  razem pyta o hasło (`share/polkit-1/actions/io.github.damiankantorski.<program>.policy`).
+  Program pomocniczy kopiuje pakiet tam, gdzie pisze tylko root, sam sprawdza nazwę, wersję
+  i podpis tej kopii i oddaje ją `apt-get install` albo `pacman -U`. Potem aplikacja uruchamia
+  ponownie demona mostków i siebie. Demon działający jeszcze z podmienionego programu jest
+  uruchamiany ponownie także po ręcznej instalacji pakietu. Pakiety stabilny i dev instalują
+  się obok siebie, więc każdy trzyma się swojej odmiany. Pierwszą wersję, która to umie
+  (0.8.0), trzeba zainstalować ręcznie.
 
 Każdy plik aktualizacji ma podpis Ed25519 (`<plik>.sig`), sprawdzany kluczem publicznym
 wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
@@ -126,7 +135,7 @@ wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
 git add packaging/update-pubkey.txt   # publiczny w repozytorium, wbudowywany przy budowaniu
 ```
 
-Potem `./release.sh` podpisuje AppImage i instalator sam. Aktualizacja przychodzi tylko
+Potem `./release.sh` podpisuje AppImage, instalator, .deb i pakiet Arch sam. Aktualizacja przychodzi tylko
 z wyższym numerem wersji, także dla wydań próbnych dev.
 
 ## Wersja rozwojowa (gałąź `dev`)

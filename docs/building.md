@@ -101,7 +101,7 @@ Every package also contains `kmessaging-bridged`. The .deb and Arch packages
 install it as a systemd user service (`kmessaging-bridged.service`), which the
 app starts; the AppImage starts the daemon from itself.
 
-## Updates (Windows and AppImage)
+## Updates
 
 The installed Windows version and the AppImage update themselves from the GitHub releases,
 on by default; Settings → Updates turns it off. Stable versions always come; development ones
@@ -110,8 +110,8 @@ on by default; Settings → Updates turns it off. Stable versions always come; d
 the app goes over to it (dev → stable, or back): the accounts go with it (that flavour's
 earlier ones are kept aside as `….before-<date>`), the settings are shared, and the previous
 install is removed. A new version downloads in the background and goes in when the app quits, or at once
-with “Restart and update”. The .deb and Arch packages are updated by the system, the
-portable zip by hand.
+with “Restart and update”. The .deb and Arch packages wait for a click and the
+administrator's password; the portable zip is updated by hand.
 
 - **Windows**: the installer asks for administrator rights and installs into Program Files
   (moving 0.6's per-user install) with the `kmessaging-update` (`kmessaging-dev-update`)
@@ -120,6 +120,14 @@ portable zip by hand.
   installer silently (`/S /UPDATE`). Log: `update-service.log` in the install folder.
 - **AppImage**: the new file is downloaded beside the old one and replaces it (the folder
   must be writable).
+- **.deb and Arch**: the package is downloaded to the app's own cache folder. “Install…” runs
+  `/usr/lib/<app>/package-update` through `pkexec`, which asks for the password each time
+  (`share/polkit-1/actions/io.github.damiankantorski.<app>.policy`). The helper copies the
+  package where only root writes, checks the name, the version and the signature of that copy
+  itself, and hands it to `apt-get install` or `pacman -U`. Then the app restarts the bridge
+  daemon and itself. A daemon still running from a replaced program is restarted too when the
+  package was installed by hand. Stable and dev packages install side by side, so each follows
+  its own kind only. The first version that can do this (0.8.0) has to be installed by hand.
 
 Every update file has an Ed25519 signature (`<file>.sig`), checked with the public key built
 into the app; nothing without a good one is installed. Once:
@@ -129,7 +137,7 @@ into the app; nothing without a good one is installed. Once:
 git add packaging/update-pubkey.txt   # the public one in the repository, built in
 ```
 
-From then on `./release.sh` signs the AppImage and the installer itself. An update needs a
+From then on `./release.sh` signs the AppImage, the installer, the .deb and the Arch package itself. An update needs a
 higher version number, dev pre-releases included.
 
 ## Development version (branch `dev`)

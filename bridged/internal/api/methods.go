@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -150,6 +151,13 @@ type networkInfo struct {
 	FailedNewer bool   `json:"failed_newer,omitempty"`
 }
 
+// replaced: the program this daemon runs from is no longer there: a package
+// with a newer one was installed since (Linux says so)
+func replaced() bool {
+	exe, err := os.Readlink("/proc/self/exe")
+	return err == nil && strings.HasSuffix(exe, " (deleted)")
+}
+
 func (s *Server) hello() any {
 	nets := make([]networkInfo, 0, len(s.Order))
 	for _, name := range s.Order {
@@ -168,7 +176,7 @@ func (s *Server) hello() any {
 		}
 		nets = append(nets, ni)
 	}
-	return map[string]any{"version": s.Version, "api": APIRevision, "networks": nets}
+	return map[string]any{"version": s.Version, "api": APIRevision, "networks": nets, "replaced": replaced()}
 }
 
 // APIRevision: raised when the app needs something new from the daemon; an

@@ -1098,6 +1098,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Zaloguj ponownie</translation>
     </message>
     <message>
+        <source>Installing Kmessaging %1…</source>
+        <translation>Instaluję Kmessaging %1…</translation>
+    </message>
+    <message>
+        <source>Install…</source>
+        <translation>Zainstaluj…</translation>
+    </message>
+    <message>
         <source>Search chats…</source>
         <translation>Szukaj czatów…</translation>
     </message>
@@ -2793,6 +2801,26 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Telegram</translation>
     </message>
     <message>
+        <source>Look for updates and download them automatically</source>
+        <translation>Sprawdzaj i pobieraj aktualizacje automatycznie</translation>
+    </message>
+    <message>
+        <source>Checked at start and every few hours. A new version is downloaded in the background to the app&apos;s own folder; it is installed when you click “Install…” and give the administrator&apos;s password. The bridge daemon and the app then start again. Each file is checked against its signature first.</source>
+        <translation>Sprawdzane przy starcie i co kilka godzin. Nowa wersja pobiera się w tle do prywatnego folderu aplikacji, a instaluje się po kliknięciu „Zainstaluj…” i podaniu hasła administratora. Potem demon mostków i aplikacja uruchamiają się ponownie. Podpis każdego pliku jest najpierw sprawdzany.</translation>
+    </message>
+    <message>
+        <source>Install…</source>
+        <translation>Zainstaluj…</translation>
+    </message>
+    <message>
+        <source>Version %1 is ready to install.</source>
+        <translation>Wersja %1 jest gotowa do instalacji.</translation>
+    </message>
+    <message>
+        <source>Installing version %1…</source>
+        <translation>Instaluję wersję %1…</translation>
+    </message>
+    <message>
         <source>%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.</source>
         <translation>%1 ma konta na tym komputerze. Można je przenieść do tej wersji, wszystkie sieci naraz; ustawienia i tak są wspólne.</translation>
     </message>
@@ -3837,6 +3865,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The downloaded update has no valid signature; it was deleted.</source>
         <translation>Pobrana aktualizacja nie ma ważnego podpisu; została usunięta.</translation>
+    </message>
+    <message>
+        <source>The system could not install the update: %1</source>
+        <translation>System nie zainstalował aktualizacji: %1</translation>
+    </message>
+    <message>
+        <source>The administrator&apos;s password was not accepted, or the system could not ask for it.</source>
+        <translation>Hasło administratora nie zostało przyjęte albo system nie mógł o nie zapytać.</translation>
     </message>
 </context>
 <context>

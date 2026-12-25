@@ -310,6 +310,17 @@ if(WIN32)
     endif()
     target_link_options(kmupdateservice PRIVATE -municode)
     target_link_libraries(kmupdateservice PRIVATE kmupdatesig wtsapi32 userenv advapi32)
+elseif(KM_UPDATE_PUBKEY)
+    # what installs an update of the .deb and Arch packages, as root
+    # (src/update/packageupdate.cpp), and the password question before it
+    set(KM_PACKAGE_UPDATE "${CMAKE_INSTALL_PREFIX}/lib/${KM_EXE}/package-update")
+    add_executable(kmpackageupdate src/update/packageupdate.cpp)
+    set_target_properties(kmpackageupdate PROPERTIES OUTPUT_NAME package-update AUTOMOC OFF)
+    target_compile_definitions(kmpackageupdate PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}" KMESSAGING_EXE="${KM_EXE}")
+    target_link_libraries(kmpackageupdate PRIVATE kmupdatesig)
+    install(TARGETS kmpackageupdate RUNTIME DESTINATION lib/${KM_EXE})
+    configure_file(packaging/kmessaging.policy.in ${CMAKE_CURRENT_BINARY_DIR}/io.github.damiankantorski.${KM_EXE}.policy @ONLY)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.damiankantorski.${KM_EXE}.policy DESTINATION share/polkit-1/actions)
 endif()
 
 # --- the login window of the Messenger and Instagram bridges
@@ -336,7 +347,8 @@ qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
 target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
     KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}"
-    KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}" KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}")
+    KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}" KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}"
+    KMESSAGING_PACKAGE_UPDATE="${KM_PACKAGE_UPDATE}")
 if(KMESSAGING_DEV)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_IS_DEV)
 endif()

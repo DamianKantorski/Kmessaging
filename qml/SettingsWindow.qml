@@ -1644,23 +1644,24 @@ QQC2.ApplicationWindow {
                     visible: Updater.supported
                     checked: Updater.automatic
                     onToggled: Updater.automatic = checked
-                    text: qsTr("Download and install updates automatically")
+                    text: Updater.asksPassword ? qsTr("Look for updates and download them automatically")
+                                               : qsTr("Download and install updates automatically")
                 }
                 QQC2.Switch {
-                    visible: Updater.supported
+                    visible: Updater.supported && !Updater.asksPassword
                     checked: Updater.devChannel
                     onToggled: Updater.devChannel = checked
                     text: qsTr("Update to development versions (dev) too")
                 }
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true
-                    visible: Updater.supported && Updater.devChannel
+                    visible: Updater.supported && !Updater.asksPassword && Updater.devChannel
                     type: Kirigami.MessageType.Warning
                     text: qsTr("Development versions are for testing: they can have bugs, lose messages or stop working with an account. The newest version wins, stable or dev; when the other kind is newer, the app goes over to it (Kmessaging ↔ Kmessaging dev) with its accounts, and this install is removed.")
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
-                    visible: Updater.supported && Updater.dev && !Updater.devChannel
+                    visible: Updater.supported && !Updater.asksPassword && Updater.dev && !Updater.devChannel
                     wrapMode: Text.Wrap
                     text: qsTr("Only stable versions: this development version goes over to the stable app (with its accounts) when a newer stable one is out.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
@@ -1670,7 +1671,9 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true
                     visible: Updater.supported
                     wrapMode: Text.Wrap
-                    text: qsTr("Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.")
+                    text: Updater.asksPassword
+                          ? qsTr("Checked at start and every few hours. A new version is downloaded in the background to the app's own folder; it is installed when you click “Install…” and give the administrator's password. The bridge daemon and the app then start again. Each file is checked against its signature first.")
+                          : qsTr("Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
@@ -1683,16 +1686,18 @@ QQC2.ApplicationWindow {
                         icon.name: "view-refresh"
                         enabled: Updater.state !== Updater.Checking && Updater.state !== Updater.Downloading
                                  && Updater.state !== Updater.Verifying && Updater.state !== Updater.Ready
+                                 && Updater.state !== Updater.Installing
                         onClicked: Updater.check()
                     }
                     QQC2.Button {
                         visible: Updater.state === Updater.Ready
-                        text: qsTr("Restart and update")
-                        icon.name: "system-reboot"
+                        text: Updater.asksPassword ? qsTr("Install…") : qsTr("Restart and update")
+                        icon.name: Updater.asksPassword ? "system-software-update" : "system-reboot"
                         onClicked: Updater.restartAndUpdate()
                     }
                     QQC2.BusyIndicator {
                         visible: Updater.state === Updater.Checking || Updater.state === Updater.Verifying
+                                 || Updater.state === Updater.Installing
                         running: visible
                         Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                     }
@@ -1719,7 +1724,9 @@ QQC2.ApplicationWindow {
                         case Updater.Ready: return Updater.switching
                             ? (Updater.availableDev ? qsTr("The development version %1 is ready; it replaces this one when the app quits.")
                                                     : qsTr("The stable version %1 is ready; it replaces this one when the app quits.")).arg(Updater.availableVersion)
-                            : qsTr("Version %1 is ready; it goes in when the app quits.").arg(Updater.availableVersion);
+                            : (Updater.asksPassword ? qsTr("Version %1 is ready to install.")
+                                                    : qsTr("Version %1 is ready; it goes in when the app quits.")).arg(Updater.availableVersion);
+                        case Updater.Installing: return qsTr("Installing version %1…").arg(Updater.availableVersion);
                         case Updater.Failed: return Updater.error;
                         default: return "";
                         }

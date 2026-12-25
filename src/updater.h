@@ -22,8 +22,15 @@ class QTimer;
 // maintenance services) checks the signature again itself and runs the
 // installer silently, so no UAC prompt is needed.
 //
-// Distribution packages (deb, Arch), the portable zip and builds without a
-// public key do not update themselves: supported is false, with the reason.
+// The .deb and the Arch package: downloaded the same way, into the app's own
+// cache folder, and installed only when asked (restartAndUpdate), for the
+// system wants the administrator's password: pkexec runs our package-update
+// (update/packageupdate.cpp), which checks the signature again and calls apt
+// or pacman. Then the bridge daemon and the app start again. Each package
+// follows its own flavour: the two install side by side.
+//
+// The portable zip and builds without a public key do not update themselves:
+// supported is false, with the reason.
 class Updater : public QObject
 {
     Q_OBJECT
@@ -49,6 +56,8 @@ class Updater : public QObject
     // what was found: a development version; the other flavour
     Q_PROPERTY(bool availableDev READ availableDev NOTIFY stateChanged)
     Q_PROPERTY(bool switching READ switching NOTIFY stateChanged)
+    // installing asks for the administrator's password, and waits for a click
+    Q_PROPERTY(bool asksPassword READ asksPassword CONSTANT)
     // the other flavour's bridge daemon accounts (WhatsApp, Messenger,
     // Instagram) on this computer, to import by hand (Settings > Updates)
     Q_PROPERTY(QString otherName READ otherName CONSTANT)
@@ -56,7 +65,7 @@ class Updater : public QObject
     Q_PROPERTY(bool hasOwnAccounts READ hasOwnAccounts NOTIFY accountsChanged)
 
 public:
-    enum State { Idle, Checking, UpToDate, Downloading, Verifying, Ready, Failed };
+    enum State { Idle, Checking, UpToDate, Downloading, Verifying, Ready, Failed, Installing };
     Q_ENUM(State)
 
     explicit Updater(QObject *parent = nullptr);
@@ -79,6 +88,7 @@ public:
     void setDevChannel(bool on);
     bool availableDev() const { return m_availableDev; }
     bool switching() const { return m_switching; }
+    bool asksPassword() const { return m_kind == Deb || m_kind == Pacman; }
 
     // once, at start: what the other flavour left when it went over to this
     // one (its bridge daemon's accounts, its autostart entry)
@@ -108,7 +118,7 @@ Q_SIGNALS:
     void progressChanged();
 
 private:
-    enum Kind { None, AppImage, WindowsService };
+    enum Kind { None, AppImage, WindowsService, Deb, Pacman };
 
     void setState(State s, const QString &error = {});
     void onReleases(QNetworkReply *reply);
@@ -116,6 +126,8 @@ private:
     void fetchFile();
     void verifyDownloaded();
     void cleanOld();
+    void installPackage();
+    static void restartBridged();
     // at quit: the AppImage swapped, or the service started
     bool install(bool restart);
     QString downloadPath() const;

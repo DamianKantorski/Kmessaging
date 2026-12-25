@@ -31,6 +31,8 @@ log "AppImage: AppDir $VERSION"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR" "$DIST"
 cp -a "$WORK/stage/." "$APPDIR/"
+# instalowanie paczek deb/Arch: AppImage podmienia swój plik sam
+rm -rf "$APPDIR/usr/lib/$EXE" "$APPDIR/usr/share/polkit-1"
 rm -rf "$APPDIR/usr/lib/systemd"   # bez usług systemd: demona uruchamia aplikacja
 
 # Ładowane w czasie działania, czego linuxdeploy nie wykryje: styl KDE dla

@@ -43,8 +43,8 @@ Pakiety są na [stronie wydań](https://github.com/DamianKantorski/Kmessaging/re
 
 | system | plik | aktualizacje |
 |---|---|---|
-| Arch, CachyOS (x86-64-v3) | `kmessaging-…-x86_64.pkg.tar.zst`: `sudo pacman -U <plik>` | ręcznie |
-| Ubuntu 26.04 LTS i nowsze | `kmessaging_…_amd64.deb`: `sudo apt install ./<plik>` | ręcznie |
+| Arch, CachyOS (x86-64-v3) | `kmessaging-…-x86_64.pkg.tar.zst`: `sudo pacman -U <plik>` | z aplikacji, z hasłem |
+| Ubuntu 26.04 LTS i nowsze | `kmessaging_…_amd64.deb`: `sudo apt install ./<plik>` | z aplikacji, z hasłem |
 | inny Linux, glibc ≥ 2.43 | `Kmessaging-…-x86_64.AppImage` | same |
 | Windows 10/11 x64 | `Kmessaging-…-windows-x64-setup.exe` | same |
 | Windows, przenośna | `Kmessaging-…-windows-x64.zip` | ręcznie |

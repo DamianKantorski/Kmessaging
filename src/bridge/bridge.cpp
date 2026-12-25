@@ -190,12 +190,14 @@ constexpr int kBridgedApi = 6;
 bool BridgedConnection::restartOutdated(const QJsonObject &info)
 {
     const int api = info.value("api"_L1).toInt(1);
-    if (api >= kBridgedApi || m_triedRestart || qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_NOSTART") == 1
+    // an update puts new files in and leaves the old program running
+    const bool old = api < kBridgedApi || info.value("replaced"_L1).toBool();
+    if (!old || m_triedRestart || qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_NOSTART") == 1
         || QStandardPaths::findExecutable(u"systemctl"_s).isEmpty())
         return false;
     m_triedRestart = true;
     qCInfo(lcBridge) << KMESSAGING_BRIDGED << info.value("version"_L1).toString() << "speaks revision" << api
-                     << "of" << kBridgedApi << "- restarting it";
+                     << "of" << kBridgedApi << (info.value("replaced"_L1).toBool() ? "and was updated" : "") << "- restarting it";
     auto *p = new QProcess(this);
     connect(p, &QProcess::finished, this, [this, p, info](int code) {
         p->deleteLater();
