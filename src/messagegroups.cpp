@@ -1,5 +1,6 @@
 #include "messagegroups.h"
 
+#include <QDateTime>
 #include <QHash>
 
 #include <algorithm>
@@ -9,10 +10,11 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-// WhatsApp's apps fold four or more; fewer stay as they came
-constexpr int kImplicitRun = 4;
-// and only photos sent one right after another
-constexpr qint64 kImplicitGapMs = 60'000;
+// so many one under another take a screen or more: one bubble instead
+constexpr int kRun = 5;
+// WhatsApp's apps fold four already, when sent one right after another
+constexpr int kWhatsAppRun = 4;
+constexpr qint64 kWhatsAppGapMs = 60'000;
 
 bool isMedia(const QVariantMap &m)
 {
@@ -25,7 +27,12 @@ QString senderOf(const QVariantMap &m)
     return m.value(u"from_me"_s).toBool() ? u"me"_s : m.value(u"sender"_s).toMap().value(u"id"_s).toString();
 }
 
-bool together(const QVariantMap &a, const QVariantMap &b, bool implicitRuns, bool *explicitKey)
+qint64 timeOf(const QVariantMap &m)
+{
+    return m.value(u"t_ms"_s).toLongLong();
+}
+
+bool together(const QVariantMap &a, const QVariantMap &b, bool *explicitKey)
 {
     if (!isMedia(a) || !isMedia(b) || senderOf(a) != senderOf(b))
         return false;
@@ -36,14 +43,12 @@ bool together(const QVariantMap &a, const QVariantMap &b, bool implicitRuns, boo
         return ka == kb;
     }
     *explicitKey = false;
-    if (!implicitRuns)
-        return false;
     // a caption or a reply makes a photo a message of its own
     for (const QVariantMap *m : {&a, &b})
         if (!m->value(u"text"_s).toString().isEmpty() || !m->value(u"reply_to"_s).toMap().isEmpty())
             return false;
-    const qint64 gap = qAbs(a.value(u"t_ms"_s).toLongLong() - b.value(u"t_ms"_s).toLongLong());
-    return gap <= kImplicitGapMs;
+    // the day's heading stands between them
+    return QDateTime::fromMSecsSinceEpoch(timeOf(a)).date() == QDateTime::fromMSecsSinceEpoch(timeOf(b)).date();
 }
 
 // one album row out of its members' rows (oldest first)
@@ -161,7 +166,7 @@ void MessageGroups::setService(const QString &s)
     refresh();
 }
 
-QList<QList<int>> MessageGroups::groups(const QList<QVariantMap> &rows, bool implicitRuns)
+QList<QList<int>> MessageGroups::groups(const QList<QVariantMap> &rows, bool whatsApp)
 {
     QList<QList<int>> out;
     int i = 0;
@@ -171,13 +176,19 @@ QList<QList<int>> MessageGroups::groups(const QList<QVariantMap> &rows, bool imp
         int j = i + 1;
         while (j < rows.size()) {
             bool k = false;
-            if (!together(rows[j - 1], rows[j], implicitRuns, &k))
+            if (!together(rows[j - 1], rows[j], &k))
                 break;
             keyed = k;
             run << j++;
         }
         // a run without an album key folds only when it is long enough
-        if (run.size() == 1 || (!keyed && run.size() < kImplicitRun)) {
+        bool fold = keyed || run.size() >= kRun;
+        if (!fold && whatsApp && run.size() >= kWhatsAppRun) {
+            fold = true;
+            for (qsizetype k = 1; k < run.size(); ++k)
+                fold = fold && qAbs(timeOf(rows[run[k]]) - timeOf(rows[run[k - 1]])) <= kWhatsAppGapMs;
+        }
+        if (run.size() == 1 || !fold) {
             for (int r : run)
                 out << QList<int>{r};
         } else {
@@ -220,6 +231,8 @@ QList<MessageGroups::Entry> MessageGroups::build() const
         // same (the parts of one message)
         QList<int> order(members.size());
         std::iota(order.begin(), order.end(), 0);
+        // (the rows come newest first: so do those of one moment)
+        std::reverse(order.begin(), order.end());
         std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
             const qint64 ta = members[a].value(u"t_ms"_s).toLongLong(), tb = members[b].value(u"t_ms"_s).toLongLong();
             if (ta != tb)
@@ -239,13 +252,17 @@ QList<MessageGroups::Entry> MessageGroups::build() const
     return out;
 }
 
-void MessageGroups::findFailed()
+void MessageGroups::findUnsent()
 {
-    QList<std::pair<qint64, QString>> found;
-    const auto look = [&found](const QVariantMap &m) {
-        if (m.value(u"from_me"_s).toBool() && !m.value(u"revoked"_s).toBool()
-            && m.value(u"status"_s).toString() == "MESSAGE_STATUS_FAILED"_L1)
-            found << std::pair(m.value(u"t_ms"_s).toLongLong(), m.value(u"id"_s).toString());
+    using Found = QList<std::pair<qint64, QString>>;
+    Found failed, pending;
+    const auto look = [&](const QVariantMap &m) {
+        if (!m.value(u"from_me"_s).toBool() || m.value(u"revoked"_s).toBool())
+            return;
+        const QString status = m.value(u"status"_s).toString();
+        Found *to = status == "MESSAGE_STATUS_FAILED"_L1 ? &failed : status == "MESSAGE_STATUS_PENDING"_L1 ? &pending : nullptr;
+        if (to)
+            *to << std::pair(m.value(u"t_ms"_s).toLongLong(), m.value(u"id"_s).toString());
     };
     for (const Entry &e : std::as_const(m_entries)) {
         if (e.members.size() > 1)
@@ -254,14 +271,21 @@ void MessageGroups::findFailed()
         else
             look(e.item);
     }
-    std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
-    QStringList ids;
-    for (const auto &f : std::as_const(found))
-        ids << f.second;
-    if (ids == m_failed)
-        return;
-    m_failed = ids;
-    emit failedIdsChanged();
+    const auto ids = [](Found &found) {
+        std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+        QStringList out;
+        for (const auto &f : std::as_const(found))
+            out << f.second;
+        return out;
+    };
+    if (const QStringList now = ids(failed); now != m_failed) {
+        m_failed = now;
+        emit failedIdsChanged();
+    }
+    if (const QStringList now = ids(pending); now != m_pending) {
+        m_pending = now;
+        emit pendingIdsChanged();
+    }
 }
 
 void MessageGroups::reset()
@@ -269,7 +293,7 @@ void MessageGroups::reset()
     beginResetModel();
     m_entries = build();
     endResetModel();
-    findFailed();
+    findUnsent();
     emit countChanged();
 }
 
@@ -307,7 +331,7 @@ void MessageGroups::refresh()
             emit dataChanged(index(int(k)), index(int(k)));
         }
     }
-    findFailed();
+    findUnsent();
     if (m_entries.size() != before)
         emit countChanged();
 }

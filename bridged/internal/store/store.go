@@ -313,7 +313,7 @@ func (s *Store) Profile(ctx context.Context, userID string) (name, avatar string
 // ---- events ----
 
 type Event struct {
-	Seq      int64           `json:"-"`
+	Seq      int64           `json:"seq"` // the order of messages of one moment
 	ID       string          `json:"id"`
 	RoomID   string          `json:"room"`
 	Sender   string          `json:"sender"`
@@ -424,6 +424,14 @@ func (s *Store) SetRedacted(ctx context.Context, id, me string) (*Event, error) 
 		return nil, err
 	}
 	return e, nil
+}
+
+// SetContent: a message's content as it should have been stored
+func (s *Store) SetContent(ctx context.Context, id string, content json.RawMessage) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.ExecContext(ctx, `UPDATE event SET content = ? WHERE id = ?`, string(content), id)
+	return err
 }
 
 func (s *Store) SetStatus(ctx context.Context, id, status, errMsg string) error {

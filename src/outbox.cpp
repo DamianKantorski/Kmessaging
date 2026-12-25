@@ -1,5 +1,7 @@
 #include "outbox.h"
 
+#include "albums.h"
+
 #include "media.h"
 
 #include "service.h"
@@ -221,27 +223,77 @@ void Outbox::probeVideoEncoder()
 }
 
 void Outbox::send(const QString &chatId, const QStringList &paths, const QString &caption,
-                  const QString &replyTo, bool asDocument, int quality)
+                  const QString &replyTo, bool asDocument, int quality, bool together)
 {
     quality = std::clamp(quality, int(Standard), int(Original));
+    QList<QStringList> groups;
+    if (together && !asDocument)
+        groups = albumsOf(paths);
+    else
+        for (const QString &path : paths)
+            groups << QStringList{path};
     int index = 0;
-    for (const QString &path : paths) {
-        Item item;
-        item.chatId = chatId;
-        item.path = path;
-        item.caption = index == 0 ? caption : QString();
-        item.replyTo = index == 0 ? replyTo : QString();
-        item.asDocument = asDocument;
-        item.quality = quality;
-        item.index = index++;
-        item.count = int(paths.size());
-        m_queue.append(item);
+    for (const QStringList &group : std::as_const(groups)) {
+        for (const QString &path : group) {
+            Item item;
+            if (group.size() > 1) {
+                item.album = &path == &group.first() ? ++m_lastAlbum : m_lastAlbum;
+                item.lastOfAlbum = &path == &group.last();
+            }
+            item.chatId = chatId;
+            item.path = path;
+            item.caption = index == 0 ? caption : QString();
+            item.replyTo = index == 0 ? replyTo : QString();
+            item.asDocument = asDocument;
+            item.quality = quality;
+            item.index = index++;
+            item.count = int(paths.size());
+            m_queue.append(item);
+        }
     }
     next();
 }
 
+void Outbox::dropAlbum(int album)
+{
+    for (const Prepared &p : m_albums.take(album).files)
+        if (p.temp)
+            QFile::remove(p.path);
+}
+
+void Outbox::sendAlbum(const Item &last)
+{
+    const Album album = m_albums.take(last.album);
+    QVariantList files;
+    for (const Prepared &p : album.files)
+        files << QVariantMap{{u"path"_s, p.path}};
+    const auto clean = [album] {
+        for (const Prepared &p : album.files)
+            if (p.temp)
+                QFile::remove(p.path);
+    };
+    Service *service = Service::byName(Service::nameForId(last.chatId));
+    if (!service) {
+        clean();
+        return;
+    }
+    QPointer<Outbox> self(this);
+    const QString chatId = last.chatId;
+    service->call(u"send_album"_s,
+                  {{u"chat_id"_s, chatId}, {u"files"_s, files}, {u"caption"_s, album.caption},
+                   {u"reply_to"_s, album.replyTo}, {u"key"_s, Messenger::makeKey()}},
+                  [clean, self, chatId](const QVariantMap &, const QVariantMap &error) {
+                      clean();
+                      if (!error.isEmpty() && self)
+                          Q_EMIT self->failed(chatId, error.value(u"message"_s).toString());
+                  });
+}
+
 void Outbox::cancel(const QString &chatId)
 {
+    for (const Item &i : std::as_const(m_queue))
+        if (i.chatId == chatId && i.album)
+            dropAlbum(i.album);
     m_queue.removeIf([&](const Item &i) { return i.chatId == chatId; });
     if (m_current == chatId && m_cancel)
         *m_cancel = true;
@@ -314,12 +366,27 @@ void Outbox::finished(const Item &item, const Prepared &prepared)
     if (cancelled) {
         if (prepared.temp)
             QFile::remove(prepared.path);
+        if (item.album)
+            dropAlbum(item.album);
         next();
         return;
     }
     if (!prepared.error.isEmpty()) {
         qCWarning(lcOutbox) << item.path << prepared.error;
         Q_EMIT failed(item.chatId, tr("Could not convert %1, sending the original").arg(QFileInfo(item.path).fileName()));
+    }
+
+    if (item.album) {
+        Album &album = m_albums[item.album];
+        album.files << prepared;
+        if (!item.caption.isEmpty())
+            album.caption = item.caption;
+        if (!item.replyTo.isEmpty())
+            album.replyTo = item.replyTo;
+        if (item.lastOfAlbum)
+            sendAlbum(item);
+        next();
+        return;
     }
 
     qCDebug(lcOutbox) << "send" << item.path << "->" << prepared.path << "quality" << item.quality;

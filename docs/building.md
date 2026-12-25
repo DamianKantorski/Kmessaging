@@ -158,7 +158,7 @@ no TDLib, libsession or KDE needed.
 cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
 cmake --build build/tests
 ctest --test-dir build/tests --output-on-failure
-(cd bridged && go test -race ./...)
+(cd bridged && go test -race ./... && go test ./internal/api)
 ```
 
 GitHub runs both on every push to `main` and `dev` (`.github/workflows/tests.yml`).

@@ -116,6 +116,7 @@ Settings::Settings(QObject *parent)
         m_ownEmoji = emojifont::use(true);
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_cacheLimitMb = std::max(0, s.value(QStringLiteral("cacheLimitMb"), 0).toInt());
+    m_groupMedia = s.value(QStringLiteral("groupMedia"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
     m_linkPreviews = std::clamp(s.value(QStringLiteral("linkPreviews"), 1).toInt(), 0, 2);
     m_linkPreviewSites = s.value(QStringLiteral("linkPreviewSites")).toStringList();
@@ -184,6 +185,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
     s.setValue(QStringLiteral("cacheLimitMb"), m_cacheLimitMb);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
+    s.setValue(QStringLiteral("groupMedia"), m_groupMedia);
     s.setValue(QStringLiteral("linkPreviews"), m_linkPreviews);
     s.setValue(QStringLiteral("linkPreviewSites"), m_linkPreviewSites);
     s.setValue(QStringLiteral("bubbleStyle"), m_bubbleStyle);
@@ -560,6 +562,15 @@ void Settings::setEmojiHints(bool on)
         return;
     m_emojiHints = on;
     Q_EMIT typingChanged();
+    scheduleSave();
+}
+
+void Settings::setGroupMedia(bool on)
+{
+    if (m_groupMedia == on)
+        return;
+    m_groupMedia = on;
+    Q_EMIT groupMediaChanged();
     scheduleSave();
 }
 

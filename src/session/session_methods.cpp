@@ -14,6 +14,7 @@ const QHash<QString, SessionClient::Method> &SessionClient::methods()
     static const QHash<QString, Method> table{
         {u"send_text"_s,          &SessionClient::sendText},
         {u"send_media"_s,         &SessionClient::sendMedia},
+        {u"send_album"_s,         &SessionClient::sendAlbum},
         {u"chat_mark_read"_s,     &SessionClient::markRead},
         {u"chat_mark_unread"_s,   &SessionClient::markUnread},
         {u"chat_pin"_s,           &SessionClient::pinChat},
@@ -117,6 +118,25 @@ void SessionClient::sendMedia(const QVariantMap &params, const Reply &reply)
     sc::OutgoingMessage out;
     out.body = sd(params.value(u"caption"_s).toString());
     out.attachments.push_back(std::move(a));
+    if (const qint64 to = messageOf(params.value(u"reply_to"_s).toString()); to >= 0)
+        out.reply_to = to;
+    d->client->send_message(sc::ConversationId::parse(sd(convo)), std::move(out), sentAs(convo, reply));
+}
+
+// one message with all the files: Session's album
+void SessionClient::sendAlbum(const QVariantMap &params, const Reply &reply)
+{
+    const QString convo = paramConvo(params);
+    sc::OutgoingMessage out;
+    out.body = sd(params.value(u"caption"_s).toString());
+    for (const QVariant &v : params.value(u"files"_s).toList()) {
+        const QString path = v.toMap().value(u"path"_s).toString();
+        sc::OutgoingAttachment a;
+        a.path = std::filesystem::path(sd(path));
+        a.content_type = sd(QMimeDatabase().mimeTypeForFile(path).name());
+        a.filename = sd(QFileInfo(path).fileName());
+        out.attachments.push_back(std::move(a));
+    }
     if (const qint64 to = messageOf(params.value(u"reply_to"_s).toString()); to >= 0)
         out.reply_to = to;
     d->client->send_message(sc::ConversationId::parse(sd(convo)), std::move(out), sentAs(convo, reply));

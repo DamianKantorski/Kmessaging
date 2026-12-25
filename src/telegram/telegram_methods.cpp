@@ -66,7 +66,7 @@ static QJsonObject formatted(const QString &text)
     return type(parsed) == "formattedText"_L1 ? parsed : plain;
 }
 
-void TelegramClient::sendMedia(qint64 chat, const QVariantMap &params, Reply reply)
+QJsonObject TelegramClient::mediaContent(const QVariantMap &params) const
 {
     const QString path = params.value(u"path"_s).toString();
     const QString mime = path.isEmpty() ? QString() : QMimeDatabase().mimeTypeForFile(path).name();
@@ -123,7 +123,12 @@ void TelegramClient::sendMedia(qint64 chat, const QVariantMap &params, Reply rep
         c = content(u"audio"_s, u"Audio"_s);
     else
         c = content(u"document"_s, u"Document"_s);
+    return c;
+}
 
+void TelegramClient::sendMedia(qint64 chat, const QVariantMap &params, Reply reply)
+{
+    const QJsonObject c = mediaContent(params);
     QJsonObject req{{"@type"_L1, u"sendMessage"_s}, {"chat_id"_L1, chat}, {"input_message_content"_L1, c}};
     const QJsonValue rt = replyTo(params.value(u"reply_to"_s).toString());
     if (!rt.isNull())
@@ -140,6 +145,60 @@ void TelegramClient::sendMedia(qint64 chat, const QVariantMap &params, Reply rep
             return;
         }
         m_sending.insert({num(r, "chat_id"_L1), num(r, "id"_L1)}, reply);
+    });
+}
+
+// several photos and videos as one album (two to ten)
+void TelegramClient::sendAlbum(qint64 chat, const QVariantMap &params, Reply reply)
+{
+    QJsonArray contents;
+    for (const QVariant &v : params.value(u"files"_s).toList()) {
+        QVariantMap file = v.toMap();
+        if (contents.isEmpty())
+            file.insert(u"caption"_s, params.value(u"caption"_s));
+        contents.append(mediaContent(file));
+    }
+    QJsonObject req{{"@type"_L1, u"sendMessageAlbum"_s}, {"chat_id"_L1, chat}, {"input_message_contents"_L1, contents}};
+    const QJsonValue rt = replyTo(params.value(u"reply_to"_s).toString());
+    if (!rt.isNull())
+        req.insert("reply_to"_L1, rt);
+    send(req, [this, chat, params, reply](const QJsonObject &r) {
+        if (type(r) == "error"_L1) {
+            if (!m_flatMedia && str(r, "message"_L1).contains("Unknown class"_L1)) {
+                m_flatMedia = true;
+                sendAlbum(chat, params, reply);
+                return;
+            }
+            reply({}, errorMap(r));
+            return;
+        }
+        // answered once every file has gone up or failed: until then they
+        // must stay; the first error is the answer
+        const QJsonArray sent = r.value("messages"_L1).toArray();
+        struct State {
+            qsizetype left = 0;
+            QVariantMap error;
+        };
+        auto state = std::make_shared<State>();
+        for (const QJsonValue &v : sent)
+            state->left += v.isObject();
+        if (state->left < sent.size())
+            state->error = errorMap(tr("Telegram did not take all of the files"));
+        if (state->left == 0) {
+            reply({}, state->error);
+            return;
+        }
+        for (const QJsonValue &v : sent) {
+            if (!v.isObject())
+                continue;
+            const QJsonObject m = v.toObject();
+            m_sending.insert({num(m, "chat_id"_L1), num(m, "id"_L1)}, [state, reply](const QVariantMap &, const QVariantMap &error) {
+                if (state->error.isEmpty())
+                    state->error = error;
+                if (--state->left == 0)
+                    reply({}, state->error);
+            });
+        }
     });
 }
 
@@ -172,6 +231,7 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
     static const QHash<QString, void (TelegramClient::*)(const Call &)> handlers{
         {u"send_text"_s, &TelegramClient::callSendText},
         {u"send_media"_s, &TelegramClient::callSendMedia},
+        {u"send_album"_s, &TelegramClient::callSendAlbum},
         {u"sticker_sets"_s, &TelegramClient::callStickerSets},
         {u"message_forward"_s, &TelegramClient::callMessageForward},
         {u"search_messages"_s, &TelegramClient::callSearchMessages},
@@ -242,6 +302,12 @@ void TelegramClient::callSendMedia(const Call &call)
 {
     const auto &[method, params, chat, mchat, mid, reply, done] = call;
     sendMedia(chat, params, reply);
+}
+
+void TelegramClient::callSendAlbum(const Call &call)
+{
+    const auto &[method, params, chat, mchat, mid, reply, done] = call;
+    sendAlbum(chat, params, reply);
 }
 
 void TelegramClient::callChatMarkRead(const Call &call)

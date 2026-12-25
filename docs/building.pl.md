@@ -153,7 +153,7 @@ konwersja wideo…), ma testy w `tests/`: to osobny projekt, bez TDLib, libsessi
 cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
 cmake --build build/tests
 ctest --test-dir build/tests --output-on-failure
-(cd bridged && go test -race ./...)
+(cd bridged && go test -race ./... && go test ./internal/api)
 ```
 
 GitHub uruchamia jedne i drugie przy każdym pushu na `main` i `dev` (`.github/workflows/tests.yml`).

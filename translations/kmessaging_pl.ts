@@ -1253,10 +1253,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Anuluj wysyłanie</translation>
     </message>
     <message>
-        <source>This whatevrd can&apos;t cancel a send; it needs 0.9.1.1 or newer</source>
-        <translation>Ten whatevrd nie umie anulować wysyłania; potrzebna jest wersja 0.9.1.1 lub nowsza</translation>
-    </message>
-    <message>
         <source>The message has already gone out</source>
         <translation>Wiadomość została już wysłana</translation>
     </message>
@@ -1265,12 +1261,40 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Nie udało się anulować wysyłania: %1</translation>
     </message>
     <message>
+        <source>This picture can&apos;t be copied</source>
+        <translation>Tego obrazu nie da się skopiować</translation>
+    </message>
+    <message>
+        <source>The picture could not be fetched: %1</source>
+        <translation>Nie udało się pobrać obrazu: %1</translation>
+    </message>
+    <message>
+        <source>Copy image</source>
+        <translation>Kopiuj obraz</translation>
+    </message>
+    <message>
         <source>Delete for me</source>
         <translation>Usuń u mnie</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n for me</source>
+        <translation>
+            <numerusform>Usuń %n u mnie</numerusform>
+            <numerusform>Usuń %n u mnie</numerusform>
+            <numerusform>Usuń %n u mnie</numerusform>
+        </translation>
     </message>
     <message>
         <source>Delete for everyone</source>
         <translation>Usuń dla wszystkich</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n for everyone</source>
+        <translation>
+            <numerusform>Usuń %n u wszystkich</numerusform>
+            <numerusform>Usuń %n u wszystkich</numerusform>
+            <numerusform>Usuń %n u wszystkich</numerusform>
+        </translation>
     </message>
     <message>
         <source>Forwarded to %1 chats</source>
@@ -1288,6 +1312,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Delete for everyone?</source>
         <translation>Usunąć dla wszystkich?</translation>
     </message>
+    <message numerus="yes">
+        <source>%n message(s), every photo and video of this bubble, will disappear for everyone in the chat.</source>
+        <translation>
+            <numerusform>%n wiadomość z tego dymku zniknie u wszystkich w czacie.</numerusform>
+            <numerusform>%n wiadomości, czyli wszystkie zdjęcia i filmy z tego dymku, znikną u wszystkich w czacie.</numerusform>
+            <numerusform>%n wiadomości, czyli wszystkie zdjęcia i filmy z tego dymku, zniknie u wszystkich w czacie.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>The message will disappear for everyone in the chat.</source>
         <translation>Wiadomość zniknie u wszystkich uczestników czatu.</translation>
@@ -1295,6 +1327,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>It is too late to delete this for everyone</source>
         <translation>Na usunięcie dla wszystkich jest już za późno</translation>
+    </message>
+    <message>
+        <source>Delete for me?</source>
+        <translation>Usunąć u mnie?</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n message(s), every photo and video of this bubble, will be deleted here. For one of them, right-click it.</source>
+        <translation>
+            <numerusform>%n wiadomość z tego dymku zostanie tu usunięta. Aby usunąć jedno zdjęcie, kliknij je prawym przyciskiem.</numerusform>
+            <numerusform>%n wiadomości, czyli wszystkie zdjęcia i filmy z tego dymku, zostaną tu usunięte. Aby usunąć jedno, kliknij je prawym przyciskiem.</numerusform>
+            <numerusform>%n wiadomości, czyli wszystkie zdjęcia i filmy z tego dymku, zostanie tu usuniętych. Aby usunąć jedno, kliknij je prawym przyciskiem.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Could not save the file</source>
@@ -1381,6 +1425,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Brak wiadomości</translation>
     </message>
     <message numerus="yes">
+        <source>Sending %n message(s)…</source>
+        <translation>
+            <numerusform>Wysyłanie %n wiadomości…</numerusform>
+            <numerusform>Wysyłanie %n wiadomości…</numerusform>
+            <numerusform>Wysyłanie %n wiadomości…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n message(s) not sent</source>
         <translation>
             <numerusform>%n wiadomość nie wyszła</numerusform>
@@ -1445,6 +1497,42 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Cancel</source>
         <translation>Anuluj</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) and video(s)</source>
+        <translation>
+            <numerusform>%n zdjęcie lub film</numerusform>
+            <numerusform>%n zdjęcia i filmy</numerusform>
+            <numerusform>%n zdjęć i filmów</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n plik</numerusform>
+            <numerusform>%n pliki</numerusform>
+            <numerusform>%n plików</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Hide the list</source>
+        <translation>Ukryj listę</translation>
+    </message>
+    <message>
+        <source>Show the list</source>
+        <translation>Pokaż listę</translation>
+    </message>
+    <message>
+        <source>Remove all</source>
+        <translation>Usuń wszystkie</translation>
+    </message>
+    <message>
+        <source>Together, as an album</source>
+        <translation>Razem, jako album</translation>
+    </message>
+    <message>
+        <source>Up to ten in one. The other side sees an album on Telegram, WhatsApp and Session, and in Messenger&apos;s chats that are not encrypted.</source>
+        <translation>Do dziesięciu w jednym. Druga strona widzi album w Telegramie, WhatsAppie i Session oraz w nieszyfrowanych czatach Messengera.</translation>
     </message>
     <message>
         <source>Send as a file (uncompressed)</source>
@@ -1812,6 +1900,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>You</source>
         <translation>Ty</translation>
+    </message>
+    <message>
+        <source>Copy image</source>
+        <translation>Kopiuj obraz</translation>
     </message>
     <message>
         <source>Save as…</source>
@@ -3552,6 +3644,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>You</source>
         <translation>Ty</translation>
+    </message>
+    <message>
+        <source>Telegram did not take all of the files</source>
+        <translation>Telegram nie przyjął wszystkich plików</translation>
     </message>
     <message>
         <source>Telegram is not connected</source>

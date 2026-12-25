@@ -8,9 +8,10 @@
 // What counts as sent together:
 //  - rows with the same album_key (Telegram's albums, the parts of one
 //    Messenger or Instagram message), next to each other, from one sender;
-//  - for WhatsApp, whose bridge does not say which photos made an album: a
-//    run of at least four photos and videos from one sender, without
-//    captions or replies, each within a minute of the one before -- what
+//  - more than four photos and videos one under another, from one sender on
+//    one day, without captions or replies, however they were sent;
+//  - for WhatsApp, whose bridge does not say which photos made an album, four
+//    are enough when each came within a minute of the one before -- what
 //    WhatsApp's own apps fold.
 //
 // An album entry is its newest member's row (time, status) with body_case
@@ -37,6 +38,8 @@ class MessageGroups : public QAbstractListModel
     // my messages here that did not go out, oldest first (each file of an
     // album by itself)
     Q_PROPERTY(QStringList failedIds READ failedIds NOTIFY failedIdsChanged)
+    // those still on their way, likewise
+    Q_PROPERTY(QStringList pendingIds READ pendingIds NOTIFY pendingIdsChanged)
 
 public:
     enum Roles { IdRole = Qt::UserRole + 1, ItemRole, IndexRole };
@@ -53,6 +56,7 @@ public:
     void setService(const QString &s);
     int count() const { return int(m_entries.size()); }
     QStringList failedIds() const { return m_failed; }
+    QStringList pendingIds() const { return m_pending; }
 
     Q_INVOKABLE QVariantMap get(int row) const;
     // the entry a message is in, an album's member included; -1 if none
@@ -65,13 +69,14 @@ public:
     Q_INVOKABLE QVariantList media() const;
 
     // the grouping itself, for tests: which source rows make each entry
-    static QList<QList<int>> groups(const QList<QVariantMap> &rows, bool implicitRuns);
+    static QList<QList<int>> groups(const QList<QVariantMap> &rows, bool whatsApp);
 
 signals:
     void sourceChanged();
     void serviceChanged();
     void countChanged();
     void failedIdsChanged();
+    void pendingIdsChanged();
 
 private:
     struct Entry {
@@ -85,8 +90,9 @@ private:
 
     QPointer<QAbstractItemModel> m_source;
     QString m_service;
-    void findFailed();
+    void findUnsent();
     QList<Entry> m_entries;
     QStringList m_failed;
+    QStringList m_pending;
     QList<QMetaObject::Connection> m_connections;
 };

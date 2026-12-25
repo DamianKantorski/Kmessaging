@@ -275,6 +275,7 @@ private:
     };
     void callSendText(const Call &call);
     void callSendMedia(const Call &call);
+    void callSendAlbum(const Call &call);
     void callStickerSets(const Call &call);
     void callStickers(const Call &call);
     void callAnimations(const Call &call);
@@ -300,6 +301,9 @@ private:
     void loadFolders();
     QVariantMap userResult(qint64 userId);
     void sendMedia(qint64 chat, const QVariantMap &params, Reply reply);
+    void sendAlbum(qint64 chat, const QVariantMap &params, Reply reply);
+    // the file to send as TDLib's inputMessageContent
+    QJsonObject mediaContent(const QVariantMap &params) const;
     QJsonValue replyTo(const QString &messageId) const;
     bool parseMessageId(const QString &id, qint64 *chat, qint64 *msg) const;
     static qint64 parseChatId(const QString &id);

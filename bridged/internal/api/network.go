@@ -32,6 +32,8 @@ type Network struct {
 	Conn    bridgev2.NetworkConnector
 	// changes to the network's default config, after it is loaded
 	Configure func(cfg any)
+	// the network's own albums, if it has them
+	Together mx.Together
 
 	Bridge *bridgev2.Bridge
 	MX     *mx.Connector
@@ -126,6 +128,7 @@ func (n *Network) start(ctx context.Context, dataDir string, notifier mx.Notifie
 		n.Log.Info().Int("files", moved).Msg("media repointed to the moved data folder")
 	}
 	n.MX = &mx.Connector{
+		Together: n.Together,
 		Network:  n.Name,
 		Server:   n.Name + ".kmessaging",
 		Store:    n.Store,
@@ -177,6 +180,11 @@ func (n *Network) start(ctx context.Context, dataDir string, notifier mx.Notifie
 		n.Log.Warn().Err(err).Msg("could not mark interrupted messages")
 	} else if stuck > 0 {
 		n.Log.Info().Int64("messages", stuck).Msg("were being sent when the daemon stopped")
+	}
+	if marked, err := n.MX.MarkAlbums(ctx); err != nil {
+		n.Log.Warn().Err(err).Msg("could not mark the stored albums")
+	} else if marked > 0 {
+		n.Log.Info().Int("messages", marked).Msg("stored messages noted as parts of albums")
 	}
 	if err = n.Bridge.StartLogins(bctx); err != nil {
 		return fmt.Errorf("bridge: %w", err)

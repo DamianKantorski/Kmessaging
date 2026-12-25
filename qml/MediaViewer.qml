@@ -215,6 +215,16 @@ QQC2.Popup {
                                         + (viewer.message.text ? " — " + viewer.message.text : "")) : ""
             }
             QQC2.ToolButton {
+                icon.name: "edit-copy"
+                icon.color: "white"
+                display: QQC2.AbstractButton.IconOnly
+                text: qsTr("Copy image")
+                visible: !!viewer.media.path && viewer.message && viewer.message.body_case === "image"
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: hovered
+                onClicked: Desktop.copyImage(viewer.media.path)
+            }
+            QQC2.ToolButton {
                 icon.name: "document-save-as"
                 icon.color: "white"
                 display: QQC2.AbstractButton.IconOnly

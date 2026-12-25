@@ -457,6 +457,17 @@ void Desktop::copyText(const QString &text) const
     QGuiApplication::clipboard()->setText(text);
 }
 
+bool Desktop::copyImage(const QString &path) const
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true); // turned as the camera was held
+    const QImage image = reader.read();
+    if (image.isNull())
+        return false;
+    QGuiApplication::clipboard()->setImage(image);
+    return true;
+}
+
 QString Desktop::mimeOf(const QString &path) const
 {
     return QMimeDatabase().mimeTypeForFile(path).name();

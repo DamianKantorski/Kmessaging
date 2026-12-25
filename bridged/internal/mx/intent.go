@@ -67,6 +67,7 @@ func (in *Intent) SendMessage(ctx context.Context, roomID id.RoomID, eventType e
 	if err := in.c.storeEvent(ctx, evtID, roomID, in.mxid, eventType, content, ts, true, albumOf(extra)); err != nil {
 		return nil, err
 	}
+	in.c.markFirstPart(ctx, extra)
 	return &mautrix.RespSendEvent{EventID: evtID}, nil
 }
 
@@ -437,16 +438,113 @@ type albumPart struct {
 // albumOf: the network message an event is a part of, when it is one part
 // of several (bridgev2 gives every part of a message the message's ID and a
 // part ID of its own); empty for a message sent whole. The part's number is
-// the one its ID ends with (mautrix-meta's "attachment_2"), 0 if none
+// the one its ID ends with (mautrix-meta's "2", "attachment_2"), 0 if none.
+//
+// The first part may have no ID of its own, and looks like a whole message
+// until the next one comes: albumsOf and markFirstPart see to it.
 func albumOf(extra *bridgev2.MatrixSendExtra) albumPart {
 	if extra == nil || extra.MessageMeta == nil || extra.MessageMeta.PartID == "" {
 		return albumPart{}
 	}
-	part := string(extra.MessageMeta.PartID)
+	return albumPart{ID: string(extra.MessageMeta.ID), Index: partNumber(string(extra.MessageMeta.PartID))}
+}
+
+func partNumber(part string) int {
 	end := len(part)
 	for end > 0 && part[end-1] >= '0' && part[end-1] <= '9' {
 		end--
 	}
 	n, _ := strconv.Atoi(part[end:])
-	return albumPart{ID: string(extra.MessageMeta.ID), Index: n}
+	return n
+}
+
+// albumsOf: the same for messages that come at once, their first parts too
+func albumsOf(extras []*bridgev2.MatrixSendExtra) []albumPart {
+	out := make([]albumPart, len(extras))
+	several := map[string]bool{}
+	for i, extra := range extras {
+		out[i] = albumOf(extra)
+		if out[i].ID != "" {
+			several[out[i].ID] = true
+		}
+	}
+	for i, extra := range extras {
+		if out[i].ID == "" && extra != nil && extra.MessageMeta != nil && several[string(extra.MessageMeta.ID)] {
+			out[i].ID = string(extra.MessageMeta.ID)
+		}
+	}
+	return out
+}
+
+// markFirstPart: a later part of a message has come, so its first one,
+// stored as a message of its own, belongs to an album
+func (c *Connector) markFirstPart(ctx context.Context, extra *bridgev2.MatrixSendExtra) {
+	album := albumOf(extra)
+	if album.ID == "" || c.Bridge == nil || c.Bridge.DB == nil {
+		return
+	}
+	m := extra.MessageMeta
+	first, err := c.Bridge.DB.Message.GetPartByID(ctx, m.Room.Receiver, m.ID, "")
+	if err != nil || first == nil {
+		return
+	}
+	if done, err := c.markAlbum(ctx, string(first.MXID), albumPart{ID: album.ID}); err == nil && done {
+		c.notifyEvent(ctx, string(first.MXID))
+	}
+}
+
+// markAlbum notes on a stored message that it is a part of an album; false
+// when it knows already, or is not there
+func (c *Connector) markAlbum(ctx context.Context, eventID string, album albumPart) (bool, error) {
+	e, err := c.Store.Event(ctx, eventID)
+	if err != nil || e == nil || e.Type != event.EventMessage.Type {
+		return false, err
+	}
+	var has struct {
+		Album string `json:"km.album"`
+	}
+	if json.Unmarshal(e.Content, &has) != nil || has.Album != "" {
+		return false, nil
+	}
+	return true, c.Store.SetContent(ctx, eventID, withAlbum(e.Content, album))
+}
+
+const albumsMarkedKey = "albums_marked"
+
+// MarkAlbums, once: albums stored before their parts were noted as such, and
+// the first part of each, which never was. The bridge's database knows them.
+func (c *Connector) MarkAlbums(ctx context.Context) (int, error) {
+	if c.Store.Get(ctx, albumsMarkedKey) != "" {
+		return 0, nil
+	}
+	rows, err := c.Bridge.DB.Query(ctx, `SELECT id, part_id, mxid FROM message
+		WHERE part_id NOT LIKE 'pollvote:%' AND (room_id, room_receiver, id) IN (
+			SELECT room_id, room_receiver, id FROM message WHERE part_id NOT LIKE 'pollvote:%'
+			GROUP BY room_id, room_receiver, id HAVING COUNT(*) > 1)`)
+	if err != nil {
+		return 0, err
+	}
+	type part struct{ id, part, mxid string }
+	var parts []part
+	for rows.Next() {
+		var p part
+		if err = rows.Scan(&p.id, &p.part, &p.mxid); err != nil {
+			_ = rows.Close()
+			return 0, err
+		}
+		parts = append(parts, p)
+	}
+	if err = rows.Err(); err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, p := range parts {
+		done, err := c.markAlbum(ctx, p.mxid, albumPart{ID: p.id, Index: partNumber(p.part)})
+		if err != nil {
+			return n, err
+		} else if done {
+			n++
+		}
+	}
+	return n, c.Store.Set(ctx, albumsMarkedKey, "1")
 }

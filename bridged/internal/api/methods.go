@@ -85,6 +85,10 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.send(ctx, raw)
 	case "send_media":
 		return s.sendMedia(ctx, raw)
+	case "send_album":
+		return s.sendAlbum(ctx, raw)
+	case "cancel":
+		return s.cancel(ctx, raw)
 	case "retry":
 		return s.retry(ctx, raw)
 	case "edit":
@@ -171,8 +175,9 @@ func (s *Server) hello() any {
 // app that finds an older one running (an update doesn't restart the user
 // service) restarts it. 2: logins carry the account's picture, events say
 // what the connector couldn't show. 3: WhatsApp's stars, deleting for me,
-// played receipts, presence and the app's session. 4: retry.
-const APIRevision = 4
+// played receipts, presence and the app's session. 4: retry. 5: send_album,
+// cancel. 6: events say their seq.
+const APIRevision = 6
 
 // ---- login ----
 
@@ -645,6 +650,64 @@ func (s *Server) sendMedia(ctx context.Context, raw json.RawMessage) (any, error
 		return nil, err
 	}
 	return map[string]any{"event": string(evtID)}, nil
+}
+
+// sendAlbum: photos and videos sent together; the caption and the reply are
+// the first one's
+func (s *Server) sendAlbum(ctx context.Context, raw json.RawMessage) (any, error) {
+	p, err := decode[struct {
+		Network string `json:"network"`
+		Room    string `json:"room"`
+		Caption string `json:"caption"`
+		ReplyTo string `json:"reply_to"`
+		Files   []struct {
+			Path string `json:"path"`
+			Mime string `json:"mime"`
+			Kind string `json:"kind"`
+		} `json:"files"`
+	}](raw)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.network(p.Network)
+	if err != nil {
+		return nil, err
+	}
+	files := make([]mx.MediaInfo, len(p.Files))
+	for i, f := range p.Files {
+		files[i] = mx.MediaInfo{Path: f.Path, Mime: f.Mime, Kind: f.Kind}
+	}
+	if len(files) == 0 {
+		return nil, errf("bad_params", "no files")
+	}
+	files[0].Caption, files[0].ReplyTo = p.Caption, p.ReplyTo
+	ids, err := n.MX.SendAlbum(ctx, p.Room, files)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"events": ids}, nil
+}
+
+// cancel: a message that has not gone out (yet) is taken back
+func (s *Server) cancel(ctx context.Context, raw json.RawMessage) (any, error) {
+	p, err := decode[struct {
+		Network string `json:"network"`
+		Event   string `json:"event"`
+	}](raw)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.network(p.Network)
+	if err != nil {
+		return nil, err
+	}
+	res, err := n.MX.Cancel(ctx, p.Event)
+	if err != nil {
+		return nil, err
+	} else if res == mx.TooLate {
+		return nil, errf("rejected", "the message has already gone out")
+	}
+	return map[string]any{"later": res == mx.CancelsLater}, nil
 }
 
 // retry: messages that did not go out, once more
