@@ -91,4 +91,8 @@ RUN set -e; P=mingw-w64-ucrt-x86_64; mkdir -p /tmp/msys2-cache /tmp/wv2 /opt/web
 COPY build-tdlib.sh /opt/kmstatic-src/
 RUN bash /opt/kmstatic-src/build-tdlib.sh /opt/kmstatic && rm -rf /tmp/kmstatic-build
 
+# FFmpeg with the Ogg muxers Qt's recorder asks for (packaging/windows/ffmpeg-ogg.sh)
+COPY ffmpeg-ogg.sh /opt/kmstatic-src/
+RUN bash /opt/kmstatic-src/ffmpeg-ogg.sh /opt/kmstatic && rm -rf /tmp/kmstatic-build
+
 WORKDIR /src

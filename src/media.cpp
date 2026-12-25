@@ -902,4 +902,19 @@ QByteArray decodeAudio(const QString &path, int rate, QString *error)
     return samples;
 }
 
+bool isSilent(const QByteArray &pcm)
+{
+    // digital silence stays zeros through Opus; noise at -86 dB, far below
+    // any microphone's, leaves a fifth of the samples other than zero
+    const auto *s = reinterpret_cast<const qint16 *>(pcm.constData());
+    const qsizetype n = pcm.size() / 2;
+    qsizetype other = 0;
+    for (qsizetype i = 0; i < n; ++i) {
+        if (s[i] < -1 || s[i] > 1)
+            return false;
+        other += s[i] != 0;
+    }
+    return other * 100 <= n;
+}
+
 } // namespace media

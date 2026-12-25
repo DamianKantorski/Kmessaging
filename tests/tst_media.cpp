@@ -79,6 +79,24 @@ private Q_SLOTS:
         QCOMPARE(error, u"cancelled"_s);
     }
 
+    void silence()
+    {
+        const auto samples = [](int n, auto at) {
+            QByteArray b(n * 2, '\0');
+            for (int i = 0; i < n; ++i)
+                reinterpret_cast<qint16 *>(b.data())[i] = qint16(at(i));
+            return b;
+        };
+        QVERIFY(media::isSilent({}));
+        QVERIFY(media::isSilent(samples(8000, [](int) { return 0; })));
+        // a stray last bit
+        QVERIFY(media::isSilent(samples(8000, [](int i) { return i % 1000 ? 0 : -1; })));
+        // the faintest noise is a microphone's
+        QVERIFY(!media::isSilent(samples(8000, [](int i) { return i % 5 ? 0 : 1; })));
+        // a word in a long silence
+        QVERIFY(!media::isSilent(samples(80000, [](int i) { return i > 79000 ? 300 : 0; })));
+    }
+
     void notMedia()
     {
         QFile f(m_tmp.filePath(u"text.mp4"_s));
