@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Buduje lokalnie pakiety do wydania, do dist/:
-#   dist/kmessaging_<wersja>_amd64.deb             Debian 13+/Ubuntu 25.04+  (Docker: Debian 13, glibc 2.41;
+#   dist/kmessaging_<wersja>_amd64.deb             Ubuntu 26.04+  (Docker: Ubuntu 26.04 LTS, glibc 2.43;
 #                                                  z gałęzi dev: kmessaging-dev_<wersja>, ./build-local.sh deb)
-#   dist/Kmessaging-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.41 (Docker: Debian 13;
+#   dist/Kmessaging-<wersja>-x86_64.AppImage       inne dystrybucje, glibc >= 2.43 (Docker: Ubuntu 26.04;
 #                                                  z gałęzi dev: Kmessaging-dev-<wersja>, ./build-local.sh appimage)
 #   dist/kmessaging-<wersja>-1-x86_64.pkg.tar.zst  Arch/CachyOS (z gałęzi dev: kmessaging-dev-…, na Archu/CachyOS natywnie
 #                                                  dla x86-64-v3: Haswell+ i każdy Zen; gdzie indziej Docker: archlinux:latest, x86-64)
@@ -72,7 +72,7 @@ if [[ "$DEV" == ON ]]; then winpkg="Kmessaging-dev-*-windows-x64"; else winpkg="
 has windows  && rm -f dist/$winpkg.zip dist/$winpkg.zip.sha256 dist/$winpkg-setup.exe dist/$winpkg-setup.exe.sha256
 
 if has deb || has appimage; then
-    IMAGE="kmessaging-build:trixie"
+    IMAGE="kmessaging-build:resolute"
     "$ENGINE" build --network "$NET" -t "$IMAGE" docker
     deb_targets=""
     has deb && deb_targets+="deb "

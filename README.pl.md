@@ -44,8 +44,8 @@ Pakiety są na [stronie wydań](https://github.com/DamianKantorski/Kmessaging/re
 | system | plik | aktualizacje |
 |---|---|---|
 | Arch, CachyOS (x86-64-v3) | `kmessaging-…-x86_64.pkg.tar.zst`: `sudo pacman -U <plik>` | ręcznie |
-| Debian 13+, Ubuntu 25.04+ | `kmessaging_…_amd64.deb`: `sudo apt install ./<plik>` | ręcznie |
-| inny Linux, glibc ≥ 2.41 | `Kmessaging-…-x86_64.AppImage` | same |
+| Ubuntu 26.04 LTS i nowsze | `kmessaging_…_amd64.deb`: `sudo apt install ./<plik>` | ręcznie |
+| inny Linux, glibc ≥ 2.43 | `Kmessaging-…-x86_64.AppImage` | same |
 | Windows 10/11 x64 | `Kmessaging-…-windows-x64-setup.exe` | same |
 | Windows, przenośna | `Kmessaging-…-windows-x64.zip` | ręcznie |
 
@@ -78,5 +78,6 @@ własne ryzyko.
 
 GPL-3.0-or-later ([LICENSE](LICENSE)); demon w `bridged/` na AGPL-3.0-or-later. Ikony:
 [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki (GPL-3.0). Dane emoji:
-[emojibase](https://emojibase.dev) (MIT). `proto/` pochodzi z
+[emojibase](https://emojibase.dev) (MIT). Emoji Fluent: [Microsoft](https://github.com/microsoft/fluentui-emoji),
+jako [czcionka](https://github.com/tetunori/fluent-emoji-webfont) Tetsunoriego Nakayamy (MIT). `proto/` pochodzi z
 [whatevr](https://github.com/codelif/whatevr) (BSD-3-Clause).

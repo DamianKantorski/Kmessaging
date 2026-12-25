@@ -31,13 +31,18 @@ log "kmessaging-bridged $VERSION: kompilacja"
     -o "$WORK/$BRIDGED" ./cmd/kmessaging-bridged)
 
 # Session: libsession-util wbudowany; źródła w cache.
-# Debian 13 ma za stare libsodium (1.0.18) i ngtcp2 (1.11): te dwie budują
-# się statycznie, reszta (vips, libheif, gnutls, libevent) z systemu
+# libsodium i ngtcp2 w wersjach, z którymi libsession jest sprawdzany: te
+# dwie budują się statycznie, reszta (vips, libheif, gnutls, libevent) z systemu
 log "libsession-util: źródła"
 session=(-DKMESSAGING_LIBSESSION_SOURCE="$(bash "$ROOT/packaging/libsession.sh" "$WORK/cache/libsession-src")"
          -DBUILD_STATIC_libsodium=ON -DBUILD_STATIC_libngtcp2=ON)
 
 log "kmessaging $VERSION: kompilacja"
+# folder budowania z innego systemu (kompilator, Qt) nie nadaje się do dalszego
+system="$(. /etc/os-release; echo "$ID $VERSION_ID")"
+[[ "$(cat "$WORK/app/.system" 2>/dev/null)" == "$system" ]] || rm -rf "$WORK/app"
+mkdir -p "$WORK/app"
+echo "$system" > "$WORK/app/.system"
 # FFmpeg wbudowany statycznie (docker/build-ffmpeg.sh): pakiet nie zależy od
 # wersji libavcodec systemu
 [[ -f /opt/ffmpeg/lib/pkgconfig/libavcodec.pc ]] \
@@ -59,6 +64,7 @@ lic="$STAGE/usr/share/licenses/kmessaging"
 install -Dm644 LICENSE "$lic/LICENSE"
 install -Dm644 bridged/LICENSE.md "$lic/LICENSE.kmessaging-bridged"
 install -Dm644 assets/LICENSE.emojibase "$lic/LICENSE.emojibase"
+install -Dm644 assets/LICENSE.fluentemoji "$lic/LICENSE.fluentemoji"
 install -Dm644 assets/LICENSE.icons "$lic/LICENSE.icons"
 install -Dm644 /opt/tdlib/share/licenses/tdlib/LICENSE_1_0.txt "$lic/LICENSE.tdlib"
 echo "$VERSION" > "$WORK/VERSION"

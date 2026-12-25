@@ -73,8 +73,8 @@ Budowanie potrzebuje dostępu do sieci (moduły Go).
 
 | plik | dla kogo | jak powstaje |
 |---|---|---|
-| `kmessaging_<wersja>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
-| `Kmessaging-<wersja>-x86_64.AppImage` | inne dystrybucje z glibc ≥ 2.41 | Docker, Debian 13; Qt, KF i QML w środku |
+| `kmessaging_<wersja>_amd64.deb` | Ubuntu 26.04 LTS i nowsze | Docker, Ubuntu 26.04 (Qt 6.10, KF 6.24, glibc 2.43) |
+| `Kmessaging-<wersja>-x86_64.AppImage` | inne dystrybucje z glibc ≥ 2.43 | Docker, Ubuntu 26.04; Qt, KF i QML w środku |
 | `kmessaging-<wersja>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | `packaging/arch/PKGBUILD`: na Archu/CachyOS natywnie z pakietów systemowych, gdzie indziej Docker `archlinux:latest` |
 | `Kmessaging-<wersja>-windows-x64-setup.exe`, `….zip` | Windows 10/11 x64 | Docker, MinGW i MSYS2 (obraz ma kilka GB i powstaje około godziny, raz) |
 
@@ -139,7 +139,7 @@ w `~/.local/share/kmessaging-dev` (przed 0.7.0 były wspólne), więc nowsza bib
 dev nie rusza baz stabilnej. Obie aplikacje dzielą ustawienia i nie działają naraz. Konta przenosi
 z jednej do drugiej Ustawienia → Aktualizacje.
 `./build-local.sh` buduje jej pakiet Arch, a `./build-local.sh appimage`
-`Kmessaging-dev-<wersja>-x86_64.AppImage` w Dockerze (Debian 13), tak jak
+`Kmessaging-dev-<wersja>-x86_64.AppImage` w Dockerze (Ubuntu 26.04), tak jak
 stabilny AppImage. Odmianę wyznacza domyślna wartość opcji `KMESSAGING_DEV` w
 `CMakeLists.txt` (ON na `dev`, OFF na `main`); `./build-local.sh` i `PKGBUILD`
 idą za nią.
@@ -215,7 +215,7 @@ otworzą tych baz, dopóki opcja jest włączona.
 | `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
 | `src/outbox.*` | wysyłanie plików: zmniejszanie zdjęć, przeliczanie filmów (`media.*`), kolejka, postęp |
 | `src/media.*` | biblioteki FFmpeg: badanie plików, przepakowanie i przeliczanie (kodery sprzętowe), naklejki WebM na WebP, fale wiadomości głosowych |
-| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) oraz ikony (`assets/icons`, z zestawu [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki, GPL-3.0, przygotowane przez `tools/make-icons.py`) wkompilowane w program |
+| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) oraz ikony (`assets/icons`, z zestawu [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki, GPL-3.0, przygotowane przez `tools/make-icons.py`) i emoji (`assets/emoji-font`, [Fluent UI Emoji](https://github.com/microsoft/fluentui-emoji) Microsoftu jako [czcionka](https://github.com/tetunori/fluent-emoji-webfont), MIT, `assets/LICENSE.fluentemoji`, przygotowane przez `tools/make-emoji-font.py`; od Qt 6.9) wkompilowane w program |
 | `src/view.*` | widok demona jako `QAbstractListModel` (subskrypcja, upsert/remove, sortowanie po kluczu demona, `extend`) |
 | `src/pbconvert.*` | refleksja protobuf ↔ `QVariantMap`, dzięki czemu QML czyta każdy wiersz i wywołuje każdą metodę bez ręcznego mapowania |
 | `src/desktop.*` | KNotification, KStatusNotifierItem, plakietka, schowek, pliki |

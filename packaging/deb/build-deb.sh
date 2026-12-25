@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Pakiet Debian/Ubuntu: dist/kmessaging_<wersja>_amd64.deb z build-dist/stage
 # (packaging/linux/build-stage.sh); z gałęzi dev: kmessaging-dev_<wersja>_amd64.deb,
-# instalowany obok stabilnego (własny program, demon i usługa). Biblioteki z Debiana 13 (Qt 6.8, KF 6.13):
-# działa na Debianie 13 i nowszych oraz Ubuntu 25.04 i nowszych.
+# instalowany obok stabilnego (własny program, demon i usługa). Biblioteki z Ubuntu 26.04 (Qt 6.10, KF 6.24):
+# działa na Ubuntu 26.04 LTS i nowszych.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -51,6 +51,10 @@ mkdir -p "$tmp/debian"
 printf 'Source: %s\n\nPackage: %s\nArchitecture: amd64\n' "$NAME" "$NAME" > "$tmp/debian/control"
 shlibs="$(cd "$tmp" && dpkg-shlibdeps -O "$PKG/usr/bin/$NAME" "$PKG/usr/bin/$BRIDGED" "$PKG/usr/bin/$NAME-weblogin" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
 rm -rf "$tmp"
+# kod QML skompilowany do C++ sięga prywatnej części Qt, więc shlibdeps
+# przypina pakiet do jednej wersji Qt i nie wszedłby na następne Ubuntu;
+# te symbole są tam dalej (pakiety z Qt 6.8 działały z 6.10)
+shlibs="$(sed -E 's/qt6-[a-z]+-private-abi \([^)]*\)(, )?//g; s/, $//' <<<"$shlibs")"
 qml="qml6-module-org-kde-kirigami, qml6-module-org-kde-prison, qml6-module-org-kde-desktop, \
 qml6-module-org-kde-sonnet, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, \
 qml6-module-qtquick-dialogs, qml6-module-qtquick-window, qml6-module-qtquick-templates, \
