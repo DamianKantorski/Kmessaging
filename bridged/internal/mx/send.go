@@ -18,42 +18,55 @@ import (
 // SendMessageStatus.
 
 func (c *Connector) queue(ctx context.Context, roomID id.RoomID, evtType event.Type, content any, store bool) (id.EventID, error) {
-	r, err := c.Store.Room(ctx, string(roomID))
+	evt, err := c.prepare(ctx, roomID, evtType, content, store, albumPart{})
 	if err != nil {
 		return "", err
+	}
+	msg, _ := evt.Content.Parsed.(*event.MessageEventContent)
+	switch {
+	case !store:
+		go c.Bridge.QueueMatrixEvent(c.Log.WithContext(context.Background()), evt)
+	case msg != nil && msg.RelatesTo.GetReplaceID() == "":
+		c.enqueue(roomID, []id.EventID{evt.ID}, func() { c.send(evt) })
+	default: // edits, reactions
+		go c.pass(evt)
+	}
+	return evt.ID, nil
+}
+
+// prepare makes the event, and stores it as being sent
+func (c *Connector) prepare(ctx context.Context, roomID id.RoomID, evtType event.Type, content any, store bool, album albumPart) (*event.Event, error) {
+	r, err := c.Store.Room(ctx, string(roomID))
+	if err != nil {
+		return nil, err
 	} else if r == nil {
-		return "", fmt.Errorf("no such room %s", roomID)
+		return nil, fmt.Errorf("no such room %s", roomID)
 	}
 	raw, err := json.Marshal(content)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	evt := &event.Event{
 		ID:        newEventID(c.Server),
 		RoomID:    roomID,
 		Sender:    c.MeMXID(),
 		Type:      evtType,
-		Timestamp: time.Now().UnixMilli(),
+		Timestamp: c.moment(),
 	}
 	evt.Content.VeryRaw = raw
 	if err = evt.Content.ParseRaw(evtType); err != nil {
-		return "", err
+		return nil, err
 	}
 	if store {
 		ec := event.Content{VeryRaw: raw}
 		_ = ec.ParseRaw(evtType)
-		if err = c.storeEvent(ctx, evt.ID, roomID, evt.Sender, evtType, &ec, evt.Timestamp, true, albumPart{}); err != nil {
-			return "", err
+		if err = c.storeEvent(ctx, evt.ID, roomID, evt.Sender, evtType, &ec, evt.Timestamp, true, album); err != nil {
+			return nil, err
 		}
 		_ = c.Store.SetStatus(ctx, string(evt.ID), "sending", "")
 		c.notifyEvent(ctx, string(evt.ID))
 	}
-	if store {
-		go c.pass(evt)
-	} else {
-		go c.Bridge.QueueMatrixEvent(c.Log.WithContext(context.Background()), evt)
-	}
-	return evt.ID, nil
+	return evt, nil
 }
 
 // Retry sends messages that did not go out once more, in the order given.
@@ -61,9 +74,8 @@ func (c *Connector) queue(ctx context.Context, roomID id.RoomID, evtType event.T
 // has got after all, and does not send it twice. Returns how many it took.
 func (c *Connector) Retry(ctx context.Context, eventIDs []string) (int, error) {
 	var evts []*event.Event
-	ts := time.Now().UnixMilli()
-	for i, eventID := range eventIDs {
-		e, err := c.Store.Requeue(ctx, eventID, ts+int64(i))
+	for _, eventID := range eventIDs {
+		e, err := c.Store.Requeue(ctx, eventID, c.moment())
 		if err != nil {
 			return len(evts), err
 		} else if e == nil {
@@ -90,12 +102,9 @@ func (c *Connector) Retry(ctx context.Context, eventIDs []string) (int, error) {
 		c.notifyRoom(ctx, e.RoomID)
 		evts = append(evts, evt)
 	}
-	// one after another, so that they arrive in order
-	go func() {
-		for _, evt := range evts {
-			c.pass(evt)
-		}
-	}()
+	for _, evt := range evts {
+		c.enqueue(evt.RoomID, []id.EventID{evt.ID}, func() { c.send(evt) })
+	}
 	return len(evts), nil
 }
 
@@ -107,6 +116,9 @@ func (c *Connector) pass(evt *event.Event) {
 	if !res.Success && !res.Queued && res.Error != nil {
 		st := bridgev2.WrapErrorInStatus(res.Error)
 		c.SendMessageStatus(ctx, &st, bridgev2.StatusEventInfoFromEvent(evt))
+	} else if !res.Queued {
+		// all done, and said if there was anything to say
+		c.ended(evt.ID, res.Success)
 	}
 }
 
@@ -139,9 +151,18 @@ type MediaInfo struct {
 }
 
 func (c *Connector) SendMedia(ctx context.Context, roomID string, m MediaInfo) (id.EventID, error) {
-	uri, size, err := c.SaveLocalFile(ctx, m.Path, m.Mime)
+	content, evtType, err := c.mediaContent(ctx, m)
 	if err != nil {
 		return "", err
+	}
+	return c.queue(ctx, id.RoomID(roomID), evtType, content, true)
+}
+
+// mediaContent keeps a copy of the file and says what a message with it holds
+func (c *Connector) mediaContent(ctx context.Context, m MediaInfo) (*event.MessageEventContent, event.Type, error) {
+	uri, size, err := c.SaveLocalFile(ctx, m.Path, m.Mime)
+	if err != nil {
+		return nil, event.Type{}, err
 	}
 	name := baseName(m.Path)
 	content := &event.MessageEventContent{
@@ -171,7 +192,7 @@ func (c *Connector) SendMedia(ctx context.Context, roomID string, m MediaInfo) (
 		content.MsgType = event.MsgFile
 	}
 	replyRelation(content, m.ReplyTo)
-	return c.queue(ctx, id.RoomID(roomID), evtType, content, true)
+	return content, evtType, nil
 }
 
 func (c *Connector) Edit(ctx context.Context, roomID, target, text string) (id.EventID, error) {

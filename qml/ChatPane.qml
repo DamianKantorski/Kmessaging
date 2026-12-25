@@ -56,8 +56,8 @@ FocusScope {
             page.markRead();
             // the phone answered: what it sent sits past our window
             if (!page.chat.loading_older && rows.ready && rows.exhausted && list.wantOlder
-                    && rows.windowSize < 256)
-                rows.extendOlder(Math.min(50, 256 - rows.windowSize));
+                    && rows.windowSize < page.cap)
+                rows.extendOlder(Math.min(50, page.cap - rows.windowSize));
         }
     }
 
@@ -78,6 +78,7 @@ FocusScope {
             // a new message or a reaction under the newest: keep the bottom in view
             if (list.wasAtNewest)
                 Qt.callLater(list.positionViewAtBeginning);
+            fillTimer.restart();
         }
     }
 
@@ -122,6 +123,13 @@ FocusScope {
     }
 
     // --- read receipts: the newest message we actually see
+    // once the list has laid out what came
+    Timer {
+        id: fillTimer
+        interval: 50
+        onTriggered: page.fillUp()
+    }
+
     function markRead() {
         if (!rows.ready || messages.count === 0 || !root.active || !root.visible || !page.visible)
             return;
@@ -140,10 +148,19 @@ FocusScope {
     }
 
     // --- older history: the local store first, then the phone
+    // as many bubbles as the list should hold; photos folded into an album
+    // are not bubbles
+    readonly property int cap: Math.min(3000, 256 + Math.max(0, rows.count - messages.count))
+    // the oldest bubble is in sight, or nearly: more, until it no longer is.
+    // Sixty photos may be a single album, itself only a part of one
+    function fillUp() {
+        if (rows.ready && !rows.extending && !rows.exhausted && messages.count > 0
+                && list.itemAtIndex(messages.count - 1) !== null)
+            loadOlder();
+    }
     function loadOlder() {
         if (!rows.ready || rows.extending)
             return;
-        const cap = 256;
         if (!rows.exhausted && rows.windowSize < cap) {
             rows.extendOlder(Math.min(50, cap - rows.windowSize));
         } else if (rows.exhausted && !chat.history_exhausted && !chat.loading_older) {
@@ -289,7 +306,7 @@ FocusScope {
         const replyTo = composer.replyTo ? composer.replyTo.id : "";
         if (composer.attachments.length > 0) {
             // prepared to the chosen quality, then sent in order (Outbox, C++)
-            Outbox.send(chatId, composer.attachments, text, replyTo, composer.asDocument, composer.quality);
+            Outbox.send(chatId, composer.attachments, text, replyTo, composer.asDocument, composer.quality, Settings.groupMedia);
         } else {
             Messenger.call("send_text", {chat_id: chatId, text: text, reply_to: replyTo, key: Messenger.newKey()});
         }
@@ -337,11 +354,58 @@ FocusScope {
         });
     }
 
+    // messages on their way, or that never went, taken back
+    function takeBack(ids) {
+        for (const id of ids)
+            Messenger.call("send_cancel", {message_id: id}, (res, err) => {
+                if (err && err.code === "ERROR_CODE_REJECTED")
+                    root.showError(qsTr("The message has already gone out"));
+                else if (err)
+                    root.showError(qsTr("Could not cancel the send: %1").arg(err.message));
+            });
+    }
+
+    // a photo to the clipboard; one not fetched yet, as soon as it is here
+    property string copyWhenHere: ""
+    function copyImage(message) {
+        const media = H.mediaOf(message) || {};
+        if (media.path) {
+            copyWhenHere = "";
+            if (!Desktop.copyImage(media.path))
+                root.showError(qsTr("This picture can't be copied"));
+            return;
+        }
+        copyWhenHere = message.id;
+        copyWait.left = 100;
+        Messenger.call("media_download", {message_id: message.id}, (res, err) => {
+            if (err) {
+                copyWhenHere = "";
+                root.showError(qsTr("The picture could not be fetched: %1").arg(err.message));
+            }
+        });
+    }
+    Timer {
+        id: copyWait
+        property int left: 0
+        interval: 300
+        repeat: true
+        running: page.copyWhenHere !== ""
+        onTriggered: {
+            const m = messages.byId(page.copyWhenHere);
+            if (m && m.id && (H.mediaOf(m) || {}).path)
+                page.copyImage(m);
+            else if (--left <= 0)
+                page.copyWhenHere = "";
+        }
+    }
+
     // --- the message menu
     QQC2.Menu {
         id: messageMenu
         readonly property var m: page.menuMessage
         readonly property var media: H.mediaOf(m || {}) || ({})
+        // how many messages one bubble stands for (an album's)
+        readonly property int stands: H.idsOf(m || {id: ""}).length
         // ours and not gone out (yet or ever): sent again or taken back
         readonly property bool unsent: !!m && !!m.from_me
             && (m.status === "MESSAGE_STATUS_PENDING" || m.status === "MESSAGE_STATUS_FAILED")
@@ -412,6 +476,13 @@ FocusScope {
             onTriggered: Desktop.copyText(messageMenu.m.text)
         }
         QQC2.MenuItem {
+            text: qsTr("Copy image")
+            icon.name: "edit-copy"
+            visible: !!messageMenu.m && (messageMenu.m.body_case === "image" || messageMenu.m.body_case === "sticker") && !messageMenu.m.revoked
+            height: visible ? implicitHeight : 0
+            onTriggered: page.copyImage(messageMenu.m)
+        }
+        QQC2.MenuItem {
             text: qsTr("Forward…")
             icon.name: "mail-forward"
             visible: !messageMenu.m.revoked && !messageMenu.unsent
@@ -458,24 +529,21 @@ FocusScope {
             icon.name: "dialog-cancel"
             visible: messageMenu.unsent
             height: visible ? implicitHeight : 0
-            onTriggered: Messenger.call("send_cancel", {message_id: messageMenu.m.id}, (res, err) => {
-                if (err && err.code === "ERROR_CODE_UNKNOWN_METHOD")
-                    root.showError(qsTr("This whatevrd can't cancel a send; it needs 0.9.1.1 or newer"));
-                else if (err && err.code === "ERROR_CODE_REJECTED")
-                    root.showError(qsTr("The message has already gone out"));
-                else if (err)
-                    root.showError(qsTr("Could not cancel the send: %1").arg(err.message));
-            })
+            // (of an album: its files that are not there yet)
+            onTriggered: {
+                const unsent = H.idsOf(messageMenu.m).filter(id => messages.pendingIds.indexOf(id) >= 0 || messages.failedIds.indexOf(id) >= 0);
+                page.takeBack(unsent.length > 0 ? unsent : [messageMenu.m.id]);
+            }
         }
         QQC2.MenuItem {
-            text: qsTr("Delete for me")
+            text: messageMenu.stands > 1 ? qsTr("Delete %n for me", "", messageMenu.stands) : qsTr("Delete for me")
             icon.name: "edit-delete"
             visible: !messageMenu.unsent && page.canDo("delete_for_me")
             height: visible ? implicitHeight : 0
-            onTriggered: H.idsOf(messageMenu.m).forEach(id => Messenger.call("message_delete", {message_id: id}))
+            onTriggered: messageMenu.stands > 1 ? deleteMineDialog.open() : Messenger.call("message_delete", {message_id: H.idsOf(messageMenu.m)[0]})
         }
         QQC2.MenuItem {
-            text: qsTr("Delete for everyone")
+            text: messageMenu.stands > 1 ? qsTr("Delete %n for everyone", "", messageMenu.stands) : qsTr("Delete for everyone")
             icon.name: "edit-delete-remove"
             visible: !!messageMenu.m.from_me && !messageMenu.m.revoked && !messageMenu.unsent
             height: visible ? implicitHeight : 0
@@ -502,12 +570,23 @@ FocusScope {
     Kirigami.PromptDialog {
         id: deleteDialog
         title: qsTr("Delete for everyone?")
-        subtitle: qsTr("The message will disappear for everyone in the chat.")
+        readonly property int howMany: H.idsOf(page.menuMessage || {id: ""}).length
+        subtitle: howMany > 1 ? qsTr("%n message(s), every photo and video of this bubble, will disappear for everyone in the chat.", "", howMany)
+                            : qsTr("The message will disappear for everyone in the chat.")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
         onAccepted: H.idsOf(page.menuMessage).forEach(id => Messenger.call("message_revoke", {message_id: id}, (res, err) => {
             if (err && err.code === "ERROR_CODE_EXPIRED")
                 root.showError(qsTr("It is too late to delete this for everyone"));
         }))
+    }
+
+    Kirigami.PromptDialog {
+        id: deleteMineDialog
+        readonly property int howMany: H.idsOf(page.menuMessage || {id: ""}).length
+        title: qsTr("Delete for me?")
+        subtitle: qsTr("%n message(s), every photo and video of this bubble, will be deleted here. For one of them, right-click it.", "", howMany)
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+        onAccepted: H.idsOf(page.menuMessage).forEach(id => Messenger.call("message_delete", {message_id: id}))
     }
 
     FileDialog {
@@ -912,6 +991,31 @@ FocusScope {
                 }
             }
 
+        }
+
+        // what is on its way for longer than a moment: taken back all at once
+        Kirigami.InlineMessage {
+            id: sendingBar
+            property bool slow: false
+            readonly property bool any: messages.pendingIds.length > 0
+            onAnyChanged: any ? slowTimer.restart() : (slow = false)
+            Timer {
+                id: slowTimer
+                interval: 1500
+                onTriggered: sendingBar.slow = sendingBar.any
+            }
+            Layout.fillWidth: true
+            visible: any && slow
+            type: Kirigami.MessageType.Information
+            position: Kirigami.InlineMessage.Position.Footer
+            text: qsTr("Sending %n message(s)…", "", messages.pendingIds.length)
+            actions: [
+                Kirigami.Action {
+                    text: qsTr("Cancel sending")
+                    icon.name: "dialog-cancel"
+                    onTriggered: page.takeBack(messages.pendingIds)
+                }
+            ]
         }
 
         // what did not go out in this chat (its loaded part), all at once

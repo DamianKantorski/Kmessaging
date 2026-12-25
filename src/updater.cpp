@@ -3,6 +3,7 @@
 #include "accountdirs.h"
 
 #include "autostart.h"
+#include "update/folderupdate.h"
 #include "update/updatesig.h"
 
 #include <QCoreApplication>
@@ -84,6 +85,27 @@ QSettings store()
     return QSettings(QStringLiteral("kmessaging"), QStringLiteral("settings"));
 }
 
+#ifndef Q_OS_WIN
+// the package manager this very program came from: it is where the package
+// puts it, with the helper beside, and the manager knows the package
+bool fromDeb()
+{
+    return QFile::exists(u"/var/lib/dpkg/info/" KMESSAGING_EXE ".list"_s) && QFile::exists(u"/usr/bin/apt-get"_s);
+}
+
+bool fromPacman()
+{
+    return QFile::exists(u"/usr/bin/pacman"_s)
+        && !QDir(u"/var/lib/pacman/local"_s)
+                .entryList({u"" KMESSAGING_EXE "-" KMESSAGING_VERSION "-*"_s}, QDir::Dirs | QDir::NoDotAndDotDot).isEmpty();
+}
+
+QString packageHelper()
+{
+    return QStringLiteral(KMESSAGING_PACKAGE_UPDATE);
+}
+#endif
+
 #ifdef Q_OS_WIN
 const wchar_t *serviceName()
 {
@@ -143,13 +165,31 @@ Updater::Updater(QObject *parent)
         const QString here = QCoreApplication::applicationDirPath();
         if (!service.isEmpty() && QFileInfo(service).absolutePath().compare(here, Qt::CaseInsensitive) == 0)
             m_kind = WindowsService;
+        // (an installed one whose service is gone is not the portable one)
+        else if (QFile::exists(here + u"/uninstall.exe"_s) || !QFile::exists(here + u"/" KMESSAGING_BRIDGED ".exe"_s))
+            m_reason = tr("The update service is missing: install the new version with its installer.");
+        else if (!folderupdate::writable(here))
+            m_reason = tr("The app's folder is not writable (%1): it can't update itself there.").arg(QDir::toNativeSeparators(here));
         else
-            m_reason = tr("This copy was not installed with the installer (portable version): download new versions yourself.");
+            m_kind = Portable;
 #else
         const QString appImage = qEnvironmentVariable("APPIMAGE");
-        if (appImage.isEmpty() || !QFileInfo(appImage).isFile())
-            m_reason = tr("Updates come from your system's packages.");
-        else if (!QFileInfo(QFileInfo(appImage).absolutePath()).isWritable() || !QFileInfo(appImage).isWritable())
+        if (appImage.isEmpty() || !QFileInfo(appImage).isFile()) {
+            const bool ours = QCoreApplication::applicationFilePath() == u"/usr/bin/" KMESSAGING_EXE ""_s
+                && !packageHelper().isEmpty() && QFileInfo(packageHelper()).isExecutable()
+                && !QStandardPaths::findExecutable(u"pkexec"_s).isEmpty();
+            if (ours && fromDeb())
+                m_kind = Deb;
+            else if (ours && fromPacman())
+                m_kind = Pacman;
+            else
+                m_reason = tr("Updates come from your system's packages.");
+        }
+        // (replaced by a rename: that takes the folder. A file of the user's
+        // own may be read-only: until 0.8.1 one that came with a change of
+        // flavour was)
+        else if (!QFileInfo(QFileInfo(appImage).absolutePath()).isWritable()
+                 || (!QFileInfo(appImage).isWritable() && QFileInfo(appImage).ownerId() != uint(getuid())))
             m_reason = tr("The AppImage's folder is not writable (%1): it can't update itself there.")
                            .arg(QDir::toNativeSeparators(QFileInfo(appImage).absolutePath()));
         else
@@ -161,11 +201,25 @@ Updater::Updater(QObject *parent)
         return;
     }
 
+    // a package already put in, or a version since passed: gone
+    if (asksPassword()) {
+        const QRegularExpression re(u"^" KMESSAGING_EXE "[_-](\\d+(?:\\.\\d+){1,3})[_-].*(?:deb|zst)(?:\\.sig|\\.part)?$"_s);
+        QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/updates"_s);
+        const QStringList files = dir.entryList(QDir::Files);
+        for (const QString &f : files) {
+            const auto m = re.match(f);
+            if (!m.hasMatch() || !kmupdate::newerVersion(m.captured(1).toStdString(), currentVersion().toStdString()))
+                dir.remove(f);
+        }
+    }
+    // the files the last update replaced
+    if (m_kind == Portable)
+        folderupdate::clean(QCoreApplication::applicationDirPath());
 #ifdef Q_OS_WIN
     // what the service has put in (or a version since passed): gone
     {
         const QRegularExpression re(u"^(?:Kmessaging|Kmessaging-dev)"_s
-                                    + u"-(\\d+(?:\\.\\d+){1,3})-windows-x64-setup\\.exe(?:\\.sig|\\.part)?$"_s);
+                                    + u"-(\\d+(?:\\.\\d+){1,3})-windows-x64(?:-setup\\.exe|\\.zip)(?:\\.sig|\\.part)?$"_s);
         QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/updates"_s);
         const QStringList files = dir.entryList(QDir::Files);
         for (const QString &f : files) {
@@ -186,7 +240,8 @@ Updater::Updater(QObject *parent)
     m_timer->start(kFirstCheckMs);
     // a downloaded update goes in as the app quits
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
-        if (m_state == Ready && !m_installed)
+        // (a package not: that takes a password)
+        if (m_state == Ready && !m_installed && !asksPassword())
             install(m_restart);
     });
 }
@@ -256,7 +311,8 @@ QString Updater::downloadPath() const
 
 void Updater::check()
 {
-    if (m_kind == None || m_state == Checking || m_state == Downloading || m_state == Verifying || m_state == Ready)
+    if (m_kind == None || m_state == Checking || m_state == Downloading || m_state == Verifying || m_state == Ready
+        || m_state == Installing)
         return;
     setState(Checking);
     // (KMESSAGING_UPDATE_FEED: another list in GitHub's form, for testing;
@@ -283,7 +339,12 @@ void Updater::onReleases(QNetworkReply *reply)
         return;
     }
     const QJsonArray releases = QJsonDocument::fromJson(reply->readAll()).array();
-    const QString suffix = m_kind == AppImage ? u"x86_64.AppImage"_s : u"windows-x64-setup.exe"_s;
+    // what follows the version in the file's name
+    const QString suffix = m_kind == AppImage ? u"-x86_64\\.AppImage"_s
+        : m_kind == Deb                       ? u"_amd64\\.deb"_s
+        : m_kind == Pacman                    ? u"-\\d+-x86_64\\.pkg\\.tar\\.zst"_s
+        : m_kind == Portable                  ? u"-windows-x64\\.zip"_s
+                                              : u"-windows-x64-setup\\.exe"_s;
     // the stable releases always; the development ones (pre-releases, the
     // dev app's files) when chosen. The newest wins, at the same version the
     // stable one; one of the other flavour moves this app over to it.
@@ -296,14 +357,17 @@ void Updater::onReleases(QNetworkReply *reply)
     QList<Channel> channels{{QString(kStable.base), false, true}};
     if (m_devChannel)
         channels.append({QString(kDevFlavour.base), true, false});
+    // the packages are named for the program, and keep to their flavour
+    if (asksPassword())
+        channels = {{QStringLiteral(KMESSAGING_EXE), kDev, !kDev}};
     QString bestVersion = currentVersion();
     QJsonObject bestAsset, bestRelease;
     QUrl bestSig;
     bool bestStable = false;
     bool found = false;
     for (const Channel &ch : std::as_const(channels)) {
-        const QRegularExpression re(u"^"_s + QRegularExpression::escape(ch.base) + u"-(\\d+(?:\\.\\d+){1,3})-"_s
-                                    + QRegularExpression::escape(suffix) + u"$"_s);
+        const QRegularExpression re(u"^"_s + QRegularExpression::escape(ch.base) + (m_kind == Deb ? u"_"_s : u"-"_s)
+                                    + u"(\\d+(?:\\.\\d+){1,3})"_s + suffix + u"$"_s);
         for (const auto &rv : releases) {
             const QJsonObject rel = rv.toObject();
             if (rel.value("draft"_L1).toBool() || rel.value("prerelease"_L1).toBool() != ch.prerelease)
@@ -322,10 +386,12 @@ void Updater::onReleases(QNetworkReply *reply)
                     || (found && ch.stable && !bestStable && !kmupdate::newerVersion(bestVersion.toStdString(), v));
                 if (!better)
                     continue;
-                // only with its signature beside it
+                // only with its signature beside it (.sig; not for pacman,
+                // which takes a .sig for a PGP one and refuses the package)
+                const QString sigName = name + (m_kind == Pacman ? u".ed25519"_s : u".sig"_s);
                 for (const auto &sv : assets) {
                     const QJsonObject sig = sv.toObject();
-                    if (sig.value("name"_L1).toString() == name + u".sig"_s) {
+                    if (sig.value("name"_L1).toString() == sigName) {
                         bestVersion = m.captured(1);
                         bestAsset = asset;
                         bestRelease = rel;
@@ -355,10 +421,10 @@ void Updater::onReleases(QNetworkReply *reply)
     fetchSignature();
 }
 
-// what an earlier version left in the download folder (Windows)
+// what an earlier version left in the download folder
 void Updater::cleanOld()
 {
-    if (m_kind != WindowsService)
+    if (m_kind == AppImage)
         return;
     QDir dir(QFileInfo(downloadPath()).absolutePath());
     const QStringList files = dir.entryList(QDir::Files);
@@ -400,6 +466,8 @@ void Updater::fetchFile()
 {
     const QString path = downloadPath();
     QDir().mkpath(QFileInfo(path).absolutePath());
+    if (asksPassword()) // nobody else looks in or puts anything there
+        QFile::setPermissions(QFileInfo(path).absolutePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     delete m_out;
     m_out = new QFile(path + u".part"_s, this);
     if (!m_out->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -452,10 +520,14 @@ void Updater::verifyDownloaded()
     const std::string name = m_assetName.toStdString();
     const std::string sig = m_signature.toStdString();
     QPointer<Updater> self(this);
-    QThreadPool::globalInstance()->start([self, path, name, sig] {
+    const QString folder = m_kind == Portable ? QCoreApplication::applicationDirPath() : QString();
+    QThreadPool::globalInstance()->start([self, path, name, sig, folder] {
         const std::string sha = kmupdate::sha256File(QFile::encodeName(path).toStdString());
         const bool ok = !sha.empty() && kmupdate::verify(name, sha, sig);
-        QMetaObject::invokeMethod(qApp, [self, ok, path] {
+        // unpacked now, so that quitting takes no time
+        QString trouble;
+        const bool unpacked = !ok || folder.isEmpty() || folderupdate::unpack(path, folder, &trouble);
+        QMetaObject::invokeMethod(qApp, [self, ok, path, unpacked, trouble] {
             if (!self)
                 return;
             if (!ok) {
@@ -463,8 +535,13 @@ void Updater::verifyDownloaded()
                 self->setState(Failed, tr("The downloaded update has no valid signature; it was deleted."));
                 return;
             }
-            if (self->m_kind == WindowsService) {
-                // the signature beside it, for the service to check again
+            if (!unpacked) {
+                self->setState(Failed, tr("Could not unpack the update: %1").arg(trouble));
+                return;
+            }
+            if (self->m_kind != AppImage && self->m_kind != Portable) {
+                // the signature beside it, for the service or the helper to
+                // check again
                 QFile sigFile(path + u".sig"_s);
                 if (!sigFile.open(QIODevice::WriteOnly | QIODevice::Truncate) || sigFile.write(self->m_signature) < 0) {
                     self->setState(Failed, tr("Could not save the update: %1").arg(sigFile.errorString()));
@@ -481,8 +558,59 @@ void Updater::restartAndUpdate()
 {
     if (m_state != Ready)
         return;
+    if (asksPassword()) {
+        installPackage();
+        return;
+    }
     m_restart = true;
     QCoreApplication::quit();
+}
+
+// the password asked, the package put in, then all of it started again
+void Updater::installPackage()
+{
+#ifndef Q_OS_WIN
+    setState(Installing);
+    auto *p = new QProcess(this);
+    p->setProcessChannelMode(QProcess::MergedChannels);
+    const auto done = [this, p](int code, const QString &trouble) {
+        if (m_state != Installing)
+            return;
+        const QString said = QString::fromLocal8Bit(p->readAll()).trimmed();
+        p->deleteLater();
+        if (code == 0) {
+            qCInfo(lcUpdate) << m_version << "installed";
+            m_installed = true;
+            QFile::remove(downloadPath());
+            QFile::remove(downloadPath() + u".sig"_s);
+            restartBridged();
+            startAfterExit(u"/usr/bin/" KMESSAGING_EXE ""_s);
+            QCoreApplication::quit();
+            return;
+        }
+        qCWarning(lcUpdate) << "package-update:" << code << said;
+        // 126: the question closed; 127: refused, or nothing to ask with
+        if (code == 126) {
+            setState(Ready);
+            return;
+        }
+        const QString why = !trouble.isEmpty() ? tr("The system could not install the update: %1").arg(trouble)
+            : code == 127            ? tr("The administrator's password was not accepted, or the system could not ask for it.")
+            : code == 3              ? tr("The downloaded update has no valid signature; it was deleted.")
+                                     : tr("The system could not install the update: %1").arg(said.section(u'\n', -3).simplified());
+        if (code == 3)
+            QFile::remove(downloadPath());
+        setState(Failed, why);
+    };
+    connect(p, &QProcess::finished, this, [done](int code, QProcess::ExitStatus how) {
+        done(how == QProcess::NormalExit ? code : 1, {});
+    });
+    connect(p, &QProcess::errorOccurred, this, [done, p](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart)
+            done(1, p->errorString());
+    });
+    p->start(u"pkexec"_s, {packageHelper(), downloadPath()});
+#endif
 }
 
 bool Updater::install(bool restart)
@@ -498,6 +626,28 @@ bool Updater::install(bool restart)
             f.write(QByteArray(KMESSAGING_VERSION "\n"));
     }
 #ifdef Q_OS_WIN
+    if (m_kind == Portable) {
+        const QString here = QCoreApplication::applicationDirPath();
+        // over to the other flavour: its programs have other names
+        QStringList gone;
+        if (m_switching)
+            gone = {u"" KMESSAGING_EXE ".exe"_s, u"" KMESSAGING_BRIDGED ".exe"_s, u"" KMESSAGING_EXE "-weblogin.exe"_s};
+        QString trouble;
+        const bool done = folderupdate::apply(here, gone, &trouble);
+        if (done) {
+            qCInfo(lcUpdate) << here << "is now" << m_version;
+            QFile::remove(path);
+            // the old one still runs; the new app starts the new one
+            restartBridged();
+        } else {
+            qCWarning(lcUpdate) << "could not replace" << trouble << "- the old version stays";
+            if (m_switching)
+                QFile::remove(movedMarker(QLatin1StringView(KMESSAGING_EXE)));
+        }
+        if (restart)
+            startAfterExit(here + u"/"_s + (done && m_switching ? QString(kOther.exe) : QStringLiteral(KMESSAGING_EXE)) + u".exe"_s);
+        return done;
+    }
     ScHandle scm(OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT));
     ScHandle svc(scm ? OpenServiceW(scm, serviceName(), SERVICE_START) : nullptr);
     if (!svc) {
@@ -525,15 +675,28 @@ bool Updater::install(bool restart)
                                             + u"-\\d+(?:\\.\\d+){1,3}-x86_64\\.AppImage$"_s);
     if (m_switching && ownName.match(QFileInfo(self).fileName()).hasMatch())
         target = QFileInfo(self).absolutePath() + u"/"_s + m_assetName;
-    QFile f(path);
-    f.setPermissions(QFileInfo(target).permissions() | QFileDevice::ExeOwner | QFileDevice::ReadOwner
-                     | QFileDevice::ExeGroup | QFileDevice::ReadGroup | QFileDevice::ExeOther
-                     | QFileDevice::ReadOther);
-    // a rename over it: the running AppImage keeps the old file open
-    if (std::rename(QFile::encodeName(path).constData(), QFile::encodeName(target).constData()) != 0) {
-        qCWarning(lcUpdate) << "could not replace" << target << ":" << qt_error_string();
+    // the rights of the file running now, and those it can't do without: to
+    // be started, and written over by the next update. Without them the old
+    // file stays.
+    constexpr auto needed = QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner;
+    const auto failed = [&](const char *what, const QString &why) {
+        qCWarning(lcUpdate) << what << target << ":" << why;
+        // (this app stays: its accounts are not to be taken over)
+        if (m_switching)
+            QFile::remove(movedMarker(QLatin1StringView(KMESSAGING_EXE)));
+        if (restart)
+            startAfterExit(self);
         return false;
-    }
+    };
+    QFile f(path);
+    if (!f.setPermissions(QFileInfo(self).permissions() | needed | QFileDevice::ExeGroup | QFileDevice::ReadGroup
+                          | QFileDevice::ExeOther | QFileDevice::ReadOther))
+        return failed("could not make the new file executable, kept", f.errorString());
+    if (!QFileInfo(path).isExecutable())
+        return failed("the new file can't be executed here, kept", path);
+    // a rename over it: the running AppImage keeps the old file open
+    if (std::rename(QFile::encodeName(path).constData(), QFile::encodeName(target).constData()) != 0)
+        return failed("could not replace", qt_error_string());
     if (target != self)
         QFile::remove(self);
     qCInfo(lcUpdate) << target << "is now" << m_version;
@@ -618,6 +781,27 @@ void stopBridged(const QString &name)
 #endif
 }
 
+// this flavour's daemon, still the old program after an update: the user
+// service again, or, started by the app itself, stopped (the app starts it)
+void restartBridgedNow()
+{
+#ifdef Q_OS_WIN
+    stopBridged(QStringLiteral(KMESSAGING_BRIDGED));
+#else
+    const QString unit = QStringLiteral(KMESSAGING_BRIDGED ".service");
+    const bool systemd = !QStandardPaths::findExecutable(u"systemctl"_s).isEmpty();
+    if (systemd) {
+        QProcess::execute(u"systemctl"_s, {u"--user"_s, u"daemon-reload"_s});
+        if (QProcess::execute(u"systemctl"_s, {u"--user"_s, u"--quiet"_s, u"is-active"_s, unit}) == 0
+            && QProcess::execute(u"systemctl"_s, {u"--user"_s, u"restart"_s, unit}) == 0) {
+            qCInfo(lcUpdate) << unit << "restarted";
+            return;
+        }
+    }
+    stopBridged(QStringLiteral(KMESSAGING_BRIDGED));
+#endif
+}
+
 // the other flavour's accounts become this one's; what this one had is kept
 // aside (<folder>.before-<date>), not deleted
 bool moveAccounts()
@@ -646,6 +830,11 @@ bool moveAccounts()
 }
 
 } // namespace
+
+void Updater::restartBridged()
+{
+    restartBridgedNow();
+}
 
 void Updater::takeOverFromOther()
 {

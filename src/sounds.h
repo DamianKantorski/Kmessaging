@@ -32,7 +32,9 @@ class Sounds : public QObject
     Q_PROPERTY(QVariantMap perService READ perService NOTIFY changed)
 
 public:
-    explicit Sounds(QObject *parent = nullptr);
+    // (no default parent: QML would make one of its own with it, a second
+    // one, instead of asking create())
+    explicit Sounds(QObject *parent);
     ~Sounds() override;
     static Sounds *instance() { return s_instance; }
     static Sounds *create(QQmlEngine *, QJSEngine *);

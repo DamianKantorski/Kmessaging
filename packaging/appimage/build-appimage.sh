@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # AppImage: dist/Kmessaging-<wersja>-x86_64.AppImage z build-dist/stage
 # (wersja rozwojowa: dist/Kmessaging-dev-<wersja>-x86_64.AppImage).
-# Zawiera Qt 6.8, KDE Frameworks 6.13 i moduły QML z Debiana 13 (glibc 2.41),
-# więc działa na systemach z glibc >= 2.41. Demona kmessaging-bridged
+# Zawiera Qt 6.10, KDE Frameworks 6.24 i moduły QML z Ubuntu 26.04 (glibc
+# 2.43), więc działa na systemach z tą glibc albo nowszą; AppRun mówi to na starszych. Demona kmessaging-bridged
 # uruchamia sama aplikacja, chyba że odpowiada już ten z systemd.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -31,6 +31,8 @@ log "AppImage: AppDir $VERSION"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR" "$DIST"
 cp -a "$WORK/stage/." "$APPDIR/"
+# instalowanie paczek deb/Arch: AppImage podmienia swój plik sam
+rm -rf "$APPDIR/usr/lib/$EXE" "$APPDIR/usr/share/polkit-1"
 rm -rf "$APPDIR/usr/lib/systemd"   # bez usług systemd: demona uruchamia aplikacja
 
 # Ładowane w czasie działania, czego linuxdeploy nie wykryje: styl KDE dla
@@ -102,7 +104,10 @@ done
 
 export QMAKE=/usr/lib/qt6/bin/qmake
 export QML_SOURCES_PATHS="$ROOT/qml:$QT_QML/org/kde/desktop"
-export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so;libqwayland-egl.so"
+# (od Qt 6.10 jedna wtyczka libqwayland.so)
+EXTRA_PLATFORM_PLUGINS="$(cd "$QT_PLUGINS/platforms" && ls libqwayland*.so | paste -sd';')"
+[[ -n "$EXTRA_PLATFORM_PLUGINS" ]] || fail "brak wtyczki platformy Wayland w $QT_PLUGINS/platforms"
+export EXTRA_PLATFORM_PLUGINS
 export EXTRA_QT_MODULES="waylandclient;svg"
 export LD_LIBRARY_PATH="$APPDIR/usr/lib:${LD_LIBRARY_PATH:-}"
 extra_libs=()
@@ -126,7 +131,12 @@ find "$APPDIR/usr/translations/qtwebengine_locales" -name '*.pak' ! -name pl.pak
 # AppRun: linuxdeploy-plugin-qt nie robi zaczepów dla Qt 6 (AppRun to samo
 # dowiązanie do programu), więc własny skrypt ze środowiskiem.
 rm -f "$APPDIR/AppRun"
-sed "s|/usr/bin/kmessaging\"|/usr/bin/$EXE\"|" packaging/appimage/AppRun > "$APPDIR/AppRun"
+# najnowsza glibc, o którą pyta cokolwiek w środku
+glibc="$(find "$APPDIR/usr" -type f \( -name '*.so*' -o -perm -u+x \) -exec objdump -T {} + 2>/dev/null \
+    | grep -oE 'GLIBC_2\.[0-9]+' | sort -uV | tail -1 | cut -d_ -f2)"
+[[ -n "$glibc" ]] || fail "nie ustalono potrzebnej wersji glibc"
+sed "s|/usr/bin/kmessaging\"|/usr/bin/$EXE\"|; s|@GLIBC@|$glibc|" packaging/appimage/AppRun > "$APPDIR/AppRun"
+log "AppImage: potrzebna glibc $glibc"
 chmod 755 "$APPDIR/AppRun"
 
 out="$DIST/$NAME-$VERSION-x86_64.AppImage"

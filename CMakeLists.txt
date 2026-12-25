@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.7.1 LANGUAGES CXX)
+project(kmessaging VERSION 0.8.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -310,6 +310,17 @@ if(WIN32)
     endif()
     target_link_options(kmupdateservice PRIVATE -municode)
     target_link_libraries(kmupdateservice PRIVATE kmupdatesig wtsapi32 userenv advapi32)
+elseif(KM_UPDATE_PUBKEY)
+    # what installs an update of the .deb and Arch packages, as root
+    # (src/update/packageupdate.cpp), and the password question before it
+    set(KM_PACKAGE_UPDATE "${CMAKE_INSTALL_PREFIX}/lib/${KM_EXE}/package-update")
+    add_executable(kmpackageupdate src/update/packageupdate.cpp)
+    set_target_properties(kmpackageupdate PROPERTIES OUTPUT_NAME package-update AUTOMOC OFF)
+    target_compile_definitions(kmpackageupdate PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}" KMESSAGING_EXE="${KM_EXE}")
+    target_link_libraries(kmpackageupdate PRIVATE kmupdatesig)
+    install(TARGETS kmpackageupdate RUNTIME DESTINATION lib/${KM_EXE})
+    configure_file(packaging/kmessaging.policy.in ${CMAKE_CURRENT_BINARY_DIR}/io.github.damiankantorski.${KM_EXE}.policy @ONLY)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.damiankantorski.${KM_EXE}.policy DESTINATION share/polkit-1/actions)
 endif()
 
 # --- the login window of the Messenger and Instagram bridges
@@ -336,7 +347,8 @@ qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
 target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
     KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}"
-    KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}" KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}")
+    KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}" KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}"
+    KMESSAGING_PACKAGE_UPDATE="${KM_PACKAGE_UPDATE}")
 if(KMESSAGING_DEV)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_IS_DEV)
 endif()
@@ -355,7 +367,8 @@ qt_add_qml_module(kmessaging
         src/workspace.h src/workspace.cpp
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
-        src/outbox.h src/outbox.cpp
+        src/emojifont.h src/emojifont.cpp
+        src/outbox.h src/outbox.cpp src/albums.h
         src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
@@ -380,6 +393,7 @@ qt_add_qml_module(kmessaging
         src/emotes.h src/emotes.cpp
         src/waveforms.h src/waveforms.cpp
         src/updater.h src/updater.cpp
+        src/update/folderupdate.h src/update/folderupdate.cpp
         src/zip.h src/zip.cpp
         src/sounds.h src/sounds.cpp
         src/skins.h src/skins.cpp
@@ -441,6 +455,16 @@ qt_add_resources(kmessaging "icons"
     BASE assets/icons
     FILES ${KM_ICONS}
 )
+# the app's own emoji (tools/make-emoji-font.py), where Qt can use them
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
+    qt_add_resources(kmessaging "emoji-font"
+        PREFIX "/emoji-font"
+        BASE assets/emoji-font
+        FILES assets/emoji-font/FluentEmoji.ttf
+        OPTIONS -no-compress
+    )
+    target_compile_definitions(kmessaging PRIVATE KMESSAGING_OWN_EMOJI)
+endif()
 # the networks' marks in the rail
 qt_add_resources(kmessaging "networks"
     PREFIX "/networks"
@@ -461,7 +485,8 @@ qt_add_resources(kmessaging "sounds"
     FILES assets/sounds/drop.ogg assets/sounds/bell.ogg assets/sounds/chord.ogg
           assets/sounds/knock.ogg assets/sounds/glass.ogg assets/sounds/spark.ogg
 )
-# the tray icons, as pixmaps for trays that can't find ours by name (an
+# the app's icons (tools/make-app-icon.py makes them): for Settings > About
+# and, as pixmaps, for trays that can't find ours by name (an
 # AppImage on Cinnamon, ...)
 if(KMESSAGING_DEV)
     set(KM_ICONDIR packaging/dev)
@@ -494,6 +519,8 @@ if(WIN32)
         set(KM_WIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/kmessaging-stable.ico")
     endif()
     configure_file(packaging/windows/kmessaging.rc.in ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc @ONLY)
+    # (the resource compiler does not tell that it read the icon)
+    set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc PROPERTIES OBJECT_DEPENDS "${KM_WIN_ICON}")
     target_sources(kmweblogin PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
     target_sources(kmessaging PRIVATE src/singleinstance.h src/singleinstance.cpp
                                       src/wintaskbar.h src/wintaskbar.cpp

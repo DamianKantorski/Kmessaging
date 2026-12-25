@@ -24,6 +24,7 @@ import (
 	waconnector "go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"maunium.net/go/mautrix/bridgev2"
 
+	"github.com/DamianKantorski/kmessaging/bridged/internal/album"
 	"github.com/DamianKantorski/kmessaging/bridged/internal/api"
 	"github.com/DamianKantorski/kmessaging/bridged/internal/demo"
 )
@@ -121,6 +122,9 @@ func main() {
 	if *withDemo {
 		add("demo", "Demo", &demo.Connector{}, nil)
 	}
+	// Instagram's connector sends one picture a message: only grouped here
+	srv.Networks["whatsapp"].Together = album.WhatsApp
+	srv.Networks["messenger"].Together = album.Messenger
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

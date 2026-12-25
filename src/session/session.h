@@ -224,6 +224,7 @@ private:
     void runMethod(const QString &method, const QVariantMap &params, Reply reply);
     void sendText(const QVariantMap &params, const Reply &reply);
     void sendMedia(const QVariantMap &params, const Reply &reply);
+    void sendAlbum(const QVariantMap &params, const Reply &reply);
     void markRead(const QVariantMap &params, const Reply &reply);
     void markUnread(const QVariantMap &params, const Reply &reply);
     void pinChat(const QVariantMap &params, const Reply &reply);

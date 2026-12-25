@@ -37,7 +37,9 @@ class Skins : public QObject
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 
 public:
-    explicit Skins(QObject *parent = nullptr);
+    // (no default parent: QML would make one of its own with it, a second
+    // one, instead of asking create())
+    explicit Skins(QObject *parent);
     ~Skins() override;
     static Skins *create(QQmlEngine *, QJSEngine *);
 

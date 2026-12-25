@@ -1,5 +1,6 @@
 #include "messagegroups.h"
 
+#include <QDateTime>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -49,6 +50,49 @@ private Q_SLOTS:
         QCOMPARE(MessageGroups::groups(rows, false), (Groups{{0, 1}, {2}, {3}}));
     }
 
+    // one message's photos, all of the same time: newest first is last first
+    void oneMoment()
+    {
+        Rows rows;
+        for (int i = 9; i >= 0; --i)
+            rows.rows << photo(QString::number(i), 1000);
+        MessageGroups g;
+        g.setSource(&rows);
+        QCOMPARE(g.count(), 1);
+        QCOMPARE(g.get(0).value(u"album_ids"_s).toStringList().first(), u"0"_s);
+        QCOMPARE(g.get(0).value(u"album_ids"_s).toStringList().last(), u"9"_s);
+        // the part's number, where there is one, decides
+        rows.rows.clear();
+        for (int i : {1, 10, 0, 2}) {
+            QVariantMap p = photo(QString::number(i), 1000, u"ala"_s, u"A"_s);
+            p[u"album_order"_s] = i;
+            rows.rows << p;
+        }
+        MessageGroups h;
+        h.setSource(&rows);
+        QCOMPARE(h.get(0).value(u"album_ids"_s).toStringList(), (QStringList{u"0"_s, u"1"_s, u"2"_s, u"10"_s}));
+    }
+
+    void onTheirWay()
+    {
+        const auto mine = [](const QString &id, qint64 t, const char *status, const QString &album = {}) {
+            QVariantMap m = photo(id, t, u"ja"_s, album);
+            m[u"from_me"_s] = true;
+            m[u"status"_s] = QString::fromLatin1(status);
+            return m;
+        };
+        Rows rows;
+        rows.rows = {mine(u"4"_s, 4, "MESSAGE_STATUS_PENDING"), mine(u"3"_s, 3, "MESSAGE_STATUS_PENDING", u"A"_s),
+                     mine(u"2"_s, 2, "MESSAGE_STATUS_FAILED", u"A"_s), mine(u"1"_s, 1, "MESSAGE_STATUS_SENT", u"A"_s)};
+        MessageGroups g;
+        QSignalSpy spy(&g, &MessageGroups::pendingIdsChanged);
+        g.setSource(&rows);
+        QCOMPARE(g.count(), 2);
+        QCOMPARE(g.pendingIds(), (QStringList{u"3"_s, u"4"_s}));
+        QCOMPARE(g.failedIds(), (QStringList{u"2"_s}));
+        QCOMPARE(spy.count(), 1);
+    }
+
     void whatsAppRuns()
     {
         QList<QVariantMap> rows;
@@ -71,6 +115,36 @@ private Q_SLOTS:
         auto revoked = rows;
         revoked[2][u"revoked"_s] = true;
         QCOMPARE(MessageGroups::groups(revoked, true).size(), 4);
+    }
+
+    // photos already in the chat, one under another, on any network
+    void longRuns()
+    {
+        const qint64 noon = QDateTime(QDate(2026, 12, 25), QTime(12, 0)).toMSecsSinceEpoch();
+        QList<QVariantMap> rows;
+        for (int i = 0; i < 6; ++i)
+            rows << photo(QString::number(i), noon + i * 3'600'000);
+        const Groups all{{0, 1, 2, 3, 4, 5}};
+        QCOMPARE(MessageGroups::groups(rows, false), all);
+        QCOMPARE(MessageGroups::groups(rows, true), all);
+        // four are not more than four
+        QCOMPARE(MessageGroups::groups(rows.mid(0, 4), false).size(), 4);
+        // a text in between
+        auto text = rows;
+        text[3][u"body_case"_s] = u"text_body"_s;
+        QCOMPARE(MessageGroups::groups(text, false).size(), 6);
+        // someone else's
+        auto other = rows;
+        other[5][u"sender"_s] = QVariantMap{{u"id"_s, u"jan"_s}};
+        QCOMPARE(MessageGroups::groups(other, false), (Groups{{0, 1, 2, 3, 4}, {5}}));
+        // the next day
+        auto day = rows;
+        day[5][u"t_ms"_s] = noon + 86'400'000;
+        QCOMPARE(MessageGroups::groups(day, false), (Groups{{0, 1, 2, 3, 4}, {5}}));
+        // a real album beside them stays by itself
+        auto album = rows;
+        album << photo(u"6"_s, noon, u"ala"_s, u"A"_s) << photo(u"7"_s, noon, u"ala"_s, u"A"_s);
+        QCOMPARE(MessageGroups::groups(album, false), (Groups{{0, 1, 2, 3, 4, 5}, {6, 7}}));
     }
 
     void albumRow()

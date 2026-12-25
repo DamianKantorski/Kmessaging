@@ -34,6 +34,11 @@ QQC2.ApplicationWindow {
         raise();
         requestActivate();
     }
+    // the last category
+    function openAbout() {
+        page = categories.length - 1;
+        open();
+    }
 
     Shortcut {
         sequences: [StandardKey.Cancel, StandardKey.Close]
@@ -376,7 +381,8 @@ QQC2.ApplicationWindow {
         {name: qsTr("Autostart"), icon: "system-run"},
         {name: qsTr("Accounts"), icon: "preferences-system-users"},
         {name: qsTr("Storage"), icon: "drive-harddisk"},
-        {name: qsTr("Updates"), icon: "update-none"}
+        {name: qsTr("Updates"), icon: "update-none"},
+        {name: qsTr("About"), icon: "help-about"}
     ]
 
     FontMetrics { id: categoryFont; font: categoryProbe.font }
@@ -643,6 +649,23 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.largeSpacing
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
+
+                RowLayout {
+                    visible: Settings.ownEmojiAvailable
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    QQC2.Label { text: qsTr("Emoji:") }
+                    QQC2.RadioButton {
+                        text: qsTr("Fluent (built in)")
+                        checked: Settings.ownEmoji
+                        onToggled: if (checked) Settings.ownEmoji = true
+                    }
+                    QQC2.RadioButton {
+                        text: qsTr("The system's")
+                        checked: !Settings.ownEmoji
+                        onToggled: if (checked) Settings.ownEmoji = false
+                    }
+                    QQC2.Label { text: "😀 😎 🫶 👍 🎉"; font.pixelSize: Settings.chatPixelSize * 1.4 }
+                }
 
                 QQC2.Label { text: qsTr("Chat text size:"); Layout.topMargin: Kirigami.Units.smallSpacing }
                 RowLayout {
@@ -1627,23 +1650,24 @@ QQC2.ApplicationWindow {
                     visible: Updater.supported
                     checked: Updater.automatic
                     onToggled: Updater.automatic = checked
-                    text: qsTr("Download and install updates automatically")
+                    text: Updater.asksPassword ? qsTr("Look for updates and download them automatically")
+                                               : qsTr("Download and install updates automatically")
                 }
                 QQC2.Switch {
-                    visible: Updater.supported
+                    visible: Updater.supported && !Updater.asksPassword
                     checked: Updater.devChannel
                     onToggled: Updater.devChannel = checked
                     text: qsTr("Update to development versions (dev) too")
                 }
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true
-                    visible: Updater.supported && Updater.devChannel
+                    visible: Updater.supported && !Updater.asksPassword && Updater.devChannel
                     type: Kirigami.MessageType.Warning
                     text: qsTr("Development versions are for testing: they can have bugs, lose messages or stop working with an account. The newest version wins, stable or dev; when the other kind is newer, the app goes over to it (Kmessaging ↔ Kmessaging dev) with its accounts, and this install is removed.")
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
-                    visible: Updater.supported && Updater.dev && !Updater.devChannel
+                    visible: Updater.supported && !Updater.asksPassword && Updater.dev && !Updater.devChannel
                     wrapMode: Text.Wrap
                     text: qsTr("Only stable versions: this development version goes over to the stable app (with its accounts) when a newer stable one is out.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
@@ -1653,7 +1677,9 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true
                     visible: Updater.supported
                     wrapMode: Text.Wrap
-                    text: qsTr("Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.")
+                    text: Updater.asksPassword
+                          ? qsTr("Checked at start and every few hours. A new version is downloaded in the background to the app's own folder; it is installed when you click “Install…” and give the administrator's password. The bridge daemon and the app then start again. Each file is checked against its signature first.")
+                          : qsTr("Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
@@ -1666,16 +1692,18 @@ QQC2.ApplicationWindow {
                         icon.name: "view-refresh"
                         enabled: Updater.state !== Updater.Checking && Updater.state !== Updater.Downloading
                                  && Updater.state !== Updater.Verifying && Updater.state !== Updater.Ready
+                                 && Updater.state !== Updater.Installing
                         onClicked: Updater.check()
                     }
                     QQC2.Button {
                         visible: Updater.state === Updater.Ready
-                        text: qsTr("Restart and update")
-                        icon.name: "system-reboot"
+                        text: Updater.asksPassword ? qsTr("Install…") : qsTr("Restart and update")
+                        icon.name: Updater.asksPassword ? "system-software-update" : "system-reboot"
                         onClicked: Updater.restartAndUpdate()
                     }
                     QQC2.BusyIndicator {
                         visible: Updater.state === Updater.Checking || Updater.state === Updater.Verifying
+                                 || Updater.state === Updater.Installing
                         running: visible
                         Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                     }
@@ -1702,7 +1730,9 @@ QQC2.ApplicationWindow {
                         case Updater.Ready: return Updater.switching
                             ? (Updater.availableDev ? qsTr("The development version %1 is ready; it replaces this one when the app quits.")
                                                     : qsTr("The stable version %1 is ready; it replaces this one when the app quits.")).arg(Updater.availableVersion)
-                            : qsTr("Version %1 is ready; it goes in when the app quits.").arg(Updater.availableVersion);
+                            : (Updater.asksPassword ? qsTr("Version %1 is ready to install.")
+                                                    : qsTr("Version %1 is ready; it goes in when the app quits.")).arg(Updater.availableVersion);
+                        case Updater.Installing: return qsTr("Installing version %1…").arg(Updater.availableVersion);
                         case Updater.Failed: return Updater.error;
                         default: return "";
                         }
@@ -1757,6 +1787,93 @@ QQC2.ApplicationWindow {
                 }
                 // looked at again each time the page is shown
                 onVisibleChanged: if (visible) Updater.refreshAccounts()
+                }
+
+                // ------------------------------------------------------- about
+                SettingsPage {
+                    id: aboutPage
+                    readonly property string project: "https://github.com/DamianKantorski/Kmessaging"
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing * 2
+                        Image {
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.enormous
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.enormous
+                            source: "qrc:/appicons/io.github.damiankantorski.kmessaging" + (Updater.dev ? "-dev" : "") + ".svg"
+                            sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio * Settings.uiScale),
+                                                Math.ceil(height * Screen.devicePixelRatio * Settings.uiScale))
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+                            Kirigami.Heading {
+                                level: 1
+                                text: Updater.dev ? "Kmessaging dev" : "Kmessaging"
+                            }
+                            QQC2.Label {
+                                text: qsTr("Version %1").arg(Updater.currentVersion)
+                                color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                            }
+                        }
+                    }
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        wrapMode: Text.Wrap
+                        text: qsTr("WhatsApp, Telegram, Messenger, Instagram and Session in one native app: chats from every network in one window, side by side when you like.")
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE's Kirigami, for Linux and Windows.")
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("An unofficial app, not affiliated with WhatsApp, Telegram, Meta or Session.")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
+
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("Project")
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        wrapMode: Text.Wrap
+                        text: qsTr("Source code, new versions and bug reports are on GitHub:")
+                    }
+                    Kirigami.UrlButton { url: aboutPage.project }
+
+                    Kirigami.Heading {
+                        level: 4
+                        text: qsTr("License")
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { Layout.fillWidth: true }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        wrapMode: Text.Wrap
+                        text: qsTr("Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram) is under the GNU Affero General Public License, version 3 or later.")
+                    }
+                    Kirigami.UrlButton {
+                        url: aboutPage.project + "/blob/main/LICENSE"
+                        text: qsTr("The license's text")
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Icons: Nordic-Slot by L4ki (GPL-3.0). Fluent emoji: Microsoft (MIT).")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
                 }
             }
 

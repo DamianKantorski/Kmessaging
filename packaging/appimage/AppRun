@@ -2,6 +2,22 @@
 # Start AppImage'a Kmessaging.
 HERE="$(dirname "$(readlink -f "$0")")"
 export APPDIR="${APPDIR:-$HERE}"
+# na systemie ze starszą glibc program by się nie załadował, a z menu nikt
+# nie zobaczyłby dlaczego (także po automatycznej aktualizacji ze starszej wersji)
+need=@GLIBC@
+have="$(getconf GNU_LIBC_VERSION 2>/dev/null | cut -d' ' -f2)"
+if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$need" "$have" | sort -V | head -n1)" != "$need" ]; then
+    case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+        pl*) msg="Ta wersja Kmessaging wymaga nowszego systemu: glibc $need (Ubuntu 26.04 lub nowszy), a tu jest $have. Ostatnia wersja dla starszych systemów to 0.7.1: https://github.com/DamianKantorski/Kmessaging/releases/tag/v0.7.1" ;;
+        *) msg="This version of Kmessaging needs a newer system: glibc $need (Ubuntu 26.04 or newer), and this one has $have. The last version for older systems is 0.7.1: https://github.com/DamianKantorski/Kmessaging/releases/tag/v0.7.1" ;;
+    esac
+    echo "$msg" >&2
+    if command -v kdialog >/dev/null; then kdialog --title Kmessaging --error "$msg"
+    elif command -v zenity >/dev/null; then zenity --error --title=Kmessaging --text="$msg"
+    elif command -v notify-send >/dev/null; then notify-send Kmessaging "$msg"
+    fi 2>/dev/null
+    exit 1
+fi
 # bez usługi systemd aplikacja sama uruchamia dołączony kmessaging-bridged,
 # gdy żaden demon nie odpowiada (z systemd, np. z pakietu, użyje tamtego)
 # pliki programu (powiadomienia, ikona) przed systemowymi
@@ -12,7 +28,7 @@ export QML_IMPORT_PATH="$APPDIR/usr/qml"
 unset QML2_IMPORT_PATH QT_QUICK_CONTROLS_STYLE_PATH
 # czytnik HEIC libvips (moduł) i dekodery libheif (wtyczki) z AppImage'a;
 # libvips szuka modułów w $VIPSHOME/x86_64-linux-gnu/vips-modules-X.Y (dokleja
-# ostatni człon swojego libdir z Debiana, /usr/lib/x86_64-linux-gnu)
+# ostatni człon swojego libdir z Ubuntu, /usr/lib/x86_64-linux-gnu)
 export VIPSHOME="$APPDIR/usr/lib"
 export LIBHEIF_PLUGIN_PATH="$APPDIR/usr/lib/libheif/plugins"
 # poza Plasmą (Cinnamon, GNOME, ...): okna wyboru plików pulpitu i jego

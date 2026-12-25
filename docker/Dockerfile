@@ -1,7 +1,8 @@
-# Środowisko budowania wydań: pakiet .deb i AppImage na Debianie 13 "trixie"
-# (glibc 2.41, Qt 6.8, KDE Frameworks 6.13). Obraz zawiera tylko narzędzia;
+# Środowisko budowania wydań: pakiet .deb i AppImage na Ubuntu 26.04 LTS
+# "resolute" (glibc 2.43, Qt 6.10, KDE Frameworks 6.24), najstarszym
+# obsługiwanym systemie (do 0.7.1: Debian 13). Obraz zawiera tylko narzędzia;
 # kod, cache i wyniki są montowane z hosta (patrz build-local.sh).
-FROM debian:trixie
+FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -22,27 +23,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libvips-dev libheif-dev libgnutls28-dev nettle-dev libevent-dev libzstd-dev autoconf automake libtool \
     && rm -rf /var/lib/apt/lists/*
 
-# Go z go.dev: demon wymaga nowszego niż golang-go z Debiana (1.24)
+# Go z go.dev: demon wymaga nowszego niż golang-go z Ubuntu
 ARG GO_VERSION=1.27.3
 RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | tar -xz -C /usr/local
 ENV PATH=/usr/local/go/bin:$PATH
 
-# statyczne abseil + protobuf (Debian ma za stare dla plików .proto demona)
+# statyczne abseil + protobuf (systemowe bywają za stare dla plików .proto demona)
 COPY build-protobuf.sh /tmp/
 RUN bash /tmp/build-protobuf.sh && rm -rf /tmp/build-protobuf.sh /tmp/protobuf-src
 
-# TDLib dla Telegrama, statycznie (Debian go nie ma)
+# TDLib dla Telegrama, statycznie (Ubuntu go nie ma)
 COPY build-tdlib.sh /tmp/
 RUN bash /tmp/build-tdlib.sh && rm -f /tmp/build-tdlib.sh
 
 # FFmpeg dla aplikacji, statycznie (docker/build-ffmpeg.sh): pakiet .deb nie
-# zależy od jednej wersji FFmpeg systemu (Debian 13: libavcodec61, nowsze
-# Ubuntu: inna)
+# zależy od jednej wersji FFmpeg systemu (w następnych Ubuntu będzie inna)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        nasm libx264-dev libvpx-dev libwebp-dev libva-dev libdrm-dev libvpl-dev libdav1d-dev \
+        nasm libwebp-dev libva-dev libdrm-dev libvpl-dev libdav1d-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY build-ffmpeg.sh /tmp/
-RUN bash /tmp/build-ffmpeg.sh && rm -f /tmp/build-ffmpeg.sh
+# (CODECS=source: Ubuntu nie ma libx264.a, więc x264 i libvpx budują się tu)
+RUN CODECS=source bash /tmp/build-ffmpeg.sh && rm -f /tmp/build-ffmpeg.sh
 
 # wtyczki libheif (HEIC przez libde265, AVIF przez dav1d) do AppImage'a: w
 # systemie z .deb są pakietami systemu

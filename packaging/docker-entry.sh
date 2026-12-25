@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uruchamiane WEWNĄTRZ kontenera Debian 13 (docker/Dockerfile).
+# Uruchamiane WEWNĄTRZ kontenera Ubuntu 26.04 (docker/Dockerfile).
 # TARGETS: "deb", "appimage" (domyślnie oba). Wspólny krok: demon i aplikacja
 # zainstalowane do build/linux/stage, z którego powstają oba formaty.
 # całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje

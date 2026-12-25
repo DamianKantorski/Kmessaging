@@ -6,6 +6,7 @@ import (
 
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/database"
+	"maunium.net/go/mautrix/bridgev2/networkid"
 )
 
 func TestAlbumOf(t *testing.T) {
@@ -33,5 +34,19 @@ func TestWithAlbum(t *testing.T) {
 	}
 	if string(withAlbum(in, albumPart{})) != string(in) {
 		t.Error("no album changed the content")
+	}
+}
+
+// the parts of one message in a batch: the first has no part ID
+func TestAlbumsOfABatch(t *testing.T) {
+	x := func(id, part string) *bridgev2.MatrixSendExtra {
+		return &bridgev2.MatrixSendExtra{MessageMeta: &database.Message{ID: networkid.MessageID(id), PartID: networkid.PartID(part)}}
+	}
+	got := albumsOf([]*bridgev2.MatrixSendExtra{x("one", ""), x("three", ""), x("three", "1"), x("three", "10"), nil})
+	want := []albumPart{{}, {"three", 0}, {"three", 1}, {"three", 10}, {}}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("%d: %v, want %v", i, got[i], want[i])
+		}
 	}
 }

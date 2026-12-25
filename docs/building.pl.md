@@ -73,8 +73,8 @@ Budowanie potrzebuje dostępu do sieci (moduły Go).
 
 | plik | dla kogo | jak powstaje |
 |---|---|---|
-| `kmessaging_<wersja>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
-| `Kmessaging-<wersja>-x86_64.AppImage` | inne dystrybucje z glibc ≥ 2.41 | Docker, Debian 13; Qt, KF i QML w środku |
+| `kmessaging_<wersja>_amd64.deb` | Ubuntu 26.04 LTS i nowsze | Docker, Ubuntu 26.04 (Qt 6.10, KF 6.24, glibc 2.43) |
+| `Kmessaging-<wersja>-x86_64.AppImage` | inne dystrybucje z glibc ≥ 2.43 | Docker, Ubuntu 26.04; Qt, KF i QML w środku |
 | `kmessaging-<wersja>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | `packaging/arch/PKGBUILD`: na Archu/CachyOS natywnie z pakietów systemowych, gdzie indziej Docker `archlinux:latest` |
 | `Kmessaging-<wersja>-windows-x64-setup.exe`, `….zip` | Windows 10/11 x64 | Docker, MinGW i MSYS2 (obraz ma kilka GB i powstaje około godziny, raz) |
 
@@ -99,7 +99,7 @@ Każdy pakiet zawiera też `kmessaging-bridged`. Pakiety .deb i Arch instalują 
 systemd użytkownika (`kmessaging-bridged.service`), którą uruchamia aplikacja; AppImage uruchamia
 demona z siebie.
 
-## Aktualizacje (Windows i AppImage)
+## Aktualizacje
 
 Zainstalowana wersja Windows i AppImage aktualizują się same z wydań na GitHubie, domyślnie
 włączone; wyłącza się je w Ustawieniach → Aktualizacje. Wersje stabilne przychodzą zawsze,
@@ -107,8 +107,8 @@ rozwojowe (wydania próbne, pliki `Kmessaging-dev-…`) tylko z opcją „Aktual
 rozwojowych” (w wersji dev domyślnie włączoną). Instaluje się najnowsza z nich; gdy jest drugiej
 odmiany, aplikacja przechodzi na nią (dev → stabilna albo z powrotem): konta przechodzą z nią
 (poprzednie konta tej odmiany zostają obok jako `….before-<data>`), ustawienia są wspólne, a poprzednia instalacja zostaje usunięta. Nowa wersja pobiera się w tle i instaluje przy zamknięciu albo od razu
-przyciskiem „Uruchom ponownie i zaktualizuj”. Pakiety .deb/Arch aktualizuje system, wersja
-przenośna (zip) — ręcznie.
+przyciskiem „Uruchom ponownie i zaktualizuj”. Pakiety .deb i Arch czekają na kliknięcie i hasło
+administratora.
 
 - **Windows**: instalator prosi o uprawnienia administratora i instaluje do Program Files
   (instalację per-użytkownik z 0.6 przenosi) razem z usługą `kmessaging-update`
@@ -116,9 +116,22 @@ przenośna (zip) — ręcznie.
   Działa jako SYSTEM, więc aktualizacja nie pyta o UAC; sama sprawdza podpis i wersję,
   zanim uruchomi instalator po cichu (`/S /UPDATE`). Dziennik: `update-service.log` w folderze
   instalacji.
+- **Windows, przenośna**: zip rozpakowuje się w folderze aplikacji (musi być zapisywalny), a przy
+  zamknięciu jego pliki zamieniają się miejscami ze starymi; te znikają przy następnym starcie.
+  Gdy któregoś nie da się podmienić, zostają wszystkie stare. Kopie przenośne do 0.7.1 trzeba
+  raz podmienić ręcznie.
 - **AppImage**: nowy plik pobiera się obok starego i podmienia go (folder musi być zapisywalny).
+- **.deb i Arch**: pakiet pobiera się do prywatnego folderu pamięci podręcznej aplikacji.
+  „Zainstaluj…” uruchamia `/usr/lib/<program>/package-update` przez `pkexec`, który za każdym
+  razem pyta o hasło (`share/polkit-1/actions/io.github.damiankantorski.<program>.policy`).
+  Program pomocniczy kopiuje pakiet tam, gdzie pisze tylko root, sam sprawdza nazwę, wersję
+  i podpis tej kopii i oddaje ją `apt-get install` albo `pacman -U`. Potem aplikacja uruchamia
+  ponownie demona mostków i siebie. Demon działający jeszcze z podmienionego programu jest
+  uruchamiany ponownie także po ręcznej instalacji pakietu. Pakiety stabilny i dev instalują
+  się obok siebie, więc każdy trzyma się swojej odmiany. Pierwszą wersję, która to umie
+  (0.8.0), trzeba zainstalować ręcznie.
 
-Każdy plik aktualizacji ma podpis Ed25519 (`<plik>.sig`), sprawdzany kluczem publicznym
+Każdy plik aktualizacji ma podpis Ed25519 (`<plik>.sig`; dla pakietu Arch `<plik>.ed25519`, bo pacman bierze `.sig` za podpis PGP), sprawdzany kluczem publicznym
 wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
 
 ```fish
@@ -126,7 +139,7 @@ wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
 git add packaging/update-pubkey.txt   # publiczny w repozytorium, wbudowywany przy budowaniu
 ```
 
-Potem `./release.sh` podpisuje AppImage i instalator sam. Aktualizacja przychodzi tylko
+Potem `./release.sh` podpisuje AppImage, instalator, zip, .deb i pakiet Arch sam. Aktualizacja przychodzi tylko
 z wyższym numerem wersji, także dla wydań próbnych dev.
 
 ## Wersja rozwojowa (gałąź `dev`)
@@ -139,7 +152,7 @@ w `~/.local/share/kmessaging-dev` (przed 0.7.0 były wspólne), więc nowsza bib
 dev nie rusza baz stabilnej. Obie aplikacje dzielą ustawienia i nie działają naraz. Konta przenosi
 z jednej do drugiej Ustawienia → Aktualizacje.
 `./build-local.sh` buduje jej pakiet Arch, a `./build-local.sh appimage`
-`Kmessaging-dev-<wersja>-x86_64.AppImage` w Dockerze (Debian 13), tak jak
+`Kmessaging-dev-<wersja>-x86_64.AppImage` w Dockerze (Ubuntu 26.04), tak jak
 stabilny AppImage. Odmianę wyznacza domyślna wartość opcji `KMESSAGING_DEV` w
 `CMakeLists.txt` (ON na `dev`, OFF na `main`); `./build-local.sh` i `PKGBUILD`
 idą za nią.
@@ -153,7 +166,7 @@ konwersja wideo…), ma testy w `tests/`: to osobny projekt, bez TDLib, libsessi
 cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
 cmake --build build/tests
 ctest --test-dir build/tests --output-on-failure
-(cd bridged && go test -race ./...)
+(cd bridged && go test -race ./... && go test ./internal/api)
 ```
 
 GitHub uruchamia jedne i drugie przy każdym pushu na `main` i `dev` (`.github/workflows/tests.yml`).
@@ -215,7 +228,7 @@ otworzą tych baz, dopóki opcja jest włączona.
 | `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
 | `src/outbox.*` | wysyłanie plików: zmniejszanie zdjęć, przeliczanie filmów (`media.*`), kolejka, postęp |
 | `src/media.*` | biblioteki FFmpeg: badanie plików, przepakowanie i przeliczanie (kodery sprzętowe), naklejki WebM na WebP, fale wiadomości głosowych |
-| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) oraz ikony (`assets/icons`, z zestawu [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki, GPL-3.0, przygotowane przez `tools/make-icons.py`) wkompilowane w program |
+| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) oraz ikony (`assets/icons`, z zestawu [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki, GPL-3.0, przygotowane przez `tools/make-icons.py`; ikona aplikacji, `assets/app`, narysowana do kompletu, we wszystkich postaciach z `tools/make-app-icon.py`) i emoji (`assets/emoji-font`, [Fluent UI Emoji](https://github.com/microsoft/fluentui-emoji) Microsoftu jako [czcionka](https://github.com/tetunori/fluent-emoji-webfont), MIT, `assets/LICENSE.fluentemoji`, przygotowane przez `tools/make-emoji-font.py`; od Qt 6.9) wkompilowane w program |
 | `src/view.*` | widok demona jako `QAbstractListModel` (subskrypcja, upsert/remove, sortowanie po kluczu demona, `extend`) |
 | `src/pbconvert.*` | refleksja protobuf ↔ `QVariantMap`, dzięki czemu QML czyta każdy wiersz i wywołuje każdą metodę bez ręcznego mapowania |
 | `src/desktop.*` | KNotification, KStatusNotifierItem, plakietka, schowek, pliki |

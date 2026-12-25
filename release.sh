@@ -9,7 +9,7 @@
 # a pliki innych wersji są z niego usuwane. Opis wydania z docs/release-notes/<tag>.md, jeśli istnieje.
 # Gałąź dev (KMESSAGING_DEV ON) wydaje pliki Kmessaging-dev-… jako wydanie próbne (pre-release):
 # z takich aktualizuje się wersja dev, stabilna tylko z pełnych wydań.
-# Aktualizacje (AppImage, instalator Windows) dostają podpis <plik>.sig kluczem
+# Aktualizacje (AppImage, instalator i zip Windows, deb, Arch) dostają podpis <plik>.sig kluczem
 # z packaging/update-key.sh (${KMESSAGING_SIGN_KEY:-~/.config/kmessaging/update-ed25519.pem});
 # aplikacja bez ważnego podpisu niczego nie zainstaluje.
 # całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
@@ -82,7 +82,8 @@ done
 # --- podpisy aktualizacji: Ed25519 nad "kmessaging-update-v1\n<nazwa>\n<sha256>\n"
 # (src/update/updatesig.h), base64 w <plik>.sig
 PUB="$(grep -E '^[A-Za-z0-9+/]+=*$' packaging/update-pubkey.txt 2>/dev/null | head -1 || true)"
-only dist/"$B"-"$VER"-*.AppImage dist/"$B"-"$VER"-windows-x64-setup.exe; UPDATABLE=("${EXIST[@]}")
+only dist/"$B"-"$VER"-*.AppImage dist/"$B"-"$VER"-windows-x64-setup.exe \
+     dist/"$B"-"$VER"-windows-x64.zip dist/"$b"_"$VER"_*.deb dist/"$b"-"$VER"-*-x86_64.pkg.tar.zst; UPDATABLE=("${EXIST[@]}")
 if [[ -z "$PUB" ]]; then
     echo "UWAGA: brak klucza w packaging/update-pubkey.txt — pliki bez podpisów, aplikacja się z nich nie zaktualizuje" >&2
     echo "       (raz: ./packaging/update-key.sh, zatwierdź klucz publiczny, zbuduj pakiety od nowa)" >&2
@@ -93,12 +94,14 @@ elif [[ ${#UPDATABLE[@]} -gt 0 ]]; then
     [[ "$have" == "$PUB" ]] || { echo "BŁĄD: $KEY nie pasuje do klucza publicznego w packaging/update-pubkey.txt" >&2; exit 1; }
     msg="$(mktemp)"
     for f in "${UPDATABLE[@]}"; do
+        # pacman bierze <pakiet>.sig za podpis PGP i odmawia instalacji: tam inna nazwa
+        sig="$f.sig"; [[ "$f" == *.pkg.tar.zst ]] && { rm -f "$sig"; sig="$f.ed25519"; }
         printf 'kmessaging-update-v1\n%s\n%s\n' "$(basename "$f")" "$(sha256sum "$f" | cut -d' ' -f1)" > "$msg"
-        openssl pkeyutl -sign -inkey "$KEY" -rawin -in "$msg" | base64 -w0 > "$f.sig"
-        openssl pkeyutl -verify -inkey "$KEY" -rawin -in "$msg" -sigfile <(base64 -d "$f.sig") >/dev/null \
-            || { rm -f "$msg"; echo "BŁĄD: podpis $f.sig się nie sprawdza" >&2; exit 1; }
-        echo "Podpisano: $f.sig"
-        FILES+=("$f.sig")
+        openssl pkeyutl -sign -inkey "$KEY" -rawin -in "$msg" | base64 -w0 > "$sig"
+        openssl pkeyutl -verify -inkey "$KEY" -rawin -in "$msg" -sigfile <(base64 -d "$sig") >/dev/null \
+            || { rm -f "$msg"; echo "BŁĄD: podpis $sig się nie sprawdza" >&2; exit 1; }
+        echo "Podpisano: $sig"
+        FILES+=("$sig")
     done
     rm -f "$msg"
 fi

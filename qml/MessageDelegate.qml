@@ -515,8 +515,10 @@ Item {
                             // StyledText has no monospace within a line: code
                             // takes the heavier RichText, which colours its
                             // links by a style sheet rather than linkColor
-                            readonly property bool code: body.indexOf("<tt>") >= 0
-                            text: code ? "<style>a{color:" + del.linkInk + "}</style>" + body : body
+                            // (so does a family emoji the app's own set lacks)
+                            readonly property string drawnBody: Settings.emojiHtml(body, Settings.ownEmoji)
+                            readonly property bool code: drawnBody.indexOf("<tt>") >= 0 || drawnBody.length !== body.length
+                            text: code ? "<style>a{color:" + del.linkInk + "}</style>" + drawnBody : body
                             textFormat: code ? Text.RichText : Text.StyledText
                             wrapMode: Text.Wrap
                             font: del.jumbo ? Qt.font({family: del.themeFamily, pixelSize: Settings.chatJumboPixelSize})

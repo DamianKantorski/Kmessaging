@@ -54,7 +54,10 @@ private:
         QString shortcode;
         QStringList keywords;
         int group = 0;
+        // whether the font has it (asked once for each font)
+        mutable signed char drawn = -1;
     };
+    static bool shown(const Emoji &e);
 
     void ensureLoaded() const;
     void refilter();

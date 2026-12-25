@@ -47,6 +47,7 @@ QQC2.Control {
                 required property var modelData
                 required property int index
                 text: modelData.emoji
+                font.family: Settings.ownEmoji ? Settings.emojiFamily(text, true) : Application.font.family
                 font.pixelSize: Math.round(Settings.chatPixelSize * 1.4)
                 highlighted: index === hints.current
                 // Breeze draws nothing for a highlighted flat button: the

@@ -58,6 +58,7 @@ Kirigami.ApplicationWindow {
                 Layout.fillHeight: true
                 telegramUnread: Telegram.unread
                 telegramReady: Telegram.ready
+                onAboutClicked: root.openAbout()
             }
             Kirigami.Separator {
                 Layout.fillHeight: true
@@ -145,6 +146,10 @@ Kirigami.ApplicationWindow {
     function openSettings() {
         settingsLoader.active = true;
         settingsLoader.item.open();
+    }
+    function openAbout() {
+        settingsLoader.active = true;
+        settingsLoader.item.openAbout();
     }
     // made on first use, kept after
     Loader {

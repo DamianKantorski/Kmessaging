@@ -17,8 +17,8 @@ talk to the networks straight from your computer, with no bridge server in betwe
 ## Features
 
 - **Tabs and groups**: chats from every network as tabs, up to 6 side by side in one
-- **Messages**: replies, reactions, editing, deleting, forwarding, formatting, search in a chat, drafts; what didn't go out can be sent again
-- **Media**: photos, videos, albums, files and voice messages, sent in Standard, HD or Original quality
+- **Messages**: replies, reactions, editing, deleting, forwarding, formatting, search in a chat, drafts; a send can be cancelled, and what didn't go out sent again
+- **Media**: photos, videos, files and voice messages; several at once go as an album, in Standard, HD or Original quality
 - **Emoji, stickers, GIFs** and animated 7TV emotes; emoji suggestions while typing
 - **Looks**: seven skins and an [editor for your own](docs/skins.md), a chat background for each network, 3D bubbles, interface scale
 - **Desktop**: notifications with a reply, own sounds, tray, spell checking, autostart
@@ -43,11 +43,11 @@ Packages are on the [releases page](https://github.com/DamianKantorski/Kmessagin
 
 | system | file | updates |
 |---|---|---|
-| Arch, CachyOS (x86-64-v3) | `kmessaging-…-x86_64.pkg.tar.zst`: `sudo pacman -U <file>` | by hand |
-| Debian 13+, Ubuntu 25.04+ | `kmessaging_…_amd64.deb`: `sudo apt install ./<file>` | by hand |
-| other Linux, glibc ≥ 2.41 | `Kmessaging-…-x86_64.AppImage` | by itself |
+| Arch, CachyOS (x86-64-v3) | `kmessaging-…-x86_64.pkg.tar.zst`: `sudo pacman -U <file>` | from the app, with a password |
+| Ubuntu 26.04 LTS and newer | `kmessaging_…_amd64.deb`: `sudo apt install ./<file>` | from the app, with a password |
+| other Linux, glibc ≥ 2.43 | `Kmessaging-…-x86_64.AppImage` | by itself |
 | Windows 10/11 x64 | `Kmessaging-…-windows-x64-setup.exe` | by itself |
-| Windows, portable | `Kmessaging-…-windows-x64.zip` | by hand |
+| Windows, portable | `Kmessaging-…-windows-x64.zip` | by itself |
 
 ## Shortcuts
 
@@ -77,5 +77,6 @@ unofficial clients may break their terms and can get an account banned. Use at y
 
 GPL-3.0-or-later ([LICENSE](LICENSE)); the `bridged/` daemon is AGPL-3.0-or-later. Icons:
 [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) by L4ki (GPL-3.0). Emoji data:
-[emojibase](https://emojibase.dev) (MIT). `proto/` comes from
+[emojibase](https://emojibase.dev) (MIT). Fluent emoji: [Microsoft](https://github.com/microsoft/fluentui-emoji),
+as a [font](https://github.com/tetunori/fluent-emoji-webfont) by Tetsunori Nakayama (MIT). `proto/` comes from
 [whatevr](https://github.com/codelif/whatevr) (BSD-3-Clause).

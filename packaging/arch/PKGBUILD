@@ -49,6 +49,7 @@ depends=(
   kirigami kiconthemes knotifications kstatusnotifieritem kwindowsystem kdbusaddons
   qt6-webengine # the login window of Messenger and Instagram
   prison qqc2-desktop-style sonnet zlib
+  polkit # the password before an update from the app (Settings > Updates)
   libva libdrm # the graphics drivers' side of the FFmpeg built in (encoding sent videos)
 )
 optdepends=(
@@ -212,6 +213,7 @@ package() {
 
   install -Dm644 "$_root/LICENSE" "$share/licenses/$pkgname/LICENSE"
   install -Dm644 "$_root/assets/LICENSE.icons" "$share/licenses/$pkgname/LICENSE.icons"
+  install -Dm644 "$_root/assets/LICENSE.fluentemoji" "$share/licenses/$pkgname/LICENSE.fluentemoji"
   install -Dm644 "$_root/bridged/LICENSE.md" "$share/licenses/$pkgname/LICENSE.kmessaging-bridged"
   install -Dm644 "$srcdir/td/LICENSE_1_0.txt" "$share/licenses/$pkgname/LICENSE.tdlib"
 

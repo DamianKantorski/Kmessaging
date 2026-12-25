@@ -72,6 +72,8 @@ public:
     Q_INVOKABLE void showInFolder(const QString &path) const;
     Q_INVOKABLE bool saveCopy(const QString &path, const QUrl &target) const;
     Q_INVOKABLE void copyText(const QString &text) const;
+    // a picture file's picture to the clipboard; false when it can't be read
+    Q_INVOKABLE bool copyImage(const QString &path) const;
     Q_INVOKABLE QString mimeOf(const QString &path) const;
     Q_INVOKABLE QString formatSize(double bytes) const;
     Q_INVOKABLE QString formatDuration(double ms) const;

@@ -1,5 +1,5 @@
 # Testy przy każdym pushu i PR: kod C++ niezależny od TDLib i libsession
-# (tests/) na Debianie 13, jak pakiety wydań, i demon mostków w Go.
+# (tests/) na Ubuntu 26.04, jak pakiety wydań, i demon mostków w Go.
 # Samych pakietów CI nie buduje: robi to build-local.sh.
 name: Tests
 
@@ -18,16 +18,16 @@ concurrency:
 
 jobs:
   cpp:
-    name: C++ (Debian 13, sanitizers)
+    name: C++ (Ubuntu 26.04, sanitizers)
     runs-on: ubuntu-latest
-    container: debian:trixie
+    container: ubuntu:26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Packages
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $(cat tests/packages-debian.txt)
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $(cat tests/packages-ubuntu.txt)
       - name: Build
         run: |
           cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
@@ -52,3 +52,5 @@ jobs:
           cache-dependency-path: bridged/go.sum
       - run: go vet ./...
       - run: go test -race ./...
+      # what the race detector is kept from (outgoing_test.go)
+      - run: go test ./internal/api

@@ -47,6 +47,8 @@ class Settings : public QObject
     Q_PROPERTY(int chatSmallPixelSize READ chatSmallPixelSize NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatJumboPixelSize READ chatJumboPixelSize NOTIFY fontScaleChanged)
     // the chat list's text, the same way
+    Q_PROPERTY(bool ownEmoji READ ownEmoji WRITE setOwnEmoji NOTIFY ownEmojiChanged)
+    Q_PROPERTY(bool ownEmojiAvailable READ ownEmojiAvailable CONSTANT)
     Q_PROPERTY(double listFontScale READ listFontScale WRITE setListFontScale NOTIFY listFontScaleChanged)
     Q_PROPERTY(int listPixelSize READ listPixelSize NOTIFY listFontScaleChanged)
     Q_PROPERTY(int listSmallPixelSize READ listSmallPixelSize NOTIFY listFontScaleChanged)
@@ -74,6 +76,8 @@ class Settings : public QObject
     Q_PROPERTY(int bubbleAvatars READ bubbleAvatars WRITE setBubbleAvatars NOTIFY bubblesChanged)
     // the default quality of photos and videos sent (Outbox::Quality):
     // 0 Standard, 1 HD, 2 Original
+    // several photos and videos at once go as an album
+    Q_PROPERTY(bool groupMedia READ groupMedia WRITE setGroupMedia NOTIFY groupMediaChanged)
     Q_PROPERTY(int mediaQuality READ mediaQuality WRITE setMediaQuality NOTIFY mediaQualityChanged)
     // previews of links that came without one: 0 never, 1 known sites (YouTube,
     // Facebook, ...), 2 every link. Fetching tells the site your IP address.
@@ -137,6 +141,14 @@ public:
     int chatPixelSize() const;
     int chatSmallPixelSize() const;
     int chatJumboPixelSize() const;
+    // the app's own emoji (emojifont.h) or the system's
+    bool ownEmoji() const { return m_ownEmoji; }
+    void setOwnEmoji(bool on);
+    bool ownEmojiAvailable() const;
+    // the font for one emoji, and HTML text with its families as the system
+    // draws them. For a binding: pass ownEmoji as `watch`
+    Q_INVOKABLE QString emojiFamily(const QString &emoji, bool watch) const;
+    Q_INVOKABLE QString emojiHtml(const QString &html, bool watch) const;
     double listFontScale() const { return m_listFontScale; }
     void setListFontScale(double s);
     int listPixelSize() const;
@@ -160,6 +172,8 @@ public:
     void setAutostart(bool on);
     QString autostartError() const { return m_autostartError; }
     bool emojiHints() const { return m_emojiHints; }
+    bool groupMedia() const { return m_groupMedia; }
+    void setGroupMedia(bool on);
     int mediaQuality() const { return m_mediaQuality; }
     void setMediaQuality(int quality);
     int linkPreviews() const { return m_linkPreviews; }
@@ -218,9 +232,11 @@ Q_SIGNALS:
     void backgroundChanged();
     void fontScaleChanged();
     void listFontScaleChanged();
+    void ownEmojiChanged();
     void uiScaleChanged();
     void bubblesChanged();
     void mediaQualityChanged();
+    void groupMediaChanged();
     void linkPreviewsChanged();
     void animatedStickersChanged();
     void selfAvatarChanged();
@@ -244,6 +260,7 @@ private:
     bool m_unsaved = false;
     double m_fontScale = 1.0;
     double m_listFontScale = 1.0;
+    bool m_ownEmoji = false;
     double m_uiScale = 1.0;
     QColor m_ownBubble;
     QColor m_otherBubble;
@@ -255,6 +272,7 @@ private:
     QString m_autostartError;
     bool m_emojiHints = true;
     int m_mediaQuality = 0;
+    bool m_groupMedia = true;
     int m_linkPreviews = 1;
     QStringList m_linkPreviewSites;
     int m_bubbleStyle = 0;

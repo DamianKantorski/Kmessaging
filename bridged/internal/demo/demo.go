@@ -114,6 +114,7 @@ func (l *login) SubmitUserInput(ctx context.Context, input map[string]string) (*
 	if err != nil {
 		return nil, err
 	}
+	ul.RemoteProfile.Name = name
 	go ul.Client.Connect(ul.Log.WithContext(context.Background()))
 	l.complete = &bridgev2.LoginStep{
 		Type:           bridgev2.LoginStepTypeComplete,
@@ -323,7 +324,9 @@ func (cl *client) Connect(ctx context.Context) {
 	cl.login.BridgeState.Send(status.BridgeState{StateEvent: status.StateConnected})
 	// the user's own profile, as Meta's contact sync brings it (after the
 	// login has connected, so RemoteProfile has no picture)
-	cl.login.RemoteProfile.Name = cl.login.RemoteName
+	if cl.login.RemoteProfile.Name != cl.login.RemoteName {
+		cl.login.RemoteProfile.Name = cl.login.RemoteName
+	}
 	if ghost, err := cl.c.br.GetGhostByID(ctx, cl.me()); err == nil {
 		ghost.UpdateInfo(ctx, &bridgev2.UserInfo{Name: ptr.Ptr(cl.login.RemoteName), Avatar: &bridgev2.Avatar{
 			ID: "demo-self", Get: func(ctx context.Context) ([]byte, error) { return selfPicture(), nil }}})
@@ -539,6 +542,14 @@ func (cl *client) HandleMatrixMessage(ctx context.Context, msg *bridgev2.MatrixM
 		}
 	} else if strings.Contains(strings.ToLower(body), "fail") {
 		return nil, fmt.Errorf("the demo network refuses messages with “fail” in them")
+	}
+	// "slow": on its way for a while, to see it taken back
+	if strings.Contains(strings.ToLower(body), "slow") {
+		select {
+		case <-time.After(3 * time.Second):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	go func() {
 		if ch == nil {

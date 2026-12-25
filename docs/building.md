@@ -74,8 +74,8 @@ The build needs network access (Go modules).
 
 | file | for | built with |
 |---|---|---|
-| `kmessaging_<version>_amd64.deb` | Debian 13+, Ubuntu 25.04+ | Docker, Debian 13 (Qt 6.8, KF 6.13, glibc 2.41) |
-| `Kmessaging-<version>-x86_64.AppImage` | other distributions with glibc ≥ 2.41 | Docker, Debian 13; Qt, KF and QML inside |
+| `kmessaging_<version>_amd64.deb` | Ubuntu 26.04 LTS and newer | Docker, Ubuntu 26.04 (Qt 6.10, KF 6.24, glibc 2.43) |
+| `Kmessaging-<version>-x86_64.AppImage` | other distributions with glibc ≥ 2.43 | Docker, Ubuntu 26.04; Qt, KF and QML inside |
 | `kmessaging-<version>-1-x86_64.pkg.tar.zst` | Arch, CachyOS | `packaging/arch/PKGBUILD`: natively from system packages on Arch/CachyOS, elsewhere Docker `archlinux:latest` |
 | `Kmessaging-<version>-windows-x64-setup.exe`, `….zip` | Windows 10/11 x64 | Docker, MinGW and MSYS2 (the image is a few GB and takes about an hour, once) |
 
@@ -101,7 +101,7 @@ Every package also contains `kmessaging-bridged`. The .deb and Arch packages
 install it as a systemd user service (`kmessaging-bridged.service`), which the
 app starts; the AppImage starts the daemon from itself.
 
-## Updates (Windows and AppImage)
+## Updates
 
 The installed Windows version and the AppImage update themselves from the GitHub releases,
 on by default; Settings → Updates turns it off. Stable versions always come; development ones
@@ -110,18 +110,30 @@ on by default; Settings → Updates turns it off. Stable versions always come; d
 the app goes over to it (dev → stable, or back): the accounts go with it (that flavour's
 earlier ones are kept aside as `….before-<date>`), the settings are shared, and the previous
 install is removed. A new version downloads in the background and goes in when the app quits, or at once
-with “Restart and update”. The .deb and Arch packages are updated by the system, the
-portable zip by hand.
+with “Restart and update”. The .deb and Arch packages wait for a click and the
+administrator's password.
 
 - **Windows**: the installer asks for administrator rights and installs into Program Files
   (moving 0.6's per-user install) with the `kmessaging-update` (`kmessaging-dev-update`)
   service, started on demand like browsers' update services. It runs as SYSTEM, so an update
   asks for no UAC; it checks the signature and the version itself before running the
   installer silently (`/S /UPDATE`). Log: `update-service.log` in the install folder.
+- **Windows, portable**: the zip is unpacked into the app's folder (which must be writable) and
+  its files change places with the old ones as the app quits; those are deleted at the next
+  start. If one can't be replaced, all the old ones stay. Portable copies up to 0.7.1 have to
+  be replaced by hand once.
 - **AppImage**: the new file is downloaded beside the old one and replaces it (the folder
   must be writable).
+- **.deb and Arch**: the package is downloaded to the app's own cache folder. “Install…” runs
+  `/usr/lib/<app>/package-update` through `pkexec`, which asks for the password each time
+  (`share/polkit-1/actions/io.github.damiankantorski.<app>.policy`). The helper copies the
+  package where only root writes, checks the name, the version and the signature of that copy
+  itself, and hands it to `apt-get install` or `pacman -U`. Then the app restarts the bridge
+  daemon and itself. A daemon still running from a replaced program is restarted too when the
+  package was installed by hand. Stable and dev packages install side by side, so each follows
+  its own kind only. The first version that can do this (0.8.0) has to be installed by hand.
 
-Every update file has an Ed25519 signature (`<file>.sig`), checked with the public key built
+Every update file has an Ed25519 signature (`<file>.sig`; for the Arch package `<file>.ed25519`, as pacman takes a `.sig` for a PGP one), checked with the public key built
 into the app; nothing without a good one is installed. Once:
 
 ```fish
@@ -129,7 +141,7 @@ into the app; nothing without a good one is installed. Once:
 git add packaging/update-pubkey.txt   # the public one in the repository, built in
 ```
 
-From then on `./release.sh` signs the AppImage and the installer itself. An update needs a
+From then on `./release.sh` signs the AppImage, the installer, the zip, the .deb and the Arch package itself. An update needs a
 higher version number, dev pre-releases included.
 
 ## Development version (branch `dev`)
@@ -143,7 +155,7 @@ newer library in the dev version doesn't touch the stable one's databases. The t
 share the settings, and don't run at once. Settings → Updates moves the accounts from one to the other.
 `./build-local.sh` builds its Arch package; `./build-local.sh deb appimage`
 builds `kmessaging-dev_<version>_amd64.deb` and
-`Kmessaging-dev-<version>-x86_64.AppImage` in Docker (Debian 13), as for the
+`Kmessaging-dev-<version>-x86_64.AppImage` in Docker (Ubuntu 26.04), as for the
 stable ones. The flavour is the default of the `KMESSAGING_DEV` option in
 `CMakeLists.txt` (ON on `dev`, OFF on `main`); `./build-local.sh` and the
 `PKGBUILD` follow it.
@@ -158,7 +170,7 @@ no TDLib, libsession or KDE needed.
 cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
 cmake --build build/tests
 ctest --test-dir build/tests --output-on-failure
-(cd bridged && go test -race ./...)
+(cd bridged && go test -race ./... && go test ./internal/api)
 ```
 
 GitHub runs both on every push to `main` and `dev` (`.github/workflows/tests.yml`).
@@ -222,7 +234,7 @@ option is turned off.
 | `src/emojimodel.*` | emoji: categories, search, suggestions, recently used |
 | `src/outbox.*` | sending files: scaling photos, converting videos (`media.*`), the queue, progress |
 | `src/media.*` | FFmpeg's libraries: probing, remuxing and transcoding (hardware encoders), WebM stickers to WebP, voice waveforms |
-| `assets/` | chat backgrounds and emoji data (`emoji.json` from [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`), and the icons (`assets/icons`, from [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) by L4ki, GPL-3.0, made by `tools/make-icons.py`) compiled into the program |
+| `assets/` | chat backgrounds and emoji data (`emoji.json` from [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`), and the icons (`assets/icons`, from [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) by L4ki, GPL-3.0, made by `tools/make-icons.py`; the app's own, `assets/app`, drawn to match, in every form by `tools/make-app-icon.py`), and the emoji (`assets/emoji-font`, Microsoft's [Fluent UI Emoji](https://github.com/microsoft/fluentui-emoji) as a [font](https://github.com/tetunori/fluent-emoji-webfont), MIT, `assets/LICENSE.fluentemoji`, made by `tools/make-emoji-font.py`; with Qt 6.9 or newer) compiled into the program |
 | `src/view.*` | a daemon view as a `QAbstractListModel` (subscription, upsert/remove, sorting by the daemon's key, `extend`) |
 | `src/pbconvert.*` | protobuf ↔ `QVariantMap` reflection, so QML reads every row and calls every method without hand-written mapping |
 | `src/desktop.*` | KNotification, KStatusNotifierItem, badge, clipboard, files |

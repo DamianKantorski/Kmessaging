@@ -17,8 +17,8 @@ konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredni
 ## Możliwości
 
 - **Karty i grupy**: czaty ze wszystkich sieci jako karty, do 6 obok siebie w jednej
-- **Wiadomości**: odpowiedzi, reakcje, edycja, usuwanie, przekazywanie, formatowanie, szukanie w czacie, szkice; to, co nie wyszło, można wysłać ponownie
-- **Media**: zdjęcia, filmy, albumy, pliki i wiadomości głosowe, wysyłane w jakości Standardowa, HD albo Oryginał
+- **Wiadomości**: odpowiedzi, reakcje, edycja, usuwanie, przekazywanie, formatowanie, szukanie w czacie, szkice; wysyłanie można anulować, a to, co nie wyszło, wysłać ponownie
+- **Media**: zdjęcia, filmy, pliki i wiadomości głosowe; kilka naraz idzie jako album, w jakości Standardowa, HD albo Oryginał
 - **Emoji, naklejki, GIF-y** i animowane emotki z 7TV; podpowiedzi emoji przy pisaniu
 - **Wygląd**: siedem skórek i [edytor własnych](docs/skins.md), osobne tło czatu dla każdej sieci, dymki 3D, skala interfejsu
 - **Pulpit**: powiadomienia z odpowiedzią, własne dźwięki, zasobnik, sprawdzanie pisowni, autostart
@@ -43,11 +43,11 @@ Pakiety są na [stronie wydań](https://github.com/DamianKantorski/Kmessaging/re
 
 | system | plik | aktualizacje |
 |---|---|---|
-| Arch, CachyOS (x86-64-v3) | `kmessaging-…-x86_64.pkg.tar.zst`: `sudo pacman -U <plik>` | ręcznie |
-| Debian 13+, Ubuntu 25.04+ | `kmessaging_…_amd64.deb`: `sudo apt install ./<plik>` | ręcznie |
-| inny Linux, glibc ≥ 2.41 | `Kmessaging-…-x86_64.AppImage` | same |
+| Arch, CachyOS (x86-64-v3) | `kmessaging-…-x86_64.pkg.tar.zst`: `sudo pacman -U <plik>` | z aplikacji, z hasłem |
+| Ubuntu 26.04 LTS i nowsze | `kmessaging_…_amd64.deb`: `sudo apt install ./<plik>` | z aplikacji, z hasłem |
+| inny Linux, glibc ≥ 2.43 | `Kmessaging-…-x86_64.AppImage` | same |
 | Windows 10/11 x64 | `Kmessaging-…-windows-x64-setup.exe` | same |
-| Windows, przenośna | `Kmessaging-…-windows-x64.zip` | ręcznie |
+| Windows, przenośna | `Kmessaging-…-windows-x64.zip` | same |
 
 ## Skróty
 
@@ -78,5 +78,6 @@ własne ryzyko.
 
 GPL-3.0-or-later ([LICENSE](LICENSE)); demon w `bridged/` na AGPL-3.0-or-later. Ikony:
 [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki (GPL-3.0). Dane emoji:
-[emojibase](https://emojibase.dev) (MIT). `proto/` pochodzi z
+[emojibase](https://emojibase.dev) (MIT). Emoji Fluent: [Microsoft](https://github.com/microsoft/fluentui-emoji),
+jako [czcionka](https://github.com/tetunori/fluent-emoji-webfont) Tetsunoriego Nakayamy (MIT). `proto/` pochodzi z
 [whatevr](https://github.com/codelif/whatevr) (BSD-3-Clause).

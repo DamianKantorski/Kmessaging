@@ -44,11 +44,15 @@ type Connector struct {
 	Log      zerolog.Logger
 
 	Bridge *bridgev2.Bridge
+	// the network's own albums, where it has them (internal/album)
+	Together Together
 
 	bot     *Intent
 	me      *Intent
 	ghostMu sync.Mutex
 	ghosts  map[networkid.UserID]*Intent
+
+	out outgoing
 
 	stateMu sync.Mutex
 	states  map[networkid.UserLoginID]status.BridgeState
@@ -176,6 +180,9 @@ func (c *Connector) SendMessageStatus(ctx context.Context, st *bridgev2.MessageS
 	c.notifyEvent(ctx, string(evt.SourceEventID))
 	// the chat list shows it too
 	c.notifyRoom(ctx, string(evt.RoomID))
+	if stat != "sending" {
+		c.ended(evt.SourceEventID, stat == "sent")
+	}
 }
 
 // direct media is off: media is downloaded and kept locally
@@ -250,6 +257,7 @@ func (c *Connector) GetStateEvent(ctx context.Context, roomID id.RoomID, eventTy
 func (c *Connector) BatchSend(ctx context.Context, roomID id.RoomID, req *mautrix.ReqBeeperBatchSend, extras []*bridgev2.MatrixSendExtra) (*mautrix.RespBeeperBatchSend, error) {
 	resp := &mautrix.RespBeeperBatchSend{EventIDs: make([]id.EventID, len(req.Events))}
 	var lastTS int64
+	albums := albumsOf(extras)
 	for i, evt := range req.Events {
 		if evt.ID == "" {
 			evt.ID = newEventID(c.Server)
@@ -259,11 +267,11 @@ func (c *Connector) BatchSend(ctx context.Context, roomID id.RoomID, req *mautri
 			ts = time.Now().UnixMilli()
 		}
 		evt.RoomID = roomID
-		var extra *bridgev2.MatrixSendExtra
-		if i < len(extras) {
-			extra = extras[i]
+		var album albumPart
+		if i < len(albums) {
+			album = albums[i]
 		}
-		if err := c.storeEvent(ctx, evt.ID, roomID, evt.Sender, evt.Type, &evt.Content, ts, false, albumOf(extra)); err != nil {
+		if err := c.storeEvent(ctx, evt.ID, roomID, evt.Sender, evt.Type, &evt.Content, ts, false, album); err != nil {
 			return nil, err
 		}
 		resp.EventIDs[i] = evt.ID

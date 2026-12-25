@@ -208,7 +208,7 @@ QQC2.Popup {
                             text: cell.emoji
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
-                            font.family: "emoji"
+                            font.family: Settings.emojiFamily(cell.emoji, Settings.ownEmoji)
                             font.pixelSize: picker.emojiSize
                             renderType: Text.QtRendering
                             scale: cell.pressed ? 0.88 : cell.hovered ? 1.08 : 1

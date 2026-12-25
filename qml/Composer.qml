@@ -18,6 +18,12 @@ QQC2.Control {
     property int quality: Settings.mediaQuality
     property string chatId: ""
     // a photo or video among the files: only then quality matters
+    // two or more of them: they can go as one album
+    readonly property int mediaCount: attachments.filter(p => /^(image|video)\//.test(Desktop.mimeOf(p)) && Desktop.mimeOf(p) !== "image/gif").length
+    // more files than this fold into one line, opened by a click
+    readonly property int fewFiles: 4
+    property bool filesOpen: false
+    onAttachmentsChanged: if (attachments.length <= fewFiles) filesOpen = false
     readonly property bool hasMedia: attachments.some(p => /^(image|video)\//.test(Desktop.mimeOf(p)))
     property bool readOnly: false
     property alias text: input.text
@@ -245,26 +251,75 @@ QQC2.Control {
             }
         }
 
-        // files waiting to go
+        // files waiting to go: many of them as one line, the list on demand
+        RowLayout {
+            visible: composer.attachments.length > composer.fewFiles
+            Layout.fillWidth: true
+            Kirigami.Icon {
+                source: composer.mediaCount === composer.attachments.length ? "image-png" : "mail-attachment"
+                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                Layout.preferredHeight: Layout.preferredWidth
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: composer.mediaCount === composer.attachments.length
+                    ? qsTr("%n photo(s) and video(s)", "", composer.attachments.length)
+                    : qsTr("%n file(s)", "", composer.attachments.length)
+            }
+            QQC2.ToolButton {
+                text: composer.filesOpen ? qsTr("Hide the list") : qsTr("Show the list")
+                icon.name: composer.filesOpen ? "arrow-down" : "arrow-up"
+                onClicked: composer.filesOpen = !composer.filesOpen
+            }
+            QQC2.ToolButton {
+                text: qsTr("Remove all")
+                icon.name: "edit-delete-remove"
+                onClicked: composer.attachments = []
+            }
+        }
+        // (no more than a third of the window: it scrolls)
+        QQC2.ScrollView {
+            id: filesView
+            visible: composer.attachments.length > 0 && (composer.attachments.length <= composer.fewFiles || composer.filesOpen)
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? Math.min(filesFlow.implicitHeight, Math.max(Kirigami.Units.gridUnit * 6, composer.Window.height / 3)) : 0
+            contentWidth: availableWidth
+            QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+            Flow {
+                id: filesFlow
+                width: filesView.availableWidth
+                spacing: Kirigami.Units.smallSpacing
+                Repeater {
+                    model: filesView.visible ? composer.attachments : []
+                    delegate: Kirigami.Chip {
+                        required property string modelData
+                        required property int index
+                        text: modelData.split("/").pop()
+                        icon.name: Desktop.mimeOf(modelData).replace("/", "-")
+                        closable: true
+                        checkable: false
+                        onRemoved: {
+                            const a = composer.attachments.slice();
+                            a.splice(index, 1);
+                            composer.attachments = a;
+                        }
+                    }
+                }
+            }
+        }
         Flow {
             visible: composer.attachments.length > 0
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
-            Repeater {
-                model: composer.attachments
-                delegate: Kirigami.Chip {
-                    required property string modelData
-                    required property int index
-                    text: modelData.split("/").pop()
-                    icon.name: Desktop.mimeOf(modelData).replace("/", "-")
-                    closable: true
-                    checkable: false
-                    onRemoved: {
-                        const a = composer.attachments.slice();
-                        a.splice(index, 1);
-                        composer.attachments = a;
-                    }
-                }
+            QQC2.CheckBox {
+                visible: composer.mediaCount > 1 && !composer.asDocument
+                text: qsTr("Together, as an album")
+                checked: Settings.groupMedia
+                onToggled: Settings.groupMedia = checked
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.text: qsTr("Up to ten in one. The other side sees an album on Telegram, WhatsApp and Session, and in Messenger's chats that are not encrypted.")
             }
             QQC2.CheckBox {
                 text: qsTr("Send as a file (uncompressed)")

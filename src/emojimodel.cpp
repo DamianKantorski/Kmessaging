@@ -1,5 +1,8 @@
 #include "emojimodel.h"
 
+#include "emojifont.h"
+#include "settings.h"
+
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -45,6 +48,20 @@ EmojiModel::EmojiModel(QObject *parent)
     // an empty "recent" isn't much of a first view: all of them
     if (m_recent.isEmpty())
         m_group = -2;
+    // other emoji, other gaps
+    if (Settings *s = Settings::instance())
+        connect(s, &Settings::ownEmojiChanged, this, [this] {
+            for (const Emoji &e : std::as_const(m_all))
+                e.drawn = -1;
+            refilter();
+        });
+}
+
+bool EmojiModel::shown(const Emoji &e)
+{
+    if (e.drawn < 0)
+        e.drawn = emojifont::drawn(e.emoji);
+    return e.drawn;
 }
 
 void EmojiModel::ensureLoaded() const
@@ -161,13 +178,14 @@ void EmojiModel::computeRows()
         for (const QString &r : std::as_const(m_recent))
             for (int i = 0; i < m_all.size(); ++i)
                 if (m_all.at(i).emoji == r) {
-                    m_rows.append(i);
+                    if (shown(m_all.at(i)))
+                        m_rows.append(i);
                     break;
                 }
     } else {
         // -2: all of them (but skin tone components, group 2)
         for (int i = 0; i < m_all.size(); ++i)
-            if (m_group == -2 ? m_all.at(i).group != 2 : m_all.at(i).group == m_group)
+            if ((m_group == -2 ? m_all.at(i).group != 2 : m_all.at(i).group == m_group) && shown(m_all.at(i)))
                 m_rows.append(i);
     }
 }
@@ -210,6 +228,8 @@ QVariantList EmojiModel::suggest(const QString &word, int max) const
         if (out.size() >= max)
             break;
         const Emoji &e = m_all.at(h.index);
+        if (!shown(e))
+            continue;
         out.append(QVariantMap{{QStringLiteral("emoji"), e.emoji}, {QStringLiteral("name"), e.name},
                                {QStringLiteral("shortcode"), e.shortcode}});
     }

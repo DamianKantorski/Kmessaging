@@ -185,17 +185,19 @@ void BridgedConnection::startDaemon()
 }
 
 // what this app needs of the daemon (its api.APIRevision)
-constexpr int kBridgedApi = 4;
+constexpr int kBridgedApi = 6;
 
 bool BridgedConnection::restartOutdated(const QJsonObject &info)
 {
     const int api = info.value("api"_L1).toInt(1);
-    if (api >= kBridgedApi || m_triedRestart || qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_NOSTART") == 1
+    // an update puts new files in and leaves the old program running
+    const bool old = api < kBridgedApi || info.value("replaced"_L1).toBool();
+    if (!old || m_triedRestart || qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_NOSTART") == 1
         || QStandardPaths::findExecutable(u"systemctl"_s).isEmpty())
         return false;
     m_triedRestart = true;
     qCInfo(lcBridge) << KMESSAGING_BRIDGED << info.value("version"_L1).toString() << "speaks revision" << api
-                     << "of" << kBridgedApi << "- restarting it";
+                     << "of" << kBridgedApi << (info.value("replaced"_L1).toBool() ? "and was updated" : "") << "- restarting it";
     auto *p = new QProcess(this);
     connect(p, &QProcess::finished, this, [this, p, info](int code) {
         p->deleteLater();
@@ -996,9 +998,10 @@ void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
 
 std::string BridgeClient::sortKey(const QJsonObject &ev) const
 {
-    // time first, then the id for a stable order within a millisecond
+    // time first, then the order they were stored in: the photos of one
+    // Messenger message all have the same time
     const quint64 ts = quint64(num(ev, "ts"_L1));
-    return be64(ts) + sd(str(ev, "id"_L1));
+    return be64(ts) + be64(quint64(num(ev, "seq"_L1))) + sd(str(ev, "id"_L1));
 }
 
 static void fillMediaRow(const QJsonObject &ev, v2::Media *media)
@@ -1590,6 +1593,18 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
                 reply(err.isEmpty() ? QVariantMap{{u"message_id"_s, messageKey(room, str(r, "event"_L1))}} : QVariantMap(),
                       err.isEmpty() ? QVariantMap() : errorMap(err));
         });
+    } else if (method == "send_album"_L1) {
+        QJsonArray files;
+        for (const QVariant &v : params.value(u"files"_s).toList()) {
+            const QString path = v.toMap().value(u"path"_s).toString();
+            const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
+            files.append(QJsonObject{{"path"_L1, path}, {"mime"_L1, mime},
+                                     {"kind"_L1, mime.startsWith("video/"_L1) ? u"video"_s : u"image"_s}});
+        }
+        p.insert("files"_L1, files);
+        p.insert("caption"_L1, params.value(u"caption"_s).toString());
+        p.insert("reply_to"_L1, eventOf(params.value(u"reply_to"_s).toString()));
+        conn->request(u"send_album"_s, p, done);
     } else if (method == "chat_mark_read"_L1) {
         p.insert("event"_L1, eventOf(params.value(u"up_to_message_id"_s).toString()));
         conn->request(u"read"_s, p, done);
@@ -1627,7 +1642,10 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
             events.append(eventOf(id));
         p.insert("events"_L1, events);
         conn->request(u"retry"_s, p, done);
-    } else if (method == "message_revoke"_L1 || method == "send_cancel"_L1) {
+    } else if (method == "send_cancel"_L1) {
+        p.insert("event"_L1, event);
+        conn->request(u"cancel"_s, p, done);
+    } else if (method == "message_revoke"_L1) {
         p.insert("event"_L1, event);
         conn->request(u"redact"_s, p, done);
     } else if (method == "message_delete"_L1 && can(u"delete_for_me"_s)) {

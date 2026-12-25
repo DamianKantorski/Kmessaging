@@ -1098,6 +1098,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Zaloguj ponownie</translation>
     </message>
     <message>
+        <source>Installing Kmessaging %1…</source>
+        <translation>Instaluję Kmessaging %1…</translation>
+    </message>
+    <message>
+        <source>Install…</source>
+        <translation>Zainstaluj…</translation>
+    </message>
+    <message>
         <source>Search chats…</source>
         <translation>Szukaj czatów…</translation>
     </message>
@@ -1253,10 +1261,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Anuluj wysyłanie</translation>
     </message>
     <message>
-        <source>This whatevrd can&apos;t cancel a send; it needs 0.9.1.1 or newer</source>
-        <translation>Ten whatevrd nie umie anulować wysyłania; potrzebna jest wersja 0.9.1.1 lub nowsza</translation>
-    </message>
-    <message>
         <source>The message has already gone out</source>
         <translation>Wiadomość została już wysłana</translation>
     </message>
@@ -1265,12 +1269,40 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Nie udało się anulować wysyłania: %1</translation>
     </message>
     <message>
+        <source>This picture can&apos;t be copied</source>
+        <translation>Tego obrazu nie da się skopiować</translation>
+    </message>
+    <message>
+        <source>The picture could not be fetched: %1</source>
+        <translation>Nie udało się pobrać obrazu: %1</translation>
+    </message>
+    <message>
+        <source>Copy image</source>
+        <translation>Kopiuj obraz</translation>
+    </message>
+    <message>
         <source>Delete for me</source>
         <translation>Usuń u mnie</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n for me</source>
+        <translation>
+            <numerusform>Usuń %n u mnie</numerusform>
+            <numerusform>Usuń %n u mnie</numerusform>
+            <numerusform>Usuń %n u mnie</numerusform>
+        </translation>
     </message>
     <message>
         <source>Delete for everyone</source>
         <translation>Usuń dla wszystkich</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n for everyone</source>
+        <translation>
+            <numerusform>Usuń %n u wszystkich</numerusform>
+            <numerusform>Usuń %n u wszystkich</numerusform>
+            <numerusform>Usuń %n u wszystkich</numerusform>
+        </translation>
     </message>
     <message>
         <source>Forwarded to %1 chats</source>
@@ -1288,6 +1320,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Delete for everyone?</source>
         <translation>Usunąć dla wszystkich?</translation>
     </message>
+    <message numerus="yes">
+        <source>%n message(s), every photo and video of this bubble, will disappear for everyone in the chat.</source>
+        <translation>
+            <numerusform>%n wiadomość z tego dymku zniknie u wszystkich w czacie.</numerusform>
+            <numerusform>%n wiadomości, czyli wszystkie zdjęcia i filmy z tego dymku, znikną u wszystkich w czacie.</numerusform>
+            <numerusform>%n wiadomości, czyli wszystkie zdjęcia i filmy z tego dymku, zniknie u wszystkich w czacie.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>The message will disappear for everyone in the chat.</source>
         <translation>Wiadomość zniknie u wszystkich uczestników czatu.</translation>
@@ -1295,6 +1335,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>It is too late to delete this for everyone</source>
         <translation>Na usunięcie dla wszystkich jest już za późno</translation>
+    </message>
+    <message>
+        <source>Delete for me?</source>
+        <translation>Usunąć u mnie?</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n message(s), every photo and video of this bubble, will be deleted here. For one of them, right-click it.</source>
+        <translation>
+            <numerusform>%n wiadomość z tego dymku zostanie tu usunięta. Aby usunąć jedno zdjęcie, kliknij je prawym przyciskiem.</numerusform>
+            <numerusform>%n wiadomości, czyli wszystkie zdjęcia i filmy z tego dymku, zostaną tu usunięte. Aby usunąć jedno, kliknij je prawym przyciskiem.</numerusform>
+            <numerusform>%n wiadomości, czyli wszystkie zdjęcia i filmy z tego dymku, zostanie tu usuniętych. Aby usunąć jedno, kliknij je prawym przyciskiem.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Could not save the file</source>
@@ -1381,6 +1433,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Brak wiadomości</translation>
     </message>
     <message numerus="yes">
+        <source>Sending %n message(s)…</source>
+        <translation>
+            <numerusform>Wysyłanie %n wiadomości…</numerusform>
+            <numerusform>Wysyłanie %n wiadomości…</numerusform>
+            <numerusform>Wysyłanie %n wiadomości…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n message(s) not sent</source>
         <translation>
             <numerusform>%n wiadomość nie wyszła</numerusform>
@@ -1445,6 +1505,42 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Cancel</source>
         <translation>Anuluj</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) and video(s)</source>
+        <translation>
+            <numerusform>%n zdjęcie lub film</numerusform>
+            <numerusform>%n zdjęcia i filmy</numerusform>
+            <numerusform>%n zdjęć i filmów</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n plik</numerusform>
+            <numerusform>%n pliki</numerusform>
+            <numerusform>%n plików</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Hide the list</source>
+        <translation>Ukryj listę</translation>
+    </message>
+    <message>
+        <source>Show the list</source>
+        <translation>Pokaż listę</translation>
+    </message>
+    <message>
+        <source>Remove all</source>
+        <translation>Usuń wszystkie</translation>
+    </message>
+    <message>
+        <source>Together, as an album</source>
+        <translation>Razem, jako album</translation>
+    </message>
+    <message>
+        <source>Up to ten in one. The other side sees an album on Telegram, WhatsApp and Session, and in Messenger&apos;s chats that are not encrypted.</source>
+        <translation>Do dziesięciu w jednym. Druga strona widzi album w Telegramie, WhatsAppie i Session oraz w nieszyfrowanych czatach Messengera.</translation>
     </message>
     <message>
         <source>Send as a file (uncompressed)</source>
@@ -1814,6 +1910,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ty</translation>
     </message>
     <message>
+        <source>Copy image</source>
+        <translation>Kopiuj obraz</translation>
+    </message>
+    <message>
         <source>Save as…</source>
         <translation>Zapisz jako…</translation>
     </message>
@@ -1912,6 +2012,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>logged out, log in again</source>
         <translation>wylogowany, zaloguj ponownie</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>O aplikacji</translation>
+    </message>
+    <message>
+        <source>About Kmessaging</source>
+        <translation>O aplikacji Kmessaging</translation>
     </message>
 </context>
 <context>
@@ -2361,6 +2469,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Dźwięki</translation>
     </message>
     <message>
+        <source>About</source>
+        <translation>O aplikacji</translation>
+    </message>
+    <message>
         <source>Background for:</source>
         <translation>Tło dla:</translation>
     </message>
@@ -2701,6 +2813,26 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Telegram</translation>
     </message>
     <message>
+        <source>Look for updates and download them automatically</source>
+        <translation>Sprawdzaj i pobieraj aktualizacje automatycznie</translation>
+    </message>
+    <message>
+        <source>Checked at start and every few hours. A new version is downloaded in the background to the app&apos;s own folder; it is installed when you click “Install…” and give the administrator&apos;s password. The bridge daemon and the app then start again. Each file is checked against its signature first.</source>
+        <translation>Sprawdzane przy starcie i co kilka godzin. Nowa wersja pobiera się w tle do prywatnego folderu aplikacji, a instaluje się po kliknięciu „Zainstaluj…” i podaniu hasła administratora. Potem demon mostków i aplikacja uruchamiają się ponownie. Podpis każdego pliku jest najpierw sprawdzany.</translation>
+    </message>
+    <message>
+        <source>Install…</source>
+        <translation>Zainstaluj…</translation>
+    </message>
+    <message>
+        <source>Version %1 is ready to install.</source>
+        <translation>Wersja %1 jest gotowa do instalacji.</translation>
+    </message>
+    <message>
+        <source>Installing version %1…</source>
+        <translation>Instaluję wersję %1…</translation>
+    </message>
+    <message>
         <source>%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.</source>
         <translation>%1 ma konta na tym komputerze. Można je przenieść do tej wersji, wszystkie sieci naraz; ustawienia i tak są wspólne.</translation>
     </message>
@@ -2711,6 +2843,42 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Kmessaging closes, the accounts are moved and it starts again. %1 will then be logged out of every network.</source>
         <translation>Kmessaging się zamknie, konta zostaną przeniesione i uruchomi się ponownie. %1 będzie potem wylogowany ze wszystkich sieci.</translation>
+    </message>
+    <message>
+        <source>WhatsApp, Telegram, Messenger, Instagram and Session in one native app: chats from every network in one window, side by side when you like.</source>
+        <translation>WhatsApp, Telegram, Messenger, Instagram i Session w jednej natywnej aplikacji: czaty ze wszystkich sieci w jednym oknie, w razie potrzeby obok siebie.</translation>
+    </message>
+    <message>
+        <source>The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE&apos;s Kirigami, for Linux and Windows.</source>
+        <translation>Konta łączą się z sieciami prosto z tego komputera, bez serwera pośredniczącego. Zbudowana na Qt i Kirigami z KDE, dla Linuksa i Windows.</translation>
+    </message>
+    <message>
+        <source>An unofficial app, not affiliated with WhatsApp, Telegram, Meta or Session.</source>
+        <translation>Nieoficjalna aplikacja, niezwiązana z WhatsAppem, Telegramem, Metą ani Session.</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Source code, new versions and bug reports are on GitHub:</source>
+        <translation>Kod źródłowy, nowe wersje i zgłaszanie błędów są na GitHubie:</translation>
+    </message>
+    <message>
+        <source>License</source>
+        <translation>Licencja</translation>
+    </message>
+    <message>
+        <source>Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram) is under the GNU Affero General Public License, version 3 or later.</source>
+        <translation>Wolne oprogramowanie na licencji GNU General Public License w wersji 3 lub nowszej. Demon mostków (WhatsApp, Messenger, Instagram) jest na licencji GNU Affero General Public License w wersji 3 lub nowszej.</translation>
+    </message>
+    <message>
+        <source>The license&apos;s text</source>
+        <translation>Tekst licencji</translation>
+    </message>
+    <message>
+        <source>Icons: Nordic-Slot by L4ki (GPL-3.0). Fluent emoji: Microsoft (MIT).</source>
+        <translation>Ikony: Nordic-Slot, autor L4ki (GPL-3.0). Emotki Fluent: Microsoft (MIT).</translation>
     </message>
     <message>
         <source>Not logged in.</source>
@@ -2979,6 +3147,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Move the accounts from %1?</source>
         <translation>Przenieść konta z %1?</translation>
+    </message>
+    <message>
+        <source>Emoji:</source>
+        <translation>Emotki:</translation>
+    </message>
+    <message>
+        <source>Fluent (built in)</source>
+        <translation>Fluent (wbudowane)</translation>
+    </message>
+    <message>
+        <source>The system&apos;s</source>
+        <translation>Systemowe</translation>
     </message>
 </context>
 <context>
@@ -3542,6 +3722,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ty</translation>
     </message>
     <message>
+        <source>Telegram did not take all of the files</source>
+        <translation>Telegram nie przyjął wszystkich plików</translation>
+    </message>
+    <message>
         <source>Telegram is not connected</source>
         <translation>Brak połączenia z Telegramem</translation>
     </message>
@@ -3703,8 +3887,12 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ta wersja nie ma klucza do sprawdzania aktualizacji; nowe wersje trzeba pobrać samemu.</translation>
     </message>
     <message>
-        <source>This copy was not installed with the installer (portable version): download new versions yourself.</source>
-        <translation>Ta kopia nie została zainstalowana instalatorem (wersja przenośna): nowe wersje pobierz samodzielnie.</translation>
+        <source>The update service is missing: install the new version with its installer.</source>
+        <translation>Brakuje usługi aktualizacji: zainstaluj nową wersję instalatorem.</translation>
+    </message>
+    <message>
+        <source>The app&apos;s folder is not writable (%1): it can&apos;t update itself there.</source>
+        <translation>Folder aplikacji nie jest zapisywalny (%1): nie może się tam sama aktualizować.</translation>
     </message>
     <message>
         <source>Updates come from your system&apos;s packages.</source>
@@ -3729,6 +3917,22 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The downloaded update has no valid signature; it was deleted.</source>
         <translation>Pobrana aktualizacja nie ma ważnego podpisu; została usunięta.</translation>
+    </message>
+    <message>
+        <source>Could not unpack the update: %1</source>
+        <translation>Nie udało się rozpakować aktualizacji: %1</translation>
+    </message>
+    <message>
+        <source>The system could not install the update: %1</source>
+        <translation>System nie zainstalował aktualizacji: %1</translation>
+    </message>
+    <message>
+        <source>The administrator&apos;s password was not accepted, or the system could not ask for it.</source>
+        <translation>Hasło administratora nie zostało przyjęte albo system nie mógł o nie zapytać.</translation>
+    </message>
+    <message>
+        <source>the file is damaged</source>
+        <translation>plik jest uszkodzony</translation>
     </message>
 </context>
 <context>

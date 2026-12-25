@@ -184,6 +184,8 @@ func errf(code, format string, args ...any) *apiError {
 	return &apiError{Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
+var inOrder = map[string]bool{"send": true, "send_media": true, "send_album": true, "forward": true, "retry": true}
+
 func (s *Server) readLoop(ctx context.Context, c *client) {
 	defer func() {
 		s.mu.Lock()
@@ -196,6 +198,10 @@ func (s *Server) readLoop(ctx context.Context, c *client) {
 	// Bound in-flight work per client. A client cannot create an unbounded
 	// number of goroutines by streaming requests faster than they complete.
 	sem := make(chan struct{}, 64)
+	// Requests run side by side, except those that put something into a chat:
+	// each waits for the one before, or a text would overtake the photos
+	// whose files are still being copied.
+	var before chan struct{}
 	for sc.Scan() {
 		select {
 		case sem <- struct{}{}:
@@ -208,10 +214,21 @@ func (s *Server) readLoop(ctx context.Context, c *client) {
 			s.Log.Warn().Err(err).Msg("Bad request line")
 			continue
 		}
+		var turn, after chan struct{}
+		if inOrder[req.Method] {
+			turn, after = before, make(chan struct{})
+			before = after
+		}
 		s.workers.Add(1)
 		go func() {
 			defer s.workers.Done()
 			defer func() { <-sem }()
+			if after != nil {
+				defer close(after)
+			}
+			if turn != nil {
+				<-turn
+			}
 			s.handle(ctx, c, req)
 		}()
 	}

@@ -45,9 +45,10 @@ public:
     QStringList videoEncoders() const;
     bool videoEncodersProbed() const;
 
-    // caption and replyTo go with the first file
+    // caption and replyTo go with the first file. together: photos and videos
+    // as albums, of ten at most (Telegram's limit)
     Q_INVOKABLE void send(const QString &chatId, const QStringList &paths, const QString &caption,
-                          const QString &replyTo, bool asDocument, int quality);
+                          const QString &replyTo, bool asDocument, int quality, bool together);
     // drops a chat's files still waiting or being prepared
     Q_INVOKABLE void cancel(const QString &chatId);
     // finds the video encoder in the background (for the settings page)
@@ -68,6 +69,8 @@ private:
         int quality = Standard;
         int index = 0;
         int count = 1;
+        int album = 0;          // of the same number: one album; 0: none
+        bool lastOfAlbum = false;
     };
     struct Prepared {
         QString path;     // what to send
@@ -77,6 +80,8 @@ private:
 
     void next();
     void finished(const Item &item, const Prepared &prepared);
+    void sendAlbum(const Item &last);
+    void dropAlbum(int album);
     void setProgress(const QString &chatId, const QVariantMap &state);
 
     // run on a worker thread
@@ -87,6 +92,14 @@ private:
                                  const std::function<void(double)> &progress);
 
     QList<Item> m_queue;
+    int m_lastAlbum = 0;
+    // an album's files prepared so far, and the caption and reply it goes with
+    struct Album {
+        QList<Prepared> files;
+        QString caption;
+        QString replyTo;
+    };
+    QHash<int, Album> m_albums;
     bool m_busy = false;
     std::shared_ptr<std::atomic_bool> m_cancel; // the item being prepared
     QString m_current;                          // its chat

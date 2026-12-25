@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- the password question before an update of the .deb or Arch package
+     (src/update/packageupdate.cpp); asked for each one -->
+<policyconfig>
+  <vendor>Kmessaging</vendor>
+  <vendor_url>https://github.com/DamianKantorski/Kmessaging</vendor_url>
+  <action id="io.github.damiankantorski.@KM_EXE@.update">
+    <description>Install an update of @KM_DISPLAY@</description>
+    <description xml:lang="pl">Instalacja aktualizacji @KM_DISPLAY@</description>
+    <message>Authentication is required to install the new version of @KM_DISPLAY@</message>
+    <message xml:lang="pl">Aby zainstalować nową wersję @KM_DISPLAY@, podaj hasło</message>
+    <icon_name>io.github.damiankantorski.@KM_EXE@</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@KM_PACKAGE_UPDATE@</annotate>
+  </action>
+</policyconfig>

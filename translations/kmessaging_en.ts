@@ -43,10 +43,62 @@ Enter your Messenger secure storage PIN to restore encrypted chat history. Leave
 <context>
     <name>ChatPane</name>
     <message numerus="yes">
+        <source>Delete %n for me</source>
+        <translation>
+            <numerusform>Delete %n for me</numerusform>
+            <numerusform>Delete %n for me</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n for everyone</source>
+        <translation>
+            <numerusform>Delete %n for everyone</numerusform>
+            <numerusform>Delete %n for everyone</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n message(s), every photo and video of this bubble, will disappear for everyone in the chat.</source>
+        <translation>
+            <numerusform>%n message of this bubble will disappear for everyone in the chat.</numerusform>
+            <numerusform>%n messages, every photo and video of this bubble, will disappear for everyone in the chat.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n message(s), every photo and video of this bubble, will be deleted here. For one of them, right-click it.</source>
+        <translation>
+            <numerusform>%n message of this bubble will be deleted here. For one photo, right-click it.</numerusform>
+            <numerusform>%n messages, every photo and video of this bubble, will be deleted here. For one of them, right-click it.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Sending %n message(s)…</source>
+        <translation>
+            <numerusform>Sending %n message…</numerusform>
+            <numerusform>Sending %n messages…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n message(s) not sent</source>
         <translation>
             <numerusform>%n message was not sent</numerusform>
             <numerusform>%n messages were not sent</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Composer</name>
+    <message numerus="yes">
+        <source>%n photo(s) and video(s)</source>
+        <translation>
+            <numerusform>%n photo or video</numerusform>
+            <numerusform>%n photos and videos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n file</numerusform>
+            <numerusform>%n files</numerusform>
         </translation>
     </message>
 </context>
