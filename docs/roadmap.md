@@ -3,8 +3,10 @@
 ## 0.8: albumy, emotki, Ubuntu 26.04
 
 Wysyłanie albumów we wszystkich sieciach, anulowanie wysyłania, kopiowanie zdjęć, emotki Fluent,
-pakiety .deb i AppImage na Ubuntu 26.04 LTS.
-Do sprawdzenia na prawdziwych kontach: albumy u odbiorcy w WhatsAppie i Messengerze.
+pakiety .deb i AppImage na Ubuntu 26.04 LTS, aktualizacje z aplikacji dla .deb, Archa i przenośnej
+wersji Windows, strona „O aplikacji” i nowa ikona.
+Do sprawdzenia: albumy u odbiorcy w WhatsAppie i Messengerze, aktualizacja wersji przenośnej
+na prawdziwym Windows.
 
 ## 0.7: wygląd i bezpieczeństwo danych
 

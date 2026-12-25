@@ -75,19 +75,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Chats from two networks side by side in one tab</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.7.0/docs/screenshot.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.8.0/docs/screenshot.png</image>
     </screenshot>
     <screenshot>
       <caption>A chat in a light skin, with an album</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.7.0/docs/screenshot-chat.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.8.0/docs/screenshot-chat.png</image>
     </screenshot>
     <screenshot>
       <caption>The skin editor</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.7.0/docs/screenshot-skin.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.8.0/docs/screenshot-skin.png</image>
     </screenshot>
     <screenshot>
       <caption>Settings: a chat background for each network</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.7.0/docs/screenshot-settings.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.8.0/docs/screenshot-settings.png</image>
     </screenshot>
   </screenshots>
 
@@ -123,6 +123,14 @@
   </categories>
 
   <releases>
+    <release version="0.8.0" date="2026-12-25">
+      <description>
+        <p>The .deb and the AppImage now need Ubuntu 26.04 LTS or another system with glibc 2.43; older ones stay with 0.7.1.</p>
+        <p>Photos and videos sent together go as one album, and longer runs of them in a chat are shown as one. A message being sent can be cancelled, and a picture copied.</p>
+        <p>Microsoft's Fluent emoji are built in, on by default on Windows. A new About page and a new app icon.</p>
+        <p>The .deb and Arch packages and the portable Windows version can be updated from the app.</p>
+      </description>
+    </release>
     <release version="0.7.1" date="2026-12-25">
       <description>
         <p>Windows: recording a voice message no longer ends the app. A voice message without any sound (a microphone unplugged, muted or kept from the app) is not sent, and the app says why.</p>
