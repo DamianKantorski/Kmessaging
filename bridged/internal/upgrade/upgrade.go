@@ -8,6 +8,8 @@
 package upgrade
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +18,8 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+
+	"github.com/mattn/go-sqlite3"
 )
 
 // the libraries whose versions make a database new
@@ -44,6 +48,7 @@ func Libraries() string {
 	return strings.Join(out, "\n") + "\n"
 }
 
+// a database's own file and SQLite's beside it
 var files = []string{"bridge.db", "bridge.db-wal", "bridge.db-shm", "store.db", "store.db-wal", "store.db-shm"}
 
 type Guard struct {
@@ -79,8 +84,8 @@ func Before(dir, version string) (*Guard, error) {
 	if err := os.Mkdir(g.copyDir(), 0o700); err != nil {
 		return nil, err
 	}
-	for _, f := range files {
-		if err := copyFile(filepath.Join(dir, f), filepath.Join(g.copyDir(), f)); err != nil {
+	for _, name := range []string{"bridge.db", "store.db"} {
+		if err := copyDatabase(dir, g.copyDir(), name); err != nil {
 			_ = os.RemoveAll(g.copyDir())
 			return nil, fmt.Errorf("copying the database before an update: %w", err)
 		}
@@ -126,6 +131,72 @@ func (g *Guard) restore() error {
 		}
 	}
 	return nil
+}
+
+// copyDatabase copies a database through SQLite: its files copied one by one
+// while a connection still ends (it moves the -wal file's changes into the
+// database, then deletes it) could lack the last changes. What SQLite can't
+// read is copied as files, for whoever finds out what is wrong with it.
+func copyDatabase(from, to, name string) error {
+	src, dst := filepath.Join(from, name), filepath.Join(to, name)
+	if _, err := os.Stat(src); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	err := backup(src, dst)
+	if err == nil {
+		// as the original's, readable by its owner only
+		return os.Chmod(dst, 0o600)
+	}
+	for _, end := range []string{"", "-wal", "-shm"} {
+		_ = os.Remove(dst + end)
+		if fileErr := copyFile(src+end, dst+end); fileErr != nil {
+			return errors.Join(err, fileErr)
+		}
+	}
+	return nil
+}
+
+func backup(src, dst string) (err error) {
+	ctx := context.Background()
+	open := func(path, options string) (*sql.DB, *sql.Conn, error) {
+		db, err := sql.Open("sqlite3", "file:"+path+options)
+		if err != nil {
+			return nil, nil, err
+		}
+		conn, err := db.Conn(ctx)
+		if err != nil {
+			_ = db.Close()
+			return nil, nil, err
+		}
+		return db, conn, nil
+	}
+	fromDB, from, err := open(src, "?mode=rw&_busy_timeout=5000")
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, from.Close(), fromDB.Close()) }()
+	toDB, to, err := open(dst, "?_busy_timeout=5000")
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, to.Close(), toDB.Close()) }()
+	return to.Raw(func(t any) error {
+		return from.Raw(func(f any) error {
+			b, err := t.(*sqlite3.SQLiteConn).Backup("main", f.(*sqlite3.SQLiteConn), "main")
+			if err != nil {
+				return err
+			}
+			// (-1: all of it in one step, so nothing changes in between)
+			done, err := b.Step(-1)
+			if finish := b.Finish(); err == nil {
+				err = finish
+			}
+			if err == nil && !done {
+				err = errors.New("the database could not be copied whole")
+			}
+			return err
+		})
+	})
 }
 
 // copyFile: nothing to do when there is no such file
