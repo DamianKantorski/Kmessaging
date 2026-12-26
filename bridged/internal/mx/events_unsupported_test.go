@@ -13,7 +13,7 @@ func TestUnsupportedKind(t *testing.T) {
 		`{"msgtype":"m.notice","body":"Unsupported message","fi.mau.unsupported":true}`:                                                                                       "other",
 		`{"msgtype":"m.notice","body":"Unsupported message. Use the Instagram app to view."}`:                                                                                 "other",
 		`{"msgtype":"m.notice","body":"Payments are not yet supported"}`:                                                                                                      "other",
-		`{"msgtype":"m.notice","body":"Attachment no longer available photo.jpg"}`:                                                                                            "other",
+		`{"msgtype":"m.notice","body":"Attachment no longer available photo.jpg"}`:                                                                                            "gone",
 		`{"msgtype":"m.text","body":"Unsupported message"}`:                                                                                                                   "",
 		`{"msgtype":"m.notice","body":"hello"}`:                                                                                                                               "",
 	}

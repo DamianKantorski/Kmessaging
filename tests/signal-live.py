@@ -437,6 +437,24 @@ def voice_out(w):
 
 
 @test
+def voice_in(w):
+    """a voice message from somebody plays in Kmessaging and is marked as one"""
+    if not shutil.which("ffmpeg"):
+        raise Skipped("needs the ffmpeg program to make a recording")
+    w.room()
+    path, since = os.path.join(HOME, "run", "voice-in.aac"), w.km.mark()
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=660:duration=2", "-c:a", "aac", path], check=True)
+    w.rpc(w.b, "send", recipient=[w.a], attachments=[path], voiceNote=True)
+    e = w.event(since, lambda e, c: not e["from_me"] and c.get("msgtype") in ("m.audio", "m.file", "m.notice"), "the voice message")
+    check(e["content"]["msgtype"] == "m.audio", f"it came as {e['content']['msgtype']}")
+    check("org.matrix.msc3245.voice" in e["content"], "it is not marked as a voice message")
+    # what the app plays: the whole recording, not only its start
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", e["media_path"]],
+                         capture_output=True, text=True, check=True).stdout
+    check(1.8 < float(out) < 2.5, f"it lasts {out.strip()} s")
+
+
+@test
 def typing_out(w):
     since = w.cli.mark()
     w.ask("typing", room=w.room(), typing=True)

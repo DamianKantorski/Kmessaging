@@ -946,6 +946,8 @@ QString BridgeClient::previewText(const QString &preview) const
         return tr("📞 Incoming call");
     if (preview == u"unsupported:xma"_s)
         return tr("Unsupported message (a call, perhaps)");
+    if (preview == u"unsupported:gone"_s)
+        return tr("Attachment not available");
     if (preview.startsWith(u"unsupported:"_s))
         return tr("Unsupported message");
     const qsizetype colon = preview.indexOf(u':');
@@ -1099,6 +1101,19 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
     const QString unsupported = str(ev, "unsupported"_L1);
     if (!unsupported.isEmpty()) {
         row->mutable_unsupported();
+        if (unsupported == "gone"_L1) {
+            // mautrix-signal's: "Attachment no longer available <name>", and
+            // under it the text that came with the file
+            const QString rest = body.mid(qstrlen("Attachment no longer available")).trimmed();
+            const QString name = rest.section(u"\n\n"_s, 0, 0).trimmed(), text = rest.section(u"\n\n"_s, 1);
+            QString said = name.isEmpty()
+                ? tr("An attachment is missing: the phone no longer had the file when it handed over the history.")
+                : tr("The attachment “%1” is missing: the phone no longer had the file when it handed over the history.").arg(name);
+            if (!text.isEmpty())
+                said += u"\n\n"_s + text;
+            row->set_fallback(sd(said));
+            return;
+        }
         row->set_fallback(sd(unsupported == "xma"_L1
             ? tr("This message isn't supported here. It is most likely a voice or video call, which Kmessaging can't show yet. Open the %1 app on your phone to see it.").arg(m_display)
             : tr("This message isn't supported here. Open the %1 app on your phone to see it.").arg(m_display)));
@@ -1130,7 +1145,10 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
         fillMediaRow(ev, row->mutable_video()->mutable_media());
     } else if (msgtype == "m.audio"_L1) {
         row->set_text(sd(caption));
-        if (c.contains("org.matrix.msc3245.voice"_L1)) {
+        // (without the ffmpeg program, so on Windows, mautrix-signal leaves a
+        // voice message as it came and unmarked; a sound with no name of its
+        // own, which it calls "audio.<ext>", is one)
+        if (c.contains("org.matrix.msc3245.voice"_L1) || (m_network == "signal"_L1 && body.startsWith("audio."_L1))) {
             auto *voice = row->mutable_voice();
             fillMediaRow(ev, voice->mutable_media());
             // Matrix's waveform is 0..1024; the bars here take 0..100
