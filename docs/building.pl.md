@@ -220,6 +220,7 @@ rejestrujesz sam; skrypt mówi jak. Nie do CI.
 - Logi do zgłoszeń, po 2 MB i tyle samo wcześniejszych (`.1`): aplikacji w `~/.local/state/kmessaging/kmessaging.log`, demona w jego katalogu danych, `daemon.log` (Windows: oba w `%LOCALAPPDATA%`)
 - `packaging/report-key.sh`: raz, para kluczy, dla której szyfruje „Zgłoś problem” w Ustawienia → O aplikacji (prywatny: `~/.config/kmessaging/report-key.pem`, zrób kopię; publiczny: `packaging/report-cert.pem`, zatwierdź go). Bez niego zgłoszenie można tylko zapisać do pliku
 - `tools/open-report.sh zgłoszenie.txt`: otwiera zgłoszenie po numerze (z serwera, `report-server/`) albo plik z GitHuba lub e-maila (adres: `kAddress` w `src/bugreport.cpp`)
+- `tools/report-viewer.py`: to samo w oknie, z listą zgłoszeń, wyszukiwaniem i filtrem błędów (wymaga `pyside6`); `--menu` dodaje je do menu programów
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: zostawia tylko ten koder sprzętowy (programowy zostaje jako zapasowy)
 - `tools/memprofile.fish`: pomiar pamięci (pusta Kirigami vs kmessaging, pmap, heaptrack)
 - `tools/update-protocols.sh`: na czym stoją przypięte biblioteki protokołów (mostki z whatsmeow, TDLib, libsession) i co jest najnowsze; `bridges`, `tdlib`, `session` albo `all` je podnosi

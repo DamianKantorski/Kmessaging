@@ -23,6 +23,7 @@ talk to the networks straight from your computer, with no bridge server in betwe
 - **Looks**: seven skins and an [editor for your own](docs/skins.md), a chat background for each network, 3D bubbles, interface scale
 - **Desktop**: notifications with a reply, own sounds, tray, spell checking, autostart
 - **Safety**: database keys in KWallet or GNOME Keyring (optional, Linux), a copy of the Telegram and Session databases before a newer library changes them, signed updates
+- **Problem reports** from the app, encrypted for its author, with a preview of all that is sent
 - Interface in English and Polish
 
 ## Networks

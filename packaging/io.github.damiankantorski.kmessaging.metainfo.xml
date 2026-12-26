@@ -123,6 +123,12 @@
   </categories>
 
   <releases>
+    <release version="0.9.0" date="2026-12-26">
+      <description>
+        <p>Signal, linked with a QR code as another device beside the phone: messages, reactions, photos, albums, files, voice messages and groups. The phone can hand over its history.</p>
+        <p>Report a problem (Settings, About): your description, the system and the app's logs, encrypted so that only the app's author can read them. Everything is shown before you send it, and numbers and names are replaced.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-25">
       <description>
         <p>The .deb and the AppImage now need Ubuntu 26.04 LTS or another system with glibc 2.43; older ones stay with 0.7.1.</p>

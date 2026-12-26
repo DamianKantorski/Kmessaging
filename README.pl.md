@@ -23,6 +23,7 @@ konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredni
 - **Wygląd**: siedem skórek i [edytor własnych](docs/skins.md), osobne tło czatu dla każdej sieci, dymki 3D, skala interfejsu
 - **Pulpit**: powiadomienia z odpowiedzią, własne dźwięki, zasobnik, sprawdzanie pisowni, autostart
 - **Bezpieczeństwo**: klucze baz w KWallet lub GNOME Keyring (opcja, Linux), kopia baz Telegrama i Session, zanim zmieni je nowsza biblioteka, podpisane aktualizacje
+- **Zgłaszanie błędów** z aplikacji, zaszyfrowane dla autora, z podglądem całej treści przed wysłaniem
 - Interfejs po polsku i angielsku
 
 ## Sieci

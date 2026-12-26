@@ -226,6 +226,7 @@ the script says how. Not for CI.
 - Logs kept for problem reports, 2 MB each and as much before (`.1`): the app's in `~/.local/state/kmessaging/kmessaging.log`, the daemon's in its data folder, `daemon.log` (Windows: both under `%LOCALAPPDATA%`)
 - `packaging/report-key.sh`: once, the key pair Settings → About → "Report a problem" encrypts for (private: `~/.config/kmessaging/report-key.pem`, back it up; public: `packaging/report-cert.pem`, commit it). Without it a report can only be saved to a file
 - `tools/open-report.sh report.txt`: opens a report somebody sent, by its number (from the server, `report-server/`) or the file, from GitHub or an e-mail (the address: `kAddress` in `src/bugreport.cpp`)
+- `tools/report-viewer.py`: the same in a window, with the list of reports, search and the logs' errors (needs `pyside6`); `--menu` adds it to the desktop's menu
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
 - `tools/memprofile.fish`: memory measurement (empty Kirigami vs kmessaging, pmap, heaptrack)
 - `tools/update-protocols.sh`: what the pinned protocol libraries (the bridges with whatsmeow, TDLib, libsession) are at and what is newest; `bridges`, `tdlib`, `session` or `all` moves them
