@@ -629,6 +629,17 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/report-cert.pem")
 else()
     message(STATUS "Problem reports: saved only (no packaging/report-cert.pem)")
 endif()
+# and where "Send" takes them (report-server/), one line; without it they go
+# only by GitHub or e-mail
+set(KM_REPORT_SERVER "")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/report-server.txt")
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/report-server.txt" KM_REPORT_SERVER REGEX "^https://[^ ]+$" LIMIT_COUNT 1)
+endif()
+# (for testing: -DKMESSAGING_REPORT_SERVER_TEST=http://127.0.0.1:8787/report)
+if(KMESSAGING_REPORT_SERVER_TEST)
+    set(KM_REPORT_SERVER "${KMESSAGING_REPORT_SERVER_TEST}")
+endif()
+target_compile_definitions(kmessaging PRIVATE KMESSAGING_REPORT_SERVER="${KM_REPORT_SERVER}")
 
 # Translations: the source strings are English; translations/*.ts are compiled
 # into the binary under :/i18n. `cmake --build build --target update_translations`

@@ -1,0 +1,22 @@
+# Cloudflare Worker: see README.md
+name = "kmessaging-reports"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# the private repository the reports go to
+REPO = "DamianKantorski/kmessaging-reports"
+
+# reports a minute from one address (approximate, in each Cloudflare location)
+[[ratelimits]]
+name = "PER_ADDRESS"
+namespace_id = "7301"
+
+  [ratelimits.simple]
+  limit = 3
+  period = 60
+
+# no logs of who sent what
+[observability]
+enabled = false

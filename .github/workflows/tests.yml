@@ -35,6 +35,15 @@ jobs:
       - name: Test
         run: ctest --test-dir build/tests --output-on-failure
 
+  report-server:
+    name: Report server
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --test
+        working-directory: report-server
+
   go:
     name: kmessaging-bridged (Go)
     runs-on: ubuntu-latest

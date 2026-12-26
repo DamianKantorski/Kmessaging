@@ -121,12 +121,24 @@
         <translation>Nieobsługiwana wiadomość (pewnie połączenie)</translation>
     </message>
     <message>
+        <source>Attachment not available</source>
+        <translation>Załącznik niedostępny</translation>
+    </message>
+    <message>
         <source>Unsupported message</source>
         <translation>Nieobsługiwana wiadomość</translation>
     </message>
     <message>
         <source>You</source>
         <translation>Ty</translation>
+    </message>
+    <message>
+        <source>An attachment is missing: the phone no longer had the file when it handed over the history.</source>
+        <translation>Brakuje załącznika: telefon nie miał już tego pliku, gdy przekazywał historię.</translation>
+    </message>
+    <message>
+        <source>The attachment “%1” is missing: the phone no longer had the file when it handed over the history.</source>
+        <translation>Brakuje załącznika „%1”: telefon nie miał już tego pliku, gdy przekazywał historię.</translation>
     </message>
     <message>
         <source>This message isn&apos;t supported here. It is most likely a voice or video call, which Kmessaging can&apos;t show yet. Open the %1 app on your phone to see it.</source>
@@ -1058,8 +1070,24 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>BugReport</name>
     <message>
+        <source>the report is too large, try without the logs</source>
+        <translation>zgłoszenie jest za duże, spróbuj bez logów</translation>
+    </message>
+    <message>
+        <source>the server has had too many reports, try again later</source>
+        <translation>serwer dostał zbyt wiele zgłoszeń, spróbuj później</translation>
+    </message>
+    <message>
+        <source>the server answered with an error (%1)</source>
+        <translation>serwer odpowiedział błędem (%1)</translation>
+    </message>
+    <message>
         <source>Drag the report file here: %1</source>
         <translation>Przeciągnij tutaj plik zgłoszenia: %1</translation>
+    </message>
+    <message>
+        <source>Attach the report file here: %1</source>
+        <translation>Dołącz tutaj plik zgłoszenia: %1</translation>
     </message>
 </context>
 <context>
@@ -1085,8 +1113,16 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Opis problemu</translation>
     </message>
     <message>
-        <source>The description will be public on GitHub, with the app&apos;s version and your system&apos;s name.</source>
-        <translation>Opis będzie publiczny na GitHubie, razem z wersją aplikacji i nazwą systemu.</translation>
+        <source>How to reach you, if you&apos;d like an answer (optional)</source>
+        <translation>Jak się z Tobą skontaktować, jeśli chcesz odpowiedzi (nieobowiązkowe)</translation>
+    </message>
+    <message>
+        <source>The report is sent encrypted: only the app&apos;s author can read it. The server that passes it on (at Cloudflare) sees your IP address.</source>
+        <translation>Zgłoszenie jest wysyłane zaszyfrowane: przeczyta je tylko autor aplikacji. Serwer, który je przekazuje (w Cloudflare), widzi Twój adres IP.</translation>
+    </message>
+    <message>
+        <source>On GitHub the description will be public, with the app&apos;s version and your system&apos;s name. An e-mail needs no account there; only the app&apos;s author gets it.</source>
+        <translation>Na GitHubie opis będzie publiczny, razem z wersją aplikacji i nazwą systemu. E-mail nie wymaga tam konta i trafi tylko do autora aplikacji.</translation>
     </message>
     <message>
         <source>Add the logs of the app and of the bridge</source>
@@ -1105,12 +1141,36 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Nie udało się zapisać zgłoszenia: %1</translation>
     </message>
     <message>
+        <source>Attach this file to the message and send it to %1: %2. It is encrypted: only the app&apos;s author can open it.</source>
+        <translation>Dołącz ten plik do wiadomości i wyślij ją na adres %1: %2. Plik jest zaszyfrowany: otworzy go tylko autor aplikacji.</translation>
+    </message>
+    <message>
         <source>In the browser, drag this file into the issue and post it: %1. It is encrypted: only the app&apos;s author can open it.</source>
         <translation>W przeglądarce przeciągnij ten plik do zgłoszenia i wyślij je: %1. Plik jest zaszyfrowany: otworzy go tylko autor aplikacji.</translation>
     </message>
     <message>
+        <source>Copy the address</source>
+        <translation>Kopiuj adres</translation>
+    </message>
+    <message>
         <source>Show the file</source>
         <translation>Pokaż plik</translation>
+    </message>
+    <message>
+        <source>Sent, thank you. The report&apos;s number: %1</source>
+        <translation>Wysłane, dziękujemy. Numer zgłoszenia: %1</translation>
+    </message>
+    <message>
+        <source>The report was not sent: %1. It can also go another way: on GitHub or by e-mail.</source>
+        <translation>Nie udało się wysłać zgłoszenia: %1. Można je też przekazać inaczej: na GitHubie albo e-mailem.</translation>
+    </message>
+    <message>
+        <source>Another way</source>
+        <translation>Inny sposób</translation>
+    </message>
+    <message>
+        <source>Report on GitHub (public)…</source>
+        <translation>Zgłoś na GitHubie (publicznie)…</translation>
     </message>
     <message>
         <source>Save to a file…</source>
@@ -1121,8 +1181,20 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Do odczytania, bez szyfrowania</translation>
     </message>
     <message>
+        <source>Send by e-mail…</source>
+        <translation>Wyślij e-mailem…</translation>
+    </message>
+    <message>
         <source>Report on GitHub…</source>
         <translation>Zgłoś na GitHubie…</translation>
+    </message>
+    <message>
+        <source>Sending…</source>
+        <translation>Wysyłanie…</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Wyślij</translation>
     </message>
     <message>
         <source>Close</source>

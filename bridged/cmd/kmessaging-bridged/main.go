@@ -90,6 +90,8 @@ func main() {
 	if *debug {
 		level = zerolog.DebugLevel
 	}
+	// (seconds alone don't tell in a report what came first)
+	zerolog.TimeFieldFormat = time.RFC3339Nano
 	var out io.Writer = zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.TimeOnly, NoColor: true}
 	err := os.MkdirAll(*dataDir, 0o700)
 	if err == nil {
