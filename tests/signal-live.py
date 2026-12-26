@@ -3,7 +3,7 @@
 of signal-cli (https://github.com/AsamK/signal-cli) and no phone.
 
   A  registered in signal-cli; the daemon is linked to it as a second device
-  B  registered in signal-cli too: the one A talks with
+  B  registered in signal-cli too, or linked to a phone: the one A talks with
 
   tests/signal-live.py numbers +48... +48...   # A and B, once
   tests/signal-live.py link                    # the daemon linked to A, once
@@ -13,9 +13,10 @@ of signal-cli (https://github.com/AsamK/signal-cli) and no phone.
 Everything is kept in ~/.local/share/kmessaging-signal-test (or
 KMESSAGING_SIGNAL_TEST), apart from any Kmessaging and signal-cli of yours.
 
-The numbers have to be spare ones: registering a number in signal-cli logs
-its Signal out on a phone. You do that yourself (a captcha and an SMS code),
-for each number; "numbers" prints the commands.
+Registering a number in signal-cli logs its Signal out on a phone, so A has to
+be a spare one. B can be one you use on a phone: signal-cli is then linked to
+it as another device (a QR code), and the tests' messages show on that phone.
+Either you do yourself; "numbers" prints the commands.
 
 The daemon: KMESSAGING_BRIDGED, else the one build-local.sh left in
 build-dist. signal-cli: SIGNAL_CLI, else the one in the PATH; Signal turns
@@ -105,6 +106,12 @@ def numbers():
         sys.exit("First: tests/signal-live.py numbers <A> <B>")
 
 
+def accounts():
+    """signal-cli's own list of its accounts: their numbers and ids"""
+    with open(os.path.join(CLI_DATA, "data", "accounts.json")) as f:
+        return [a for a in json.load(f)["accounts"] if a.get("uuid")]
+
+
 def hidden(text):
     """phone numbers out of what is printed"""
     return re.sub(r"\+\d{5,}(\d{2})", r"+…\1", text)
@@ -141,6 +148,8 @@ class World:
         self.running.append(process([CLI, "--config", CLI_DATA, "daemon", "--socket", cli_sock, "--no-receive-stdout",
                                      "--receive-mode", "on-connection"], "signal-cli", cli_sock))
         self.cli = Lines(cli_sock)
+        # (a stranger's message comes without their number: known by the id)
+        self.a_id = next(x["uuid"] for x in accounts() if x["number"] == self.a)
         self.running.append(process([daemon(), "--data", os.path.join(HOME, "bridged"), "--socket", sock], "bridged", sock))
         self.km = Lines(sock)
 
@@ -163,7 +172,7 @@ class World:
             p = msg.get("params") or {}
             p = p.get("result") or p
             e = p.get("envelope") or {}
-            if p.get("account") == self.b and e.get("sourceNumber") == self.a:
+            if p.get("account") == self.b and e.get("sourceUuid") == self.a_id:
                 return find(e)
         return self.cli.wait(since, look, what + " at B")
 
@@ -367,7 +376,7 @@ def photo_in(w):
     w.room()
     path, since = picture("photo.png", (40, 80, 200)), w.km.mark()
     w.rpc(w.b, "send", recipient=[w.a], message="a photo", attachments=[path])
-    e = w.event(since, lambda e, c: c.get("msgtype") == "m.image", "the photo")
+    e = w.event(since, lambda e, c: c.get("msgtype") == "m.image" and not e["from_me"], "the photo")
     check(e["content"].get("body") == "a photo", "the caption is lost")
     check(e.get("media_path") and digest(e["media_path"]) == digest(path), "the file is not the same")
 
@@ -491,7 +500,13 @@ def cmd_numbers(a, b):
     os.chmod(HOME, 0o700)
     with open(NUMBERS, "w") as f:
         json.dump({"A": a, "B": b}, f)
+    c = f"{CLI or 'signal-cli'} --config {CLI_DATA}"
     print("Now register both. Each logs that number's Signal out on a phone, if it has one!\n"
+          "Is B in use on a phone? Then do not register it, link it instead: this shows a QR code to scan\n"
+          "in Signal > Settings > Linked devices. While the tests run, signal-cli also gets that\n"
+          "account's other messages and files, into the folder of the tests:\n\n"
+          # (its native build draws the code in question marks: qrencode does it)
+          f"  {c} link -n 'Kmessaging test' | xargs -L1 qrencode -t ansiutf8\n\n"
           "The captcha: https://signalcaptchas.org/registration/generate.html, then the address of its\n"
           "\"Open Signal\" link (signalcaptcha://...).\n")
     for n in (a, b):

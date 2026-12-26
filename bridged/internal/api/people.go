@@ -292,6 +292,18 @@ func (s *Server) createGroup(ctx context.Context, raw json.RawMessage) (any, err
 	spec := login.Bridge.Network.GetCapabilities().Provisioning.GroupCreation["group"]
 	params := &bridgev2.GroupCreateParams{Type: "group"}
 	for _, u := range p.Users {
+		// someone found by a phone number or a username (search_people gives
+		// that as their id): the network's own id for them
+		if phoneNumber(u) != "" || username(u) != "" {
+			r, err := provisionutil.ResolveIdentifier(ctx, login, u, false)
+			if err != nil {
+				return nil, err
+			}
+			if r == nil || r.ID == "" {
+				return nil, errf("no_person", "%s doesn't know %s", n.Display, u)
+			}
+			u = string(r.ID)
+		}
 		params.Participants = append(params.Participants, networkid.UserID(u))
 	}
 	name := strings.TrimSpace(p.Name)
