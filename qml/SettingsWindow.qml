@@ -1851,6 +1851,20 @@ QQC2.ApplicationWindow {
                         text: qsTr("Source code, new versions and bug reports are on GitHub:")
                     }
                     Kirigami.UrlButton { url: aboutPage.project }
+                    QQC2.Button {
+                        text: qsTr("Report a problem…")
+                        icon.name: "tools-report-bug"
+                        onClicked: {
+                            reportLoader.active = true;
+                            reportLoader.item.start();
+                        }
+                    }
+                    Loader {
+                        id: reportLoader
+                        active: false
+                        visible: false
+                        sourceComponent: BugReportWindow { }
+                    }
 
                     Kirigami.Heading {
                         level: 4

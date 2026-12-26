@@ -373,6 +373,10 @@ qt_add_qml_module(kmessaging
         src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
+        src/applog.h src/applog.cpp
+        src/bugreport.h src/bugreport.cpp
+        src/report/redact.h src/report/redact.cpp
+        src/report/seal.h src/report/seal.cpp
         src/privatefiles.h src/privatefiles.cpp
         src/keywallet.h src/keywallet.cpp
         src/dbcopies.h src/dbcopies.cpp
@@ -406,6 +410,7 @@ qt_add_qml_module(kmessaging
         qml/ChatPane.qml
         qml/WorkspaceView.qml
         qml/SettingsWindow.qml
+        qml/BugReportWindow.qml
         qml/EmojiPicker.qml
         qml/StickerPicker.qml
         qml/ForwardDialog.qml
@@ -615,6 +620,14 @@ if(_tg_id AND _tg_hash)
     target_compile_definitions(kmessaging PRIVATE
         KMESSAGING_TG_API_ID=${_tg_id}
         KMESSAGING_TG_API_HASH="${_tg_hash}")
+endif()
+
+# what problem reports are encrypted for (src/bugreport.h); made by
+# packaging/report-key.sh. Without it a report can only be saved to a file.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/report-cert.pem")
+    qt_add_resources(kmessaging "report" PREFIX "/report" BASE packaging FILES packaging/report-cert.pem)
+else()
+    message(STATUS "Problem reports: saved only (no packaging/report-cert.pem)")
 endif()
 
 # Translations: the source strings are English; translations/*.ts are compiled

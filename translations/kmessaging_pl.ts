@@ -1056,6 +1056,80 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>BugReport</name>
+    <message>
+        <source>Drag the report file here: %1</source>
+        <translation>Przeciągnij tutaj plik zgłoszenia: %1</translation>
+    </message>
+</context>
+<context>
+    <name>BugReportWindow</name>
+    <message>
+        <source>Report a problem</source>
+        <translation>Zgłoś problem</translation>
+    </message>
+    <message>
+        <source>Save the report</source>
+        <translation>Zapisz zgłoszenie</translation>
+    </message>
+    <message>
+        <source>Text (*.txt)</source>
+        <translation>Tekst (*.txt)</translation>
+    </message>
+    <message>
+        <source>What happened, and what did you do just before?</source>
+        <translation>Co się stało i co było robione tuż przed tym?</translation>
+    </message>
+    <message>
+        <source>Description of the problem</source>
+        <translation>Opis problemu</translation>
+    </message>
+    <message>
+        <source>The description will be public on GitHub, with the app&apos;s version and your system&apos;s name.</source>
+        <translation>Opis będzie publiczny na GitHubie, razem z wersją aplikacji i nazwą systemu.</translation>
+    </message>
+    <message>
+        <source>Add the logs of the app and of the bridge</source>
+        <translation>Dołącz logi aplikacji i mostka</translation>
+    </message>
+    <message>
+        <source>Phone numbers, ids, addresses and names are replaced with made-up ones, but something may slip through. This is all that goes in the file:</source>
+        <translation>Numery telefonów, identyfikatory, adresy i nazwy są zastąpione zmyślonymi, ale coś może się prześlizgnąć. To wszystko, co trafi do pliku:</translation>
+    </message>
+    <message>
+        <source>Contents of the report</source>
+        <translation>Treść zgłoszenia</translation>
+    </message>
+    <message>
+        <source>The report could not be saved: %1</source>
+        <translation>Nie udało się zapisać zgłoszenia: %1</translation>
+    </message>
+    <message>
+        <source>In the browser, drag this file into the issue and post it: %1. It is encrypted: only the app&apos;s author can open it.</source>
+        <translation>W przeglądarce przeciągnij ten plik do zgłoszenia i wyślij je: %1. Plik jest zaszyfrowany: otworzy go tylko autor aplikacji.</translation>
+    </message>
+    <message>
+        <source>Show the file</source>
+        <translation>Pokaż plik</translation>
+    </message>
+    <message>
+        <source>Save to a file…</source>
+        <translation>Zapisz do pliku…</translation>
+    </message>
+    <message>
+        <source>Readable, not encrypted</source>
+        <translation>Do odczytania, bez szyfrowania</translation>
+    </message>
+    <message>
+        <source>Report on GitHub…</source>
+        <translation>Zgłoś na GitHubie…</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
+    </message>
+</context>
+<context>
     <name>ChatListPane</name>
     <message>
         <source>All</source>
@@ -2883,6 +2957,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Source code, new versions and bug reports are on GitHub:</source>
         <translation>Kod źródłowy, nowe wersje i zgłaszanie błędów są na GitHubie:</translation>
+    </message>
+    <message>
+        <source>Report a problem…</source>
+        <translation>Zgłoś problem…</translation>
     </message>
     <message>
         <source>License</source>

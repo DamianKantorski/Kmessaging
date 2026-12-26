@@ -223,6 +223,9 @@ the script says how. Not for CI.
 - `kmessaging --hidden`: start straight in the tray; Settings → Autostart sets this up with the desktop session
 - `KMESSAGING_BRIDGED_SOCKET=/path/to/socket`: a different daemon socket
 - `kmessaging-bridged --debug`: the daemon's debug log (`journalctl --user -u kmessaging-bridged`)
+- Logs kept for problem reports, 2 MB each and as much before (`.1`): the app's in `~/.local/state/kmessaging/kmessaging.log`, the daemon's in its data folder, `daemon.log` (Windows: both under `%LOCALAPPDATA%`)
+- `packaging/report-key.sh`: once, the key pair Settings → About → "Report a problem" encrypts for (private: `~/.config/kmessaging/report-key.pem`, back it up; public: `packaging/report-cert.pem`, commit it). Without it a report can only be saved to a file
+- `tools/open-report.sh report.txt`: opens a report somebody sent
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
 - `tools/memprofile.fish`: memory measurement (empty Kirigami vs kmessaging, pmap, heaptrack)
 - `tools/update-protocols.sh`: what the pinned protocol libraries (the bridges with whatsmeow, TDLib, libsession) are at and what is newest; `bridges`, `tdlib`, `session` or `all` moves them

@@ -30,7 +30,6 @@
 #include <QMutex>
 #include "singleinstance.h"
 #include "wintextscale.h"
-#include "crashlog.h"
 #ifdef KMESSAGING_WINDOWS_STATIC
 // the one .exe: Sonnet's Windows spell checker, linked in as a plugin
 #include <QtPlugin>
@@ -56,6 +55,7 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #endif
 #include <QThread>
 
+#include "applog.h"
 #include "desktop.h"
 #include "settings.h"
 #include "skins.h"
@@ -69,39 +69,6 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #include "updater.h"
 #include "autostart.h"
 #include "thumbnails.h"
-
-#ifdef Q_OS_WIN
-namespace {
-// a window program has no console: with KMESSAGING_LOG set, Qt's messages go
-// to that file (or %TEMP%\kmessaging.log when it is just 1)
-QFile *s_log = nullptr;
-void logToFile(QtMsgType, const QMessageLogContext &, const QString &msg)
-{
-    static QMutex lock;
-    QMutexLocker l(&lock);
-    s_log->write(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss.zzz ")).toUtf8() + msg.toUtf8() + "\r\n");
-    s_log->flush();
-}
-void startLog()
-{
-    QString path = qEnvironmentVariable("KMESSAGING_LOG");
-    if (path.isEmpty()) {
-        // a crash says why even without the log
-        installCrashLog(QDir::tempPath() + QStringLiteral("/kmessaging-crash.log"));
-        return;
-    }
-    if (path == QStringLiteral("1"))
-        path = QDir::tempPath() + QStringLiteral("/kmessaging.log");
-    installCrashLog(path);
-    // with the log on, Session's own (libsession's) messages too
-    if (!qEnvironmentVariableIsSet("QT_LOGGING_RULES"))
-        qputenv("QT_LOGGING_RULES", "kmessaging.session*.debug=true");
-    s_log = new QFile(path);
-    if (s_log->open(QIODevice::WriteOnly | QIODevice::Truncate))
-        qInstallMessageHandler(logToFile);
-}
-}
-#endif
 
 static int run(int argc, char *argv[])
 {
@@ -122,9 +89,7 @@ static int run(int argc, char *argv[])
     if (!qEnvironmentVariableIsSet("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"))
         qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", "");
 
-#ifdef Q_OS_WIN
-    startLog();
-#endif
+    applog::start();
     // Kirigami's desktop style needs QApplication (QStyle)
     QApplication app(argc, argv);
     // Qt has just taken the system's locale; FFmpeg reads numbers with

@@ -10,6 +10,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -27,6 +28,7 @@ import (
 	"github.com/DamianKantorski/kmessaging/bridged/internal/album"
 	"github.com/DamianKantorski/kmessaging/bridged/internal/api"
 	"github.com/DamianKantorski/kmessaging/bridged/internal/demo"
+	"github.com/DamianKantorski/kmessaging/bridged/internal/logfile"
 )
 
 var version = "0.5.0"
@@ -88,13 +90,21 @@ func main() {
 	if *debug {
 		level = zerolog.DebugLevel
 	}
-	log := zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.TimeOnly, NoColor: true}).
-		Level(level).With().Timestamp().Logger()
+	var out io.Writer = zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.TimeOnly, NoColor: true}
+	err := os.MkdirAll(*dataDir, 0o700)
+	if err == nil {
+		// (what a library writes past the log, like the raw answers of
+		// Meta's servers, is not in the file)
+		if file, err := logfile.Open(filepath.Join(*dataDir, "daemon.log"), 2<<20); err == nil {
+			out = zerolog.MultiLevelWriter(out, zerolog.ConsoleWriter{Out: file, TimeFormat: "2006-01-02 15:04:05.000", NoColor: true})
+		}
+	}
+	log := zerolog.New(out).Level(level).With().Timestamp().Logger()
 	zerolog.DefaultContextLogger = &log
-
-	if err := os.MkdirAll(*dataDir, 0o700); err != nil {
+	if err != nil {
 		log.Fatal().Err(err).Msg("Can't create the data directory")
 	}
+	log.Info().Str("version", version).Str("system", runtime.GOOS).Msg("kmessaging-bridged")
 
 	srv := &api.Server{Version: version, Networks: map[string]*api.Network{}, Log: log}
 	add := func(name, display string, conn bridgev2.NetworkConnector, configure func(any)) *api.Network {

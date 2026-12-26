@@ -217,6 +217,9 @@ rejestrujesz sam; skrypt mówi jak. Nie do CI.
 - `kmessaging --hidden`: start od razu w zasobniku (np. w autostarcie Plasmy)
 - `KMESSAGING_BRIDGED_SOCKET=/ścieżka/do/gniazda`: inne gniazdo demona
 - `kmessaging-bridged --debug`: szczegółowy dziennik demona (`journalctl --user -u kmessaging-bridged`)
+- Logi do zgłoszeń, po 2 MB i tyle samo wcześniejszych (`.1`): aplikacji w `~/.local/state/kmessaging/kmessaging.log`, demona w jego katalogu danych, `daemon.log` (Windows: oba w `%LOCALAPPDATA%`)
+- `packaging/report-key.sh`: raz, para kluczy, dla której szyfruje „Zgłoś problem” w Ustawienia → O aplikacji (prywatny: `~/.config/kmessaging/report-key.pem`, zrób kopię; publiczny: `packaging/report-cert.pem`, zatwierdź go). Bez niego zgłoszenie można tylko zapisać do pliku
+- `tools/open-report.sh zgłoszenie.txt`: otwiera przysłane zgłoszenie
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: zostawia tylko ten koder sprzętowy (programowy zostaje jako zapasowy)
 - `tools/memprofile.fish`: pomiar pamięci (pusta Kirigami vs kmessaging, pmap, heaptrack)
 - `tools/update-protocols.sh`: na czym stoją przypięte biblioteki protokołów (mostki z whatsmeow, TDLib, libsession) i co jest najnowsze; `bridges`, `tdlib`, `session` albo `all` je podnosi
