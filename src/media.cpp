@@ -543,7 +543,7 @@ struct Runner {
 
     bool writeHeader()
     {
-        if (header || !video.ready || (audio.out && !audio.ready))
+        if (header || (!job.noVideo && !video.ready) || (audio.out && !audio.ready))
             return true;
         if (!(out->oformat->flags & AVFMT_NOFILE)) {
             const int r = avio_open(&out->pb, native(job.output).constData(), AVIO_FLAG_WRITE);
@@ -664,10 +664,10 @@ struct Runner {
         if (!in)
             return false;
         duration = in->duration > 0 ? double(in->duration) / AV_TIME_BASE : 0;
-        const int vi = firstStream(in.get(), AVMEDIA_TYPE_VIDEO);
+        const int vi = job.noVideo ? -1 : firstStream(in.get(), AVMEDIA_TYPE_VIDEO);
         const int ai = job.audio == Job::NoAudio ? -1 : firstStream(in.get(), AVMEDIA_TYPE_AUDIO);
-        if (vi < 0) {
-            error = u"no video stream"_s;
+        if (vi < 0 && (!job.noVideo || ai < 0)) {
+            error = job.noVideo ? u"no audio stream"_s : u"no video stream"_s;
             return false;
         }
         AVFormatContext *o = nullptr;
@@ -675,9 +675,9 @@ struct Runner {
         if (r < 0)
             return fail(r, "output format");
         out.reset(o);
-        if (!setUpVideo(vi) || (ai >= 0 && !setUpAudio(ai)))
+        if ((vi >= 0 && !setUpVideo(vi)) || (ai >= 0 && !setUpAudio(ai)))
             return false;
-        if (!addOutput(video) || (ai >= 0 && !addOutput(audio)))
+        if ((vi >= 0 && !addOutput(video)) || (ai >= 0 && !addOutput(audio)))
             return false;
         if (!writeHeader())
             return false;
@@ -706,7 +706,7 @@ struct Runner {
                 return false;
         }
         // the decoders' and encoders' last frames
-        if (!video.copy && !transcode(video, nullptr))
+        if (vi >= 0 && !video.copy && !transcode(video, nullptr))
             return false;
         if (ai >= 0 && !audio.copy && !transcode(audio, nullptr))
             return false;
@@ -764,6 +764,18 @@ bool run(const Job &job, const std::atomic_bool &cancelled, const std::function<
     if (error)
         *error = r.error;
     return false;
+}
+
+bool toAac(const QString &from, const QString &to, QString *error)
+{
+    Job job;
+    job.input = from;
+    job.output = to;
+    job.format = "adts";
+    job.noVideo = true;
+    job.audio = Job::AacAudio;
+    job.audioBitrate = 64000;
+    return run(job, false, [](double) {}, error);
 }
 
 QString scaleIntoBox(int longSide, int shortSide)

@@ -95,4 +95,7 @@ RUN bash /opt/kmstatic-src/build-tdlib.sh /opt/kmstatic && rm -rf /tmp/kmstatic-
 COPY ffmpeg-ogg.sh /opt/kmstatic-src/
 RUN bash /opt/kmstatic-src/ffmpeg-ogg.sh /opt/kmstatic && rm -rf /tmp/kmstatic-build
 
+# libclang for Signal's library (packaging/libsignal.sh; Rust is its own, in the cache)
+RUN pacman -Sy --noconfirm --needed clang && pacman -Scc --noconfirm
+
 WORKDIR /src

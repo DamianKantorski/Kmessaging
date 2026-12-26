@@ -14,10 +14,10 @@ WORK="$ROOT/build-dist"
 VERSION="$(cat "$WORK/VERSION")"
 if [[ "$(cat "$WORK/FLAVOUR" 2>/dev/null)" == ON ]]; then
     NAME=kmessaging-dev BRIDGED=kmessaging-dev-bridged
-    SUMMARY="WhatsApp, Telegram, Messenger and Instagram for KDE Plasma (development version)"
+    SUMMARY="WhatsApp, Telegram, Messenger, Instagram and Signal for KDE Plasma (development version)"
 else
     NAME=kmessaging BRIDGED=kmessaging-bridged
-    SUMMARY="WhatsApp, Telegram, Messenger and Instagram for KDE Plasma"
+    SUMMARY="WhatsApp, Telegram, Messenger, Instagram and Signal for KDE Plasma"
 fi
 PKG="$WORK/deb/${NAME}_${VERSION}_amd64"
 DIST="$ROOT/dist"
@@ -77,7 +77,7 @@ Priority: optional
 Homepage: https://github.com/DamianKantorski/Kmessaging
 Description: $SUMMARY
  A native messaging client written in Qt, QML and Kirigami. WhatsApp,
- Messenger and Instagram go through the kmessaging-bridged daemon (the
+ Messenger, Instagram and Signal go through the kmessaging-bridged daemon (the
  mautrix-whatsapp and mautrix-meta connectors; WhatsApp linked to your phone
  as a companion device), Telegram through TDLib. Unofficial, not affiliated
  with WhatsApp, Telegram or Meta.

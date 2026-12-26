@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -124,16 +125,32 @@ func (s *Server) searchPeople(ctx context.Context, raw json.RawMessage) (any, er
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := login.Client.(bridgev2.UserSearchingNetworkAPI); !ok {
+	var results []*provisionutil.RespResolveIdentifier
+	if _, ok := login.Client.(bridgev2.UserSearchingNetworkAPI); ok {
+		resp, err := provisionutil.SearchUsers(ctx, login, p.Query)
+		if err != nil {
+			return nil, err
+		}
+		results = resp.Results
+	} else if _, ok = login.Client.(bridgev2.ContactListingNetworkAPI); ok {
+		// (Signal has no search, only the phone's contacts and the lookup below)
+		resp, err := provisionutil.GetContactList(ctx, login)
+		if err != nil {
+			return nil, err
+		}
+		if words := strings.Fields(fold(p.Query)); len(words) > 0 {
+			for _, r := range resp.Contacts {
+				if r != nil && matches(r.Name, words) {
+					results = append(results, r)
+				}
+			}
+		}
+	} else {
 		return map[string]any{"people": []person{}, "unsupported": true}, nil
-	}
-	resp, err := provisionutil.SearchUsers(ctx, login, p.Query)
-	if err != nil {
-		return nil, err
 	}
 	dms, _ := n.MX.Store.DMRooms(ctx)
 	out := []person{}
-	for _, r := range resp.Results {
+	for _, r := range results {
 		if r == nil || r.ID == "" || isMe(ctx, login, r.ID) {
 			continue
 		}
@@ -148,9 +165,13 @@ func (s *Server) searchPeople(ctx context.Context, raw json.RawMessage) (any, er
 		out = append(out, person{ID: string(r.ID), MXID: mxid, Name: r.Name,
 			AvatarPath: n.MX.LocalPath(ctx, string(r.AvatarURL)), Room: room})
 	}
-	// a phone number nobody in the list has: the network's own lookup
-	// (WhatsApp: is it on WhatsApp, and who)
-	if phone := phoneNumber(p.Query); phone != "" && len(out) == 0 {
+	// a phone number or a username nobody in the list has: the network's own
+	// lookup (WhatsApp: is it on WhatsApp, and who)
+	phone := phoneNumber(p.Query)
+	if phone == "" && login.Bridge.Network.GetCapabilities().Provisioning.ResolveIdentifier.LookupUsername {
+		phone = username(p.Query)
+	}
+	if phone != "" && len(out) == 0 {
 		if r, err := provisionutil.ResolveIdentifier(ctx, login, phone, false); err == nil && r != nil && r.ID != "" {
 			mxid := string(r.MXID)
 			if mxid == "" {
@@ -186,6 +207,18 @@ func phoneNumber(q string) string {
 		return ""
 	}
 	return s
+}
+
+// username: the query as a username that has a number after a dot, as Signal's
+// do (name.01), or "". Others are left to the network's search: a word is a
+// name far more often
+var usernameForm = regexp.MustCompile(`^@?[A-Za-z0-9_]{3,32}\.[0-9]{2,9}$`)
+
+func username(q string) string {
+	if q = strings.TrimSpace(q); usernameForm.MatchString(q) {
+		return strings.TrimPrefix(q, "@")
+	}
+	return ""
 }
 
 // start_chat: the direct chat with a person, made if there's none yet
@@ -232,6 +265,9 @@ func groupCaps(login *bridgev2.UserLogin) map[string]any {
 		"min":  spec.Participants.MinLength,
 		"max":  spec.Participants.MaxLength,
 		"name": spec.Name.Allowed || renames,
+		// (Signal)
+		"name_required": spec.Name.Allowed && spec.Name.Required,
+		"name_max":      spec.Name.MaxLength,
 	}
 }
 

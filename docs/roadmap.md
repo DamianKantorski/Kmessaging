@@ -1,5 +1,10 @@
 # Plan
 
+## 0.9: Signal
+
+Signal przez mautrix-signal i libsignal: logowanie kodem QR obok telefonu, albumy, głosówki w AAC.
+Do sprawdzenia na prawdziwym koncie: historia z telefonu, grupy, albumy i głosówki u odbiorcy.
+
 ## 0.8: albumy, emotki, Ubuntu 26.04
 
 Wysyłanie albumów we wszystkich sieciach, anulowanie wysyłania, kopiowanie zdjęć, emotki Fluent,

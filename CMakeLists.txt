@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.8.1 LANGUAGES CXX)
+project(kmessaging VERSION 0.9.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -471,7 +471,7 @@ qt_add_resources(kmessaging "networks"
     PREFIX "/networks"
     BASE assets/networks
     FILES assets/networks/whatsapp.svg assets/networks/telegram.svg assets/networks/messenger.svg
-          assets/networks/instagram.svg assets/networks/session.svg
+          assets/networks/instagram.svg assets/networks/signal.svg assets/networks/session.svg
 )
 # the skins that come with the app, the notification sounds
 qt_add_resources(kmessaging "skins"

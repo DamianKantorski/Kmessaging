@@ -1,7 +1,7 @@
 # Local package: run `makepkg -si` in packaging/arch/ (or ./build-local.sh arch).
 #
 # One package for everything: kmessaging-bridged (bridged/, the mautrix
-# bridgev2 connectors) for WhatsApp, Messenger and Instagram, TDLib for
+# bridgev2 connectors) for WhatsApp, Messenger, Instagram and Signal, TDLib for
 # Telegram, and this KDE frontend.
 #
 # The flavour follows the KMESSAGING_DEV default in CMakeLists.txt: OFF (branch
@@ -15,12 +15,12 @@ pkgver="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' "$_root/CMak
 pkgrel=1
 if [[ "$_dev" == ON ]]; then
   pkgname=kmessaging-dev
-  pkgdesc="Kmessaging, development version: WhatsApp, Telegram, Messenger, Instagram and Session in one native KDE app (beside kmessaging)"
+  pkgdesc="Kmessaging, development version: WhatsApp, Telegram, Messenger, Instagram, Signal and Session in one native KDE app (beside kmessaging)"
   _bridged=kmessaging-dev-bridged
   install=kmessaging-dev.install
 else
   pkgname=kmessaging
-  pkgdesc="WhatsApp, Telegram, Messenger, Instagram and Session in one native KDE (Qt6/Kirigami) app"
+  pkgdesc="WhatsApp, Telegram, Messenger, Instagram, Signal and Session in one native KDE (Qt6/Kirigami) app"
   _bridged=kmessaging-bridged
   install=kmessaging.install
 fi
@@ -56,7 +56,7 @@ optdepends=(
   'hunspell-pl: polski słownik do sprawdzania pisowni'
   'noto-fonts-emoji: kolorowe emotki'
 )
-makedepends=(cmake extra-cmake-modules ninja qt6-tools go python gcc git gperf nasm meson perl)
+makedepends=(clang protobuf curl cmake extra-cmake-modules ninja qt6-tools go python gcc git gperf nasm meson perl)
 # Session: libsession-util, built in (packaging/libsession.sh) with most of
 # what it needs (KMESSAGING_STATIC_DEPS); these stay the system's
 depends+=(libvips libheif glib2 libxcrypt)
@@ -73,9 +73,12 @@ build() {
   cd "$_root/bridged"
   export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
   export CGO_ENABLED=1 CGO_CFLAGS="$CFLAGS" CGO_LDFLAGS="$LDFLAGS"
+  # Signal's library, static: once per version, in the cache when there is one
+  local signal="$(bash "$_root/packaging/libsignal.sh" \
+    "${KMESSAGING_SIGNAL_CACHE:-$srcdir/libsignal}" linux | tail -1)"
   # mautrix uses encoding/json/v2: an experiment in Go 1.26, built in later
   (go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
-   go build -trimpath -buildmode=pie -ldflags "-s -w -X main.version=$pkgver" \
+   CGO_LDFLAGS="$LDFLAGS -L$signal" go build -tags signal -trimpath -buildmode=pie -ldflags "-s -w -X main.version=$pkgver" \
      -o "$srcdir/$_bridged" ./cmd/kmessaging-bridged)
 
   # OpenSSL, static: once per script and flags, like TDLib below, which has

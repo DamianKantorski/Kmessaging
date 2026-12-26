@@ -344,7 +344,14 @@ func unsupportedKind(content json.RawMessage) string {
 	switch {
 	case m.MetaType == "Armadillo ExtendedContentMessage" && strings.HasPrefix(m.Body, "Unsupported message"):
 		return "xma"
-	case m.Unsupported, strings.HasPrefix(m.Body, "Unsupported message"), strings.HasPrefix(m.Body, "Unsupported encrypted"):
+	case m.Unsupported, strings.HasPrefix(m.Body, "Unsupported message"), strings.HasPrefix(m.Body, "Unsupported encrypted"),
+		// mautrix-signal's
+		m.Body == "The bridge does not support this message type yet.",
+		m.Body == "Payments are not yet supported",
+		m.Body == "Gift badges are not yet supported",
+		m.Body == "Downloading attachments from backup is not yet supported",
+		strings.HasPrefix(m.Body, "Attachment no longer available"),
+		strings.HasPrefix(m.Body, "Failed to handle attachment"):
 		return "other"
 	}
 	return ""

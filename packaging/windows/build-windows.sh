@@ -6,7 +6,7 @@
 # bridge daemon:
 #   dist/Kmessaging-<version>-windows-x64-setup.exe   installer (NSIS, Program Files, with the update service)
 #   dist/Kmessaging-<version>-windows-x64.zip         portable folder
-# WhatsApp, Messenger and Instagram (kmessaging-bridged), Telegram (TDLib) and
+# WhatsApp, Messenger, Instagram and Signal (kmessaging-bridged), Telegram (TDLib) and
 # Session (libsession-util).
 # (Kmessaging-dev-… from the dev branch), each with its .sha256.
 # Build folders and Go's caches stay in build-dist/windows and build-dist/cache.
@@ -68,13 +68,18 @@ fi
 
 # --- the bridge daemon (Go; SQLite and WebP through cgo, with MinGW; the C
 # runtime linked in)
+log "libsignal"
+SIGNAL="$(PROTOC="$PROTOC" bash packaging/libsignal.sh /src/build-dist/cache/libsignal windows | tail -1)"
+cp "$SYS/lib/libz.a" "$SIGNAL/"   # (what its Go flags name, static)
 log "$BRIDGED.exe $VERSION"
 (cd bridged
  export GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++
  export GOMODCACHE=/src/build-dist/cache/gomod GOCACHE=/src/build-dist/cache/gobuild-windows GOFLAGS=-modcacherw
  go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
  # -H windowsgui: started by the app, without a console window of its own
- go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -extldflags=-static -X main.version=$VERSION" \
+ export CGO_LDFLAGS="-L$SIGNAL"
+ go build -tags signal -trimpath -buildvcs=false \
+    -ldflags "-s -w -H windowsgui -extldflags '-static -L$SIGNAL -lkmsignal -lntdll -luserenv' -X main.version=$VERSION" \
     -o "$WORK/$BRIDGED.exe" ./cmd/kmessaging-bridged)
 
 # --- the app (the flavour given each time: the build folder is shared by

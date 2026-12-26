@@ -4,9 +4,10 @@
 # itself.
 #
 #   tools/update-protocols.sh             only says what there is
-#   tools/update-protocols.sh bridges     WhatsApp, Messenger, Instagram: the
-#                                         newest releases of the bridges, and
+#   tools/update-protocols.sh bridges     WhatsApp, Messenger, Instagram, Signal:
+#                                         the newest releases of the bridges,
 #                                         the newest whatsmeow (it has none)
+#                                         and the libsignal Signal's wants
 #   tools/update-protocols.sh tdlib       Telegram: TDLib's newest commit, for
 #                                         Linux and Windows
 #   tools/update-protocols.sh session     Session: the newest commit of
@@ -22,7 +23,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-BRIDGES=(go.mau.fi/mautrix-whatsapp go.mau.fi/mautrix-meta)
+BRIDGES=(go.mau.fi/mautrix-whatsapp go.mau.fi/mautrix-meta go.mau.fi/mautrix-signal)
+SIGNAL_FILE=packaging/libsignal.sh
 SHOWN=("${BRIDGES[@]}" go.mau.fi/whatsmeow maunium.net/go/mautrix go.mau.fi/util)
 INC=src/bridge/bridge_l10n.inc
 TD_URL=https://github.com/tdlib/td.git
@@ -125,15 +127,16 @@ session() {
 # (a subshell: its folder, its variables and what it puts back on a failure
 # stay its own)
 bridges() (
-clean bridged "$INC"
+clean bridged "$INC" "$SIGNAL_FILE"
 
 T="$(mktemp -d)"
-cp bridged/go.mod bridged/go.sum "$INC" "$T/"
+cp bridged/go.mod bridged/go.sum "$INC" "$SIGNAL_FILE" "$T/"
 done=
 finish() {
     if [[ -z "$done" ]]; then
         cp "$T/go.mod" "$T/go.sum" bridged/
         cp "$T/bridge_l10n.inc" "$INC"
+        cp "$T/libsignal.sh" "$SIGNAL_FILE"
         echo "Nie udało się: przywrócone poprzednie wersje." >&2
     fi
     rm -rf "$T"
@@ -169,14 +172,32 @@ while read -r r; do go mod edit -dropreplace="$r"; done < "$T/dropped"
 while read -r r; do go mod edit -replace="$r"; done < "$T/replace"
 go mod tidy
 
+# Signal's connector is made for one version of Signal's library
+wants="$(sed -nE 's/.*signal_ffi_version_([0-9_]+)\(\).*/\1/p' "$(go list -m -f '{{.Dir}}' go.mau.fi/mautrix-signal)/pkg/libsignalgo/version.go" | tr _ .)"
+has="$(sed -n 's/^VERSION=//p' "../$SIGNAL_FILE")"
+if [[ "$wants" != "$has" ]]; then
+    echo "==> libsignal $has -> $wants"
+    url="$(sed -n 's/^URL=//p' "../$SIGNAL_FILE")"
+    commit="$(git ls-remote "$url" "refs/tags/v$wants^{}" "refs/tags/v$wants" | sort -k2 -r | head -1 | cut -f1)"
+    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "nie znaleziono libsignal v$wants"
+    git init -q --bare "$T/signal"
+    git -C "$T/signal" fetch -q --filter=blob:none --depth 1 "$url" "$commit"
+    rust="$(git -C "$T/signal" show FETCH_HEAD:rust-toolchain | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)"
+    [[ -n "$rust" ]] || fail "nie odczytano wersji Rusta dla libsignal $wants"
+    sed -i "s/^VERSION=.*/VERSION=$wants/; s/^COMMIT=.*/COMMIT=$commit/; s/^RUST=[^ ]*/RUST=$rust/" "../$SIGNAL_FILE"
+fi
+CGO_LDFLAGS="-L$(bash "../$SIGNAL_FILE" ../build-dist/cache/libsignal linux | tail -1)"
+export CGO_LDFLAGS
+
 echo "==> kompilacja"
-go build -o "$T/kmessaging-bridged" ./cmd/kmessaging-bridged
+go build -tags signal -o "$T/kmessaging-bridged" ./cmd/kmessaging-bridged
 echo "==> testy"
 go vet ./...
 go test ./...
+go test -tags signal ./internal/album ./cmd/...
 
 echo "==> teksty logowania"
-go run ./cmd/l10ndump > "$T/catalog.json"
+go run -tags signal ./cmd/l10ndump > "$T/catalog.json"
 cd ..
 python3 tools/gen_bridge_l10n.py table "$T/catalog.json"
 done=1
@@ -194,6 +215,7 @@ cat <<'END'
 
 Co nowego: https://github.com/mautrix/whatsapp/blob/main/CHANGELOG.md
            https://github.com/mautrix/meta/blob/main/CHANGELOG.md
+           https://github.com/mautrix/signal/blob/main/CHANGELOG.md
 END
 if ! git diff --quiet -- "$INC"; then
     cat <<'END'

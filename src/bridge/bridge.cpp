@@ -1,6 +1,7 @@
 #include "bridge.h"
 
 #include "cookies.h"
+#include "media.h"
 #include "pbconvert.h"
 #include "view.h"
 #include "whatevr/v2/frame.pb.h"
@@ -20,6 +21,7 @@
 #include <QRegularExpression>
 #include <QLocale>
 #include <QStandardPaths>
+#include <QThreadPool>
 
 #include <algorithm>
 
@@ -1588,11 +1590,35 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         p.insert("height"_L1, params.value(u"height"_s).toInt());
         p.insert("duration_ms"_L1, params.value(u"duration"_s).toInt() * 1000);
         p.insert("reply_to"_L1, eventOf(params.value(u"reply_to"_s).toString()));
-        conn->request(u"send_media"_s, p, [this, reply, room](const QJsonObject &r, const QJsonObject &err) {
-            if (reply)
-                reply(err.isEmpty() ? QVariantMap{{u"message_id"_s, messageKey(room, str(r, "event"_L1))}} : QVariantMap(),
-                      err.isEmpty() ? QVariantMap() : errorMap(err));
-        });
+        const auto send = [this, reply, room](const QJsonObject &with) {
+            BridgedConnection::instance()->request(u"send_media"_s, with, [this, reply, room](const QJsonObject &r, const QJsonObject &err) {
+                if (reply)
+                    reply(err.isEmpty() ? QVariantMap{{u"message_id"_s, messageKey(room, str(r, "event"_L1))}} : QVariantMap(),
+                          err.isEmpty() ? QVariantMap() : errorMap(err));
+            });
+        };
+        if (kind == "voice"_L1 && m_network == "signal"_L1 && mime != "audio/aac"_L1) {
+            // Signal's apps show a voice message only when it is AAC
+            const QString aac = path + u".aac"_s;
+            QPointer<BridgeClient> self(this);
+            QThreadPool::globalInstance()->start([self, send, p, path, aac]() mutable {
+                QString error;
+                const bool ok = media::toAac(path, aac, &error);
+                if (!ok)
+                    qCWarning(lcBridge) << "voice message stays as recorded:" << error;
+                QMetaObject::invokeMethod(qApp, [self, send, p, aac, ok]() mutable {
+                    if (!self || !BridgedConnection::instance())
+                        return;
+                    if (ok) {
+                        p.insert("path"_L1, aac);
+                        p.insert("mime"_L1, u"audio/aac"_s);
+                    }
+                    send(p);
+                });
+            });
+        } else {
+            send(p);
+        }
     } else if (method == "send_album"_L1) {
         QJsonArray files;
         for (const QVariant &v : params.value(u"files"_s).toList()) {
@@ -1912,6 +1938,7 @@ Bridges::Bridges(QObject *parent)
     m_clients << new BridgeClient(u"whatsapp"_s, u"WhatsApp"_s, u"wa"_s, this);
     m_clients << new BridgeClient(u"messenger"_s, u"Messenger"_s, u"fb"_s, this);
     m_clients << new BridgeClient(u"instagram"_s, u"Instagram"_s, u"ig"_s, this);
+    m_clients << new BridgeClient(u"signal"_s, u"Signal"_s, u"sig"_s, this);
     // the made-up network of the daemon's --demo, for tests and screenshots
     if (qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_DEMO") == 1)
         m_clients << new BridgeClient(u"demo"_s, u"Demo"_s, u"demo"_s, this);

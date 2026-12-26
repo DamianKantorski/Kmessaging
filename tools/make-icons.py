@@ -69,7 +69,7 @@ view-list-icons window-close window-close-symbolic window-minimize window-maximi
 
 # the networks' own marks, for the rail (assets/networks, :/networks)
 NETWORKS = {"whatsapp": "whatsapp", "telegram": "telegram", "messenger": "fbmessenger", "instagram": "instagram",
-            "session": "session-messenger"}
+            "signal": "org.signal.Signal", "session": "session-messenger"}
 
 # folder in ours -> the theme's folders it is filled from, in this order
 SIZES = {

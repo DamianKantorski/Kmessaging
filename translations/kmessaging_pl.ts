@@ -252,6 +252,10 @@ systemctl --user enable --now kmessaging-bridged</translation>
         <source>Group name (optional)</source>
         <translation>Nazwa grupy (opcjonalnie)</translation>
     </message>
+    <message>
+        <source>Group name</source>
+        <translation>Nazwa grupy</translation>
+    </message>
     <message numerus="yes">
         <source>Tick at least %n people.</source>
         <translation>
@@ -283,6 +287,10 @@ systemctl --user enable --now kmessaging-bridged</translation>
     <message>
         <source>Type a name</source>
         <translation>Wpisz imię lub nazwisko</translation>
+    </message>
+    <message>
+        <source>People from your chats and your phone&apos;s contacts show up. Someone else is found by the whole phone number with the country code (+48…) or username (name.01).</source>
+        <translation>Pokazują się osoby z Twoich czatów i kontaktów w telefonie. Kogoś innego znajdziesz po całym numerze telefonu z kodem kraju (+48…) albo nazwie użytkownika (nazwa.01).</translation>
     </message>
     <message>
         <source>People from your chats show up at once; others after a moment, from the network&apos;s search.</source>
@@ -818,6 +826,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Instagram needs you to sign in on its page to confirm it&apos;s you.</source>
         <translation>Instagram prosi o zalogowanie się na jego stronie, żeby potwierdzić, że to Ty.</translation>
+    </message>
+    <message>
+        <source>Scan a QR code to pair the bridge to your Signal app</source>
+        <translation>Zeskanuj kod QR telefonem, żeby połączyć Kmessaging z kontem Signal</translation>
+    </message>
+    <message>
+        <source>Successfully logged in as {phone} / {aci}</source>
+        <translation>Zalogowano jako {phone}</translation>
+    </message>
+    <message>
+        <source>Scan the QR code on your Signal app to log in</source>
+        <translation>Zeskanuj ten kod aplikacją Signal na telefonie: Ustawienia → Połączone urządzenia → Połącz nowe urządzenie. Telefon może zapytać o przeniesienie historii wiadomości</translation>
     </message>
     <message>
         <source>Your WhatsApp phone number in international format</source>
@@ -2845,16 +2865,16 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Kmessaging się zamknie, konta zostaną przeniesione i uruchomi się ponownie. %1 będzie potem wylogowany ze wszystkich sieci.</translation>
     </message>
     <message>
-        <source>WhatsApp, Telegram, Messenger, Instagram and Session in one native app: chats from every network in one window, side by side when you like.</source>
-        <translation>WhatsApp, Telegram, Messenger, Instagram i Session w jednej natywnej aplikacji: czaty ze wszystkich sieci w jednym oknie, w razie potrzeby obok siebie.</translation>
+        <source>WhatsApp, Telegram, Messenger, Instagram, Signal and Session in one native app: chats from every network in one window, side by side when you like.</source>
+        <translation>WhatsApp, Telegram, Messenger, Instagram, Signal i Session w jednej natywnej aplikacji: czaty ze wszystkich sieci w jednym oknie, w razie potrzeby obok siebie.</translation>
     </message>
     <message>
         <source>The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE&apos;s Kirigami, for Linux and Windows.</source>
         <translation>Konta łączą się z sieciami prosto z tego komputera, bez serwera pośredniczącego. Zbudowana na Qt i Kirigami z KDE, dla Linuksa i Windows.</translation>
     </message>
     <message>
-        <source>An unofficial app, not affiliated with WhatsApp, Telegram, Meta or Session.</source>
-        <translation>Nieoficjalna aplikacja, niezwiązana z WhatsAppem, Telegramem, Metą ani Session.</translation>
+        <source>An unofficial app, not affiliated with WhatsApp, Telegram, Meta, Signal or Session.</source>
+        <translation>Nieoficjalna aplikacja, niezwiązana z WhatsAppem, Telegramem, Metą, Signalem ani Session.</translation>
     </message>
     <message>
         <source>Project</source>
@@ -2869,8 +2889,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Licencja</translation>
     </message>
     <message>
-        <source>Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram) is under the GNU Affero General Public License, version 3 or later.</source>
-        <translation>Wolne oprogramowanie na licencji GNU General Public License w wersji 3 lub nowszej. Demon mostków (WhatsApp, Messenger, Instagram) jest na licencji GNU Affero General Public License w wersji 3 lub nowszej.</translation>
+        <source>Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram, Signal) is under the GNU Affero General Public License, version 3 or later.</source>
+        <translation>Wolne oprogramowanie na licencji GNU General Public License w wersji 3 lub nowszej. Demon mostków (WhatsApp, Messenger, Instagram, Signal) jest na licencji GNU Affero General Public License w wersji 3 lub nowszej.</translation>
     </message>
     <message>
         <source>The license&apos;s text</source>
@@ -2961,8 +2981,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Dane kont:</translation>
     </message>
     <message>
-        <source>The cache (previews, thumbnails, stickers, attachments) and Telegram&apos;s files can be fetched again, so they can be limited and cleared. The accounts&apos; data can&apos;t: the message databases and the photos and files from WhatsApp, Messenger and Instagram, kept as they arrived. It is counted here, never deleted.</source>
-        <translation>Pamięć podręczną (podglądy, miniatury, naklejki, załączniki) i pliki Telegrama da się pobrać ponownie, więc można je ograniczać i czyścić. Danych kont nie: to bazy wiadomości oraz zdjęcia i pliki z WhatsAppa, Messengera i Instagrama, zapisane w chwili, gdy przyszły. Są tu tylko liczone, nigdy usuwane.</translation>
+        <source>The cache (previews, thumbnails, stickers, attachments) and Telegram&apos;s files can be fetched again, so they can be limited and cleared. The accounts&apos; data can&apos;t: the message databases and the photos and files from WhatsApp, Messenger, Instagram and Signal, kept as they arrived. It is counted here, never deleted.</source>
+        <translation>Pamięć podręczną (podglądy, miniatury, naklejki, załączniki) i pliki Telegrama da się pobrać ponownie, więc można je ograniczać i czyścić. Danych kont nie: to bazy wiadomości oraz zdjęcia i pliki z WhatsAppa, Messengera, Instagrama i Signala, zapisane w chwili, gdy przyszły. Są tu tylko liczone, nigdy usuwane.</translation>
     </message>
     <message>
         <source>Limit</source>
@@ -2993,8 +3013,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Pytaj przed zmianą baz Telegrama i Session</translation>
     </message>
     <message>
-        <source>An update of the app can bring a newer library that changes a database&apos;s form; older versions can&apos;t open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges&apos; databases (WhatsApp, Messenger, Instagram) are copied only for the time of the change.</source>
-        <translation>Aktualizacja aplikacji może przynieść nowszą bibliotekę, która zmienia postać bazy; starsze wersje już jej wtedy nie otworzą. Najpierw zawsze powstaje kopia, trzymana 30 dni: starsza wersja proponuje powrót do niej. Bazy mostków (WhatsApp, Messenger, Instagram) są kopiowane tylko na czas zmiany.</translation>
+        <source>An update of the app can bring a newer library that changes a database&apos;s form; older versions can&apos;t open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges&apos; databases (WhatsApp, Messenger, Instagram, Signal) are copied only for the time of the change.</source>
+        <translation>Aktualizacja aplikacji może przynieść nowszą bibliotekę, która zmienia postać bazy; starsze wersje już jej wtedy nie otworzą. Najpierw zawsze powstaje kopia, trzymana 30 dni: starsza wersja proponuje powrót do niej. Bazy mostków (WhatsApp, Messenger, Instagram, Signal) są kopiowane tylko na czas zmiany.</translation>
     </message>
     <message>
         <source>Copies: %1</source>
@@ -3029,8 +3049,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>poza portfelem</translation>
     </message>
     <message>
-        <source>Someone who copies the app&apos;s folder then can&apos;t open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger and Instagram.</source>
-        <translation>Kto skopiuje folder aplikacji, nie otworzy wtedy tych wiadomości bez portfela. Nie obejmuje to pobranych zdjęć i plików ani niczego z WhatsAppa, Messengera i Instagrama.</translation>
+        <source>Someone who copies the app&apos;s folder then can&apos;t open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger, Instagram and Signal.</source>
+        <translation>Kto skopiuje folder aplikacji, nie otworzy wtedy tych wiadomości bez portfela. Nie obejmuje to pobranych zdjęć i plików ani niczego z WhatsAppa, Messengera, Instagrama i Signala.</translation>
     </message>
     <message>
         <source>Move the keys to the wallet?</source>

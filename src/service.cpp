@@ -84,6 +84,7 @@ QColor Messenger::colorOf(const QString &service)
         {QStringLiteral("telegram"),  QColor(0x2a, 0x8f, 0xd6)},
         {QStringLiteral("messenger"), QColor(0x8a, 0x3f, 0xfc)},
         {QStringLiteral("instagram"), QColor(0xd6, 0x29, 0x76)},
+        {QStringLiteral("signal"),    QColor(0x3b, 0x45, 0xfd)},
         {QStringLiteral("session"),   QColor(0xf5, 0x7c, 0x00)},  // orange: green is WhatsApp's
         {QStringLiteral("demo"),      QColor(0x7f, 0x8c, 0x8d)},
     };

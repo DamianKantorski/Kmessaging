@@ -23,6 +23,7 @@ QQC2.ApplicationWindow {
 
     readonly property var networks: [{id: "whatsapp", name: "WhatsApp"}, {id: "telegram", name: "Telegram"},
                                      {id: "messenger", name: "Messenger"}, {id: "instagram", name: "Instagram"},
+                                     {id: "signal", name: "Signal"},
                                      {id: "session", name: "Session"}]
     // whose chat background is being set: a network's, or "" for all
     property string wallFor: ""
@@ -1467,7 +1468,7 @@ QQC2.ApplicationWindow {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("The cache (previews, thumbnails, stickers, attachments) and Telegram's files can be fetched again, so they can be limited and cleared. The accounts' data can't: the message databases and the photos and files from WhatsApp, Messenger and Instagram, kept as they arrived. It is counted here, never deleted.")
+                        text: qsTr("The cache (previews, thumbnails, stickers, attachments) and Telegram's files can be fetched again, so they can be limited and cleared. The accounts' data can't: the message databases and the photos and files from WhatsApp, Messenger, Instagram and Signal, kept as they arrived. It is counted here, never deleted.")
                         color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                         font: Kirigami.Theme.smallFont
                     }
@@ -1534,7 +1535,7 @@ QQC2.ApplicationWindow {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("An update of the app can bring a newer library that changes a database's form; older versions can't open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges' databases (WhatsApp, Messenger, Instagram) are copied only for the time of the change.")
+                        text: qsTr("An update of the app can bring a newer library that changes a database's form; older versions can't open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges' databases (WhatsApp, Messenger, Instagram, Signal) are copied only for the time of the change.")
                         color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                         font: Kirigami.Theme.smallFont
                     }
@@ -1600,7 +1601,7 @@ QQC2.ApplicationWindow {
                         QQC2.Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: qsTr("Someone who copies the app's folder then can't open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger and Instagram.")
+                            text: qsTr("Someone who copies the app's folder then can't open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger, Instagram and Signal.")
                             color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                             font: Kirigami.Theme.smallFont
                         }
@@ -1822,7 +1823,7 @@ QQC2.ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.topMargin: Kirigami.Units.largeSpacing
                         wrapMode: Text.Wrap
-                        text: qsTr("WhatsApp, Telegram, Messenger, Instagram and Session in one native app: chats from every network in one window, side by side when you like.")
+                        text: qsTr("WhatsApp, Telegram, Messenger, Instagram, Signal and Session in one native app: chats from every network in one window, side by side when you like.")
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
@@ -1832,7 +1833,7 @@ QQC2.ApplicationWindow {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("An unofficial app, not affiliated with WhatsApp, Telegram, Meta or Session.")
+                        text: qsTr("An unofficial app, not affiliated with WhatsApp, Telegram, Meta, Signal or Session.")
                         color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                         font: Kirigami.Theme.smallFont
                     }
@@ -1861,7 +1862,7 @@ QQC2.ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.topMargin: Kirigami.Units.smallSpacing
                         wrapMode: Text.Wrap
-                        text: qsTr("Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram) is under the GNU Affero General Public License, version 3 or later.")
+                        text: qsTr("Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram, Signal) is under the GNU Affero General Public License, version 3 or later.")
                     }
                     Kirigami.UrlButton {
                         url: aboutPage.project + "/blob/main/LICENSE"

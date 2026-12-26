@@ -16,7 +16,7 @@ Item {
     Image {
         id: mark
         anchors.fill: parent
-        source: ["whatsapp", "telegram", "messenger", "instagram", "session"].indexOf(root.service) >= 0
+        source: ["whatsapp", "telegram", "messenger", "instagram", "signal", "session"].indexOf(root.service) >= 0
                 ? "qrc:/networks/" + root.service + ".svg" : ""
         sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio * Settings.uiScale),
                             Math.ceil(height * Screen.devicePixelRatio * Settings.uiScale))

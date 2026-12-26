@@ -149,7 +149,7 @@ higher version number, dev pre-releases included.
 The `dev` branch builds **kmessaging-dev**, which installs beside `kmessaging`:
 its own program name, menu entry and icon (DEV badge), and its own daemon,
 `kmessaging-dev-bridged` (data in `~/.local/share/kmessaging-dev-bridged`, so
-WhatsApp, Messenger and Instagram are logged in separately). Telegram and Session
+WhatsApp, Messenger, Instagram and Signal are logged in separately). Telegram and Session
 are separate too, in `~/.local/share/kmessaging-dev` (before 0.7.0 they were shared), so a
 newer library in the dev version doesn't touch the stable one's databases. The two apps
 share the settings, and don't run at once. Settings → Updates moves the accounts from one to the other.
@@ -207,9 +207,16 @@ and the others work.
 Off by default, on Linux only: Settings → Storage → Protection keeps the keys of
 Telegram's and Session's databases in KWallet or GNOME Keyring (the Secret Service).
 Without the wallet the databases don't open; nothing is deleted then, and the app
-asks to try again. Downloaded files and the data of WhatsApp, Messenger and Instagram
+asks to try again. Downloaded files and the data of WhatsApp, Messenger, Instagram and Signal
 are not covered. Kmessaging 0.6.4 and older can't open these databases until the
 option is turned off.
+
+## Signal on the real network
+
+`tests/signal-live.py` tries Signal through the daemon with two accounts of
+[signal-cli](https://github.com/AsamK/signal-cli), without a phone: messages, replies, reactions,
+edits, deleting, files, albums, receipts, a group. It needs two spare numbers, registered by you;
+the script says how. Not for CI.
 
 ## Switches and tools
 
@@ -245,3 +252,16 @@ option is turned off.
 
 The connectors come from Go modules (`bridged/go.mod`); updating them is
 `tools/update-protocols.sh bridges`.
+
+Signal's also needs Signal's own library, libsignal (Rust): `packaging/libsignal.sh` builds the
+version it is made for, with a Rust of its own, once into `build-dist/cache/libsignal` (a few
+minutes; about 2 GB on the disk with its tools). The packages do it themselves. By hand, the
+daemon with Signal is:
+
+```fish
+cd bridged
+set -x CGO_LDFLAGS -L(../packaging/libsignal.sh ../build-dist/cache/libsignal | tail -1)
+go build -tags signal ./cmd/kmessaging-bridged
+```
+
+Without `-tags signal` it builds without the library, and without Signal.

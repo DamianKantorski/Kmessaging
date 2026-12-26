@@ -147,7 +147,7 @@ z wyższym numerem wersji, także dla wydań próbnych dev.
 Gałąź `dev` buduje **kmessaging-dev**, który instaluje się obok `kmessaging`:
 własna nazwa programu, skrót w menu i ikona (plakietka DEV) oraz własny demon
 `kmessaging-dev-bridged` (dane w `~/.local/share/kmessaging-dev-bridged`, więc
-WhatsApp, Messenger i Instagram logują się w nim osobno). Telegram i Session też są osobne,
+WhatsApp, Messenger, Instagram i Signal logują się w nim osobno). Telegram i Session też są osobne,
 w `~/.local/share/kmessaging-dev` (przed 0.7.0 były wspólne), więc nowsza biblioteka w wersji
 dev nie rusza baz stabilnej. Obie aplikacje dzielą ustawienia i nie działają naraz. Konta przenosi
 z jednej do drugiej Ustawienia → Aktualizacje.
@@ -202,8 +202,15 @@ może później wrócić. Sieć, której bazy nie da się otworzyć, zostaje wy�
 Domyślnie wyłączone, tylko na Linuksie: Ustawienia → Pamięć → Ochrona trzyma klucze baz
 Telegrama i Session w KWallet albo GNOME Keyring (Secret Service). Bez portfela bazy się
 nie otworzą; nic wtedy nie jest usuwane, a aplikacja proponuje ponowną próbę. Pobrane pliki
-i dane WhatsAppa, Messengera i Instagrama nie są objęte. Kmessaging 0.6.4 i starsze nie
+i dane WhatsAppa, Messengera, Instagrama i Signala nie są objęte. Kmessaging 0.6.4 i starsze nie
 otworzą tych baz, dopóki opcja jest włączona.
+
+## Signal na prawdziwej sieci
+
+`tests/signal-live.py` sprawdza Signala przez demona dwoma kontami
+[signal-cli](https://github.com/AsamK/signal-cli), bez telefonu: wiadomości, odpowiedzi, reakcje,
+edycję, usuwanie, pliki, albumy, potwierdzenia, grupę. Potrzebuje dwóch wolnych numerów, które
+rejestrujesz sam; skrypt mówi jak. Nie do CI.
 
 ## Przełączniki i narzędzia
 
@@ -239,3 +246,15 @@ otworzą tych baz, dopóki opcja jest włączona.
 
 Konektory pochodzą z modułów Go (`bridged/go.mod`); aktualizacja to
 `tools/update-protocols.sh bridges`.
+
+Konektor Signala potrzebuje też jego własnej biblioteki, libsignal (Rust): `packaging/libsignal.sh`
+buduje wersję, dla której jest napisany, własnym Rustem, raz do `build-dist/cache/libsignal`
+(kilka minut; z narzędziami ok. 2 GB na dysku). Pakiety robią to same. Ręcznie demon z Signalem to:
+
+```fish
+cd bridged
+set -x CGO_LDFLAGS -L(../packaging/libsignal.sh ../build-dist/cache/libsignal | tail -1)
+go build -tags signal ./cmd/kmessaging-bridged
+```
+
+Bez `-tags signal` buduje się bez tej biblioteki i bez Signala.

@@ -1,5 +1,5 @@
 // kmessaging-bridged: mautrix bridgev2 network connectors (WhatsApp, Messenger,
-// Instagram) for Kmessaging, without Matrix. The bridge core runs as in a mautrix
+// Instagram, Signal) for Kmessaging, without Matrix. The bridge core runs as in a mautrix
 // bridge; its Matrix side is a local store, and the app talks to the daemon
 // over a socket.
 //
@@ -30,6 +30,11 @@ import (
 )
 
 var version = "0.5.0"
+
+type addFunc = func(name, display string, conn bridgev2.NetworkConnector, configure func(any)) *api.Network
+
+// set by signal.go, in builds with Signal
+var addSignal func(addFunc)
 
 // name: the program's own name, which its data and socket are named after:
 // kmessaging-bridged for the stable app, kmessaging-dev-bridged for the
@@ -92,9 +97,10 @@ func main() {
 	}
 
 	srv := &api.Server{Version: version, Networks: map[string]*api.Network{}, Log: log}
-	add := func(name, display string, conn bridgev2.NetworkConnector, configure func(any)) {
+	add := func(name, display string, conn bridgev2.NetworkConnector, configure func(any)) *api.Network {
 		srv.Networks[name] = &api.Network{Name: name, Display: display, Conn: conn, Configure: configure}
 		srv.Order = append(srv.Order, name)
+		return srv.Networks[name]
 	}
 	add("whatsapp", "WhatsApp", &waconnector.WhatsAppConnector{}, func(cfg any) {
 		c := cfg.(*waconnector.Config)
@@ -119,6 +125,9 @@ func main() {
 		cfg.(*connector.Config).E2EEBackfill = true
 	})
 	add("instagram", "Instagram", &igconnector.IGConnector{}, nil)
+	if addSignal != nil {
+		addSignal(add)
+	}
 	if *withDemo {
 		add("demo", "Demo", &demo.Connector{}, nil)
 	}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Buduje demona kmessaging-bridged (bridged/: WhatsApp, Messenger, Instagram)
+# Buduje demona kmessaging-bridged (bridged/: WhatsApp, Messenger, Instagram, Signal)
 # i aplikację, instaluje je do build-dist/stage (/usr). Z tego drzewa powstają pakiet .deb i AppImage.
 # całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
 {
@@ -23,11 +23,14 @@ mkdir -p "$CACHE"
 export GOMODCACHE="$CACHE/gomod" GOCACHE="$CACHE/gobuild" GOTOOLCHAIN=local CGO_ENABLED=1 GOFLAGS=-modcacherw
 rm -rf "$WORK"/whatevr-*   # źródła whatevrd z wersji do 0.2
 
+log "libsignal: biblioteka Signala dla demona"
+signal="$(PROTOC=/opt/protobuf/bin/protoc bash "$ROOT/packaging/libsignal.sh" "$CACHE/libsignal" linux | tail -1)"
+
 log "kmessaging-bridged $VERSION: kompilacja"
 # mautrix używa encoding/json/v2: w Go 1.26 eksperyment, później wbudowany
 (cd "$ROOT/bridged"
  go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
- go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$VERSION" \
+ CGO_LDFLAGS="-L$signal" go build -tags signal -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$VERSION" \
     -o "$WORK/$BRIDGED" ./cmd/kmessaging-bridged)
 
 # Session: libsession-util wbudowany; źródła w cache.
