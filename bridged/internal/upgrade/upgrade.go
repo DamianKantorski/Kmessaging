@@ -25,6 +25,7 @@ import (
 // the libraries whose versions make a database new
 var libraries = []string{
 	"go.mau.fi/mautrix-meta",
+	"go.mau.fi/mautrix-signal",
 	"go.mau.fi/mautrix-whatsapp",
 	"go.mau.fi/util",
 	"go.mau.fi/whatsmeow",

@@ -149,7 +149,7 @@ higher version number, dev pre-releases included.
 The `dev` branch builds **kmessaging-dev**, which installs beside `kmessaging`:
 its own program name, menu entry and icon (DEV badge), and its own daemon,
 `kmessaging-dev-bridged` (data in `~/.local/share/kmessaging-dev-bridged`, so
-WhatsApp, Messenger and Instagram are logged in separately). Telegram and Session
+WhatsApp, Messenger, Instagram and Signal are logged in separately). Telegram and Session
 are separate too, in `~/.local/share/kmessaging-dev` (before 0.7.0 they were shared), so a
 newer library in the dev version doesn't touch the stable one's databases. The two apps
 share the settings, and don't run at once. Settings → Updates moves the accounts from one to the other.
@@ -207,15 +207,26 @@ and the others work.
 Off by default, on Linux only: Settings → Storage → Protection keeps the keys of
 Telegram's and Session's databases in KWallet or GNOME Keyring (the Secret Service).
 Without the wallet the databases don't open; nothing is deleted then, and the app
-asks to try again. Downloaded files and the data of WhatsApp, Messenger and Instagram
+asks to try again. Downloaded files and the data of WhatsApp, Messenger, Instagram and Signal
 are not covered. Kmessaging 0.6.4 and older can't open these databases until the
 option is turned off.
+
+## Signal on the real network
+
+`tests/signal-live.py` tries Signal through the daemon with two accounts of
+[signal-cli](https://github.com/AsamK/signal-cli), without a phone: messages, replies, reactions,
+edits, deleting, files, albums, receipts, a group. It needs two spare numbers, registered by you;
+the script says how. Not for CI.
 
 ## Switches and tools
 
 - `kmessaging --hidden`: start straight in the tray; Settings → Autostart sets this up with the desktop session
 - `KMESSAGING_BRIDGED_SOCKET=/path/to/socket`: a different daemon socket
 - `kmessaging-bridged --debug`: the daemon's debug log (`journalctl --user -u kmessaging-bridged`)
+- Logs kept for problem reports, 2 MB each and as much before (`.1`): the app's in `~/.local/state/kmessaging/kmessaging.log`, the daemon's in its data folder, `daemon.log` (Windows: both under `%LOCALAPPDATA%`)
+- `packaging/report-key.sh`: once, the key pair Settings → About → "Report a problem" encrypts for (private: `~/.config/kmessaging/report-key.pem`, back it up; public: `packaging/report-cert.pem`, commit it). Without it a report can only be saved to a file
+- `tools/open-report.sh report.txt`: opens a report somebody sent, by its number (from the server, `report-server/`) or the file, from GitHub or an e-mail (the address: `kAddress` in `src/bugreport.cpp`)
+- `tools/report-viewer.py`: the same in a window, with the list of reports, search and the logs' errors (needs `pyside6`); `--menu` adds it to the desktop's menu
 - `KMESSAGING_VIDEO_ENCODER=nvenc|qsv|vaapi|x264`: keeps only that hardware encoder for sending (software stays the fallback)
 - `tools/memprofile.fish`: memory measurement (empty Kirigami vs kmessaging, pmap, heaptrack)
 - `tools/update-protocols.sh`: what the pinned protocol libraries (the bridges with whatsmeow, TDLib, libsession) are at and what is newest; `bridges`, `tdlib`, `session` or `all` moves them
@@ -245,3 +256,16 @@ option is turned off.
 
 The connectors come from Go modules (`bridged/go.mod`); updating them is
 `tools/update-protocols.sh bridges`.
+
+Signal's also needs Signal's own library, libsignal (Rust): `packaging/libsignal.sh` builds the
+version it is made for, with a Rust of its own, once into `build-dist/cache/libsignal` (a few
+minutes; about 2 GB on the disk with its tools). The packages do it themselves. By hand, the
+daemon with Signal is:
+
+```fish
+cd bridged
+set -x CGO_LDFLAGS -L(../packaging/libsignal.sh ../build-dist/cache/libsignal | tail -1)
+go build -tags signal ./cmd/kmessaging-bridged
+```
+
+Without `-tags signal` it builds without the library, and without Signal.

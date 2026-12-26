@@ -121,12 +121,24 @@
         <translation>Nieobsługiwana wiadomość (pewnie połączenie)</translation>
     </message>
     <message>
+        <source>Attachment not available</source>
+        <translation>Załącznik niedostępny</translation>
+    </message>
+    <message>
         <source>Unsupported message</source>
         <translation>Nieobsługiwana wiadomość</translation>
     </message>
     <message>
         <source>You</source>
         <translation>Ty</translation>
+    </message>
+    <message>
+        <source>An attachment is missing: the phone no longer had the file when it handed over the history.</source>
+        <translation>Brakuje załącznika: telefon nie miał już tego pliku, gdy przekazywał historię.</translation>
+    </message>
+    <message>
+        <source>The attachment “%1” is missing: the phone no longer had the file when it handed over the history.</source>
+        <translation>Brakuje załącznika „%1”: telefon nie miał już tego pliku, gdy przekazywał historię.</translation>
     </message>
     <message>
         <source>This message isn&apos;t supported here. It is most likely a voice or video call, which Kmessaging can&apos;t show yet. Open the %1 app on your phone to see it.</source>
@@ -252,6 +264,10 @@ systemctl --user enable --now kmessaging-bridged</translation>
         <source>Group name (optional)</source>
         <translation>Nazwa grupy (opcjonalnie)</translation>
     </message>
+    <message>
+        <source>Group name</source>
+        <translation>Nazwa grupy</translation>
+    </message>
     <message numerus="yes">
         <source>Tick at least %n people.</source>
         <translation>
@@ -283,6 +299,10 @@ systemctl --user enable --now kmessaging-bridged</translation>
     <message>
         <source>Type a name</source>
         <translation>Wpisz imię lub nazwisko</translation>
+    </message>
+    <message>
+        <source>People from your chats and your phone&apos;s contacts show up. Someone else is found by the whole phone number with the country code (+48…) or username (name.01).</source>
+        <translation>Pokazują się osoby z Twoich czatów i kontaktów w telefonie. Kogoś innego znajdziesz po całym numerze telefonu z kodem kraju (+48…) albo nazwie użytkownika (nazwa.01).</translation>
     </message>
     <message>
         <source>People from your chats show up at once; others after a moment, from the network&apos;s search.</source>
@@ -820,6 +840,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Instagram prosi o zalogowanie się na jego stronie, żeby potwierdzić, że to Ty.</translation>
     </message>
     <message>
+        <source>Scan a QR code to pair the bridge to your Signal app</source>
+        <translation>Zeskanuj kod QR telefonem, żeby połączyć Kmessaging z kontem Signal</translation>
+    </message>
+    <message>
+        <source>Successfully logged in as {phone} / {aci}</source>
+        <translation>Zalogowano jako {phone}</translation>
+    </message>
+    <message>
+        <source>Scan the QR code on your Signal app to log in</source>
+        <translation>Zeskanuj ten kod aplikacją Signal na telefonie: Ustawienia → Połączone urządzenia → Połącz nowe urządzenie. Telefon może zapytać o przeniesienie historii wiadomości</translation>
+    </message>
+    <message>
         <source>Your WhatsApp phone number in international format</source>
         <translation>Twój numer WhatsAppa w formacie międzynarodowym, np. +48 600 111 222</translation>
     </message>
@@ -1033,6 +1065,140 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The bridge daemon did not answer in time</source>
         <translation>Demon mostka nie odpowiedział na czas</translation>
+    </message>
+</context>
+<context>
+    <name>BugReport</name>
+    <message>
+        <source>the report is too large, try without the logs</source>
+        <translation>zgłoszenie jest za duże, spróbuj bez logów</translation>
+    </message>
+    <message>
+        <source>the server has had too many reports, try again later</source>
+        <translation>serwer dostał zbyt wiele zgłoszeń, spróbuj później</translation>
+    </message>
+    <message>
+        <source>the server answered with an error (%1)</source>
+        <translation>serwer odpowiedział błędem (%1)</translation>
+    </message>
+    <message>
+        <source>Drag the report file here: %1</source>
+        <translation>Przeciągnij tutaj plik zgłoszenia: %1</translation>
+    </message>
+    <message>
+        <source>Attach the report file here: %1</source>
+        <translation>Dołącz tutaj plik zgłoszenia: %1</translation>
+    </message>
+</context>
+<context>
+    <name>BugReportWindow</name>
+    <message>
+        <source>Report a problem</source>
+        <translation>Zgłoś problem</translation>
+    </message>
+    <message>
+        <source>Save the report</source>
+        <translation>Zapisz zgłoszenie</translation>
+    </message>
+    <message>
+        <source>Text (*.txt)</source>
+        <translation>Tekst (*.txt)</translation>
+    </message>
+    <message>
+        <source>What happened, and what did you do just before?</source>
+        <translation>Co się stało i co było robione tuż przed tym?</translation>
+    </message>
+    <message>
+        <source>Description of the problem</source>
+        <translation>Opis problemu</translation>
+    </message>
+    <message>
+        <source>How to reach you, if you&apos;d like an answer (optional)</source>
+        <translation>Jak się z Tobą skontaktować, jeśli chcesz odpowiedzi (nieobowiązkowe)</translation>
+    </message>
+    <message>
+        <source>The report is sent encrypted: only the app&apos;s author can read it. The server that passes it on (at Cloudflare) sees your IP address.</source>
+        <translation>Zgłoszenie jest wysyłane zaszyfrowane: przeczyta je tylko autor aplikacji. Serwer, który je przekazuje (w Cloudflare), widzi Twój adres IP.</translation>
+    </message>
+    <message>
+        <source>On GitHub the description will be public, with the app&apos;s version and your system&apos;s name. An e-mail needs no account there; only the app&apos;s author gets it.</source>
+        <translation>Na GitHubie opis będzie publiczny, razem z wersją aplikacji i nazwą systemu. E-mail nie wymaga tam konta i trafi tylko do autora aplikacji.</translation>
+    </message>
+    <message>
+        <source>Add the logs of the app and of the bridge</source>
+        <translation>Dołącz logi aplikacji i mostka</translation>
+    </message>
+    <message>
+        <source>Phone numbers, ids, addresses and names are replaced with made-up ones, but something may slip through. This is all that goes in the file:</source>
+        <translation>Numery telefonów, identyfikatory, adresy i nazwy są zastąpione zmyślonymi, ale coś może się prześlizgnąć. To wszystko, co trafi do pliku:</translation>
+    </message>
+    <message>
+        <source>Contents of the report</source>
+        <translation>Treść zgłoszenia</translation>
+    </message>
+    <message>
+        <source>The report could not be saved: %1</source>
+        <translation>Nie udało się zapisać zgłoszenia: %1</translation>
+    </message>
+    <message>
+        <source>Attach this file to the message and send it to %1: %2. It is encrypted: only the app&apos;s author can open it.</source>
+        <translation>Dołącz ten plik do wiadomości i wyślij ją na adres %1: %2. Plik jest zaszyfrowany: otworzy go tylko autor aplikacji.</translation>
+    </message>
+    <message>
+        <source>In the browser, drag this file into the issue and post it: %1. It is encrypted: only the app&apos;s author can open it.</source>
+        <translation>W przeglądarce przeciągnij ten plik do zgłoszenia i wyślij je: %1. Plik jest zaszyfrowany: otworzy go tylko autor aplikacji.</translation>
+    </message>
+    <message>
+        <source>Copy the address</source>
+        <translation>Kopiuj adres</translation>
+    </message>
+    <message>
+        <source>Show the file</source>
+        <translation>Pokaż plik</translation>
+    </message>
+    <message>
+        <source>Sent, thank you. The report&apos;s number: %1</source>
+        <translation>Wysłane, dziękujemy. Numer zgłoszenia: %1</translation>
+    </message>
+    <message>
+        <source>The report was not sent: %1. It can also go another way: on GitHub or by e-mail.</source>
+        <translation>Nie udało się wysłać zgłoszenia: %1. Można je też przekazać inaczej: na GitHubie albo e-mailem.</translation>
+    </message>
+    <message>
+        <source>Another way</source>
+        <translation>Inny sposób</translation>
+    </message>
+    <message>
+        <source>Report on GitHub (public)…</source>
+        <translation>Zgłoś na GitHubie (publicznie)…</translation>
+    </message>
+    <message>
+        <source>Save to a file…</source>
+        <translation>Zapisz do pliku…</translation>
+    </message>
+    <message>
+        <source>Readable, not encrypted</source>
+        <translation>Do odczytania, bez szyfrowania</translation>
+    </message>
+    <message>
+        <source>Send by e-mail…</source>
+        <translation>Wyślij e-mailem…</translation>
+    </message>
+    <message>
+        <source>Report on GitHub…</source>
+        <translation>Zgłoś na GitHubie…</translation>
+    </message>
+    <message>
+        <source>Sending…</source>
+        <translation>Wysyłanie…</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Wyślij</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
     </message>
 </context>
 <context>
@@ -2845,16 +3011,16 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Kmessaging się zamknie, konta zostaną przeniesione i uruchomi się ponownie. %1 będzie potem wylogowany ze wszystkich sieci.</translation>
     </message>
     <message>
-        <source>WhatsApp, Telegram, Messenger, Instagram and Session in one native app: chats from every network in one window, side by side when you like.</source>
-        <translation>WhatsApp, Telegram, Messenger, Instagram i Session w jednej natywnej aplikacji: czaty ze wszystkich sieci w jednym oknie, w razie potrzeby obok siebie.</translation>
+        <source>WhatsApp, Telegram, Messenger, Instagram, Signal and Session in one native app: chats from every network in one window, side by side when you like.</source>
+        <translation>WhatsApp, Telegram, Messenger, Instagram, Signal i Session w jednej natywnej aplikacji: czaty ze wszystkich sieci w jednym oknie, w razie potrzeby obok siebie.</translation>
     </message>
     <message>
         <source>The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE&apos;s Kirigami, for Linux and Windows.</source>
         <translation>Konta łączą się z sieciami prosto z tego komputera, bez serwera pośredniczącego. Zbudowana na Qt i Kirigami z KDE, dla Linuksa i Windows.</translation>
     </message>
     <message>
-        <source>An unofficial app, not affiliated with WhatsApp, Telegram, Meta or Session.</source>
-        <translation>Nieoficjalna aplikacja, niezwiązana z WhatsAppem, Telegramem, Metą ani Session.</translation>
+        <source>An unofficial app, not affiliated with WhatsApp, Telegram, Meta, Signal or Session.</source>
+        <translation>Nieoficjalna aplikacja, niezwiązana z WhatsAppem, Telegramem, Metą, Signalem ani Session.</translation>
     </message>
     <message>
         <source>Project</source>
@@ -2865,12 +3031,16 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Kod źródłowy, nowe wersje i zgłaszanie błędów są na GitHubie:</translation>
     </message>
     <message>
+        <source>Report a problem…</source>
+        <translation>Zgłoś problem…</translation>
+    </message>
+    <message>
         <source>License</source>
         <translation>Licencja</translation>
     </message>
     <message>
-        <source>Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram) is under the GNU Affero General Public License, version 3 or later.</source>
-        <translation>Wolne oprogramowanie na licencji GNU General Public License w wersji 3 lub nowszej. Demon mostków (WhatsApp, Messenger, Instagram) jest na licencji GNU Affero General Public License w wersji 3 lub nowszej.</translation>
+        <source>Free software under the GNU General Public License, version 3 or later. The bridge daemon (WhatsApp, Messenger, Instagram, Signal) is under the GNU Affero General Public License, version 3 or later.</source>
+        <translation>Wolne oprogramowanie na licencji GNU General Public License w wersji 3 lub nowszej. Demon mostków (WhatsApp, Messenger, Instagram, Signal) jest na licencji GNU Affero General Public License w wersji 3 lub nowszej.</translation>
     </message>
     <message>
         <source>The license&apos;s text</source>
@@ -2961,8 +3131,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Dane kont:</translation>
     </message>
     <message>
-        <source>The cache (previews, thumbnails, stickers, attachments) and Telegram&apos;s files can be fetched again, so they can be limited and cleared. The accounts&apos; data can&apos;t: the message databases and the photos and files from WhatsApp, Messenger and Instagram, kept as they arrived. It is counted here, never deleted.</source>
-        <translation>Pamięć podręczną (podglądy, miniatury, naklejki, załączniki) i pliki Telegrama da się pobrać ponownie, więc można je ograniczać i czyścić. Danych kont nie: to bazy wiadomości oraz zdjęcia i pliki z WhatsAppa, Messengera i Instagrama, zapisane w chwili, gdy przyszły. Są tu tylko liczone, nigdy usuwane.</translation>
+        <source>The cache (previews, thumbnails, stickers, attachments) and Telegram&apos;s files can be fetched again, so they can be limited and cleared. The accounts&apos; data can&apos;t: the message databases and the photos and files from WhatsApp, Messenger, Instagram and Signal, kept as they arrived. It is counted here, never deleted.</source>
+        <translation>Pamięć podręczną (podglądy, miniatury, naklejki, załączniki) i pliki Telegrama da się pobrać ponownie, więc można je ograniczać i czyścić. Danych kont nie: to bazy wiadomości oraz zdjęcia i pliki z WhatsAppa, Messengera, Instagrama i Signala, zapisane w chwili, gdy przyszły. Są tu tylko liczone, nigdy usuwane.</translation>
     </message>
     <message>
         <source>Limit</source>
@@ -2993,8 +3163,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Pytaj przed zmianą baz Telegrama i Session</translation>
     </message>
     <message>
-        <source>An update of the app can bring a newer library that changes a database&apos;s form; older versions can&apos;t open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges&apos; databases (WhatsApp, Messenger, Instagram) are copied only for the time of the change.</source>
-        <translation>Aktualizacja aplikacji może przynieść nowszą bibliotekę, która zmienia postać bazy; starsze wersje już jej wtedy nie otworzą. Najpierw zawsze powstaje kopia, trzymana 30 dni: starsza wersja proponuje powrót do niej. Bazy mostków (WhatsApp, Messenger, Instagram) są kopiowane tylko na czas zmiany.</translation>
+        <source>An update of the app can bring a newer library that changes a database&apos;s form; older versions can&apos;t open it then. A copy is always made first and kept for 30 days: an older version offers to go back to it. The bridges&apos; databases (WhatsApp, Messenger, Instagram, Signal) are copied only for the time of the change.</source>
+        <translation>Aktualizacja aplikacji może przynieść nowszą bibliotekę, która zmienia postać bazy; starsze wersje już jej wtedy nie otworzą. Najpierw zawsze powstaje kopia, trzymana 30 dni: starsza wersja proponuje powrót do niej. Bazy mostków (WhatsApp, Messenger, Instagram, Signal) są kopiowane tylko na czas zmiany.</translation>
     </message>
     <message>
         <source>Copies: %1</source>
@@ -3029,8 +3199,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>poza portfelem</translation>
     </message>
     <message>
-        <source>Someone who copies the app&apos;s folder then can&apos;t open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger and Instagram.</source>
-        <translation>Kto skopiuje folder aplikacji, nie otworzy wtedy tych wiadomości bez portfela. Nie obejmuje to pobranych zdjęć i plików ani niczego z WhatsAppa, Messengera i Instagrama.</translation>
+        <source>Someone who copies the app&apos;s folder then can&apos;t open these messages without the wallet. Downloaded photos and files are not covered, nor is anything of WhatsApp, Messenger, Instagram and Signal.</source>
+        <translation>Kto skopiuje folder aplikacji, nie otworzy wtedy tych wiadomości bez portfela. Nie obejmuje to pobranych zdjęć i plików ani niczego z WhatsAppa, Messengera, Instagrama i Signala.</translation>
     </message>
     <message>
         <source>Move the keys to the wallet?</source>

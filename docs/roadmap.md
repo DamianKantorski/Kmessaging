@@ -1,5 +1,11 @@
 # Plan
 
+## 0.9: Signal
+
+Signal przez mautrix-signal i libsignal: logowanie kodem QR obok telefonu, albumy, głosówki w AAC.
+Zgłaszanie błędów z aplikacji, zaszyfrowane, przez własny serwer (`report-server/`).
+Do sprawdzenia: głosówki z iPhone'a na Windows, captcha Signala (aplikacja jej nie pokaże).
+
 ## 0.8: albumy, emotki, Ubuntu 26.04
 
 Wysyłanie albumów we wszystkich sieciach, anulowanie wysyłania, kopiowanie zdjęć, emotki Fluent,

@@ -330,7 +330,8 @@ func previewOf(e *store.Event) string {
 // unsupportedKind: what the connector couldn't show ("" for a message it
 // could). mautrix-meta replaces such a message with a notice in English:
 // "xma" for an attachment of the encrypted chats without text (call logs,
-// payments, shares; the type isn't kept), "other" for the rest.
+// payments, shares; the type isn't kept), "gone" for a file Signal's phone no
+// longer had when it handed over its history, "other" for the rest.
 func unsupportedKind(content json.RawMessage) string {
 	var m struct {
 		MsgType     string `json:"msgtype"`
@@ -344,7 +345,15 @@ func unsupportedKind(content json.RawMessage) string {
 	switch {
 	case m.MetaType == "Armadillo ExtendedContentMessage" && strings.HasPrefix(m.Body, "Unsupported message"):
 		return "xma"
-	case m.Unsupported, strings.HasPrefix(m.Body, "Unsupported message"), strings.HasPrefix(m.Body, "Unsupported encrypted"):
+	case strings.HasPrefix(m.Body, "Attachment no longer available"):
+		return "gone"
+	case m.Unsupported, strings.HasPrefix(m.Body, "Unsupported message"), strings.HasPrefix(m.Body, "Unsupported encrypted"),
+		// mautrix-signal's
+		m.Body == "The bridge does not support this message type yet.",
+		m.Body == "Payments are not yet supported",
+		m.Body == "Gift badges are not yet supported",
+		m.Body == "Downloading attachments from backup is not yet supported",
+		strings.HasPrefix(m.Body, "Failed to handle attachment"):
 		return "other"
 	}
 	return ""
@@ -379,7 +388,7 @@ type EventRow struct {
 	SenderAvatarPath string            `json:"sender_avatar_path,omitempty"`
 	MediaPath        string            `json:"media_path,omitempty"`
 	Starred          bool              `json:"starred,omitempty"`
-	// what the connector couldn't show: "xma" or "other" (unsupportedKind)
+	// what the connector couldn't show: "xma", "gone" or "other" (unsupportedKind)
 	Unsupported string          `json:"unsupported,omitempty"`
 	ThumbPath   string          `json:"thumb_path,omitempty"`
 	LinkPreview *LinkPreviewRow `json:"link_preview,omitempty"`

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.8.0 LANGUAGES CXX)
+project(kmessaging VERSION 0.9.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -373,6 +373,10 @@ qt_add_qml_module(kmessaging
         src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
+        src/applog.h src/applog.cpp
+        src/bugreport.h src/bugreport.cpp
+        src/report/redact.h src/report/redact.cpp
+        src/report/seal.h src/report/seal.cpp
         src/privatefiles.h src/privatefiles.cpp
         src/keywallet.h src/keywallet.cpp
         src/dbcopies.h src/dbcopies.cpp
@@ -406,6 +410,7 @@ qt_add_qml_module(kmessaging
         qml/ChatPane.qml
         qml/WorkspaceView.qml
         qml/SettingsWindow.qml
+        qml/BugReportWindow.qml
         qml/EmojiPicker.qml
         qml/StickerPicker.qml
         qml/ForwardDialog.qml
@@ -471,7 +476,7 @@ qt_add_resources(kmessaging "networks"
     PREFIX "/networks"
     BASE assets/networks
     FILES assets/networks/whatsapp.svg assets/networks/telegram.svg assets/networks/messenger.svg
-          assets/networks/instagram.svg assets/networks/session.svg
+          assets/networks/instagram.svg assets/networks/signal.svg assets/networks/session.svg
 )
 # the skins that come with the app, the notification sounds
 qt_add_resources(kmessaging "skins"
@@ -616,6 +621,25 @@ if(_tg_id AND _tg_hash)
         KMESSAGING_TG_API_ID=${_tg_id}
         KMESSAGING_TG_API_HASH="${_tg_hash}")
 endif()
+
+# what problem reports are encrypted for (src/bugreport.h); made by
+# packaging/report-key.sh. Without it a report can only be saved to a file.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/report-cert.pem")
+    qt_add_resources(kmessaging "report" PREFIX "/report" BASE packaging FILES packaging/report-cert.pem)
+else()
+    message(STATUS "Problem reports: saved only (no packaging/report-cert.pem)")
+endif()
+# and where "Send" takes them (report-server/), one line; without it they go
+# only by GitHub or e-mail
+set(KM_REPORT_SERVER "")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/report-server.txt")
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/report-server.txt" KM_REPORT_SERVER REGEX "^https://[^ ]+$" LIMIT_COUNT 1)
+endif()
+# (for testing: -DKMESSAGING_REPORT_SERVER_TEST=http://127.0.0.1:8787/report)
+if(KMESSAGING_REPORT_SERVER_TEST)
+    set(KM_REPORT_SERVER "${KMESSAGING_REPORT_SERVER_TEST}")
+endif()
+target_compile_definitions(kmessaging PRIVATE KMESSAGING_REPORT_SERVER="${KM_REPORT_SERVER}")
 
 # Translations: the source strings are English; translations/*.ts are compiled
 # into the binary under :/i18n. `cmake --build build --target update_translations`

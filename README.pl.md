@@ -2,7 +2,7 @@
 
 [English](README.md) | **Polski**
 
-**WhatsApp, Telegram, Messenger, Instagram i Session w jednej natywnej aplikacji** dla KDE
+**WhatsApp, Telegram, Messenger, Instagram, Signal i Session w jednej natywnej aplikacji** dla KDE
 Plasma, innych pulpitów Linuksa i Windows. Qt 6 i Kirigami zamiast przeglądarki w oknie;
 konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredniczącego.
 
@@ -23,6 +23,7 @@ konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredni
 - **Wygląd**: siedem skórek i [edytor własnych](docs/skins.md), osobne tło czatu dla każdej sieci, dymki 3D, skala interfejsu
 - **Pulpit**: powiadomienia z odpowiedzią, własne dźwięki, zasobnik, sprawdzanie pisowni, autostart
 - **Bezpieczeństwo**: klucze baz w KWallet lub GNOME Keyring (opcja, Linux), kopia baz Telegrama i Session, zanim zmieni je nowsza biblioteka, podpisane aktualizacje
+- **Zgłaszanie błędów** z aplikacji, zaszyfrowane dla autora, z podglądem całej treści przed wysłaniem
 - Interfejs po polsku i angielsku
 
 ## Sieci
@@ -32,10 +33,11 @@ konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredni
 | **WhatsApp** | kod QR | [mautrix-whatsapp](https://github.com/mautrix/whatsapp) |
 | **Telegram** | kod QR albo numer telefonu | [TDLib](https://github.com/tdlib/td) |
 | **Messenger, Instagram** | hasło, strona sieci albo ciasteczka | [mautrix-meta](https://github.com/mautrix/meta) |
+| **Signal** | kod QR, obok telefonu | [mautrix-signal](https://github.com/mautrix/signal) |
 | **Session** | nowe konto albo hasło odzyskiwania | [libsession-util](https://github.com/session-foundation/libsession) |
 
 **Jeszcze nie ma:** połączeń, statusów WhatsAppa, głosowania w ankietach i zarządzania
-członkami grup; grupy i społeczności Session są tylko do odczytu.
+członkami grup; wyciszenie i przypięcie czatu Signala zostaje w Kmessaging; grupy i społeczności Session są tylko do odczytu.
 
 ## Instalacja
 
@@ -69,7 +71,7 @@ który instaluje się obok stabilnej aplikacji i ma własne konta.
 
 ## Zastrzeżenie
 
-Kmessaging to nieoficjalny projekt, niezwiązany z WhatsAppem, Telegramem, Metą ani Session
+Kmessaging to nieoficjalny projekt, niezwiązany z WhatsAppem, Telegramem, Metą, Signalem ani Session
 i przez nie niewspierany. Z WhatsAppem, Messengerem i Instagramem łączy się przez odtworzone
 protokoły; nieoficjalne klienty mogą naruszać regulaminy i grozić blokadą konta. Używasz na
 własne ryzyko.

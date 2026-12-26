@@ -2,7 +2,7 @@
 
 **English** | [Polski](README.pl.md)
 
-**WhatsApp, Telegram, Messenger, Instagram and Session in one native app** for KDE Plasma,
+**WhatsApp, Telegram, Messenger, Instagram, Signal and Session in one native app** for KDE Plasma,
 other Linux desktops and Windows. Qt 6 and Kirigami, not a browser in a window; your accounts
 talk to the networks straight from your computer, with no bridge server in between.
 
@@ -23,6 +23,7 @@ talk to the networks straight from your computer, with no bridge server in betwe
 - **Looks**: seven skins and an [editor for your own](docs/skins.md), a chat background for each network, 3D bubbles, interface scale
 - **Desktop**: notifications with a reply, own sounds, tray, spell checking, autostart
 - **Safety**: database keys in KWallet or GNOME Keyring (optional, Linux), a copy of the Telegram and Session databases before a newer library changes them, signed updates
+- **Problem reports** from the app, encrypted for its author, with a preview of all that is sent
 - Interface in English and Polish
 
 ## Networks
@@ -32,10 +33,11 @@ talk to the networks straight from your computer, with no bridge server in betwe
 | **WhatsApp** | QR code | [mautrix-whatsapp](https://github.com/mautrix/whatsapp) |
 | **Telegram** | QR code or phone number | [TDLib](https://github.com/tdlib/td) |
 | **Messenger, Instagram** | password, the network's page or cookies | [mautrix-meta](https://github.com/mautrix/meta) |
+| **Signal** | QR code, beside the phone | [mautrix-signal](https://github.com/mautrix/signal) |
 | **Session** | new account or recovery password | [libsession-util](https://github.com/session-foundation/libsession) |
 
 **Not there yet:** calls, WhatsApp statuses, voting in polls, managing group members;
-Session's groups and communities are read-only.
+muting and pinning a Signal chat stays in Kmessaging; Session's groups and communities are read-only.
 
 ## Install
 
@@ -69,8 +71,8 @@ Packages are on the [releases page](https://github.com/DamianKantorski/Kmessagin
 
 ## Disclaimer
 
-Kmessaging is unofficial, not affiliated with or endorsed by WhatsApp, Telegram, Meta or
-Session. WhatsApp, Messenger and Instagram are reached through reverse-engineered protocols;
+Kmessaging is unofficial, not affiliated with or endorsed by WhatsApp, Telegram, Meta,
+Signal or Session. WhatsApp, Messenger and Instagram are reached through reverse-engineered protocols;
 unofficial clients may break their terms and can get an account banned. Use at your own risk.
 
 ## License

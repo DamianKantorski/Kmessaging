@@ -1,6 +1,6 @@
 post_install() {
     cat <<'MSG'
-==> WhatsApp, Messenger i Instagram idą przez demona kmessaging-bridged,
+==> WhatsApp, Messenger, Instagram i Signal idą przez demona kmessaging-bridged,
 ==> usługę użytkownika, którą aplikacja uruchamia sama. Żeby działał od
 ==> zalogowania:
 ==>   systemctl --user enable --now kmessaging-bridged

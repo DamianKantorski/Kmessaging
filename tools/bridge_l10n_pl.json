@@ -178,5 +178,8 @@
 "QR": "Kod QR",
 "Input the pairing code in the WhatsApp mobile app to log in": "Wpisz ten kod w aplikacji WhatsApp na telefonie: Ustawienia → Połączone urządzenia → Połącz urządzenie → Połącz za pomocą numeru telefonu",
 "Successfully logged in as {phone}": "Zalogowano jako {phone}",
-"Scan the QR code with the WhatsApp mobile app to log in": "Zeskanuj kod aplikacją WhatsApp na telefonie: Ustawienia → Połączone urządzenia → Połącz urządzenie"
+"Scan the QR code with the WhatsApp mobile app to log in": "Zeskanuj kod aplikacją WhatsApp na telefonie: Ustawienia → Połączone urządzenia → Połącz urządzenie",
+"Scan a QR code to pair the bridge to your Signal app": "Zeskanuj kod QR telefonem, żeby połączyć Kmessaging z kontem Signal",
+"Scan the QR code on your Signal app to log in": "Zeskanuj ten kod aplikacją Signal na telefonie: Ustawienia → Połączone urządzenia → Połącz nowe urządzenie. Telefon może zapytać o przeniesienie historii wiadomości",
+"Successfully logged in as {phone} / {aci}": "Zalogowano jako {phone}"
 }

@@ -110,7 +110,8 @@ Kirigami.Dialog {
             id: groupName
             Layout.fillWidth: true
             visible: dialog.groupMode && !!dialog.caps.name
-            placeholderText: qsTr("Group name (optional)")
+            placeholderText: dialog.caps.name_required ? qsTr("Group name") : qsTr("Group name (optional)")
+            maximumLength: dialog.caps.name_max || 32767
         }
 
         QQC2.Label {
@@ -167,7 +168,9 @@ Kirigami.Dialog {
                     visible: list.count === 0 && !!dialog.client && !dialog.client.peopleSearching
                     icon.name: "search"
                     text: field.text.trim() ? qsTr("Nobody found") : qsTr("Type a name")
-                    explanation: qsTr("People from your chats show up at once; others after a moment, from the network's search.")
+                    explanation: dialog.client && dialog.client.network === "signal"
+                                 ? qsTr("People from your chats and your phone's contacts show up. Someone else is found by the whole phone number with the country code (+48…) or username (name.01).")
+                                 : qsTr("People from your chats show up at once; others after a moment, from the network's search.")
                 }
 
                 delegate: QQC2.ItemDelegate {
@@ -218,7 +221,8 @@ Kirigami.Dialog {
             visible: dialog.groupMode
             icon.name: "resource-group-new"
             text: qsTr("Make the group")
-            enabled: !dialog.starting && dialog.pickedCount >= (dialog.caps.min || 2)
+            enabled: !dialog.starting && (!dialog.caps.name_required || groupName.text.trim() !== "")
+                     && dialog.pickedCount >= (dialog.caps.min || 2)
                      && (!dialog.caps.max || dialog.pickedCount <= dialog.caps.max)
             onClicked: dialog.makeGroup()
         }

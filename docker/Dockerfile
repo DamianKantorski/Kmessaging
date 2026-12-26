@@ -71,4 +71,8 @@ RUN mkdir -p /opt/appimage && cd /opt/appimage \
     && chmod +x *.AppImage
 ENV PATH=/opt/appimage:$PATH
 
+# libclang dla biblioteki Signala (packaging/libsignal.sh; Rust ma własny, w cache)
+RUN apt-get update && apt-get install -y --no-install-recommends clang \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /src

@@ -5,6 +5,7 @@
 #include <QTest>
 
 #include <clocale>
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 
@@ -95,6 +96,45 @@ private Q_SLOTS:
         QVERIFY(!media::isSilent(samples(8000, [](int i) { return i % 5 ? 0 : 1; })));
         // a word in a long silence
         QVERIFY(!media::isSilent(samples(80000, [](int i) { return i > 79000 ? 300 : 0; })));
+    }
+
+    void toAac()
+    {
+        // a second of a tone, 48 kHz mono, as a WAV file
+        const int n = 48000;
+        QByteArray pcm(n * 2, '\0');
+        for (int i = 0; i < n; ++i)
+            reinterpret_cast<qint16 *>(pcm.data())[i] = qint16(8000 * std::sin(i * 440 * 2 * M_PI / n));
+        const auto le = [](quint32 v, int bytes) {
+            QByteArray b;
+            for (int i = 0; i < bytes; ++i)
+                b.append(char(v >> (8 * i)));
+            return b;
+        };
+        const QString from = m_tmp.filePath(u"voice.wav"_s), to = m_tmp.filePath(u"voice.aac"_s);
+        QFile f(from);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("RIFF" + le(36 + pcm.size(), 4) + "WAVEfmt " + le(16, 4) + le(1, 2) + le(1, 2) + le(n, 4) + le(n * 2, 4)
+                + le(2, 2) + le(16, 2) + "data" + le(pcm.size(), 4) + pcm);
+        f.close();
+
+        QString error;
+        QVERIFY2(media::toAac(from, to, &error), qPrintable(error));
+        QFile out(to);
+        QVERIFY(out.open(QIODevice::ReadOnly));
+        const QByteArray head = out.read(2);
+        QCOMPARE(quint8(head[0]), quint8(0xff)); // ADTS: a sync word at each frame
+        QCOMPARE(quint8(head[1]) & 0xf0, 0xf0);
+        const media::Info info = media::probe(to);
+        QVERIFY(info.ok);
+        QCOMPARE(info.audio, u"aac"_s);
+        QVERIFY(info.video.isEmpty());
+        const QByteArray back = media::decodeAudio(to, 8000);
+        QVERIFY(qAbs(back.size() / 2 - 8000) < 1200);
+        QVERIFY(!media::isSilent(back));
+
+        QVERIFY(!media::toAac(clip(64, 64), m_tmp.filePath(u"none.aac"_s), &error));
+        QCOMPARE(error, u"no audio stream"_s);
     }
 
     void notMedia()

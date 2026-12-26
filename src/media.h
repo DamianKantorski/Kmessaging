@@ -51,6 +51,7 @@ struct Job {
 
     enum Audio { NoAudio, CopyAudio, AacAudio } audio = NoAudio;
     int audioBitrate = 128000;
+    bool noVideo = false;        // the sound alone
 };
 
 // false with *error (the library's last complaint) on failure; "cancelled"
@@ -71,6 +72,10 @@ bool hasDecoder(const char *name);
 // or driver to run on)
 bool encoderWorks(const QByteArray &encoder, const QString &filter, const Options &options,
                   const QByteArray &hwDevice = {}, const QString &hwNode = {});
+
+// a recording as AAC in ADTS, the one form Signal's apps take for a voice
+// message
+bool toAac(const QString &from, const QString &to, QString *error = nullptr);
 
 // the file's first audio stream as signed 16-bit mono samples at rate Hz
 QByteArray decodeAudio(const QString &path, int rate, QString *error = nullptr);

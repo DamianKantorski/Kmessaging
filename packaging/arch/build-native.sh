@@ -82,6 +82,7 @@ conf="$A/makepkg.conf"
 echo "== Arch$( (( V3 )) && echo " x86-64-v3") (natywnie): makepkg z pakietami systemowymi =="
 BUILDDIR="$A/build" SRCDEST="$A/src" PKGDEST="$A/out" \
 GOMODCACHE="$WORK/cache/gomod" KMESSAGING_TDLIB_CACHE="$TD" \
+KMESSAGING_SIGNAL_CACHE="$WORK/cache/libsignal" \
     makepkg --config "$conf" -f --noconfirm --nocheck
 # poziom ISA programów: oznaczenie v3 i w kodzie żadnych instrukcji AVX-512
 # (rejestry zmm, xmm/ymm16–31, maski k); inaczej pakiet nie ruszyłby na Haswellu ani na Zen 1–3

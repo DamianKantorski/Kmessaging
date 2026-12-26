@@ -1,0 +1,2 @@
+# Dokąd aplikacja wysyła zgłoszenia problemów (report-server/README.md)
+https://kmessaging-reports.kmessaging.workers.dev/report

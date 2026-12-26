@@ -1,0 +1,24 @@
+# In the private repository: an issue for every report that comes, made by
+# GitHub's own bot, so that its owner gets the usual e-mail about it.
+name: Report
+
+on:
+  push:
+    paths: ['reports/**']
+
+permissions:
+  issues: write
+
+jobs:
+  issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ID: ${{ github.event.head_commit.message }}
+        run: |
+          [[ "$ID" =~ ^[0-9]{8}-[0-9a-f]{8}$ ]] || exit 0
+          printf 'tools/open-report.sh %s\n' "$ID" > body.txt
+          gh issue create --title "Report $ID" --body-file body.txt
