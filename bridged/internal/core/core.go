@@ -59,6 +59,16 @@ type Bridge struct {
 	done chan struct{}
 }
 
+// zerolog's own settings are the whole process's, and read without a lock. A
+// bridge opened after another was stopped leaves them: something of the first
+// may still be writing its last line.
+var defaultLog sync.Once
+
+func init() {
+	// (seconds alone don't tell in a report what came first)
+	zerolog.TimeFieldFormat = time.RFC3339Nano
+}
+
 // Open takes the data folder; the networks start with Run or Start.
 func Open(opts Options) (*Bridge, error) {
 	if opts.DataDir == "" || !filepath.IsAbs(opts.DataDir) {
@@ -75,8 +85,6 @@ func Open(opts Options) (*Bridge, error) {
 	if opts.Debug {
 		level = zerolog.DebugLevel
 	}
-	// (seconds alone don't tell in a report what came first)
-	zerolog.TimeFieldFormat = time.RFC3339Nano
 	var out io.Writer = zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.TimeOnly, NoColor: true}
 	// (what a library writes past the log, like the raw answers of Meta's
 	// servers, is not in the file)
@@ -84,7 +92,7 @@ func Open(opts Options) (*Bridge, error) {
 		out = zerolog.MultiLevelWriter(out, zerolog.ConsoleWriter{Out: file, TimeFormat: "2006-01-02 15:04:05.000", NoColor: true})
 	}
 	log := zerolog.New(out).Level(level).With().Timestamp().Logger()
-	zerolog.DefaultContextLogger = &log
+	defaultLog.Do(func() { zerolog.DefaultContextLogger = &log })
 	log.Info().Str("version", opts.Version).Str("system", runtime.GOOS).Msg("bridge")
 
 	b := &Bridge{
