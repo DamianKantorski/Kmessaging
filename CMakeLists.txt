@@ -16,6 +16,7 @@ if(KMESSAGING_DEV)
     # the bridge's data, its own beside the stable app's (named after the
     # daemon it was until 0.9)
     set(KM_BRIDGED kmessaging-dev-bridged)
+    set(KM_OTHER_BRIDGED kmessaging-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging-dev)
     set(KM_DISPLAY "Kmessaging dev")
     # the release files' name (Kmessaging-dev-<version>-…) and the Windows
@@ -25,6 +26,7 @@ if(KMESSAGING_DEV)
 else()
     set(KM_EXE kmessaging)
     set(KM_BRIDGED kmessaging-bridged)
+    set(KM_OTHER_BRIDGED kmessaging-dev-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging)
     set(KM_DISPLAY "Kmessaging")
     set(KM_PACKAGE_BASE Kmessaging)
@@ -348,7 +350,7 @@ set_target_properties(kmweblogin PROPERTIES OUTPUT_NAME ${KM_EXE}-weblogin AUTOM
 qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
 target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
-    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}"
+    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_OTHER_BRIDGED="${KM_OTHER_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}"
     KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}" KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}"
     KMESSAGING_PACKAGE_UPDATE="${KM_PACKAGE_UPDATE}")
 if(KMESSAGING_DEV)

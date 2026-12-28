@@ -158,8 +158,12 @@ void BridgedConnection::start()
 {
     if (m_handle > 0 || !load())
         return;
-    if (!std::exchange(m_lookedForOld, true))
+    if (!std::exchange(m_lookedForOld, true)) {
         olddaemon::stop(QStringLiteral(KMESSAGING_BRIDGED));
+        // the other flavour's (stable, dev) has other data, but nobody to
+        // show it to: the two apps never run at once, and its own starts it
+        olddaemon::stop(QStringLiteral(KMESSAGING_OTHER_BRIDGED));
+    }
     const QByteArray config = QJsonDocument(QJsonObject{
         {"data_dir"_L1, QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/" KMESSAGING_BRIDGED ""_s},
         {"version"_L1, u"" KMESSAGING_VERSION ""_s},
