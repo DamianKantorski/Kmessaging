@@ -148,8 +148,38 @@ const (
 	TooLate                          // it is there already
 )
 
+// OnItsWay: whether the bridge has the message and its outcome isn't known
+func (c *Connector) OnItsWay(evt string) bool {
+	c.out.mu.Lock()
+	defer c.out.mu.Unlock()
+	it := c.out.items[id.EventID(evt)]
+	return it != nil && it.state == outSending
+}
+
+// settle: the outcome of a message is stored a moment before it leaves the
+// queue (SendMessageStatus). Asked in between, it would be taken for one still
+// on its way, and a sent message undone; so that moment is waited out.
+func (c *Connector) settle(ctx context.Context, evt string) {
+	c.out.mu.Lock()
+	it := c.out.items[id.EventID(evt)]
+	sending := it != nil && it.state == outSending
+	c.out.mu.Unlock()
+	if !sending {
+		return
+	}
+	if e, err := c.Store.Event(ctx, evt); err != nil || e == nil || e.Status == "sending" {
+		return
+	}
+	select {
+	case <-it.done:
+	case <-ctx.Done():
+	case <-time.After(5 * time.Second):
+	}
+}
+
 // Cancel takes back a message that has not gone out, or never did
 func (c *Connector) Cancel(ctx context.Context, evt string) (CancelResult, error) {
+	c.settle(ctx, evt)
 	c.out.mu.Lock()
 	if it := c.out.items[id.EventID(evt)]; it != nil {
 		if it.state == outSending {

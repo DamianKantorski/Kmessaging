@@ -125,10 +125,7 @@ func (r *rig) pictures(n int) []map[string]any {
 func TestTakingBack(t *testing.T) {
 	r := newRig(t, nil)
 	slow, next, last := r.text("slow one"), r.text("not begun"), r.text("the last")
-	r.wait("the first to be on its way", func() bool {
-		res, _ := r.do("cancel", map[string]any{"event": "$none"})
-		return res != nil && r.event(slow).Status == "sending"
-	})
+	r.wait("the first to be on its way", func() bool { return r.n.MX.OnItsWay(slow) })
 
 	// one that has not begun never leaves
 	if res := r.must("cancel", map[string]any{"event": next}); res["later"] != false {
@@ -153,6 +150,26 @@ func TestTakingBack(t *testing.T) {
 	r.must("cancel", map[string]any{"event": bad})
 	if r.event(bad) != nil {
 		t.Error("the failed message is still there")
+	}
+}
+
+// a message is "sent" in the store a moment before it leaves the queue:
+// cancelled right then it is too late, not undone at the other end
+func TestCancelledAsItIsSent(t *testing.T) {
+	r := newRig(t, nil)
+	slow := r.text("slow one")
+	r.wait("it to be on its way", func() bool { return r.n.MX.OnItsWay(slow) })
+	if err := r.n.Store.SetStatus(context.Background(), slow, "sent", ""); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := r.do("cancel", map[string]any{"event": slow}); err == nil {
+		t.Errorf("a sent message was cancelled: %v", res)
+	}
+	if r.n.MX.OnItsWay(slow) {
+		t.Error("it is still in the queue")
+	}
+	if e := r.event(slow); e == nil || e.Redacted {
+		t.Error("it was undone")
 	}
 }
 
