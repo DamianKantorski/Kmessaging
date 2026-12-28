@@ -179,3 +179,8 @@ void SessionClient::call(const QString &method, const QVariantMap &params, Reply
 {
     runMethod(method, params, std::move(reply));
 }
+
+QString SessionClient::memoryCounts() const
+{
+    return u"%1 views, %2 notified"_s.arg(m_subs.size()).arg(m_notified.size());
+}

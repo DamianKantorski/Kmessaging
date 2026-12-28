@@ -1,6 +1,7 @@
 #include "service.h"
 
 #include "bridge/bridge.h"
+#include "linked/linkedchats.h"
 #include "session/session.h"
 #include "telegram/telegram.h"
 
@@ -14,6 +15,8 @@ Service *Service::byName(const QString &name)
         return TelegramClient::instance();
     if (name == SessionClient::name)
         return SessionClient::instance();
+    if (name == LinkedChats::name)
+        return LinkedChats::instance();
     // WhatsApp too goes through kmessaging-bridged
     if (Bridges *b = Bridges::instance())
         return b->client(name);
@@ -26,6 +29,8 @@ QString Service::nameForId(const QString &id)
         return QString(telegram);
     if (id.startsWith(QLatin1String("se:")))
         return QString(SessionClient::name);
+    if (id.startsWith(linked::kPrefix))
+        return QString(LinkedChats::name);
     if (Bridges *b = Bridges::instance())
         if (BridgeClient *c = b->forId(id))
             return c->network();
@@ -86,6 +91,7 @@ QColor Messenger::colorOf(const QString &service)
         {QStringLiteral("instagram"), QColor(0xd6, 0x29, 0x76)},
         {QStringLiteral("signal"),    QColor(0x3b, 0x45, 0xfd)},
         {QStringLiteral("session"),   QColor(0xf5, 0x7c, 0x00)},  // orange: green is WhatsApp's
+        {QStringLiteral("linked"),    QColor(0x5b, 0x6b, 0x82)},  // of none: slate
         {QStringLiteral("demo"),      QColor(0x7f, 0x8c, 0x8d)},
     };
     return colors.value(service, QColor(0x25, 0xa3, 0x5a));

@@ -1,6 +1,7 @@
 #include "bugreport.h"
 
 #include "applog.h"
+#include "crashwatch.h"
 #include "report/redact.h"
 #include "report/seal.h"
 
@@ -140,11 +141,13 @@ void BugReport::collect(bool withLogs)
         const QString daemon = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
             + u"/" KMESSAGING_BRIDGED "/daemon.log"_s;
         const Redactor redactor; // one for all: a person keeps their made-up name
-        for (const QString &path : applog::files() + QStringList{daemon + u".1"_s, daemon}) {
+        // (the last crash first: what the rest is there to explain)
+        for (const QString &path : QStringList{crashwatch::seenFile()} + applog::files() + QStringList{daemon + u".1"_s, daemon}) {
             QFile f(path);
             if (!f.open(QIODevice::ReadOnly))
                 continue;
-            m_text += u"\n== "_s + QFileInfo(path).fileName() + u" ==\n"_s
+            m_text += u"\n== "_s + QFileInfo(path).fileName() + u" ("_s
+                + QFileInfo(path).lastModified().toString(u"yyyy-MM-dd HH:mm:ss"_s) + u") ==\n"_s
                 + redactor.text(QString::fromUtf8(f.readAll()).remove(u'\r'));
         }
     }

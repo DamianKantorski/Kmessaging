@@ -46,6 +46,9 @@ type Network struct {
 	Failed      string
 	FailedNewer bool
 
+	// closed when the accounts have been told to connect
+	connecting chan struct{}
+
 	presenceOnce sync.Once
 	presence     *presenceWatch
 }
@@ -186,17 +189,34 @@ func (n *Network) start(ctx context.Context, dataDir string, notifier mx.Notifie
 	} else if marked > 0 {
 		n.Log.Info().Int("messages", marked).Msg("stored messages noted as parts of albums")
 	}
-	if err = n.Bridge.StartLogins(bctx); err != nil {
+	users, err := n.Bridge.GetUsersToStart(bctx)
+	if err != nil {
 		return fmt.Errorf("bridge: %w", err)
 	}
-	go n.Bridge.PostStart(bctx)
 	if n.User, err = n.Bridge.GetUserByMXID(ctx, n.MX.MeMXID()); err != nil {
 		return fmt.Errorf("local user: %w", err)
 	}
+	// Bridge.StartLogins, not waited for: connecting takes seconds (Messenger
+	// asks for its page first), and the stored chats can be read meanwhile
+	n.connecting = make(chan struct{})
+	go func() {
+		defer close(n.connecting)
+		n.Bridge.StartLoginsForUsers(bctx, users)
+		n.Bridge.PostStart(bctx)
+	}()
 	return nil
 }
 
+// Stop: the context given to Start is to be cancelled before
 func (n *Network) Stop() {
+	if n.connecting != nil {
+		// (it starts the backfill queue, which must not come after the stop)
+		select {
+		case <-n.connecting:
+		case <-time.After(5 * time.Second):
+			n.Log.Warn().Msg("still connecting, stopped anyway")
+		}
+	}
 	if n.Bridge != nil {
 		n.Bridge.StopWithTimeout(5 * time.Second)
 	}

@@ -1,0 +1,6 @@
+/* only these are seen from outside: the SQLite and the BoringSSL inside must
+   not meet the ones the app has */
+{
+  global: kmb_*;
+  local: *;
+};

@@ -1,17 +1,19 @@
-// Package api: the daemon's socket, JSON lines both ways.
+// Package api: what the app asks the bridge and what the bridge tells it, a
+// JSON object each. It does not know what carries them: a Conn is one side
+// that asks and is told, the app through the library (internal/core,
+// cmd/libkmbridge) or a test through a socket (socket.go).
 //
 // Request:  {"id": 7, "method": "send", "params": {...}}
 // Reply:    {"id": 7, "result": {...}}  or  {"id": 7, "error": {"code": "...", "message": "..."}}
-// Update:   {"update": "event", "network": "messenger", ...} (pushed to every client)
+// Update:   {"update": "event", "network": "messenger", ...} (to every Conn)
 package api
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
+	"runtime/debug"
 	"sync"
 
 	"github.com/rs/zerolog"
@@ -25,8 +27,8 @@ type Server struct {
 	Order    []string
 	Log      zerolog.Logger
 
-	mu      sync.Mutex
-	clients map[*client]struct{}
+	mu    sync.Mutex
+	conns map[*Conn]struct{}
 
 	loginMu sync.Mutex
 	logins  map[string]*loginRun
@@ -35,54 +37,63 @@ type Server struct {
 	workers sync.WaitGroup
 }
 
-type client struct {
-	conn   net.Conn
-	out    chan []byte
-	once   sync.Once
-	mu     sync.Mutex // serializes enqueue with close; never send to a closed channel
-	closed bool
+// Conn: one side that asks and is told.
+type Conn struct {
+	s *Server
+	// takes one message, whole; false: it can't, and the Conn is closed.
+	// Called from any goroutine
+	send func(raw []byte) bool
+	gone func()
+	// Bound in-flight work per side: it cannot create an unbounded number of
+	// goroutines by asking faster than the requests complete.
+	sem chan struct{}
+	// Requests run side by side, except those that put something into a chat:
+	// each waits for the one before, or a text would overtake the photos
+	// whose files are still being copied.
+	before chan struct{}
 }
 
-func (c *client) send(raw []byte) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed {
-		return false
+// Open: from now on send gets the updates and the replies. gone, if any, is
+// called when the server gives this side up.
+func (s *Server) Open(send func(raw []byte) bool, gone func()) *Conn {
+	c := &Conn{s: s, send: send, gone: gone, sem: make(chan struct{}, 64)}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conns == nil {
+		s.conns = map[*Conn]struct{}{}
 	}
-	select {
-	case c.out <- raw:
-		return true
-	default:
-		return false
+	s.conns[c] = struct{}{}
+	return c
+}
+
+// Close: nothing more is sent to it
+func (c *Conn) Close() {
+	c.s.mu.Lock()
+	_, was := c.s.conns[c]
+	delete(c.s.conns, c)
+	c.s.mu.Unlock()
+	if was && c.gone != nil {
+		c.gone()
 	}
 }
 
-func (c *client) close() {
-	c.once.Do(func() {
-		c.mu.Lock()
-		c.closed = true
-		close(c.out)
-		_ = c.conn.Close()
-		c.mu.Unlock()
-	})
-}
-
-// Notify: an update to every connected client
+// Notify: an update to every side
 func (s *Server) Notify(u mx.Update) {
 	raw, err := json.Marshal(u)
 	if err != nil {
 		s.Log.Err(err).Msg("Failed to encode update")
 		return
 	}
-	raw = append(raw, '\n')
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for c := range s.clients {
+	for c := range s.conns {
 		if !c.send(raw) {
-			// a client that stops reading loses its connection, not the daemon
+			// one that stops reading loses its connection, not the bridge
 			s.Log.Warn().Msg("Client too slow, disconnecting it")
-			delete(s.clients, c)
-			go c.close()
+			delete(s.conns, c)
+			if c.gone != nil {
+				go c.gone()
+			}
 		}
 	}
 }
@@ -113,58 +124,11 @@ func (s *Server) cancelAllLogins() {
 	}
 }
 
-func (s *Server) Serve(ctx context.Context, path string) error {
-	l, err := listen(path)
-	if err != nil {
-		return err
-	}
-	go func() {
-		<-ctx.Done()
-		_ = l.Close()
-	}()
-	for {
-		conn, err := l.Accept()
-		if err != nil {
-			if ctx.Err() != nil || errors.Is(err, net.ErrClosed) {
-				s.mu.Lock()
-				for c := range s.clients {
-					delete(s.clients, c)
-					c.close()
-				}
-				s.mu.Unlock()
-				s.cancelAllLogins()
-				s.workers.Wait()
-				return nil
-			}
-			s.Log.Err(err).Msg("Accept failed")
-			continue
-		}
-		c := &client{conn: conn, out: make(chan []byte, 4096)}
-		s.mu.Lock()
-		if s.clients == nil {
-			s.clients = map[*client]struct{}{}
-		}
-		s.clients[c] = struct{}{}
-		s.mu.Unlock()
-		s.workers.Add(2)
-		go func() { defer s.workers.Done(); s.writeLoop(c) }()
-		go func() { defer s.workers.Done(); s.readLoop(ctx, c) }()
-	}
-}
-
-func (s *Server) writeLoop(c *client) {
-	w := bufio.NewWriter(c.conn)
-	for raw := range c.out {
-		if _, err := w.Write(raw); err != nil {
-			break
-		}
-		if len(c.out) == 0 {
-			if err := w.Flush(); err != nil {
-				break
-			}
-		}
-	}
-	c.close()
+// Finish ends the logins under way and waits for the requests; their context
+// is to be cancelled before.
+func (s *Server) Finish() {
+	s.cancelAllLogins()
+	s.workers.Wait()
 }
 
 type request struct {
@@ -186,59 +150,55 @@ func errf(code, format string, args ...any) *apiError {
 
 var inOrder = map[string]bool{"send": true, "send_media": true, "send_album": true, "forward": true, "retry": true}
 
-func (s *Server) readLoop(ctx context.Context, c *client) {
-	defer func() {
-		s.mu.Lock()
-		delete(s.clients, c)
-		s.mu.Unlock()
-		c.close()
+// Request runs one, given as it came; the reply goes to send. It returns at
+// once, or when one of the 64 under way is done. Only from one goroutine.
+func (c *Conn) Request(ctx context.Context, raw []byte) {
+	s := c.s
+	select {
+	case c.sem <- struct{}{}:
+	case <-ctx.Done():
+		return
+	}
+	var req request
+	if err := json.Unmarshal(raw, &req); err != nil {
+		<-c.sem
+		s.Log.Warn().Err(err).Msg("Bad request")
+		return
+	}
+	var turn, after chan struct{}
+	if inOrder[req.Method] {
+		turn, after = c.before, make(chan struct{})
+		c.before = after
+	}
+	s.workers.Add(1)
+	go func() {
+		defer s.workers.Done()
+		defer func() { <-c.sem }()
+		if after != nil {
+			defer close(after)
+		}
+		if turn != nil {
+			<-turn
+		}
+		c.handle(ctx, req)
 	}()
-	sc := bufio.NewScanner(c.conn)
-	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
-	// Bound in-flight work per client. A client cannot create an unbounded
-	// number of goroutines by streaming requests faster than they complete.
-	sem := make(chan struct{}, 64)
-	// Requests run side by side, except those that put something into a chat:
-	// each waits for the one before, or a text would overtake the photos
-	// whose files are still being copied.
-	var before chan struct{}
-	for sc.Scan() {
-		select {
-		case sem <- struct{}{}:
-		case <-ctx.Done():
-			return
-		}
-		var req request
-		if err := json.Unmarshal(sc.Bytes(), &req); err != nil {
-			<-sem
-			s.Log.Warn().Err(err).Msg("Bad request line")
-			continue
-		}
-		var turn, after chan struct{}
-		if inOrder[req.Method] {
-			turn, after = before, make(chan struct{})
-			before = after
-		}
-		s.workers.Add(1)
-		go func() {
-			defer s.workers.Done()
-			defer func() { <-sem }()
-			if after != nil {
-				defer close(after)
-			}
-			if turn != nil {
-				<-turn
-			}
-			s.handle(ctx, c, req)
-		}()
-	}
-	if err := sc.Err(); err != nil {
-		s.Log.Warn().Err(err).Msg("Client request stream failed")
-	}
 }
 
-func (s *Server) handle(ctx context.Context, c *client, req request) {
-	result, err := s.dispatch(ctx, req.Method, req.Params)
+// run: dispatch, where a bug in one request is that request's error: the
+// bridge is in the app's own process and would take it down
+func (s *Server) run(ctx context.Context, req request) (result any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			s.Log.Error().Str("method", req.Method).Any("panic", p).Str("stack", string(debug.Stack())).Msg("Request panicked")
+			result, err = nil, errf("panic", "internal error in %s", req.Method)
+		}
+	}()
+	return s.dispatch(ctx, req.Method, req.Params)
+}
+
+func (c *Conn) handle(ctx context.Context, req request) {
+	s := c.s
+	result, err := s.run(ctx, req)
 	resp := map[string]any{"id": req.ID}
 	if err != nil {
 		var ae *apiError
@@ -257,11 +217,8 @@ func (s *Server) handle(ctx context.Context, c *client, req request) {
 		s.Log.Err(err).Str("method", req.Method).Msg("Failed to encode reply")
 		return
 	}
-	if !c.send(append(raw, '\n')) {
+	if !c.send(raw) {
 		s.Log.Warn().Msg("Client reply queue full or closed; disconnecting client")
-		s.mu.Lock()
-		delete(s.clients, c)
-		s.mu.Unlock()
-		c.close()
+		c.Close()
 	}
 }

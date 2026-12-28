@@ -100,6 +100,7 @@ Settings::Settings(QObject *parent)
     m_serviceBackgrounds = s.value(QStringLiteral("serviceBackgrounds")).toMap();
     m_fontScale = std::clamp(s.value(QStringLiteral("fontScale"), 1.0).toDouble(), 0.7, 2.0);
     m_listFontScale = std::clamp(s.value(QStringLiteral("listFontScale"), 1.0).toDouble(), 0.7, 2.0);
+    m_headerIconScale = std::clamp(s.value(QStringLiteral("headerIconScale"), 1.0).toDouble(), 0.7, 2.0);
     m_uiScale = std::clamp(s.value(QStringLiteral("uiScale"), 1.0).toDouble(), kZoomSteps[0], kZoomSteps[std::size(kZoomSteps) - 1]);
     m_ownBubble = QColor(s.value(QStringLiteral("ownBubble")).toString());
     m_otherBubble = QColor(s.value(QStringLiteral("otherBubble")).toString());
@@ -174,6 +175,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("serviceBackgrounds"), m_serviceBackgrounds);
     s.setValue(QStringLiteral("fontScale"), m_fontScale);
     s.setValue(QStringLiteral("listFontScale"), m_listFontScale);
+    s.setValue(QStringLiteral("headerIconScale"), m_headerIconScale);
     if (emojifont::available())
         s.setValue(QStringLiteral("ownEmoji"), m_ownEmoji);
     s.setValue(QStringLiteral("uiScale"), m_uiScale);
@@ -261,7 +263,16 @@ QVariantMap Settings::backgroundFor(const QString &service, const QVariantMap &)
         std::clamp(out.value(QStringLiteral("backgroundOpacity")).toDouble(), 0.1, 1.0);
     out[QStringLiteral("tileLogicalWidth")] = b ? b->tileWidth : 0;
     // the header only, no decode
-    out[QStringLiteral("tileDecodeWidth")] = custom && QImageReader(file).size().width() > 2048 ? 2048 : 0;
+    const QImageReader reader(custom ? file : QString());
+    const QSize size = custom ? reader.size() : QSize();
+    out[QStringLiteral("tileDecodeWidth")] = size.width() > 2048 ? 2048 : 0;
+    // a tile as it will be decoded (a built-in one at its logical width, they
+    // are square), so that the pane can ask for a part of it; none for a
+    // picture turned by its EXIF, where the two would not agree
+    QSize tile = b ? QSize(b->tileWidth, b->tileWidth) : size.isValid() && reader.transformation() == QImageIOHandler::TransformationNone ? size : QSize(0, 0);
+    if (!b && tile.width() > 2048)
+        tile = QSize(2048, qRound(tile.height() * 2048.0 / tile.width()));
+    out[QStringLiteral("tileSize")] = tile;
     return out;
 }
 
@@ -409,6 +420,16 @@ void Settings::setListFontScale(double s)
         return;
     m_listFontScale = s;
     Q_EMIT listFontScaleChanged();
+    scheduleSave();
+}
+
+void Settings::setHeaderIconScale(double s)
+{
+    s = std::clamp(std::round(s * 20.0) / 20.0, 0.7, 2.0);
+    if (qFuzzyCompare(m_headerIconScale, s))
+        return;
+    m_headerIconScale = s;
+    Q_EMIT headerIconScaleChanged();
     scheduleSave();
 }
 

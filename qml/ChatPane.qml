@@ -14,9 +14,18 @@ FocusScope {
     required property string chatId
     // a network through kmessaging-bridged (WhatsApp, Messenger, ...)
     readonly property bool bridged: Bridges.client(Messenger.serviceOf(chatId)) !== null
-    // what this chat's network can do beyond the common things ("star", ...)
+    // chats of several networks as one (LinkedChats): each message is its own
+    // network's, and an answer goes to the one chosen, or to the one of the
+    // message it answers
+    readonly property bool linked: Messenger.serviceOf(chatId) === "linked"
+    readonly property var linkedGroup: linked && LinkedChats.groups.find(g => g.id === chatId) || ({})
+    readonly property string sendTo: !linked ? chatId
+        : composer.replyTo && composer.replyTo.chat_id ? composer.replyTo.chat_id : (linkedGroup.target || "")
+    readonly property bool readOnly: linked ? sendTo === "" : !!chat.read_only
+    // what the network of this chat (of the message the menu is for) can do
+    // beyond the common things ("star", ...)
     function canDo(feature) {
-        return Messenger.can(Messenger.serviceOf(chatId), feature);
+        return Messenger.can(Messenger.serviceOf(linked ? (menuMessage.id || "") : chatId), feature);
     }
     required property bool focused
     property bool inGroup: false
@@ -92,7 +101,7 @@ FocusScope {
     // the account itself, for my own picture beside my bubbles
     View {
         id: selfView
-        service: Messenger.serviceOf(page.chatId)
+        service: Messenger.serviceOf(page.sendTo || page.chatId)
         view: "self"
         enabled: Settings.bubbleAvatars === 2
     }
@@ -119,7 +128,11 @@ FocusScope {
             if (p.last_seen_ms > 0)
                 return qsTr("last seen %1 %2").arg(Desktop.formatDay(p.last_seen_ms).toLowerCase()).arg(Desktop.formatTime(p.last_seen_ms));
         }
-        return "";
+        return linked ? (linkedGroup.members || []).map(m => displayOf(m.service)).join(" · ") : "";
+    }
+    function displayOf(service) {
+        const b = Bridges.client(service);
+        return b ? b.display : service === "telegram" ? "Telegram" : "Session";
     }
 
     // --- read receipts: the newest message we actually see
@@ -150,7 +163,9 @@ FocusScope {
     // --- older history: the local store first, then the phone
     // as many bubbles as the list should hold; photos folded into an album
     // are not bubbles
-    readonly property int cap: Math.min(3000, 256 + Math.max(0, rows.count - messages.count))
+    // (everything is kept in the app: a few thousand is only what a list can
+    // hold and still be quick)
+    readonly property int cap: linked ? 6000 : 3000
     // the oldest bubble is in sight, or nearly: more, until it no longer is.
     // Sixty photos may be a single album, itself only a part of one
     function fillUp() {
@@ -194,8 +209,6 @@ FocusScope {
             pendingJump = "";
             return;
         }
-        // Telegram's history reaches far back; the daemon's window stops at 256
-        const cap = chatId.startsWith("tg:") ? 3000 : 256;
         if (jumpTries++ < 60 && !rows.exhausted && rows.windowSize < cap) {
             if (!rows.extending)
                 rows.extendOlder(100);
@@ -288,9 +301,10 @@ FocusScope {
         if (composing === on)
             return;
         composing = on;
-        Messenger.call("chat_typing", {chat_id: chatId, composing: on});
+        if (sendTo)
+            Messenger.call("chat_typing", {chat_id: sendTo, composing: on});
     }
-    Component.onDestruction: if (composing) Messenger.call("chat_typing", {chat_id: chatId, composing: false})
+    Component.onDestruction: if (composing && sendTo) Messenger.call("chat_typing", {chat_id: sendTo, composing: false})
 
     function send(text) {
         if (composer.editing) {
@@ -306,9 +320,9 @@ FocusScope {
         const replyTo = composer.replyTo ? composer.replyTo.id : "";
         if (composer.attachments.length > 0) {
             // prepared to the chosen quality, then sent in order (Outbox, C++)
-            Outbox.send(chatId, composer.attachments, text, replyTo, composer.asDocument, composer.quality, Settings.groupMedia);
+            Outbox.send(sendTo, composer.attachments, text, replyTo, composer.asDocument, composer.quality, Settings.groupMedia);
         } else {
-            Messenger.call("send_text", {chat_id: chatId, text: text, reply_to: replyTo, key: Messenger.newKey()});
+            Messenger.call("send_text", {chat_id: sendTo, text: text, reply_to: replyTo, key: Messenger.newKey()});
         }
         setComposing(false);
         typingTimer.stop();
@@ -346,12 +360,17 @@ FocusScope {
 
     // messages that did not go out, once more (oldest first)
     function sendAgain(ids) {
-        if (ids.length === 0)
-            return;
-        Messenger.call("send_retry", {message_id: ids[0], message_ids: ids}, (res, err) => {
-            if (err)
-                root.showError(qsTr("Could not send again: %1").arg(err.message));
-        });
+        // each chat's by themselves: linked ones have several
+        const byChat = {};
+        for (const id of ids) {
+            const c = messages.byId(id).chat_id || chatId;
+            byChat[c] = (byChat[c] || []).concat([id]);
+        }
+        for (const c in byChat)
+            Messenger.call("send_retry", {message_id: byChat[c][0], message_ids: byChat[c]}, (res, err) => {
+                if (err)
+                    root.showError(qsTr("Could not send again: %1").arg(err.message));
+            });
     }
 
     // messages on their way, or that never went, taken back
@@ -400,6 +419,36 @@ FocusScope {
     }
 
     // --- the message menu
+    // an entry with a larger icon, to go with the reactions above: the style
+    // draws a menu's at 16 px whatever is asked
+    component MessageMenuItem: QQC2.MenuItem {
+        id: entry
+        contentItem: RowLayout {
+            spacing: Kirigami.Units.smallSpacing * 1.5
+            Item {
+                Layout.leftMargin: Kirigami.Units.smallSpacing * 1.5
+                Layout.preferredWidth: Math.round(Kirigami.Units.iconSizes.small * 1.4)
+                Layout.preferredHeight: Layout.preferredWidth
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    // (the star has no air around it, as the others do)
+                    width: entry.icon.name === "starred-symbolic" ? Kirigami.Units.iconSizes.small : parent.width
+                    height: width
+                    source: entry.icon.name
+                    color: entry.icon.color
+                    selected: entry.pressed
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.rightMargin: Kirigami.Units.smallSpacing * 1.5
+                text: entry.Kirigami.MnemonicData.richTextLabel
+                font: entry.font
+                color: entry.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                elide: Text.ElideRight
+            }
+        }
+    }
     QQC2.Menu {
         id: messageMenu
         readonly property var m: page.menuMessage
@@ -413,7 +462,7 @@ FocusScope {
         // what failed of this message (of an album: its files that did)
         readonly property var failedIds: H.idsOf(m || {id: ""}).filter(id => messages.failedIds.indexOf(id) >= 0)
 
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Send again")
             icon.name: "view-refresh"
             visible: messageMenu.failedIds.length > 0
@@ -421,14 +470,30 @@ FocusScope {
             onTriggered: page.sendAgain(messageMenu.failedIds)
         }
         QQC2.MenuItem {
-            // quick reactions in one row
+            // quick reactions in one row, as large as the menu's width lets them
+            leftPadding: Kirigami.Units.smallSpacing
+            rightPadding: Kirigami.Units.smallSpacing
             contentItem: RowLayout {
+                id: reactionRow
+                readonly property int cell: Math.round(Kirigami.Units.gridUnit * 2)
                 spacing: 0
                 Repeater {
                     model: H.quickReactions
                     delegate: QQC2.ToolButton {
                         required property string modelData
-                        text: modelData
+                        Accessible.name: modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: reactionRow.cell
+                        Layout.preferredHeight: reactionRow.cell
+                        padding: 0
+                        // (the style draws a button's own text at the menu's size)
+                        contentItem: Text {
+                            text: modelData
+                            font.family: Settings.ownEmoji ? Settings.emojiFamily(text, true) : Application.font.family
+                            font.pixelSize: Math.round(reactionRow.cell * 0.72)
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
                         onClicked: {
                             const mine = (messageMenu.m.reaction_counts || []).some(r => r.mine && r.emoji === modelData);
                             Messenger.call("message_react", {message_id: messageMenu.m.id, emoji: mine ? "" : modelData, toggle: modelData});
@@ -437,7 +502,12 @@ FocusScope {
                     }
                 }
                 QQC2.ToolButton {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: reactionRow.cell
+                    Layout.preferredHeight: reactionRow.cell
                     icon.name: "list-add"
+                    icon.width: Math.round(reactionRow.cell * 0.84)
+                    icon.height: Math.round(reactionRow.cell * 0.84)
                     display: QQC2.AbstractButton.IconOnly
                     text: qsTr("Other reaction…")
                     QQC2.ToolTip.text: text
@@ -455,41 +525,41 @@ FocusScope {
             height: visible ? implicitHeight : 0
         }
         QQC2.MenuSeparator { visible: page.canDo("react") && !messageMenu.unsent; height: visible ? implicitHeight : 0 }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Reply")
             icon.name: "mail-reply-sender"
-            enabled: !messageMenu.m.revoked && !page.chat.read_only && !messageMenu.unsent
+            enabled: !messageMenu.m.revoked && !page.readOnly && !messageMenu.unsent
             onTriggered: { composer.replyTo = messageMenu.m; composer.editing = null; composer.focusInput(); }
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Edit")
             icon.name: "document-edit"
             visible: H.canEdit(messageMenu.m, Desktop.now()) && !messageMenu.unsent
             height: visible ? implicitHeight : 0
             onTriggered: composer.startEdit(messageMenu.m)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Copy text")
             icon.name: "edit-copy"
             visible: !!messageMenu.m.text
             height: visible ? implicitHeight : 0
             onTriggered: Desktop.copyText(messageMenu.m.text)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Copy image")
             icon.name: "edit-copy"
             visible: !!messageMenu.m && (messageMenu.m.body_case === "image" || messageMenu.m.body_case === "sticker") && !messageMenu.m.revoked
             height: visible ? implicitHeight : 0
             onTriggered: page.copyImage(messageMenu.m)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Forward…")
             icon.name: "mail-forward"
             visible: !messageMenu.m.revoked && !messageMenu.unsent
             height: visible ? implicitHeight : 0
             onTriggered: forwardDialog.forward(messageMenu.m)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Download")
             icon.name: "download"
             visible: (!!H.mediaOf(messageMenu.m || {}) && !messageMenu.media.path && !messageMenu.media.downloading)
@@ -498,7 +568,7 @@ FocusScope {
             height: visible ? implicitHeight : 0
             onTriggered: H.mediaIdsOf(messageMenu.m).forEach(id => Messenger.call("media_download", {message_id: id}))
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Save as…")
             icon.name: "document-save-as"
             visible: !!messageMenu.media.path
@@ -509,14 +579,14 @@ FocusScope {
                 saveDialog.open();
             }
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Show in folder")
             icon.name: "folder-open"
             visible: !!messageMenu.media.path
             height: visible ? implicitHeight : 0
             onTriggered: Desktop.showInFolder(messageMenu.media.path)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: messageMenu.m.starred ? qsTr("Unstar") : qsTr("Star")
             icon.name: "starred-symbolic"
             visible: page.canDo("star") && !messageMenu.unsent
@@ -524,7 +594,7 @@ FocusScope {
             onTriggered: Messenger.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
         }
         QQC2.MenuSeparator {}
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: messageMenu.m.status === "MESSAGE_STATUS_FAILED" ? qsTr("Remove unsent message") : qsTr("Cancel sending")
             icon.name: "dialog-cancel"
             visible: messageMenu.unsent
@@ -535,14 +605,14 @@ FocusScope {
                 page.takeBack(unsent.length > 0 ? unsent : [messageMenu.m.id]);
             }
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: messageMenu.stands > 1 ? qsTr("Delete %n for me", "", messageMenu.stands) : qsTr("Delete for me")
             icon.name: "edit-delete"
             visible: !messageMenu.unsent && page.canDo("delete_for_me")
             height: visible ? implicitHeight : 0
             onTriggered: messageMenu.stands > 1 ? deleteMineDialog.open() : Messenger.call("message_delete", {message_id: H.idsOf(messageMenu.m)[0]})
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: messageMenu.stands > 1 ? qsTr("Delete %n for everyone", "", messageMenu.stands) : qsTr("Delete for everyone")
             icon.name: "edit-delete-remove"
             visible: !!messageMenu.m.from_me && !messageMenu.m.revoked && !messageMenu.unsent
@@ -553,7 +623,7 @@ FocusScope {
 
     ForwardDialog {
         id: forwardDialog
-        chats: root.app.chatsFor(Messenger.serviceOf(page.chatId))
+        chats: root.app.chatsFor(Messenger.serviceOf(page.linked ? (page.menuMessage.id || "") : page.chatId))
         onForwarded: n => root.showPassiveNotification(n > 1 ? qsTr("Forwarded to %1 chats").arg(n) : qsTr("Forwarded"))
         onFailed: text => root.showError(qsTr("Could not forward: %1").arg(text))
     }
@@ -677,6 +747,15 @@ FocusScope {
                             onTriggered: Messenger.call("chat_pin", {chat_id: page.chatId, pinned: !page.chat.pinned})
                         }
                         QQC2.MenuItem {
+                            visible: page.linked
+                            height: visible ? implicitHeight : 0
+                            text: qsTr("Change the linked chats…")
+                            icon.name: "document-edit"
+                            onTriggered: root.openLinked(page.chatId)
+                        }
+                        QQC2.MenuItem {
+                            visible: !page.linked
+                            height: visible ? implicitHeight : 0
                             text: page.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
                             icon.name: "archive-insert"
                             onTriggered: Messenger.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
@@ -807,6 +886,19 @@ FocusScope {
                 sourceSize.width: wall.tiled
                     ? (wall.tileLogicalWidth > 0 ? Math.round(wall.tileLogicalWidth * k) : wall.tileDecodeWidth)
                     : Math.ceil(Math.max(Window.width, Window.height) * Screen.devicePixelRatio / 512) * 512
+                // of a tile larger than the pane only the part in sight (its
+                // middle, where the tiling puts it), in steps of 256 px: the
+                // graphics driver keeps a copy of all it is given
+                readonly property real tileScale: wall.tileLogicalWidth > 0 ? k : 1
+                readonly property int tileWidth: wall.tiled ? Math.round(wall.tileSize.width * tileScale) : 0
+                readonly property int tileHeight: wall.tiled ? Math.round(wall.tileSize.height * tileScale) : 0
+                readonly property int clipWidth: Math.min(tileWidth, Math.ceil(width / 256) * 256)
+                readonly property int clipHeight: Math.min(tileHeight, Math.ceil(height / 256) * 256)
+                sourceClipRect: clipWidth > 0 && clipHeight > 0 && (clipWidth < tileWidth || clipHeight < tileHeight)
+                    ? Qt.rect(Math.floor((tileWidth - clipWidth) / 2), Math.floor((tileHeight - clipHeight) / 2), clipWidth, clipHeight)
+                    : undefined
+                // (no flash of nothing when a resize asks for another part)
+                retainWhileLoading: true
                 opacity: wall.backgroundOpacity
                 asynchronous: true
                 cache: true
@@ -853,6 +945,7 @@ FocusScope {
                         required property var model
                         width: ListView.view.width
                         isGroup: page.isGroup
+                        linked: page.linked
                         peerAvatar: page.isGroup ? "" : (page.chat.avatar_path || "")
                         selfAvatar: page.selfRow.avatar_path || ""
                         selfName: page.selfRow.push_name || ""
@@ -920,7 +1013,7 @@ FocusScope {
                             }
                             QQC2.Button {
                                 Layout.alignment: Qt.AlignHCenter
-                                visible: rows.ready && rows.windowSize >= 256 && !rows.exhausted
+                                visible: rows.ready && rows.windowSize >= page.cap && !rows.exhausted
                                 text: qsTr("Find older messages by searching")
                                 flat: true
                                 enabled: false
@@ -1037,10 +1130,18 @@ FocusScope {
         Composer {
             id: composer
             Layout.fillWidth: true
-            chatId: page.chatId
+            chatId: page.sendTo
+            targets: page.linked ? (page.linkedGroup.members || []) : []
+            onTargetPicked: chat => {
+                // (an answer can't quote another network's message)
+                if (composer.replyTo && composer.replyTo.chat_id !== chat)
+                    composer.replyTo = null;
+                LinkedChats.setTarget(page.chatId, chat);
+                composer.focusInput();
+            }
             Component.onCompleted: text = Workspace.draft(page.chatId)
             onTextChanged: Workspace.setDraft(page.chatId, text)
-            readOnly: !!page.chat.read_only
+            readOnly: page.readOnly
             onSubmitted: text => page.send(text)
             onEdited: page.editLast()
             onTyped: {
@@ -1065,7 +1166,7 @@ FocusScope {
     // drop files anywhere on the chat to attach them
     DropArea {
         anchors.fill: parent
-        enabled: !page.chat.read_only
+        enabled: !page.readOnly
         onEntered: drag => drag.accepted = drag.hasUrls
         onDropped: drop => {
             if (drop.hasUrls)

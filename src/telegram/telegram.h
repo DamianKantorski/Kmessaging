@@ -148,6 +148,7 @@ public:
     // Service
     QString serviceName() const override { return QString(telegram); }
     bool isConnected() const override { return m_auth == QLatin1String("ready"); }
+    QString memoryCounts() const override;
     quint64 subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit) override;
     void unsubscribe(quint64 sub) override;
     void extend(quint64 sub, uint count, bool older) override;

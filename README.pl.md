@@ -6,7 +6,7 @@
 Plasma, innych pulpitów Linuksa i Windows. Qt 6 i Kirigami zamiast przeglądarki w oknie;
 konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredniczącego.
 
-![Dwa czaty z dwóch sieci obok siebie](docs/screenshot.png)
+![Czaty jednej osoby z WhatsAppa i Signala połączone w jeden, obok grupa z Messengera](docs/screenshot.png)
 
 | Jasna skórka, album | Edytor skórek | Ustawienia |
 |---|---|---|
@@ -17,6 +17,7 @@ konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredni
 ## Możliwości
 
 - **Karty i grupy**: czaty ze wszystkich sieci jako karty, do 6 obok siebie w jednej
+- **Czaty łączone**: rozmowy tej samej osoby z kilku sieci jako jedna, każda wiadomość w kolorze swojej sieci
 - **Wiadomości**: odpowiedzi, reakcje, edycja, usuwanie, przekazywanie, formatowanie, szukanie w czacie, szkice; wysyłanie można anulować, a to, co nie wyszło, wysłać ponownie
 - **Media**: zdjęcia, filmy, pliki i wiadomości głosowe; kilka naraz idzie jako album, w jakości Standardowa, HD albo Oryginał
 - **Emoji, naklejki, GIF-y** i animowane emotki z 7TV; podpowiedzi emoji przy pisaniu
@@ -78,7 +79,7 @@ własne ryzyko.
 
 ## Licencja
 
-GPL-3.0-or-later ([LICENSE](LICENSE)); demon w `bridged/` na AGPL-3.0-or-later. Ikony:
+GPL-3.0-or-later ([LICENSE](LICENSE)); zawarta w nim biblioteka `bridged/` na AGPL-3.0-or-later. Ikony:
 [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki (GPL-3.0). Dane emoji:
 [emojibase](https://emojibase.dev) (MIT). Emoji Fluent: [Microsoft](https://github.com/microsoft/fluentui-emoji),
 jako [czcionka](https://github.com/tetunori/fluent-emoji-webfont) Tetsunoriego Nakayamy (MIT). `proto/` pochodzi z

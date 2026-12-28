@@ -1,7 +1,8 @@
-// Networks through kmessaging-bridged (Messenger, ...): the daemon runs
-// mautrix bridgev2 network connectors with a local store in place of Matrix
-// and talks JSON lines over a socket. BridgedConnection is that socket, one
-// for all networks; a BridgeClient per network turns the daemon's rooms and
+// Networks through the bridge (Messenger, ...): a library in Go (bridged/)
+// that runs mautrix bridgev2 network connectors with a local store in place of
+// Matrix, and talks JSON through four C functions (kmbridge.h).
+// BridgedConnection is that library, loaded once for all networks; a
+// BridgeClient per network turns the bridge's rooms and
 // events into the rows whatevrd sends (ChatRow, MessageRow, ...), so the same
 // QML draws them, and runs the same methods (send_text, chat_mark_read, ...).
 //
@@ -11,13 +12,13 @@
 // QML: the singleton Bridges, for each network's login (Bridges.client(name)).
 #pragma once
 
+#include "kmbridge.h"
 #include "service.h"
 
 #include <QPointer>
 #include <QProcess>
 #include <QHash>
 #include <QJsonObject>
-#include <QLocalSocket>
 #include <QMap>
 #include <QPointer>
 #include <QSet>
@@ -43,30 +44,33 @@ public:
     static BridgedConnection *instance();
 
     bool isUp() const { return m_up; }
+    // why it does not run, for the user; empty while it starts
+    QString error() const { return m_error; }
     void request(const QString &method, const QJsonObject &params, Callback cb = {});
-    QString socketPath() const;
 
 Q_SIGNALS:
+    // isUp() or error()
     void upChanged();
     void hello(const QJsonObject &info);
     void update(const QJsonObject &u);
 
 private:
-    void tryConnect();
-    void onReadyRead();
-    void startDaemon();
-    // the daemon running is older than this app expects: restart its user
-    // service (once); false if it can't be
-    bool restartOutdated(const QJsonObject &hello);
+    static void fromBridge(void *context, const uint8_t *data, int32_t size);
+    bool load();
+    void start();
+    void setError(const QString &why);
+    void onMessage(const QByteArray &raw);
 
-    QLocalSocket m_socket;
+    decltype(&kmb_start) m_start = nullptr;
+    decltype(&kmb_send) m_send = nullptr;
+    decltype(&kmb_stop) m_stop = nullptr;
+    int64_t m_handle = 0;
     QTimer m_retry;
-    QByteArray m_buffer;
+    QString m_error;
     QHash<qint64, Callback> m_pending;
     qint64 m_nextId = 1;
     bool m_up = false;
-    bool m_triedStart = false;
-    bool m_triedRestart = false;
+    bool m_lookedForOld = false;
 };
 
 class BridgeClient : public Service
@@ -74,8 +78,9 @@ class BridgeClient : public Service
     Q_OBJECT
     Q_PROPERTY(QString network READ network CONSTANT)
     Q_PROPERTY(QString display READ display CONSTANT)
-    // the daemon answers
+    // the bridge runs; if not: why, or empty while it starts
     Q_PROPERTY(bool daemonUp READ daemonUp NOTIFY stateChanged)
+    Q_PROPERTY(QString bridgeError READ bridgeError NOTIFY stateChanged)
     // logged in: the chats can be shown
     Q_PROPERTY(bool ready READ isConnected NOTIFY stateChanged)
     // an account is there with its chats, but the network has logged it out
@@ -114,6 +119,7 @@ public:
     QString display() const { return m_display; }
     QString prefix() const { return m_prefix; }
     bool daemonUp() const;
+    QString bridgeError() const;
     bool loggedOut() const;
     bool needsLogin() const { return !isConnected() || m_firstLogin; }
     QVariantList flows() const { return m_flows; }
@@ -156,6 +162,8 @@ public:
     // Service
     QString serviceName() const override { return m_network; }
     bool isConnected() const override;
+    QString memoryCounts() const override;
+    bool keepsHistory() const override { return daemonUp(); }
     quint64 subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit) override;
     void unsubscribe(quint64 sub) override;
     void extend(quint64 sub, uint count, bool older) override;

@@ -64,6 +64,26 @@ QQC2.AbstractButton {
     property var services: tab.chats.map(c => Messenger.serviceOf(c))
     readonly property var tints: services.filter((s, i) => services.indexOf(s) === i).map(s => Messenger.colorOf(s))
     readonly property color tint: tints.length > 0 ? tints[0] : Kirigami.Theme.highlightColor
+    // the marks shown: the networks, once each; a linked chat's are those it
+    // is made of (its colour stays its own, so it isn't taken for one of them)
+    readonly property var marks: {
+        const all = [];
+        tab.chats.forEach((c, i) => {
+            const group = services[i] === "linked" ? LinkedChats.groups.find(g => g.id === c) : null;
+            all.push(...(group ? group.members.map(m => m.service) : [services[i]]));
+        });
+        return all.filter((s, i) => all.indexOf(s) === i);
+    }
+    // side by side where there's room; on a narrow tab one over another, so
+    // the name still has its place
+    readonly property int markSize: 18
+    readonly property real markStep: marks.length < 2 ? markSize
+        : Math.max(8, Math.min(markSize + 2, (width * 0.3 - markSize) / (marks.length - 1)))
+    readonly property real avatarsWidth: Kirigami.Units.iconSizes.smallMedium * (1 + (Math.max(1, avatars.length) - 1) * 0.55)
+    // the avatars give way when the marks and the close button need the room
+    readonly property bool avatarsFit: marks.length < 3
+        || availableWidth - (markSize + markStep * (marks.length - 1)) - avatarsWidth
+           - Kirigami.Units.iconSizes.smallMedium - Kirigami.Units.smallSpacing * 5 >= 0
 
     readonly property bool anyTyping: {
         for (const c of tab.chats)
@@ -87,7 +107,10 @@ QQC2.AbstractButton {
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: tabMenu.popup()
+        onTapped: {
+            tabMenu.active = true;
+            tabMenu.item.popup();
+        }
     }
     DragHandler {
         id: drag
@@ -142,20 +165,21 @@ QQC2.AbstractButton {
 
         // whose chats they are: the networks' marks, once each
         Row {
-            spacing: 2
+            spacing: tab.markStep - tab.markSize
             Repeater {
-                model: tab.services.filter((s, i) => tab.services.indexOf(s) === i)
+                model: tab.marks
                 delegate: NetworkIcon {
                     required property string modelData
                     service: modelData
-                    width: 18
-                    height: 18
+                    width: tab.markSize
+                    height: tab.markSize
                 }
             }
         }
         // up to three avatars, overlapping for a group
         Item {
-            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium + (tab.avatars.length - 1) * Kirigami.Units.iconSizes.smallMedium * 0.55
+            visible: tab.avatarsFit
+            Layout.preferredWidth: tab.avatarsWidth
             Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
             Layout.leftMargin: Kirigami.Units.smallSpacing
             Repeater {
@@ -211,46 +235,52 @@ QQC2.AbstractButton {
         }
     }
 
-    QQC2.Menu {
+    // made at the first right click: ready in every tab it was most of
+    // the tab, over 1 MB each
+    Loader {
         id: tabMenu
-        QQC2.MenuItem {
-            text: qsTr("Close tab")
-            icon.name: "tab-close"
-            onTriggered: Workspace.closeTab(tab.index)
-        }
-        QQC2.MenuItem {
-            text: qsTr("Close other tabs")
-            icon.name: "tab-close-other"
-            enabled: Workspace.count > 1
-            onTriggered: Workspace.closeOtherTabs(tab.index)
-        }
-        QQC2.MenuSeparator {}
-        QQC2.MenuItem {
-            text: qsTr("Split the group into separate tabs")
-            icon.name: "view-split-left-right"
-            enabled: tab.size > 1
-            onTriggered: Workspace.splitTab(tab.index)
-        }
-        QQC2.Menu {
-            id: mergeMenu
-            title: qsTr("Merge with tab")
-            enabled: Workspace.count > 1
-            Instantiator {
-                model: Workspace
-                delegate: QQC2.MenuItem {
-                    required property int index
-                    required property var chats
-                    // names of the other tab, from the strip's own copy
-                    text: {
-                        const other = tab.ListView.view ? tab.ListView.view.itemAtIndex(index) : null;
-                        return other ? other.title : qsTr("Tab %1").arg(index + 1);
+        active: false
+        sourceComponent: QQC2.Menu {
+            parent: tab
+            QQC2.MenuItem {
+                text: qsTr("Close tab")
+                icon.name: "tab-close"
+                onTriggered: Workspace.closeTab(tab.index)
+            }
+            QQC2.MenuItem {
+                text: qsTr("Close other tabs")
+                icon.name: "tab-close-other"
+                enabled: Workspace.count > 1
+                onTriggered: Workspace.closeOtherTabs(tab.index)
+            }
+            QQC2.MenuSeparator {}
+            QQC2.MenuItem {
+                text: qsTr("Split the group into separate tabs")
+                icon.name: "view-split-left-right"
+                enabled: tab.size > 1
+                onTriggered: Workspace.splitTab(tab.index)
+            }
+            QQC2.Menu {
+                id: mergeMenu
+                title: qsTr("Merge with tab")
+                enabled: Workspace.count > 1
+                Instantiator {
+                    model: Workspace
+                    delegate: QQC2.MenuItem {
+                        required property int index
+                        required property var chats
+                        // names of the other tab, from the strip's own copy
+                        text: {
+                            const other = tab.ListView.view ? tab.ListView.view.itemAtIndex(index) : null;
+                            return other ? other.title : qsTr("Tab %1").arg(index + 1);
+                        }
+                        visible: index !== tab.index
+                        height: visible ? implicitHeight : 0
+                        onTriggered: Workspace.mergeTabs(tab.index, index)
                     }
-                    visible: index !== tab.index
-                    height: visible ? implicitHeight : 0
-                    onTriggered: Workspace.mergeTabs(tab.index, index)
+                    onObjectAdded: (i, o) => mergeMenu.insertItem(i, o)
+                    onObjectRemoved: (i, o) => mergeMenu.removeItem(o)
                 }
-                onObjectAdded: (i, o) => mergeMenu.insertItem(i, o)
-                onObjectRemoved: (i, o) => mergeMenu.removeItem(o)
             }
         }
     }

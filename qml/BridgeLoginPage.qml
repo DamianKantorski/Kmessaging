@@ -49,19 +49,16 @@ Item {
                 text: page.client ? page.client.display : ""
             }
 
-            // --- the daemon isn't there
+            // --- the bridge doesn't run (yet)
             Kirigami.PlaceholderMessage {
                 visible: page.client && !page.client.daemonUp
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 28
                 Layout.alignment: Qt.AlignHCenter
                 icon.name: "network-disconnect"
-                text: qsTr("The bridge daemon is not running")
-                // (on Windows the app starts it itself, there is no systemd)
-                explanation: (Qt.platform.os === "windows"
-                              ? qsTr("%1 goes through kmessaging-bridged, which Kmessaging starts by itself. If this message stays, quit Kmessaging from the tray and start it again.")
-                              : qsTr("%1 goes through kmessaging-bridged. Start it with:\nsystemctl --user enable --now kmessaging-bridged"))
-                             .arg(page.client ? page.client.display : "")
+                text: page.client && page.client.bridgeError !== ""
+                      ? qsTr("%1 can't be started").arg(page.client.display) : qsTr("Starting…")
+                explanation: page.client ? page.client.bridgeError : ""
             }
 
             // --- how to log in

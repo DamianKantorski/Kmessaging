@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.9.0 LANGUAGES CXX)
+project(kmessaging VERSION 0.10.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
-# bridge daemon (kmessaging-dev-bridged, with accounts of its own); the stable
+# bridge's data (kmessaging-dev-bridged, with accounts of its own); the stable
 # line (branch main, default OFF) kmessaging. The two packages install side
 # by side. They share the settings and the D-Bus name (Telegram's and
 # Session's accounts are apart too: src/accountdirs.h), so
@@ -13,8 +13,10 @@ project(kmessaging VERSION 0.9.0 LANGUAGES CXX)
 option(KMESSAGING_DEV "Build the development flavour (kmessaging-dev)" OFF)
 if(KMESSAGING_DEV)
     set(KM_EXE kmessaging-dev)
-    # its own daemon, data and accounts, beside the stable app's
+    # the bridge's data, its own beside the stable app's (named after the
+    # daemon it was until 0.9)
     set(KM_BRIDGED kmessaging-dev-bridged)
+    set(KM_OTHER_BRIDGED kmessaging-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging-dev)
     set(KM_DISPLAY "Kmessaging dev")
     # the release files' name (Kmessaging-dev-<version>-…) and the Windows
@@ -24,6 +26,7 @@ if(KMESSAGING_DEV)
 else()
     set(KM_EXE kmessaging)
     set(KM_BRIDGED kmessaging-bridged)
+    set(KM_OTHER_BRIDGED kmessaging-dev-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging)
     set(KM_DISPLAY "Kmessaging")
     set(KM_PACKAGE_BASE Kmessaging)
@@ -44,10 +47,10 @@ include(KDECMakeSettings)
 # KNotifications. No Breeze icons (20 MB): the app's own have all it asks for
 # (tools/make-icons.py)
 if(WIN32)
-    find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
     find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami Sonnet Config Prison)
 else()
-    find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
     find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami IconThemes Notifications StatusNotifierItem WindowSystem DBusAddons)
 endif()
 find_package(Protobuf CONFIG REQUIRED)
@@ -347,17 +350,18 @@ set_target_properties(kmweblogin PROPERTIES OUTPUT_NAME ${KM_EXE}-weblogin AUTOM
 qt_add_executable(kmessaging src/main.cpp)
 set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
 target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
-    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}"
+    KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_OTHER_BRIDGED="${KM_OTHER_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}"
     KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}" KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}"
     KMESSAGING_PACKAGE_UPDATE="${KM_PACKAGE_UPDATE}")
 if(KMESSAGING_DEV)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_IS_DEV)
 endif()
 # the app's own code in src/, each protocol's in a folder of its own:
-# src/telegram (TDLib), src/bridge (kmessaging-bridged), src/session (libsession)
+# src/telegram (TDLib), src/bridge (the library from bridged/), src/session (libsession)
 target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/telegram ${CMAKE_CURRENT_SOURCE_DIR}/src/bridge
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/session)
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/session ${CMAKE_CURRENT_SOURCE_DIR}/src/linked
+    ${CMAKE_CURRENT_SOURCE_DIR}/bridged/cmd/libkmbridge)
 
 qt_add_qml_module(kmessaging
     URI Kmessaging
@@ -374,7 +378,10 @@ qt_add_qml_module(kmessaging
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
         src/applog.h src/applog.cpp
+        src/memorylog.h src/memorylog.cpp
         src/bugreport.h src/bugreport.cpp
+        src/crashwatch.h src/crashwatch.cpp
+        src/crashreport.h src/crashreport.cpp
         src/report/redact.h src/report/redact.cpp
         src/report/seal.h src/report/seal.cpp
         src/privatefiles.h src/privatefiles.cpp
@@ -383,6 +390,7 @@ qt_add_qml_module(kmessaging
         src/accountdirs.h src/accountdirs.cpp
         src/migrations.h src/migrations.cpp
         src/bridge/cookies.h src/bridge/cookies.cpp
+        src/bridge/olddaemon.h src/bridge/olddaemon.cpp
         src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
         src/autostart.h src/autostart.cpp
         src/voicerecorder.h src/voicerecorder.cpp
@@ -391,6 +399,9 @@ qt_add_qml_module(kmessaging
         src/service.h src/service.cpp
         src/storage.h src/storage.cpp
         src/session/session.h src/session/session.cpp
+        src/linked/linkedchats.h src/linked/linkedchats.cpp
+        src/linked/merge.h src/linked/merge.cpp
+        src/linked/groups.h src/linked/groups.cpp
         src/telegram/telegram.h src/telegram/telegram_p.h src/telegram/telegram.cpp
         src/telegram/telegram_auth.cpp src/telegram/telegram_chats.cpp src/telegram/telegram_files.cpp
         src/telegram/telegram_messages.cpp src/telegram/telegram_views.cpp src/telegram/telegram_methods.cpp
@@ -411,6 +422,8 @@ qt_add_qml_module(kmessaging
         qml/WorkspaceView.qml
         qml/SettingsWindow.qml
         qml/BugReportWindow.qml
+        qml/CrashWindow.qml
+        qml/LinkedChatsWindow.qml
         qml/EmojiPicker.qml
         qml/StickerPicker.qml
         qml/ForwardDialog.qml
@@ -469,7 +482,9 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
         FILES assets/emoji-font/FluentEmoji.ttf
         OPTIONS -no-compress
     )
-    target_compile_definitions(kmessaging PRIVATE KMESSAGING_OWN_EMOJI)
+    file(SHA256 ${CMAKE_CURRENT_SOURCE_DIR}/assets/emoji-font/FluentEmoji.ttf KM_EMOJI_HASH)
+    string(SUBSTRING "${KM_EMOJI_HASH}" 0 16 KM_EMOJI_HASH)
+    target_compile_definitions(kmessaging PRIVATE KMESSAGING_OWN_EMOJI KMESSAGING_EMOJI_HASH="${KM_EMOJI_HASH}")
 endif()
 # the networks' marks in the rail
 qt_add_resources(kmessaging "networks"
@@ -477,6 +492,7 @@ qt_add_resources(kmessaging "networks"
     BASE assets/networks
     FILES assets/networks/whatsapp.svg assets/networks/telegram.svg assets/networks/messenger.svg
           assets/networks/instagram.svg assets/networks/signal.svg assets/networks/session.svg
+          assets/networks/linked.svg
 )
 # the skins that come with the app, the notification sounds
 qt_add_resources(kmessaging "skins"

@@ -24,7 +24,8 @@ Kirigami.ApplicationWindow {
     readonly property var bridge: Bridges.client(Settings.currentService)
     // the service on show needs a login (or isn't there at all)
     readonly property bool isSession: Settings.currentService === "session"
-    readonly property bool needsLogin: isSession ? !SessionNet.ready : bridge ? bridge.needsLogin : !Telegram.ready
+    readonly property bool isLinked: Settings.currentService === "linked"
+    readonly property bool needsLogin: isLinked ? false : isSession ? !SessionNet.ready : bridge ? bridge.needsLogin : !Telegram.ready
 
     title: "Kmessaging"
     minimumWidth: Kirigami.Units.gridUnit * 20
@@ -74,7 +75,8 @@ Kirigami.ApplicationWindow {
 
                     StackLayout {
                         // Telegram, the bridged networks, Session
-                        currentIndex: root.isSession ? 1 + Bridges.names.length
+                        currentIndex: root.isLinked ? 2 + Bridges.names.length
+                                      : root.isSession ? 1 + Bridges.names.length
                                       : root.bridge ? 1 + Bridges.names.indexOf(Settings.currentService) : 0
                         Layout.fillHeight: true
                         Layout.fillWidth: false
@@ -105,6 +107,12 @@ Kirigami.ApplicationWindow {
                             service: "session"
                             title: "Session"
                             chats: app.sessionChatsView
+                            collapsed: root.sidebarFolded
+                        }
+                        ChatListPane {
+                            service: "linked"
+                            title: qsTr("Linked chats")
+                            chats: app.linkedChatsView
                             collapsed: root.sidebarFolded
                         }
                     }
@@ -150,6 +158,25 @@ Kirigami.ApplicationWindow {
     function openAbout() {
         settingsLoader.active = true;
         settingsLoader.item.openAbout();
+    }
+    // the window of the linked chats: a new group, or that one
+    function openLinked(id) {
+        linkedLoader.active = true;
+        linkedLoader.item.open(id);
+    }
+    Loader {
+        id: linkedLoader
+        active: false
+        sourceComponent: LinkedChatsWindow { app: root.app }
+    }
+    // the last group gone while its list is on show
+    function leaveLinked() {
+        if (root.isLinked && LinkedChats.groups.length === 0)
+            Settings.currentService = "whatsapp";
+    }
+    Connections {
+        target: LinkedChats
+        function onGroupsChanged() { root.leaveLinked() }
     }
     // made on first use, kept after
     Loader {
@@ -200,6 +227,7 @@ Kirigami.ApplicationWindow {
         if (app.windowMaximized)
             showMaximized();
         Settings.attachZoom(root);
+        leaveLinked();
         Desktop.window = root;
     }
     // remembered for the next window

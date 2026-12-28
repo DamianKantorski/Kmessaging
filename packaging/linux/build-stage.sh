@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Buduje demona kmessaging-bridged (bridged/: WhatsApp, Messenger, Instagram, Signal)
+# Buduje mostek (bridged/: WhatsApp, Messenger, Instagram, Signal) jako bibliotekę
 # i aplikację, instaluje je do build-dist/stage (/usr). Z tego drzewa powstają pakiet .deb i AppImage.
 # całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
 {
@@ -12,9 +12,9 @@ fail() { printf '\n\033[1;31mBŁĄD [stage]: %s\033[0m\n' "$*" >&2; exit 1; }
 VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 [[ -n "$VERSION" ]] || fail "nie odczytano wersji (CMakeLists.txt)"
 # odmiana (build-local.sh ją przekazuje): OFF stabilna, ON rozwojowa
-# (kmessaging-dev z własnym demonem kmessaging-dev-bridged)
+# (kmessaging-dev, z własnymi kontami)
 DEV="${KMESSAGING_DEV:-$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)}"
-if [[ "$DEV" == ON ]]; then EXE=kmessaging-dev; BRIDGED=kmessaging-dev-bridged; else DEV=OFF; EXE=kmessaging; BRIDGED=kmessaging-bridged; fi
+if [[ "$DEV" == ON ]]; then EXE=kmessaging-dev; else DEV=OFF; EXE=kmessaging; fi
 WORK="$ROOT/build-dist"
 STAGE="$WORK/stage"
 CACHE="$WORK/cache"
@@ -23,15 +23,11 @@ mkdir -p "$CACHE"
 export GOMODCACHE="$CACHE/gomod" GOCACHE="$CACHE/gobuild" GOTOOLCHAIN=local CGO_ENABLED=1 GOFLAGS=-modcacherw
 rm -rf "$WORK"/whatevr-*   # źródła whatevrd z wersji do 0.2
 
-log "libsignal: biblioteka Signala dla demona"
+log "libsignal: biblioteka Signala dla mostka"
 signal="$(PROTOC=/opt/protobuf/bin/protoc bash "$ROOT/packaging/libsignal.sh" "$CACHE/libsignal" linux | tail -1)"
 
-log "kmessaging-bridged $VERSION: kompilacja"
-# mautrix używa encoding/json/v2: w Go 1.26 eksperyment, później wbudowany
-(cd "$ROOT/bridged"
- go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
- CGO_LDFLAGS="-L$signal" go build -tags signal -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$VERSION" \
-    -o "$WORK/$BRIDGED" ./cmd/kmessaging-bridged)
+log "mostek: kompilacja"
+SIGNAL_DIR="$signal" bash bridged/build-lib.sh "$WORK/libkmbridge.so"
 
 # Session: libsession-util wbudowany; źródła w cache.
 # libsodium i ngtcp2 w wersjach, z którymi libsession jest sprawdzany: te
@@ -60,9 +56,7 @@ cmake --build "$WORK/app"
 log "instalacja do $STAGE"
 rm -rf "$STAGE"
 DESTDIR="$STAGE" cmake --install "$WORK/app" > /dev/null
-install -Dm755 "$WORK/$BRIDGED" "$STAGE/usr/bin/$BRIDGED"
-sed "s|kmessaging-bridged|$BRIDGED|g" packaging/kmessaging-bridged.service \
-    | install -Dm644 /dev/stdin "$STAGE/usr/lib/systemd/user/$BRIDGED.service"
+install -Dm755 "$WORK/libkmbridge.so" "$STAGE/usr/lib/$EXE/libkmbridge.so"
 lic="$STAGE/usr/share/licenses/kmessaging"
 install -Dm644 LICENSE "$lic/LICENSE"
 install -Dm644 bridged/LICENSE.md "$lic/LICENSE.kmessaging-bridged"

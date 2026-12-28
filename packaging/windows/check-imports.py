@@ -4,7 +4,7 @@ Windows. One that MSYS2's tree has (a Qt, KDE, FFmpeg, GCC runtime DLL...)
 means a library was linked dynamically and the program would not start on a
 clean system: exit 1 naming it.
 
-check-imports.py --sysroot /opt/msys2/ucrt64 kmessaging.exe kmessaging-bridged.exe
+check-imports.py --sysroot /opt/msys2/ucrt64 kmessaging.exe kmessaging-bridge.dll
 """
 import argparse
 import os

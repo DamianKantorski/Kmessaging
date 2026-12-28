@@ -18,8 +18,6 @@ if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$need" "$have" | sort -V | head -n1
     fi 2>/dev/null
     exit 1
 fi
-# bez usługi systemd aplikacja sama uruchamia dołączony kmessaging-bridged,
-# gdy żaden demon nie odpowiada (z systemd, np. z pakietu, użyje tamtego)
 # pliki programu (powiadomienia, ikona) przed systemowymi
 export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 # tylko wtyczki i moduły QML z AppImage'a: systemowe są z innej wersji Qt

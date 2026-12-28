@@ -175,8 +175,8 @@ for theme in TEXT:
                                "scalable": (48, 32, 512)}[s]
             f.write(f"Size={size}\nMinSize={low}\nMaxSize={high}\nType=Scalable\n")
 networks = os.path.join(ROOT, "assets", "networks")
-shutil.rmtree(networks, ignore_errors=True)
-os.makedirs(networks)
+os.makedirs(networks, exist_ok=True)
+# (linked.svg, for chats linked across networks, is our own: it stays)
 for name, theirs in NETWORKS.items():
     svg = clean(open(find(theirs, ["apps/scalable"]), encoding="utf-8").read())
     with open(os.path.join(networks, name + ".svg"), "w", encoding="utf-8") as f:

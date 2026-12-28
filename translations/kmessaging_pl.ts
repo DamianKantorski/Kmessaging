@@ -3,6 +3,10 @@
 <TS version="2.1" language="pl_PL" sourcelanguage="en_US">
 <context>
     <name>AppWindow</name>
+    <message>
+        <source>Linked chats</source>
+        <translation>Czaty łączone</translation>
+    </message>
     <message numerus="yes">
         <source>A tab holds at most %n chat(s)</source>
         <translation>
@@ -180,20 +184,6 @@
 <context>
     <name>BridgeLoginPage</name>
     <message>
-        <source>The bridge daemon is not running</source>
-        <translation>Demon mostków nie działa</translation>
-    </message>
-    <message>
-        <source>%1 goes through kmessaging-bridged, which Kmessaging starts by itself. If this message stays, quit Kmessaging from the tray and start it again.</source>
-        <translation>%1 działa przez kmessaging-bridged, który Kmessaging uruchamia sam. Jeśli ten komunikat nie znika, zakończ Kmessaging z zasobnika i uruchom go ponownie.</translation>
-    </message>
-    <message>
-        <source>%1 goes through kmessaging-bridged. Start it with:
-systemctl --user enable --now kmessaging-bridged</source>
-        <translation>%1 działa przez kmessaging-bridged. Uruchom go poleceniem:
-systemctl --user enable --now kmessaging-bridged</translation>
-    </message>
-    <message>
         <source>Log in to see your %1 chats here, beside the others. Choose how:</source>
         <translation>Zaloguj się, żeby widzieć tu czaty %1 obok pozostałych. Wybierz sposób:</translation>
     </message>
@@ -228,6 +218,14 @@ systemctl --user enable --now kmessaging-bridged</translation>
     <message>
         <source>Close the login window</source>
         <translation>Zamknij okno logowania</translation>
+    </message>
+    <message>
+        <source>%1 can&apos;t be started</source>
+        <translation>Nie można uruchomić: %1</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation>Uruchamianie…</translation>
     </message>
     <message>
         <source>Log in on the website</source>
@@ -1055,16 +1053,28 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>BridgedConnection</name>
     <message>
-        <source>The bridge daemon went away</source>
-        <translation>Demon mostków przestał odpowiadać</translation>
+        <source>A file of the app is missing or damaged: %1. Install Kmessaging again.</source>
+        <translation>Brakuje pliku aplikacji albo jest uszkodzony: %1. Zainstaluj Kmessaging ponownie.</translation>
     </message>
     <message>
-        <source>The bridge daemon is not running</source>
-        <translation>Demon mostków nie działa</translation>
+        <source>Its data is in use by another program, perhaps another Kmessaging that is still closing.</source>
+        <translation>Dane tej sieci są używane przez inny program, być może przez Kmessaging, który się jeszcze zamyka.</translation>
     </message>
     <message>
-        <source>The bridge daemon did not answer in time</source>
-        <translation>Demon mostka nie odpowiedział na czas</translation>
+        <source>The folder with its data can&apos;t be opened.</source>
+        <translation>Nie można otworzyć folderu z danymi tej sieci.</translation>
+    </message>
+    <message>
+        <source>The bridge is not running</source>
+        <translation>Mostek nie działa</translation>
+    </message>
+    <message>
+        <source>The bridge did not answer in time</source>
+        <translation>Mostek nie odpowiedział na czas</translation>
+    </message>
+    <message>
+        <source>The app and its bridge are of different versions. Install Kmessaging again.</source>
+        <translation>Aplikacja i jej mostek są w różnych wersjach. Zainstaluj Kmessaging ponownie.</translation>
     </message>
 </context>
 <context>
@@ -1228,6 +1238,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Czaty</translation>
     </message>
     <message>
+        <source>Link chats of different networks</source>
+        <translation>Połącz czaty z różnych sieci</translation>
+    </message>
+    <message>
         <source>New chat (Ctrl+N)</source>
         <translation>Nowy czat (Ctrl+N)</translation>
     </message>
@@ -1284,6 +1298,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wszystkie czaty</translation>
     </message>
     <message>
+        <source>Search for people on Telegram…</source>
+        <translation>Szukaj osób w sieci Telegram…</translation>
+    </message>
+    <message>
+        <source>Search for people on %1…</source>
+        <translation>Szukaj osób w sieci %1…</translation>
+    </message>
+    <message>
         <source>Nothing found</source>
         <translation>Nic nie znaleziono</translation>
     </message>
@@ -1318,6 +1340,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Mute</source>
         <translation>Wycisz</translation>
+    </message>
+    <message>
+        <source>Change the linked chats…</source>
+        <translation>Zmień połączone czaty…</translation>
     </message>
     <message>
         <source>Unarchive</source>
@@ -1545,6 +1571,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Pin</source>
         <translation>Przypnij</translation>
+    </message>
+    <message>
+        <source>Change the linked chats…</source>
+        <translation>Zmień połączone czaty…</translation>
     </message>
     <message>
         <source>Unarchive</source>
@@ -1781,6 +1811,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Napisz wiadomość…</translation>
     </message>
     <message>
+        <source>Answer on %1</source>
+        <translation>Odpowiedz przez %1</translation>
+    </message>
+    <message>
+        <source>Pick the network to answer on</source>
+        <translation>Wybierz sieć dla odpowiedzi</translation>
+    </message>
+    <message>
+        <source>not available</source>
+        <translation>niedostępna</translation>
+    </message>
+    <message>
         <source>Send the voice message</source>
         <translation>Wyślij wiadomość głosową</translation>
     </message>
@@ -1795,6 +1837,49 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Send</source>
         <translation>Wyślij</translation>
+    </message>
+</context>
+<context>
+    <name>CrashWindow</name>
+    <message>
+        <source>Kmessaging has stopped working</source>
+        <translation>Kmessaging przestał działać</translation>
+    </message>
+    <message>
+        <source>Kmessaging stopped working the last time</source>
+        <translation>Kmessaging ostatnio przestał działać</translation>
+    </message>
+    <message>
+        <source>The part that connects to WhatsApp, Messenger, Instagram and Signal ran into an error it could not go on from, and the whole app closed with it.</source>
+        <translation>W części, która łączy się z WhatsAppem, Messengerem, Instagramem i Signalem, wystąpił błąd uniemożliwiający dalsze działanie. Razem z nią zamknęła się cała aplikacja.</translation>
+    </message>
+    <message>
+        <source>The app ran into an error it could not go on from.</source>
+        <translation>W aplikacji wystąpił błąd uniemożliwiający dalsze działanie.</translation>
+    </message>
+    <message>
+        <source>Your accounts and saved messages stay where they were. Check whether the last message you were sending went out.</source>
+        <translation>Konta i zapisane wiadomości zostają na swoim miejscu. Sprawdź, czy ostatnia wysyłana wiadomość dotarła.</translation>
+    </message>
+    <message>
+        <source>A report with the logs helps to fix it. You see what is in it first, and nothing goes without your click.</source>
+        <translation>Zgłoszenie z logami pomoże to naprawić. Najpierw zobaczysz, co zawiera, i nic nie zostanie wysłane bez Twojego kliknięcia.</translation>
+    </message>
+    <message>
+        <source>Technical details</source>
+        <translation>Szczegóły techniczne</translation>
+    </message>
+    <message>
+        <source>Report the problem…</source>
+        <translation>Zgłoś problem…</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
+    </message>
+    <message>
+        <source>Start again</source>
+        <translation>Uruchom ponownie</translation>
     </message>
 </context>
 <context>
@@ -2054,6 +2139,96 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>LinkedChats</name>
+    <message>
+        <source>No such chat</source>
+        <translation>Nie ma takiego czatu</translation>
+    </message>
+    <message>
+        <source>None of this group&apos;s networks can be written to now</source>
+        <translation>W żadnej z sieci tej grupy nie można teraz pisać</translation>
+    </message>
+    <message>
+        <source>A linked chat can&apos;t do that</source>
+        <translation>Czat łączony tego nie potrafi</translation>
+    </message>
+</context>
+<context>
+    <name>LinkedChatsWindow</name>
+    <message>
+        <source>Linked chats</source>
+        <translation>Czaty łączone</translation>
+    </message>
+    <message>
+        <source>Unlink these chats?</source>
+        <translation>Rozłączyć te czaty?</translation>
+    </message>
+    <message>
+        <source>The group goes; the chats and their messages stay in their own networks.</source>
+        <translation>Zniknie tylko grupa. Czaty i ich wiadomości zostaną w swoich sieciach.</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nowa grupa</translation>
+    </message>
+    <message>
+        <source>Pick the chats of the same person on different networks. Their messages show together, in the order they were sent; each chat also stays where it was.</source>
+        <translation>Wybierz czaty tej samej osoby z różnych sieci. Ich wiadomości pokażą się razem, w kolejności wysłania, a każdy czat zostanie też na swoim miejscu.</translation>
+    </message>
+    <message>
+        <source>Name (empty: %1)</source>
+        <translation>Nazwa (puste: %1)</translation>
+    </message>
+    <message>
+        <source>Name of the group</source>
+        <translation>Nazwa grupy</translation>
+    </message>
+    <message>
+        <source>Take out %1</source>
+        <translation>Usuń z grupy: %1</translation>
+    </message>
+    <message>
+        <source>Search chats of all networks…</source>
+        <translation>Szukaj czatów we wszystkich sieciach…</translation>
+    </message>
+    <message>
+        <source>Similar names</source>
+        <translation>Podobne nazwy</translation>
+    </message>
+    <message>
+        <source>All chats</source>
+        <translation>Wszystkie czaty</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nic nie znaleziono</translation>
+    </message>
+    <message>
+        <source>No chats</source>
+        <translation>Brak czatów</translation>
+    </message>
+    <message>
+        <source>Unlink…</source>
+        <translation>Rozłącz…</translation>
+    </message>
+    <message>
+        <source>Pick at least two chats</source>
+        <translation>Wybierz co najmniej dwa czaty</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Zapisz</translation>
+    </message>
+    <message>
+        <source>Link the chats</source>
+        <translation>Połącz czaty</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
+    </message>
+</context>
+<context>
     <name>MediaViewer</name>
     <message>
         <source>Could not save the file</source>
@@ -2178,6 +2353,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>logged out, log in again</source>
         <translation>wylogowany, zaloguj ponownie</translation>
+    </message>
+    <message>
+        <source>Linked</source>
+        <translation>Łączone</translation>
     </message>
     <message>
         <source>About</source>
@@ -2661,6 +2840,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>With a background of their own: %1. One picked here replaces them.</source>
         <translation>Własne tło mają: %1. Wybrane tutaj je zastąpi.</translation>
+    </message>
+    <message>
+        <source>Icons above the chat list:</source>
+        <translation>Ikony nad listą czatów:</translation>
     </message>
     <message>
         <source>Interface scale:</source>

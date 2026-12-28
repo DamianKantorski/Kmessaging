@@ -21,6 +21,9 @@
 #if defined(__GLIBC__)
 #include <malloc.h>
 #endif
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <QTimer>
 
 #ifdef Q_OS_WIN
@@ -51,12 +54,16 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #include <KDBusService>
 #include <cerrno>
 #include <csignal>
+#include <sys/socket.h>
 #include <unistd.h>
+#include <QSocketNotifier>
 #endif
 #include <QThread>
 
 #include "applog.h"
+#include "crashwatch.h"
 #include "desktop.h"
+#include "memorylog.h"
 #include "settings.h"
 #include "skins.h"
 #include "sounds.h"
@@ -64,11 +71,36 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #include "bridge/bridge.h"
 #include "session/session.h"
 #include "keywallet.h"
+#include "linked/linkedchats.h"
 #include "privatefiles.h"
 #include "storage.h"
 #include "updater.h"
 #include "autostart.h"
 #include "thumbnails.h"
+
+#ifndef Q_OS_WIN
+// a logout, `kill`, Ctrl+C: a quit like any other, so that the bridge and the
+// databases are closed (a second one ends it at once)
+static int s_quitPipe[2];
+static void quitOnSignals()
+{
+    if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, s_quitPipe) != 0)
+        return;
+    auto *told = new QSocketNotifier(s_quitPipe[1], QSocketNotifier::Read, qApp);
+    QObject::connect(told, &QSocketNotifier::activated, qApp, [told] {
+        told->setEnabled(false);
+        QCoreApplication::quit();
+    });
+    struct sigaction sa{};
+    sa.sa_handler = [](int) {
+        if (::write(s_quitPipe[0], "q", 1) < 0) {
+        }
+    };
+    sa.sa_flags = SA_RESETHAND | SA_RESTART | SA_ONSTACK;
+    for (int s : {SIGTERM, SIGINT, SIGHUP})
+        ::sigaction(s, &sa, nullptr);
+}
+#endif
 
 static int run(int argc, char *argv[])
 {
@@ -78,6 +110,18 @@ static int run(int argc, char *argv[])
     // each keeping its own free pages. A few shared ones hold far less.
     // Before any thread starts.
     mallopt(M_ARENA_MAX, 4);
+    // A picture's buffer is freed soon after it was needed. glibc takes the
+    // first such as a sign to keep the next ones (up to 32 MB each) in its
+    // arenas, where they stay after it; fixed, the limit sends each back to
+    // the system at once.
+    mallopt(M_MMAP_THRESHOLD, 256 * 1024);
+#endif
+#ifdef PR_SET_THP_DISABLE
+    // where the system gives every program huge pages (2 MB at a time), a few
+    // kB in use keep the whole page, and what malloc_trim() gives back below
+    // is filled up again: tens of MB for nothing. What this app starts has it
+    // too, which does no harm.
+    prctl(PR_SET_THP_DISABLE, 1, 0, 0, 0);
 #endif
     // WhatsApp clips are short and small; decoding them on the CPU is cheap,
     // while hardware decoding (NVDEC/CUDA on NVIDIA) pulls a whole GPU compute
@@ -146,6 +190,13 @@ static int run(int argc, char *argv[])
     new Sounds(&app);
     new Skins(&app);
 
+    if (crashwatch::isWindow()) {
+        QApplication::setQuitOnLastWindowClosed(true);
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Kmessaging", "CrashWindow");
+        return engine.rootObjects().isEmpty() ? 1 : app.exec();
+    }
+
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addVersionOption();
@@ -178,7 +229,9 @@ static int run(int argc, char *argv[])
         return 0;
 #else
     KDBusService service(KDBusService::Unique);
+    quitOnSignals();
 #endif
+    crashwatch::watch();
 
 #ifndef Q_OS_WIN
     // Qt Quick draws with OpenGL here; where there is none (a virtual
@@ -205,10 +258,12 @@ static int run(int argc, char *argv[])
     Updater::takeOverFromOther();
     // the services before any View looks for them
     new TelegramClient(&app);
-    // networks through kmessaging-bridged (WhatsApp, Messenger, Instagram)
+    // networks through the bridge (WhatsApp, Messenger, Instagram)
     new Bridges(&app);
     // Session, through libsession-util (when built with it)
     new SessionClient(&app);
+    // chats of several networks linked in one, over all of the above
+    new LinkedChats(&app);
     // the disk it takes, kept under the limit in the settings
     new Storage(&app);
     // updates of the Windows install and the AppImage
@@ -221,7 +276,9 @@ static int run(int argc, char *argv[])
     engine.loadFromModule("Kmessaging", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
-
+    // it died the last time and could not say so then
+    if (crashwatch::takeUnseen())
+        engine.loadFromModule("Kmessaging", "CrashWindow");
 
     // A burst (history sync, a busy group) leaves freed memory parked in the
     // JS heap and in glibc's arenas, where it stays counted against us. Every
@@ -242,6 +299,7 @@ static int run(int argc, char *argv[])
         malloc_trim(0);
 #endif
     });
+    memorylog::start(&engine);
     // the window comes and goes (Desktop.windowLoaded); once it is gone,
     // its memory: the JS heap, then free pages back to the system
     auto *desktop = engine.singletonInstance<Desktop *>("Kmessaging", "Desktop");
@@ -263,6 +321,7 @@ static int run(int argc, char *argv[])
 #endif
 
     const int rc = app.exec();
+    crashwatch::finished();
     // The services keep QML callbacks (QJSValue) of requests still under way;
     // freed after the engine they would touch its freed heap (a crash on
     // quit). They go first, while the engine is still there; and before them
@@ -277,6 +336,8 @@ static int run(int argc, char *argv[])
 
 int main(int argc, char *argv[])
 {
+    if (!crashwatch::start(argc, argv))
+        return 0;
     const int rc = run(argc, argv);
     // Everything of ours is gone and saved by now. With TDLib's threads still
     // at work the rest of an exit would end in its abort(): without it, then

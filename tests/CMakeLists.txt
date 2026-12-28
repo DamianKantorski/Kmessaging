@@ -47,6 +47,7 @@ km_test(tst_accountdirs SOURCES accountdirs.h accountdirs.cpp)
 km_test(tst_dbcopies SOURCES dbcopies.h dbcopies.cpp)
 km_test(tst_skinscheme SOURCES skinscheme.h skinscheme.cpp LIBS Qt6::Gui)
 km_test(tst_report SOURCES report/redact.h report/redact.cpp report/seal.h report/seal.cpp LIBS OpenSSL::Crypto)
+km_test(tst_linked SOURCES linked/merge.h linked/merge.cpp linked/groups.h linked/groups.cpp)
 km_test(tst_albums SOURCES albums.h)
 km_test(tst_emojifont SOURCES emojifont.h emojifont.cpp LIBS Qt6::Gui)
 km_test(tst_zip SOURCES zip.h zip.cpp LIBS ZLIB::ZLIB)
@@ -60,6 +61,12 @@ km_test(tst_updatesig SOURCES update/updatesig.h update/updatesig.cpp LIBS OpenS
 # not the releases' one
 target_compile_definitions(tst_updatesig PRIVATE
     KMESSAGING_UPDATE_PUBKEY="11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=")
+
+if(UNIX)
+    km_test(tst_olddaemon SOURCES bridge/olddaemon.h bridge/olddaemon.cpp)
+    km_test(tst_crashwatch SOURCES crashwatch.h crashwatch.cpp)
+    target_compile_definitions(tst_crashwatch PRIVATE KMESSAGING_EXE="crashwatch-test" KMESSAGING_VERSION="0")
+endif()
 
 # on a session bus of its own: never the user's wallet
 find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)

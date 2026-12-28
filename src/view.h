@@ -88,7 +88,13 @@ public:
     // from Client
     void subscribed(quint64 sub, const QString &anchorId);
     void subscribeFailed(const QString &code, const QString &message);
-    void applyUpdate(const whatevr::v2::ViewUpdate &u);
+    virtual void applyUpdate(const whatevr::v2::ViewUpdate &u);
+
+protected:
+    // whether the service can feed this view now
+    virtual bool reachable(const Service *s) const;
+    // where this view's rows come from now
+    Service *source() const;
 
 Q_SIGNALS:
     void serviceChanged();
@@ -121,8 +127,6 @@ private:
     };
 
     void resubscribe();
-    // where this view's rows come from now
-    Service *source() const;
     void onServiceConnectedChanged();
     void dropSubscription();
     int lowerBound(const QByteArray &sort, const QString &id) const;

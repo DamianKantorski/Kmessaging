@@ -17,6 +17,13 @@ Kirigami.Dialog {
     // a newer one
     property string asked: ""
 
+    // what to look for right away (from the chat list's search)
+    property string startWith: ""
+    function find(text) {
+        startWith = text;
+        open();
+    }
+
     title: qsTr("New Telegram chat")
     preferredWidth: Kirigami.Units.gridUnit * 24
     preferredHeight: Kirigami.Units.gridUnit * 28
@@ -64,7 +71,9 @@ Kirigami.Dialog {
         field.clear();
         results = [];
         error = "";
-        search("");
+        field.text = startWith;
+        startWith = "";
+        search(field.text);
         field.forceActiveFocus();
     }
 

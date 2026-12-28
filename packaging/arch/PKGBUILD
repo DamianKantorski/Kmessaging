@@ -1,14 +1,13 @@
 # Local package: run `makepkg -si` in packaging/arch/ (or ./build-local.sh arch).
 #
-# One package for everything: kmessaging-bridged (bridged/, the mautrix
-# bridgev2 connectors) for WhatsApp, Messenger, Instagram and Signal, TDLib for
-# Telegram, and this KDE frontend.
+# One package for everything: the bridge (bridged/, the mautrix bridgev2
+# connectors, a library of the app's) for WhatsApp, Messenger, Instagram and
+# Signal, TDLib for Telegram, and this KDE frontend.
 #
 # The flavour follows the KMESSAGING_DEV default in CMakeLists.txt: OFF (branch
 # main) makes kmessaging, ON (branch dev) kmessaging-dev, the development
-# build with its own program name, menu entry, icon and bridge daemon
-# (kmessaging-dev-bridged, with its own accounts). The two install side by
-# side; the apps share the settings, Telegram and Session are apart too.
+# build with its own program name, menu entry, icon and accounts. The two
+# install side by side and share the settings.
 _root="${startdir:-$PWD}/../.."
 _dev="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' "$_root/CMakeLists.txt")"
 pkgver="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' "$_root/CMakeLists.txt")"
@@ -16,12 +15,10 @@ pkgrel=1
 if [[ "$_dev" == ON ]]; then
   pkgname=kmessaging-dev
   pkgdesc="Kmessaging, development version: WhatsApp, Telegram, Messenger, Instagram, Signal and Session in one native KDE app (beside kmessaging)"
-  _bridged=kmessaging-dev-bridged
   install=kmessaging-dev.install
 else
   pkgname=kmessaging
   pkgdesc="WhatsApp, Telegram, Messenger, Instagram, Signal and Session in one native KDE (Qt6/Kirigami) app"
-  _bridged=kmessaging-bridged
   install=kmessaging.install
 fi
 # TDLib for Telegram, linked statically (the same commit as docker/build-tdlib.sh)
@@ -69,17 +66,13 @@ source=("td::git+https://github.com/tdlib/td.git#commit=$_tdcommit")
 sha256sums=('SKIP')
 
 build() {
-  # kmessaging-bridged (Go, cgo for SQLite and WebP; modules come from the Go proxy)
-  cd "$_root/bridged"
+  # the bridge, a library (Go, cgo for SQLite and WebP; modules come from the Go proxy)
   export GOPATH="$srcdir/gopath" GOFLAGS="-modcacherw"
   export CGO_ENABLED=1 CGO_CFLAGS="$CFLAGS" CGO_LDFLAGS="$LDFLAGS"
   # Signal's library, static: once per version, in the cache when there is one
   local signal="$(bash "$_root/packaging/libsignal.sh" \
     "${KMESSAGING_SIGNAL_CACHE:-$srcdir/libsignal}" linux | tail -1)"
-  # mautrix uses encoding/json/v2: an experiment in Go 1.26, built in later
-  (go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
-   CGO_LDFLAGS="$LDFLAGS -L$signal" go build -tags signal -trimpath -buildmode=pie -ldflags "-s -w -X main.version=$pkgver" \
-     -o "$srcdir/$_bridged" ./cmd/kmessaging-bridged)
+  SIGNAL_DIR="$signal" bash "$_root/bridged/build-lib.sh" "$srcdir/libkmbridge.so"
 
   # OpenSSL, static: once per script and flags, like TDLib below, which has
   # its place written into its CMake files
@@ -209,10 +202,7 @@ build() {
 package() {
   local share="$pkgdir/usr/share"
   DESTDIR="$pkgdir" cmake --install "$srcdir/build"
-  # the daemon, named for the flavour: its data and socket go by that name
-  install -Dm755 "$srcdir/$_bridged" "$pkgdir/usr/bin/$_bridged"
-  sed "s|kmessaging-bridged|$_bridged|g" "$_root/packaging/kmessaging-bridged.service" \
-    | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/$_bridged.service"
+  install -Dm755 "$srcdir/libkmbridge.so" "$pkgdir/usr/lib/$pkgname/libkmbridge.so"
 
   install -Dm644 "$_root/LICENSE" "$share/licenses/$pkgname/LICENSE"
   install -Dm644 "$_root/assets/LICENSE.icons" "$share/licenses/$pkgname/LICENSE.icons"
@@ -223,6 +213,6 @@ package() {
   # build-native.sh: the ISA level the programs say they need, set back to
   # what our flags built (CachyOS' glibc marks everything linked as v4)
   if [[ -n "${KMESSAGING_ISA_NEEDED:-}" ]]; then
-    python3 "$_root/packaging/arch/isa-needed.py" "$KMESSAGING_ISA_NEEDED" "$pkgdir"/usr/bin/*
+    python3 "$_root/packaging/arch/isa-needed.py" "$KMESSAGING_ISA_NEEDED" "$pkgdir"/usr/bin/* "$pkgdir"/usr/lib/*/libkmbridge.so
   fi
 }

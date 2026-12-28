@@ -22,6 +22,13 @@ Kirigami.Dialog {
     readonly property var caps: client ? client.groupCaps : ({})
     readonly property bool canGroup: caps.min !== undefined
 
+    // what to look for right away (from the chat list's search)
+    property string startWith: ""
+    function find(text) {
+        startWith = text;
+        open();
+    }
+
     title: !client ? "" : groupMode ? qsTr("New %1 group").arg(client.display) : qsTr("New %1 chat").arg(client.display)
     preferredWidth: Kirigami.Units.gridUnit * 24
     preferredHeight: Kirigami.Units.gridUnit * 28
@@ -81,6 +88,9 @@ Kirigami.Dialog {
         picked = {};
         groupName.clear();
         client.findPeople("");
+        // (setting it asks again)
+        field.text = startWith;
+        startWith = "";
         field.forceActiveFocus();
     }
 

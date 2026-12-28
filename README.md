@@ -6,7 +6,7 @@
 other Linux desktops and Windows. Qt 6 and Kirigami, not a browser in a window; your accounts
 talk to the networks straight from your computer, with no bridge server in between.
 
-![Two chats from two networks side by side](docs/screenshot.png)
+![One person's chats on WhatsApp and Signal linked in one, beside a Messenger group](docs/screenshot.png)
 
 | Light skin, album | Skin editor | Settings |
 |---|---|---|
@@ -17,6 +17,7 @@ talk to the networks straight from your computer, with no bridge server in betwe
 ## Features
 
 - **Tabs and groups**: chats from every network as tabs, up to 6 side by side in one
+- **Linked chats**: one person's chats on several networks as a single conversation, each message in its network's colour
 - **Messages**: replies, reactions, editing, deleting, forwarding, formatting, search in a chat, drafts; a send can be cancelled, and what didn't go out sent again
 - **Media**: photos, videos, files and voice messages; several at once go as an album, in Standard, HD or Original quality
 - **Emoji, stickers, GIFs** and animated 7TV emotes; emoji suggestions while typing
@@ -77,7 +78,7 @@ unofficial clients may break their terms and can get an account banned. Use at y
 
 ## License
 
-GPL-3.0-or-later ([LICENSE](LICENSE)); the `bridged/` daemon is AGPL-3.0-or-later. Icons:
+GPL-3.0-or-later ([LICENSE](LICENSE)); the `bridged/` library in it is AGPL-3.0-or-later. Icons:
 [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) by L4ki (GPL-3.0). Emoji data:
 [emojibase](https://emojibase.dev) (MIT). Fluent emoji: [Microsoft](https://github.com/microsoft/fluentui-emoji),
 as a [font](https://github.com/tetunori/fluent-emoji-webfont) by Tetsunori Nakayama (MIT). `proto/` comes from

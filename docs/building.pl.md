@@ -4,7 +4,7 @@
 
 ## Budowanie ręczne
 
-Go (dla `kmessaging-bridged`), TDLib (AUR `telegram-tdlib` albo ze źródeł jak w
+Go (dla mostka, `bridged/`), TDLib (AUR `telegram-tdlib` albo ze źródeł jak w
 `docker/build-tdlib.sh`) i biblioteki KDE/Qt:
 
 ```fish
@@ -12,7 +12,7 @@ sudo pacman -S --needed qt6-base qt6-declarative qt6-webengine qt6-multimedia qt
     kirigami kiconthemes knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
     qqc2-desktop-style sonnet protobuf ffmpeg qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib
-(cd bridged && go build -o ../build/kmessaging-bridged ./cmd/kmessaging-bridged)
+bridged/build-lib.sh build/bin/libkmbridge.so
 ```
 
 ```fish
@@ -52,12 +52,11 @@ w każdym innym kliencie Telegrama.
 
 ## Pakiet Arch Linux
 
-Jeden pakiet zawiera wszystko: `kmessaging-bridged`, TDLib i ten frontend.
+Jeden pakiet zawiera wszystko: mostek, TDLib i ten frontend.
 
 ```fish
 cd packaging/arch
 makepkg -siC
-systemctl --user enable --now kmessaging-bridged   # opcjonalnie: aplikacja uruchamia go też sama
 ```
 
 TDLib kompiluje się długo. Z `KMESSAGING_TDLIB_CACHE=~/.cache/kmessaging-tdlib
@@ -95,9 +94,9 @@ Plik wykonywalny jest oznaczony jako wymagający v3, a budowanie przerywa się, 
 wymagało więcej. Budowanie w Dockerze zostaje przy ogólnym `x86-64` Archa.
 `KMESSAGING_NATIVE_FLAGS=1` zostawia flagi systemowe. Brakujące zależności skrypt wypisuje jako polecenie `pacman`, sam nic nie instaluje.
 
-Każdy pakiet zawiera też `kmessaging-bridged`. Pakiety .deb i Arch instalują go jako usługę
-systemd użytkownika (`kmessaging-bridged.service`), którą uruchamia aplikacja; AppImage uruchamia
-demona z siebie.
+Każdy pakiet zawiera też mostek do WhatsAppa, Messengera, Instagrama i Signala, bibliotekę, którą
+ładuje aplikacja: `/usr/lib/<program>/libkmbridge.so`, na Windows `<program>-bridge.dll` obok
+programu. Do 0.9 był osobnym demonem (`kmessaging-bridged`); jeśli jeszcze działa, aplikacja go zatrzyma.
 
 ## Aktualizacje
 
@@ -126,8 +125,7 @@ administratora.
   razem pyta o hasło (`share/polkit-1/actions/io.github.damiankantorski.<program>.policy`).
   Program pomocniczy kopiuje pakiet tam, gdzie pisze tylko root, sam sprawdza nazwę, wersję
   i podpis tej kopii i oddaje ją `apt-get install` albo `pacman -U`. Potem aplikacja uruchamia
-  ponownie demona mostków i siebie. Demon działający jeszcze z podmienionego programu jest
-  uruchamiany ponownie także po ręcznej instalacji pakietu. Pakiety stabilny i dev instalują
+  się ponownie. Pakiety stabilny i dev instalują
   się obok siebie, więc każdy trzyma się swojej odmiany. Pierwszą wersję, która to umie
   (0.8.0), trzeba zainstalować ręcznie.
 
@@ -145,8 +143,8 @@ z wyższym numerem wersji, także dla wydań próbnych dev.
 ## Wersja rozwojowa (gałąź `dev`)
 
 Gałąź `dev` buduje **kmessaging-dev**, który instaluje się obok `kmessaging`:
-własna nazwa programu, skrót w menu i ikona (plakietka DEV) oraz własny demon
-`kmessaging-dev-bridged` (dane w `~/.local/share/kmessaging-dev-bridged`, więc
+własna nazwa programu, skrót w menu i ikona (plakietka DEV) oraz własne konta
+mostka (dane w `~/.local/share/kmessaging-dev-bridged`, więc
 WhatsApp, Messenger, Instagram i Signal logują się w nim osobno). Telegram i Session też są osobne,
 w `~/.local/share/kmessaging-dev` (przed 0.7.0 były wspólne), więc nowsza biblioteka w wersji
 dev nie rusza baz stabilnej. Obie aplikacje dzielą ustawienia i nie działają naraz. Konta przenosi
@@ -167,6 +165,10 @@ cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
 cmake --build build/tests
 ctest --test-dir build/tests --output-on-failure
 (cd bridged && go test -race ./... && go test ./internal/api)
+# biblioteka tak, jak widzi ją aplikacja, razem z jej awariami
+bridged/build-lib.sh /tmp/kmb/libkmbridge.so
+cc -o /tmp/kmb/try bridged/test/library.c -Ibridged/cmd/libkmbridge
+/tmp/kmb/try /tmp/kmb/libkmbridge.so /tmp/kmb/data
 ```
 
 GitHub uruchamia jedne i drugie przy każdym pushu na `main` i `dev` (`.github/workflows/tests.yml`).
@@ -207,7 +209,7 @@ otworzą tych baz, dopóki opcja jest włączona.
 
 ## Signal na prawdziwej sieci
 
-`tests/signal-live.py` sprawdza Signala przez demona dwoma kontami
+`tests/signal-live.py` sprawdza Signala przez mostek dwoma kontami
 [signal-cli](https://github.com/AsamK/signal-cli), bez telefonu: wiadomości, odpowiedzi, reakcje,
 edycję, usuwanie, pliki, albumy, potwierdzenia, grupę. Potrzebuje dwóch wolnych numerów, które
 rejestrujesz sam; skrypt mówi jak. Nie do CI.
@@ -215,9 +217,9 @@ rejestrujesz sam; skrypt mówi jak. Nie do CI.
 ## Przełączniki i narzędzia
 
 - `kmessaging --hidden`: start od razu w zasobniku (np. w autostarcie Plasmy)
-- `KMESSAGING_BRIDGED_SOCKET=/ścieżka/do/gniazda`: inne gniazdo demona
-- `kmessaging-bridged --debug`: szczegółowy dziennik demona (`journalctl --user -u kmessaging-bridged`)
-- Logi do zgłoszeń, po 2 MB i tyle samo wcześniejszych (`.1`): aplikacji w `~/.local/state/kmessaging/kmessaging.log`, demona w jego katalogu danych, `daemon.log` (Windows: oba w `%LOCALAPPDATA%`)
+- `KMESSAGING_BRIDGE=/ścieżka/libkmbridge.so`: inna biblioteka mostka (tylko kmessaging-dev)
+- `go run ./cmd/kmessaging-bridged --data <folder> --socket <ścieżka> --debug` w `bridged/`: mostek bez aplikacji, linie JSON na gnieździe
+- Logi do zgłoszeń, po 2 MB i tyle samo wcześniejszych (`.1`): aplikacji w `~/.local/state/kmessaging/kmessaging.log`, mostka w jego katalogu danych, `daemon.log` (Windows: oba w `%LOCALAPPDATA%`). Awaria: `kmessaging.crash` obok logu aplikacji, po pokazaniu `.crash.last`
 - `packaging/report-key.sh`: raz, para kluczy, dla której szyfruje „Zgłoś problem” w Ustawienia → O aplikacji (prywatny: `~/.config/kmessaging/report-key.pem`, zrób kopię; publiczny: `packaging/report-cert.pem`, zatwierdź go). Bez niego zgłoszenie można tylko zapisać do pliku
 - `tools/open-report.sh zgłoszenie.txt`: otwiera zgłoszenie po numerze (z serwera, `report-server/`) albo plik z GitHuba lub e-maila (adres: `kAddress` w `src/bugreport.cpp`)
 - `tools/report-viewer.py`: to samo w oknie, z listą zgłoszeń, wyszukiwaniem i filtrem błędów (wymaga `pyside6`); `--menu` dodaje je do menu programów
@@ -230,10 +232,12 @@ rejestrujesz sam; skrypt mówi jak. Nie do CI.
 
 | plik | rola |
 | --- | --- |
-| `src/bridge/` | `kmessaging-bridged`: gniazdo (linie JSON), każda sieć jako usługa, jej wiersze w formacie aplikacji |
+| `src/bridge/` | biblioteka mostka (ładowana; pytania i odpowiedzi w JSON), każda sieć jako usługa, jej wiersze w formacie aplikacji; `olddaemon`: zatrzymanie demona z 0.9 |
+| `src/crashwatch.*` | awarię zapisuje ginący proces, a pokazuje drugi (`qml/CrashWindow.qml`), który czeka na to uśpiony |
 | `src/telegram/` | Telegram przez TDLib |
+| `src/linked/` | czaty z kilku sieci połączone w jeden: usługa nad pozostałymi (`linkedchats`), ich wiadomości po kolei i bez luk (`merge`), plik z grupami (`groups`). Własnych wiadomości nie trzyma: są w bazach sieci |
 | `src/session/` | Session przez klienta libsession-util |
-| `bridged/` | `kmessaging-bridged`, demon (Go, AGPL-3.0): konektory mautrix bridgev2 z lokalną stroną Matrix |
+| `bridged/` | mostek (Go, AGPL-3.0): konektory mautrix bridgev2 z lokalną stroną Matrix, jako biblioteka z czterema funkcjami C (`cmd/libkmbridge/kmbridge.h`: bajty i callback, więc użyje jej każdy frontend) |
 | `src/workspace.*` | karty, grupy, fokus, szkice (zapisywane w `~/.config/kmessaging/workspace.conf`); QML tylko to rysuje |
 | `src/settings.*` | ustawienia (`~/.config/kmessaging/settings.conf`), rozmiary czcionek, kontrast kolorów, Ctrl+kółko |
 | `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
@@ -253,12 +257,11 @@ Konektory pochodzą z modułów Go (`bridged/go.mod`); aktualizacja to
 
 Konektor Signala potrzebuje też jego własnej biblioteki, libsignal (Rust): `packaging/libsignal.sh`
 buduje wersję, dla której jest napisany, własnym Rustem, raz do `build-dist/cache/libsignal`
-(kilka minut; z narzędziami ok. 2 GB na dysku). Pakiety robią to same. Ręcznie demon z Signalem to:
+(kilka minut; z narzędziami ok. 2 GB na dysku). Pakiety robią to same. Ręcznie mostek z Signalem to:
 
 ```fish
-cd bridged
-set -x CGO_LDFLAGS -L(../packaging/libsignal.sh ../build-dist/cache/libsignal | tail -1)
-go build -tags signal ./cmd/kmessaging-bridged
+set -x SIGNAL_DIR (packaging/libsignal.sh build-dist/cache/libsignal | tail -1)
+bridged/build-lib.sh build/bin/libkmbridge.so
 ```
 
-Bez `-tags signal` buduje się bez tej biblioteki i bez Signala.
+Bez `SIGNAL_DIR` buduje się bez tej biblioteki i bez Signala.

@@ -90,8 +90,8 @@ if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
     isa="$(mktemp -d)"
     for pkg in "$A"/out/"$pkgname-$pkgver"-*.pkg.tar.zst; do
         [[ "$pkg" == *-debug-* ]] && continue
-        bsdtar -xf "$pkg" -C "$isa" usr/bin
-        for bin in "$isa"/usr/bin/*; do
+        bsdtar -xf "$pkg" -C "$isa" usr/bin "usr/lib/$pkgname"
+        for bin in "$isa"/usr/bin/* "$isa/usr/lib/$pkgname/libkmbridge.so"; do
             name="$(basename "$bin")"
             needed="$(readelf -n "$bin" | sed -n 's/.*x86 ISA needed: *//p')"
             echo "Arch: $name wymaga: ${needed:-(brak oznaczenia)}"
@@ -99,8 +99,8 @@ if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
                 echo "BŁĄD [Arch]: $name oznaczony jako x86-64-v4 (AVX-512)" >&2
                 exit 1
             fi
-            # demony w Go mają AVX-512 w środowisku Go (memmove, kryptografia),
-            # wybierane w czasie działania po CPUID; ich poziom ustala GOAMD64=v3
+            # biblioteka w Go ma AVX-512 w środowisku Go (memmove, kryptografia),
+            # wybierane w czasie działania po CPUID; jej poziom ustala GOAMD64=v3
             [[ "$name" == "$pkgname" ]] || continue
             # w programie przed wycięciem symboli z pakietu (z nazwami funkcji);
             # funkcje z "avx512" w nazwie to warianty wybierane w czasie działania

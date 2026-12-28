@@ -49,6 +49,9 @@ QQC2.Control {
                 text: modelData.emoji
                 font.family: Settings.ownEmoji ? Settings.emojiFamily(text, true) : Application.font.family
                 font.pixelSize: Math.round(Settings.chatPixelSize * 1.4)
+                // the emoji's own width: the style works a button's out of
+                // Latin letters, which the Fluent font hasn't got
+                implicitWidth: font.pixelSize * 1.1 + Kirigami.Units.largeSpacing * 2
                 highlighted: index === hints.current
                 // Breeze draws nothing for a highlighted flat button: the
                 // choice made with the arrows gets its own frame

@@ -2,8 +2,7 @@
 # AppImage: dist/Kmessaging-<wersja>-x86_64.AppImage z build-dist/stage
 # (wersja rozwojowa: dist/Kmessaging-dev-<wersja>-x86_64.AppImage).
 # Zawiera Qt 6.10, KDE Frameworks 6.24 i moduły QML z Ubuntu 26.04 (glibc
-# 2.43), więc działa na systemach z tą glibc albo nowszą; AppRun mówi to na starszych. Demona kmessaging-bridged
-# uruchamia sama aplikacja, chyba że odpowiada już ten z systemd.
+# 2.43), więc działa na systemach z tą glibc albo nowszą; AppRun mówi to na starszych.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -14,9 +13,9 @@ trap 'fail "przerwano w linii $LINENO: $BASH_COMMAND"' ERR
 WORK="$ROOT/build-dist"
 VERSION="$(cat "$WORK/VERSION")"
 if [[ "$(cat "$WORK/FLAVOUR" 2>/dev/null)" == ON ]]; then
-    EXE=kmessaging-dev BRIDGED=kmessaging-dev-bridged NAME=Kmessaging-dev
+    EXE=kmessaging-dev NAME=Kmessaging-dev
 else
-    EXE=kmessaging BRIDGED=kmessaging-bridged NAME=Kmessaging
+    EXE=kmessaging NAME=Kmessaging
 fi
 ID=io.github.damiankantorski.$EXE
 APPDIR="$WORK/AppDir"
@@ -32,8 +31,7 @@ rm -rf "$APPDIR"
 mkdir -p "$APPDIR" "$DIST"
 cp -a "$WORK/stage/." "$APPDIR/"
 # instalowanie paczek deb/Arch: AppImage podmienia swój plik sam
-rm -rf "$APPDIR/usr/lib/$EXE" "$APPDIR/usr/share/polkit-1"
-rm -rf "$APPDIR/usr/lib/systemd"   # bez usług systemd: demona uruchamia aplikacja
+rm -rf "$APPDIR/usr/lib/$EXE/package-update" "$APPDIR/usr/share/polkit-1"
 
 # Ładowane w czasie działania, czego linuxdeploy nie wykryje: styl KDE dla
 # QtQuick Controls (moduł QML + wtyczka platformy Kirigami), sprawdzanie
@@ -109,14 +107,14 @@ export EXTRA_PLATFORM_PLUGINS
 export EXTRA_QT_MODULES="waylandclient;svg"
 export LD_LIBRARY_PATH="$APPDIR/usr/lib:${LD_LIBRARY_PATH:-}"
 extra_libs=()
-for so in "$APPDIR/usr/libexec/QtWebEngineProcess" "$APPDIR"/usr/lib/lib{softokn3,freebl3,freeblpriv3,nssckbi}.so \
+for so in "$APPDIR/usr/lib/$EXE/libkmbridge.so" "$APPDIR/usr/libexec/QtWebEngineProcess" "$APPDIR"/usr/lib/lib{softokn3,freebl3,freeblpriv3,nssckbi}.so \
           "$APPDIR"/usr/lib/x86_64-linux-gnu/vips-modules-*/*.so "$APPDIR"/usr/lib/libheif/plugins/*.so \
           "$APPDIR"/usr/plugins/wayland-*/*.so "$APPDIR"/usr/plugins/kf6/*/*.so "$APPDIR"/usr/plugins/kf6/kirigami/*/*.so "$APPDIR"/usr/plugins/multimedia/*.so "$APPDIR"/usr/plugins/platformthemes/*.so \
           "$APPDIR"/usr/qml/org/kde/desktop/*.so "$APPDIR"/usr/qml/org/kde/qqc2desktopstyle/*/*.so; do
     [[ -f "$so" ]] && extra_libs+=(--deploy-deps-only "$so")
 done
 linuxdeploy-x86_64.AppImage --appdir "$APPDIR" \
-    -e "$APPDIR/usr/bin/$EXE" -e "$APPDIR/usr/bin/$BRIDGED" -e "$APPDIR/usr/bin/$EXE-weblogin" "${extra_libs[@]}" \
+    -e "$APPDIR/usr/bin/$EXE" -e "$APPDIR/usr/bin/$EXE-weblogin" "${extra_libs[@]}" \
     -d "$APPDIR/usr/share/applications/$ID.desktop" -i "$APPDIR/usr/share/icons/hicolor/scalable/apps/$ID.svg" \
     --plugin qt > "$WORK/linuxdeploy.log" 2>&1 || { tail -40 "$WORK/linuxdeploy.log"; fail "linuxdeploy"; }
 

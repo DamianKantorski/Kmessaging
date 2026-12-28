@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Signal through kmessaging-bridged, tried on the real network: two accounts
-of signal-cli (https://github.com/AsamK/signal-cli) and no phone.
+"""Signal through the bridge (bridged/cmd/kmessaging-bridged, called the
+daemon here), tried on the real network: two accounts of signal-cli
+(https://github.com/AsamK/signal-cli) and no phone.
 
   A  registered in signal-cli; the daemon is linked to it as a second device
   B  registered in signal-cli too, or linked to a phone: the one A talks with
@@ -18,8 +19,8 @@ be a spare one. B can be one you use on a phone: signal-cli is then linked to
 it as another device (a QR code), and the tests' messages show on that phone.
 Either you do yourself; "numbers" prints the commands.
 
-The daemon: KMESSAGING_BRIDGED, else the one build-local.sh left in
-build-dist. signal-cli: SIGNAL_CLI, else the one in the PATH; Signal turns
+The daemon: KMESSAGING_BRIDGED, else build-dist/bridge/kmessaging-bridged (no
+package has it; without one the script says how to build it). signal-cli: SIGNAL_CLI, else the one in the PATH; Signal turns
 away versions older than about two months.
 """
 import base64, hashlib, json, os, queue, re, shutil, socket, struct, subprocess, sys, threading, time, zlib
@@ -200,10 +201,12 @@ class World:
 
 def daemon():
     path = os.environ.get("KMESSAGING_BRIDGED")
-    for p in [path] if path else [os.path.join(ROOT, "build-dist", n) for n in ("kmessaging-dev-bridged", "kmessaging-bridged")]:
+    for p in [path] if path else [os.path.join(ROOT, "build-dist", "bridge", "kmessaging-bridged")]:
         if os.path.exists(p):
             return p
-    sys.exit("No daemon: ./build-local.sh deb, or KMESSAGING_BRIDGED=<its path>")
+    sys.exit("No bridge program (or give it in KMESSAGING_BRIDGED). Build it, in bridged/:\n"
+             "  CGO_LDFLAGS=-L$(../packaging/libsignal.sh ../build-dist/cache/libsignal | tail -1) \\\n"
+             "    go build -tags signal -o ../build-dist/bridge/kmessaging-bridged ./cmd/kmessaging-bridged")
 
 
 # ------------------------------------------------------------------ files

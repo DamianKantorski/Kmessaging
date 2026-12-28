@@ -12,9 +12,38 @@ Item {
     id: page
     // a network of kmessaging-bridged (Messenger, ...), or null
     readonly property var bridge: Bridges.client(service)
-    BridgeAccountsDialog {
-        id: accountsDialog
-        client: page.bridge
+    // The dialogs are made when first opened, and only the one asked for:
+    // there is a list per network, and all of them ready in each took about
+    // 40 MB, mostly for nothing
+    Loader {
+        id: accountsLoader
+        active: false
+        sourceComponent: BridgeAccountsDialog { client: page.bridge }
+    }
+    Loader {
+        id: newChatLoader
+        active: false
+        sourceComponent: page.bridge ? bridgeNewChat : page.service === "session" ? sessionNewChat : tgNewChat
+    }
+    Component {
+        id: bridgeNewChat
+        BridgeNewChatDialog { client: page.bridge }
+    }
+    Component {
+        id: sessionNewChat
+        SessionNewChatDialog {}
+    }
+    Component {
+        id: tgNewChat
+        TelegramNewChatDialog {}
+    }
+    function accountsDialog() {
+        accountsLoader.active = true;
+        return accountsLoader.item;
+    }
+    function newChatDialog() {
+        newChatLoader.active = true;
+        return newChatLoader.item;
     }
 
     required property View chats
@@ -45,20 +74,11 @@ Item {
         enabled: page.showArchived || page.filter !== "CHAT_FILTER_ALL" || page.folderId > 0
     }
 
-    TelegramNewChatDialog { id: tgNewChatDialog }
-    SessionNewChatDialog { id: sessionNewChatDialog }
-    BridgeNewChatDialog {
-        id: bridgeNewChatDialog
-        client: page.bridge
-    }
-
     function openNewChat() {
-        if (page.bridge)
-            bridgeNewChatDialog.open();
-        else if (page.service === "session")
-            sessionNewChatDialog.open();
+        if (page.service === "linked")
+            root.openLinked("");
         else
-            tgNewChatDialog.open();
+            page.newChatDialog().open();
     }
 
     Shortcut {
@@ -97,6 +117,15 @@ Item {
         }
     }
 
+    // the header's buttons, as big as the settings say (Appearance)
+    component HeaderButton: QQC2.ToolButton {
+        display: QQC2.AbstractButton.IconOnly
+        icon.width: Math.round(Kirigami.Units.iconSizes.smallMedium * Settings.headerIconScale)
+        icon.height: Math.round(Kirigami.Units.iconSizes.smallMedium * Settings.headerIconScale)
+        QQC2.ToolTip.text: text
+        QQC2.ToolTip.visible: hovered
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -107,13 +136,12 @@ Item {
             contentItem: GridLayout {
                 // folded: the buttons stack; open: title and buttons in a row
                 flow: page.collapsed ? GridLayout.TopToBottom : GridLayout.LeftToRight
-                rows: page.collapsed ? 4 : 1
+                rows: page.collapsed ? 5 : 1
                 columnSpacing: 0
                 rowSpacing: 0
-                QQC2.ToolButton {
+                HeaderButton {
                     visible: page.showArchived && !page.collapsed
                     icon.name: "go-previous"
-                    display: QQC2.AbstractButton.IconOnly
                     text: qsTr("Back to chats")
                     onClicked: page.showArchived = false
                 }
@@ -125,53 +153,46 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: Kirigami.Units.smallSpacing
                 }
-                QQC2.ToolButton {
+                HeaderButton {
+                    // the same person's chats on several networks as one
+                    icon.name: "link-symbolic"
+                    text: qsTr("Link chats of different networks")
+                    visible: page.service !== "linked"
+                    Layout.alignment: Qt.AlignHCenter
+                    onClicked: root.openLinked("")
+                }
+                HeaderButton {
                     // a new chat: by phone number (WhatsApp), from the
                     // contacts or by @username (Telegram)
                     icon.name: "list-add"
-                    display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("New chat (Ctrl+N)")
+                    text: page.service === "linked" ? qsTr("Link chats of different networks") : qsTr("New chat (Ctrl+N)")
                     Layout.alignment: Qt.AlignHCenter
-                    QQC2.ToolTip.text: text
-                    QQC2.ToolTip.visible: hovered
                     onClicked: page.openNewChat()
                 }
-                QQC2.ToolButton {
+                HeaderButton {
                     // a bridged network's accounts: log out, log in again
                     visible: !!page.bridge
                     icon.name: "system-users"
-                    display: QQC2.AbstractButton.IconOnly
                     text: qsTr("Accounts")
                     Layout.alignment: Qt.AlignHCenter
-                    QQC2.ToolTip.text: text
-                    QQC2.ToolTip.visible: hovered
-                    onClicked: accountsDialog.open()
+                    onClicked: page.accountsDialog().open()
                 }
-                QQC2.ToolButton {
+                HeaderButton {
                     visible: !page.collapsed
                     icon.name: "view-filter"
-                    display: QQC2.AbstractButton.IconOnly
                     text: qsTr("Show")
-                    QQC2.ToolTip.text: text
-                    QQC2.ToolTip.visible: hovered
                     onClicked: filterMenu.popup()
                 }
-                QQC2.ToolButton {
+                HeaderButton {
                     icon.name: "configure"
-                    display: QQC2.AbstractButton.IconOnly
                     text: qsTr("Settings (Ctrl+,)")
                     Layout.alignment: Qt.AlignHCenter
-                    QQC2.ToolTip.text: text
-                    QQC2.ToolTip.visible: hovered
                     onClicked: root.openSettings()
                 }
-                QQC2.ToolButton {
+                HeaderButton {
                     icon.name: page.collapsed ? "sidebar-expand-left" : "sidebar-collapse-left"
-                    display: QQC2.AbstractButton.IconOnly
                     text: page.collapsed ? qsTr("Expand the list (Ctrl+B)") : qsTr("Collapse the list to avatars (Ctrl+B)")
                     Layout.alignment: Qt.AlignHCenter
-                    QQC2.ToolTip.text: text
-                    QQC2.ToolTip.visible: hovered
                     onClicked: Workspace.sidebarCollapsed = !Workspace.sidebarCollapsed
                 }
             }
@@ -196,7 +217,7 @@ Item {
                 Kirigami.Action {
                     text: qsTr("Log in again")
                     icon.name: "system-log-in"
-                    onTriggered: accountsDialog.logIn()
+                    onTriggered: page.accountsDialog().logIn()
                 }
             ]
         }
@@ -305,6 +326,23 @@ Item {
         reuseItems: true
         clip: true
 
+        // the search above knows the chats that are here; for somebody never
+        // written to, or long ago, the network is asked (as "+" does)
+        footer: QQC2.ItemDelegate {
+            readonly property bool there: page.searching && (!!page.bridge || page.service === "telegram")
+            width: ListView.view.width
+            visible: there
+            height: there ? implicitHeight : 0
+            icon.name: "search"
+            text: page.service === "telegram" ? qsTr("Search for people on Telegram…")
+                                              : qsTr("Search for people on %1…").arg(page.title)
+            onClicked: {
+                const q = searchField.text;
+                searchField.clear();
+                page.newChatDialog().find(q);
+            }
+        }
+
         Kirigami.PlaceholderMessage {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.gridUnit * 4
@@ -341,47 +379,65 @@ Item {
 
             TapHandler {
                 acceptedButtons: Qt.RightButton
-                onTapped: chatMenu.popup()
+                onTapped: {
+                    chatMenu.active = true;
+                    chatMenu.item.popup();
+                }
             }
             TapHandler {
                 acceptedButtons: Qt.MiddleButton
                 onTapped: Workspace.openBeside(del.chat.id)
             }
 
-            QQC2.Menu {
+            // made at the first right click: one ready in every row of every
+            // network's list was most of what the lists take
+            Loader {
                 id: chatMenu
-                QQC2.MenuItem {
-                    text: qsTr("Open in a new tab")
-                    icon.name: "tab-new"
-                    onTriggered: Workspace.openChat(del.chat.id)
-                }
-                QQC2.MenuItem {
-                    text: qsTr("Open beside the current chat")
-                    icon.name: "view-split-left-right"
-                    enabled: Workspace.count > 0
-                    onTriggered: Workspace.openBeside(del.chat.id)
-                }
-                QQC2.MenuSeparator {}
-                QQC2.MenuItem {
-                    text: del.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
-                    icon.name: "pin"
-                    onTriggered: Messenger.call("chat_pin", {chat_id: del.chat.id, pinned: !del.chat.pinned})
-                }
-                QQC2.MenuItem {
-                    text: del.chat.muted ? qsTr("Unmute") : qsTr("Mute")
-                    icon.name: del.chat.muted ? "notifications" : "notifications-disabled"
-                    onTriggered: Messenger.call("chat_mute", {chat_id: del.chat.id, muted: !del.chat.muted, duration_ms: 0})
-                }
-                QQC2.MenuItem {
-                    text: del.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
-                    icon.name: "archive-insert"
-                    onTriggered: Messenger.call("chat_archive", {chat_id: del.chat.id, archived: !del.chat.archived})
-                }
-                QQC2.MenuItem {
-                    text: qsTr("Mark as read")
-                    icon.name: "mail-mark-read"
-                    enabled: del.hasUnread
-                    onTriggered: root.markChatRead(del.chat.id)
+                active: false
+                sourceComponent: QQC2.Menu {
+                    parent: del
+                    QQC2.MenuItem {
+                        text: qsTr("Open in a new tab")
+                        icon.name: "tab-new"
+                        onTriggered: Workspace.openChat(del.chat.id)
+                    }
+                    QQC2.MenuItem {
+                        text: qsTr("Open beside the current chat")
+                        icon.name: "view-split-left-right"
+                        enabled: Workspace.count > 0
+                        onTriggered: Workspace.openBeside(del.chat.id)
+                    }
+                    QQC2.MenuSeparator {}
+                    QQC2.MenuItem {
+                        text: del.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
+                        icon.name: "pin"
+                        onTriggered: Messenger.call("chat_pin", {chat_id: del.chat.id, pinned: !del.chat.pinned})
+                    }
+                    QQC2.MenuItem {
+                        text: del.chat.muted ? qsTr("Unmute") : qsTr("Mute")
+                        icon.name: del.chat.muted ? "notifications" : "notifications-disabled"
+                        onTriggered: Messenger.call("chat_mute", {chat_id: del.chat.id, muted: !del.chat.muted, duration_ms: 0})
+                    }
+                    QQC2.MenuItem {
+                        visible: page.service === "linked"
+                        height: visible ? implicitHeight : 0
+                        text: qsTr("Change the linked chats…")
+                        icon.name: "document-edit"
+                        onTriggered: root.openLinked(del.chat.id)
+                    }
+                    QQC2.MenuItem {
+                        visible: page.service !== "linked"
+                        height: visible ? implicitHeight : 0
+                        text: del.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
+                        icon.name: "archive-insert"
+                        onTriggered: Messenger.call("chat_archive", {chat_id: del.chat.id, archived: !del.chat.archived})
+                    }
+                    QQC2.MenuItem {
+                        text: qsTr("Mark as read")
+                        icon.name: "mail-mark-read"
+                        enabled: del.hasUnread
+                        onTriggered: root.markChatRead(del.chat.id)
+                    }
                 }
             }
 

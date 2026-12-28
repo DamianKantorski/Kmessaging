@@ -18,7 +18,9 @@ Rectangle {
         const b = Bridges.names;
         const first = b.indexOf("whatsapp") >= 0 ? ["whatsapp"] : [];
         const rest = first.concat(["telegram"], b.filter(n => n !== "whatsapp"));
-        return SessionNet.available ? rest.concat(["session"]) : rest;
+        const all = SessionNet.available ? rest.concat(["session"]) : rest;
+        // chats linked across them, once there are any
+        return LinkedChats.groups.length > 0 ? all.concat(["linked"]) : all;
     }
 
     Kirigami.Theme.colorSet: Kirigami.Theme.Header
@@ -143,11 +145,12 @@ Rectangle {
                 // through kmessaging-bridged, or Telegram (TDLib, in the
                 // app), or Session (libsession, in the app)
                 readonly property bool isSession: modelData === "session"
+                readonly property bool isLinked: modelData === "linked"
                 readonly property var client: isSession ? SessionNet : Bridges.client(modelData)
                 service: modelData
-                label: client ? client.display : "Telegram"
-                unread: client ? client.unread : rail.telegramUnread
-                ready: client ? client.ready : rail.telegramReady
+                label: isLinked ? qsTr("Linked") : client ? client.display : "Telegram"
+                unread: isLinked ? LinkedChats.unread : client ? client.unread : rail.telegramUnread
+                ready: isLinked || (client ? client.ready : rail.telegramReady)
                 loggedOut: !!client && client.loggedOut === true
             }
         }

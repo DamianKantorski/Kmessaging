@@ -236,8 +236,8 @@ func TestSendsKeepTheirOrder(t *testing.T) {
 	app, daemon := net.Pipe()
 	defer app.Close()
 	c := &client{conn: daemon, out: make(chan []byte, 256)}
-	go r.srv.writeLoop(c)
-	go r.srv.readLoop(context.Background(), c)
+	go c.writeLoop()
+	go r.srv.readLoop(context.Background(), c, r.srv.Open(c.send, c.close))
 	write := func(id int, method string, params map[string]any) {
 		params["network"], params["room"] = "demo", r.room
 		raw, _ := json.Marshal(map[string]any{"id": id, "method": method, "params": params})

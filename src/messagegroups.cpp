@@ -34,7 +34,8 @@ qint64 timeOf(const QVariantMap &m)
 
 bool together(const QVariantMap &a, const QVariantMap &b, bool *explicitKey)
 {
-    if (!isMedia(a) || !isMedia(b) || senderOf(a) != senderOf(b))
+    // (in linked chats one's own messages come from several networks)
+    if (!isMedia(a) || !isMedia(b) || senderOf(a) != senderOf(b) || a.value(u"chat_id"_s) != b.value(u"chat_id"_s))
         return false;
     const QString ka = a.value(u"album_key"_s).toString();
     const QString kb = b.value(u"album_key"_s).toString();
@@ -183,7 +184,8 @@ QList<QList<int>> MessageGroups::groups(const QList<QVariantMap> &rows, bool wha
         }
         // a run without an album key folds only when it is long enough
         bool fold = keyed || run.size() >= kRun;
-        if (!fold && whatsApp && run.size() >= kWhatsAppRun) {
+        const bool fromWhatsApp = whatsApp || rows[i].value(u"id"_s).toString().startsWith("wa:"_L1);
+        if (!fold && fromWhatsApp && run.size() >= kWhatsAppRun) {
             fold = true;
             for (qsizetype k = 1; k < run.size(); ++k)
                 fold = fold && qAbs(timeOf(rows[run[k]]) - timeOf(rows[run[k - 1]])) <= kWhatsAppGapMs;
