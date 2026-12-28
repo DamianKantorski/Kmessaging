@@ -496,3 +496,19 @@ void TelegramClient::setBusy(bool b)
     m_busy = b;
     Q_EMIT busyChanged();
 }
+
+QString TelegramClient::memoryCounts() const
+{
+    qsizetype window = 0, refs = 0;
+    for (const Sub &s : m_subs)
+        window += s.messages.size();
+    for (const auto &r : m_fileMessages)
+        refs += r.size();
+    return u"%1 chats, %2 people, %3 files, %4 messages of files, %5 quoted, %6 in %7 views"_s.arg(m_chats.size())
+        .arg(m_users.size())
+        .arg(m_files.size())
+        .arg(refs)
+        .arg(m_quoted.size())
+        .arg(window)
+        .arg(m_subs.size());
+}

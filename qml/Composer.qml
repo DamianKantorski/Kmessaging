@@ -515,10 +515,14 @@ QQC2.Control {
                     // suggestions and the language in the context menu. The
                     // dictionary is loaded once per language and shared by
                     // every field (Sonnet's speller cache); only the field
-                    // being written in runs the highlighter
+                    // being written in runs the highlighter. Not before
+                    // something is written: a dictionary takes 20 MB and more
+                    property bool written: false
                     Kirigami.SpellCheck.enabled: Settings.spellcheck && !composer.readOnly
-                                                 && (activeFocus || length > 0)
+                                                 && written && (activeFocus || length > 0)
                     onTextChanged: {
+                        if (length > 0)
+                            written = true;
                         if (length > 0 && activeFocus)
                             composer.typed();
                         // after the cursor has moved with the text

@@ -47,10 +47,10 @@ include(KDECMakeSettings)
 # KNotifications. No Breeze icons (20 MB): the app's own have all it asks for
 # (tools/make-icons.py)
 if(WIN32)
-    find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
     find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami Sonnet Config Prison)
 else()
-    find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
     find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami IconThemes Notifications StatusNotifierItem WindowSystem DBusAddons)
 endif()
 find_package(Protobuf CONFIG REQUIRED)
@@ -378,6 +378,7 @@ qt_add_qml_module(kmessaging
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
         src/applog.h src/applog.cpp
+        src/memorylog.h src/memorylog.cpp
         src/bugreport.h src/bugreport.cpp
         src/crashwatch.h src/crashwatch.cpp
         src/crashreport.h src/crashreport.cpp
@@ -481,7 +482,9 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
         FILES assets/emoji-font/FluentEmoji.ttf
         OPTIONS -no-compress
     )
-    target_compile_definitions(kmessaging PRIVATE KMESSAGING_OWN_EMOJI)
+    file(SHA256 ${CMAKE_CURRENT_SOURCE_DIR}/assets/emoji-font/FluentEmoji.ttf KM_EMOJI_HASH)
+    string(SUBSTRING "${KM_EMOJI_HASH}" 0 16 KM_EMOJI_HASH)
+    target_compile_definitions(kmessaging PRIVATE KMESSAGING_OWN_EMOJI KMESSAGING_EMOJI_HASH="${KM_EMOJI_HASH}")
 endif()
 # the networks' marks in the rail
 qt_add_resources(kmessaging "networks"

@@ -21,6 +21,9 @@
 #if defined(__GLIBC__)
 #include <malloc.h>
 #endif
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <QTimer>
 
 #ifdef Q_OS_WIN
@@ -60,6 +63,7 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #include "applog.h"
 #include "crashwatch.h"
 #include "desktop.h"
+#include "memorylog.h"
 #include "settings.h"
 #include "skins.h"
 #include "sounds.h"
@@ -106,6 +110,13 @@ static int run(int argc, char *argv[])
     // each keeping its own free pages. A few shared ones hold far less.
     // Before any thread starts.
     mallopt(M_ARENA_MAX, 4);
+#endif
+#ifdef PR_SET_THP_DISABLE
+    // where the system gives every program huge pages (2 MB at a time), a few
+    // kB in use keep the whole page, and what malloc_trim() gives back below
+    // is filled up again: tens of MB for nothing. What this app starts has it
+    // too, which does no harm.
+    prctl(PR_SET_THP_DISABLE, 1, 0, 0, 0);
 #endif
     // WhatsApp clips are short and small; decoding them on the CPU is cheap,
     // while hardware decoding (NVDEC/CUDA on NVIDIA) pulls a whole GPU compute
@@ -283,6 +294,7 @@ static int run(int argc, char *argv[])
         malloc_trim(0);
 #endif
     });
+    memorylog::start(&engine);
     // the window comes and goes (Desktop.windowLoaded); once it is gone,
     // its memory: the JS heap, then free pages back to the system
     auto *desktop = engine.singletonInstance<Desktop *>("Kmessaging", "Desktop");

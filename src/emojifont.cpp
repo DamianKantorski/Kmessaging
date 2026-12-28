@@ -1,11 +1,16 @@
 #include "emojifont.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFontInfo>
 #include <QGlyphRun>
 #include <QGuiApplication>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QTextLayout>
 
 using namespace Qt::StringLiterals;
@@ -38,6 +43,39 @@ QString systemFamily()
 #endif
 }
 
+#ifdef KMESSAGING_OWN_EMOJI
+// Where Qt takes the own set from. Out of the program's resources FreeType gets
+// a copy of all 9 MB in every thread that draws with it (three or four of
+// them); a file on the disk is mapped, once for all. So it is written there
+// once, for each version of the font; where it can't be, the resource it is.
+QString fontFile()
+{
+    const QString built = u":/emoji-font/FluentEmoji.ttf"_s;
+#ifdef Q_OS_WIN
+    // DirectWrite, not FreeType
+    return built;
+#else
+    // (a folder for each flavour: the other one may be running, on its own font)
+    const QDir dir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/emoji-font/" KMESSAGING_EXE ""_s);
+    const QString name = u"FluentEmoji-" KMESSAGING_EMOJI_HASH ".ttf"_s;
+    const QString path = dir.filePath(name);
+    QFile in(built);
+    if (QFileInfo(path).size() == in.size())
+        return path;
+    QSaveFile out(path);
+    if (!dir.mkpath(u"."_s) || !in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly)
+        || out.write(in.readAll()) != in.size() || !out.commit())
+        return built;
+    // an earlier version's
+    const auto files = dir.entryList(QDir::Files);
+    for (const QString &f : files)
+        if (f != name)
+            QFile::remove(dir.filePath(f));
+    return path;
+#endif
+}
+#endif
+
 } // namespace
 
 bool available()
@@ -56,7 +94,7 @@ bool use(bool own)
     systemFamily();
     static QStringList families;
     if (own && families.isEmpty()) {
-        const int id = QFontDatabase::addApplicationFont(u":/emoji-font/FluentEmoji.ttf"_s);
+        const int id = QFontDatabase::addApplicationFont(fontFile());
         families = QFontDatabase::applicationFontFamilies(id);
         if (families.isEmpty())
             return false;

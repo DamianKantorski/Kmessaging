@@ -263,7 +263,16 @@ QVariantMap Settings::backgroundFor(const QString &service, const QVariantMap &)
         std::clamp(out.value(QStringLiteral("backgroundOpacity")).toDouble(), 0.1, 1.0);
     out[QStringLiteral("tileLogicalWidth")] = b ? b->tileWidth : 0;
     // the header only, no decode
-    out[QStringLiteral("tileDecodeWidth")] = custom && QImageReader(file).size().width() > 2048 ? 2048 : 0;
+    const QImageReader reader(custom ? file : QString());
+    const QSize size = custom ? reader.size() : QSize();
+    out[QStringLiteral("tileDecodeWidth")] = size.width() > 2048 ? 2048 : 0;
+    // a tile as it will be decoded (a built-in one at its logical width, they
+    // are square), so that the pane can ask for a part of it; none for a
+    // picture turned by its EXIF, where the two would not agree
+    QSize tile = b ? QSize(b->tileWidth, b->tileWidth) : size.isValid() && reader.transformation() == QImageIOHandler::TransformationNone ? size : QSize(0, 0);
+    if (!b && tile.width() > 2048)
+        tile = QSize(2048, qRound(tile.height() * 2048.0 / tile.width()));
+    out[QStringLiteral("tileSize")] = tile;
     return out;
 }
 

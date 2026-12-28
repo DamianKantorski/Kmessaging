@@ -123,6 +123,7 @@ public:
     QString serviceName() const override { return QString(name); }
     // the views read the database: an open account is all they need
     bool isConnected() const override { return m_ready; }
+    QString memoryCounts() const override;
     quint64 subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit) override;
     void unsubscribe(quint64 sub) override;
     void extend(quint64 sub, uint count, bool older) override;

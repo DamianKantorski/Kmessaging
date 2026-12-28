@@ -12,9 +12,38 @@ Item {
     id: page
     // a network of kmessaging-bridged (Messenger, ...), or null
     readonly property var bridge: Bridges.client(service)
-    BridgeAccountsDialog {
-        id: accountsDialog
-        client: page.bridge
+    // The dialogs are made when first opened, and only the one asked for:
+    // there is a list per network, and all of them ready in each took about
+    // 40 MB, mostly for nothing
+    Loader {
+        id: accountsLoader
+        active: false
+        sourceComponent: BridgeAccountsDialog { client: page.bridge }
+    }
+    Loader {
+        id: newChatLoader
+        active: false
+        sourceComponent: page.bridge ? bridgeNewChat : page.service === "session" ? sessionNewChat : tgNewChat
+    }
+    Component {
+        id: bridgeNewChat
+        BridgeNewChatDialog { client: page.bridge }
+    }
+    Component {
+        id: sessionNewChat
+        SessionNewChatDialog {}
+    }
+    Component {
+        id: tgNewChat
+        TelegramNewChatDialog {}
+    }
+    function accountsDialog() {
+        accountsLoader.active = true;
+        return accountsLoader.item;
+    }
+    function newChatDialog() {
+        newChatLoader.active = true;
+        return newChatLoader.item;
     }
 
     required property View chats
@@ -45,22 +74,11 @@ Item {
         enabled: page.showArchived || page.filter !== "CHAT_FILTER_ALL" || page.folderId > 0
     }
 
-    TelegramNewChatDialog { id: tgNewChatDialog }
-    SessionNewChatDialog { id: sessionNewChatDialog }
-    BridgeNewChatDialog {
-        id: bridgeNewChatDialog
-        client: page.bridge
-    }
-
     function openNewChat() {
         if (page.service === "linked")
             root.openLinked("");
-        else if (page.bridge)
-            bridgeNewChatDialog.open();
-        else if (page.service === "session")
-            sessionNewChatDialog.open();
         else
-            tgNewChatDialog.open();
+            page.newChatDialog().open();
     }
 
     Shortcut {
@@ -157,7 +175,7 @@ Item {
                     icon.name: "system-users"
                     text: qsTr("Accounts")
                     Layout.alignment: Qt.AlignHCenter
-                    onClicked: accountsDialog.open()
+                    onClicked: page.accountsDialog().open()
                 }
                 HeaderButton {
                     visible: !page.collapsed
@@ -199,7 +217,7 @@ Item {
                 Kirigami.Action {
                     text: qsTr("Log in again")
                     icon.name: "system-log-in"
-                    onTriggered: accountsDialog.logIn()
+                    onTriggered: page.accountsDialog().logIn()
                 }
             ]
         }
@@ -321,7 +339,7 @@ Item {
             onClicked: {
                 const q = searchField.text;
                 searchField.clear();
-                (page.bridge ? bridgeNewChatDialog : tgNewChatDialog).find(q);
+                page.newChatDialog().find(q);
             }
         }
 

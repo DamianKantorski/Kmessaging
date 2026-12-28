@@ -40,6 +40,10 @@ public:
     virtual double call(const QString &method, const QVariantMap &params, const QJSValue &callback) = 0;
     virtual void call(const QString &method, const QVariantMap &params, Reply reply) = 0;
 
+    // how many of each thing it keeps in memory, for the log (memorylog.h):
+    // numbers only
+    virtual QString memoryCounts() const { return {}; }
+
     static constexpr QLatin1StringView whatsapp{"whatsapp"};
     static constexpr QLatin1StringView telegram{"telegram"};
 

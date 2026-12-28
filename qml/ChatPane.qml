@@ -835,6 +835,19 @@ FocusScope {
                 sourceSize.width: wall.tiled
                     ? (wall.tileLogicalWidth > 0 ? Math.round(wall.tileLogicalWidth * k) : wall.tileDecodeWidth)
                     : Math.ceil(Math.max(Window.width, Window.height) * Screen.devicePixelRatio / 512) * 512
+                // of a tile larger than the pane only the part in sight (its
+                // middle, where the tiling puts it), in steps of 256 px: the
+                // graphics driver keeps a copy of all it is given
+                readonly property real tileScale: wall.tileLogicalWidth > 0 ? k : 1
+                readonly property int tileWidth: wall.tiled ? Math.round(wall.tileSize.width * tileScale) : 0
+                readonly property int tileHeight: wall.tiled ? Math.round(wall.tileSize.height * tileScale) : 0
+                readonly property int clipWidth: Math.min(tileWidth, Math.ceil(width / 256) * 256)
+                readonly property int clipHeight: Math.min(tileHeight, Math.ceil(height / 256) * 256)
+                sourceClipRect: clipWidth > 0 && clipHeight > 0 && (clipWidth < tileWidth || clipHeight < tileHeight)
+                    ? Qt.rect(Math.floor((tileWidth - clipWidth) / 2), Math.floor((tileHeight - clipHeight) / 2), clipWidth, clipHeight)
+                    : undefined
+                // (no flash of nothing when a resize asks for another part)
+                retainWhileLoading: true
                 opacity: wall.backgroundOpacity
                 asynchronous: true
                 cache: true

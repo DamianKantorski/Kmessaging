@@ -315,6 +315,18 @@ QString BridgeClient::bridgeError() const
     return BridgedConnection::instance() ? BridgedConnection::instance()->error() : QString();
 }
 
+QString BridgeClient::memoryCounts() const
+{
+    qsizetype window = 0;
+    for (const Sub &s : m_subs)
+        window += s.events.size();
+    return u"%1 chats, %2 presences, %3 seen, %4 in %5 views"_s.arg(m_rooms.size())
+        .arg(m_presence.size())
+        .arg(m_seen.size())
+        .arg(window)
+        .arg(m_subs.size());
+}
+
 bool BridgeClient::isConnected() const
 {
     return daemonUp() && !m_logins.isEmpty();
