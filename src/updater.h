@@ -133,7 +133,6 @@ private:
     void verifyDownloaded();
     void cleanOld();
     void installPackage();
-    static void restartBridged();
     // at quit: the AppImage swapped, or the service started
     bool install(bool restart);
     QString downloadPath() const;

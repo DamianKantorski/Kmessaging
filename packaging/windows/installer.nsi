@@ -6,6 +6,7 @@
 ; for administrator rights. An install of 0.6's per-user installer
 ; (%LOCALAPPDATA%\Programs) is moved here. makensis gets:
 ;   -DVERSION=0.6.0 -DDISPLAY="Kmessaging" -DEXE=kmessaging -DBRIDGED=kmessaging-bridged
+;   -DBRIDGE=kmessaging-bridge.dll
 ;   -DSRC=<deployed folder> -DOUTFILE=<installer.exe> -DICON=<.ico>
 Unicode true
 ManifestDPIAware true
@@ -62,7 +63,7 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "GPL-3.0-or-later"
 
-; the app and its bridge daemon, before their files are replaced or removed
+; the app (and the bridge daemon it had until 0.9), before their files are replaced or removed
 !macro CloseRunning
     nsExec::Exec 'taskkill /F /IM "${EXE}.exe"'
     nsExec::Exec 'taskkill /F /IM "${EXE}-weblogin.exe"'
@@ -143,6 +144,8 @@ Section "Install"
         Delete "$INSTDIR\sw*.dll"
         Delete "$INSTDIR\tdjson.dll"
         Delete "$INSTDIR\zlib1.dll"
+        ; (the bridge was a program until 0.9)
+        Delete "$INSTDIR\${BRIDGED}.exe"
     fresh:
     SetOutPath "$INSTDIR"
     ; the update service's program may be running (it runs this installer
@@ -160,7 +163,7 @@ Section "Install"
     StrCpy $0 "$WINDIR\Sysnative\compact.exe"
     IfFileExists $0 +2
         StrCpy $0 "$SYSDIR\compact.exe"
-    nsExec::Exec /TIMEOUT=120000 '"$0" /c /i /q /exe:xpress16k "$INSTDIR\${EXE}.exe" "$INSTDIR\${BRIDGED}.exe"'
+    nsExec::Exec /TIMEOUT=120000 '"$0" /c /i /q /exe:xpress16k "$INSTDIR\${EXE}.exe" "$INSTDIR\${BRIDGE}"'
     Pop $0
     ; (re)registered: any user may start it, nothing more
     nsExec::ExecToLog '"$INSTDIR\${EXE}-update.exe" --install'

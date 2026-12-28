@@ -1,6 +1,6 @@
 //go:build signal
 
-package main
+package core
 
 import (
 	"go.mau.fi/mautrix-signal/pkg/connector"

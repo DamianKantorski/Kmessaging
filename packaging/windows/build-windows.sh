@@ -3,10 +3,10 @@
 # docker/Dockerfile.windows (./build-local.sh windows), linked statically: one
 # .exe with Qt, KDE Frameworks, FFmpeg, TDLib and libsession in it (their
 # static builds: MSYS2's and packaging/windows/build-static.sh's), beside the
-# bridge daemon:
+# bridge (Go), a .dll:
 #   dist/Kmessaging-<version>-windows-x64-setup.exe   installer (NSIS, Program Files, with the update service)
 #   dist/Kmessaging-<version>-windows-x64.zip         portable folder
-# WhatsApp, Messenger, Instagram and Signal (kmessaging-bridged), Telegram (TDLib) and
+# WhatsApp, Messenger, Instagram and Signal (the bridge), Telegram (TDLib) and
 # Session (libsession-util).
 # (Kmessaging-dev-… from the dev branch), each with its .sha256.
 # Build folders and Go's caches stay in build-dist/windows and build-dist/cache.
@@ -23,10 +23,10 @@ mkdir -p "$WORK" /src/dist /src/build-dist/cache/gomod /src/build-dist/cache/gob
 VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
 if [[ "$DEV" == ON ]]; then
-    EXE=kmessaging-dev BRIDGED=kmessaging-dev-bridged DISPLAY="Kmessaging dev" BASE=Kmessaging-dev
+    EXE=kmessaging-dev BRIDGED=kmessaging-dev-bridged BRIDGE=kmessaging-dev-bridge.dll DISPLAY="Kmessaging dev" BASE=Kmessaging-dev
     ICON=packaging/windows/kmessaging-dev.ico
 else
-    EXE=kmessaging BRIDGED=kmessaging-bridged DISPLAY="Kmessaging" BASE=Kmessaging
+    EXE=kmessaging BRIDGED=kmessaging-bridged BRIDGE=kmessaging-bridge.dll DISPLAY="Kmessaging" BASE=Kmessaging
     ICON=packaging/windows/kmessaging-stable.ico
 fi
 log() { echo "==> Windows: $*"; }
@@ -66,21 +66,15 @@ if [[ ! -x "$PROTOC" ]]; then
     rm -rf "$tmp"
 fi
 
-# --- the bridge daemon (Go; SQLite and WebP through cgo, with MinGW; the C
+# --- the bridge (Go; SQLite and WebP through cgo, with MinGW; the C
 # runtime linked in)
 log "libsignal"
 SIGNAL="$(PROTOC="$PROTOC" bash packaging/libsignal.sh /src/build-dist/cache/libsignal windows | tail -1)"
 cp "$SYS/lib/libz.a" "$SIGNAL/"   # (what its Go flags name, static)
-log "$BRIDGED.exe $VERSION"
-(cd bridged
- export GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++
+log "$BRIDGE"
+(export GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++
  export GOMODCACHE=/src/build-dist/cache/gomod GOCACHE=/src/build-dist/cache/gobuild-windows GOFLAGS=-modcacherw
- go list encoding/json/v2 >/dev/null 2>&1 || export GOEXPERIMENT=jsonv2
- # -H windowsgui: started by the app, without a console window of its own
- export CGO_LDFLAGS="-L$SIGNAL"
- go build -tags signal -trimpath -buildvcs=false \
-    -ldflags "-s -w -H windowsgui -extldflags '-static -L$SIGNAL -lkmsignal -lntdll -luserenv' -X main.version=$VERSION" \
-    -o "$WORK/$BRIDGED.exe" ./cmd/kmessaging-bridged)
+ SIGNAL_DIR="$SIGNAL" bash bridged/build-lib.sh "$WORK/$BRIDGE" windows)
 
 # --- the app (the flavour given each time: the build folder is shared by
 # both branches, and CMake would keep the one it saw first), with Session's libsession-util built in (its source, with our
@@ -111,14 +105,14 @@ log "folder"
 APP="$WORK/$BASE"
 rm -rf "$APP"
 mkdir -p "$APP"
-cp "$WORK/$EXE.exe" "$WORK/$BRIDGED.exe" "$WORK/$EXE-weblogin.exe" "$APP/"
+cp "$WORK/$EXE.exe" "$WORK/$BRIDGE" "$WORK/$EXE-weblogin.exe" "$APP/"
 # what finds Windows' WebView2 for the login window (Microsoft's, BSD)
 cp /opt/webview2/WebView2Loader.dll "$APP/"
 cp /opt/webview2/LICENSE "$APP/LICENSE.WebView2Loader.txt"
 cp LICENSE "$APP/LICENSE.txt"
 cp assets/LICENSE.icons "$APP/LICENSE.icons.txt"
 cp assets/LICENSE.fluentemoji "$APP/LICENSE.fluentemoji.txt"
-python3 packaging/windows/check-imports.py --sysroot $SYS "$APP/$EXE.exe" "$APP/$BRIDGED.exe" "$APP/$EXE-weblogin.exe" "$WORK/$EXE-update.exe"
+python3 packaging/windows/check-imports.py --sysroot $SYS "$APP/$EXE.exe" "$APP/$BRIDGE" "$APP/$EXE-weblogin.exe" "$WORK/$EXE-update.exe"
 
 name="$BASE-$VERSION-windows-x64"
 # --- the portable zip (the folder in it)
@@ -130,7 +124,7 @@ rm -f "/src/dist/$name.zip"
 log "$name-setup.exe"
 cp "$WORK/$EXE-update.exe" "$APP/"
 /opt/nsis/bin/makensis -V2 -INPUTCHARSET UTF8 \
-    -DVERSION="$VERSION" -DDISPLAY="$DISPLAY" -DEXE="$EXE" -DBRIDGED="$BRIDGED" \
+    -DVERSION="$VERSION" -DDISPLAY="$DISPLAY" -DEXE="$EXE" -DBRIDGED="$BRIDGED" -DBRIDGE="$BRIDGE" \
     -DSRC="$APP" -DOUTFILE="/src/dist/$name-setup.exe" -DICON="/src/$ICON" \
     packaging/windows/installer.nsi
 

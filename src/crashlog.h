@@ -6,3 +6,5 @@
 class QString;
 
 void installCrashLog(const QString &logPath);
+// the same to this file too (crashwatch.h)
+void alsoCrashLog(const QString &path);

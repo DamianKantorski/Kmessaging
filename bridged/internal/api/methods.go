@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -130,6 +129,12 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.session(ctx, raw)
 	case "presence":
 		return s.presenceSubscribe(ctx, raw)
+	case "demo_crash":
+		// (what the app does when the bridge dies under it, to be tried)
+		if s.Networks["demo"] != nil {
+			go panic("demo crash")
+			return nil, nil
+		}
 	}
 	return nil, errf("no_method", "no method %q", method)
 }
@@ -151,13 +156,6 @@ type networkInfo struct {
 	FailedNewer bool   `json:"failed_newer,omitempty"`
 }
 
-// replaced: the program this daemon runs from is no longer there: a package
-// with a newer one was installed since (Linux says so)
-func replaced() bool {
-	exe, err := os.Readlink("/proc/self/exe")
-	return err == nil && strings.HasSuffix(exe, " (deleted)")
-}
-
 func (s *Server) hello() any {
 	nets := make([]networkInfo, 0, len(s.Order))
 	for _, name := range s.Order {
@@ -176,12 +174,11 @@ func (s *Server) hello() any {
 		}
 		nets = append(nets, ni)
 	}
-	return map[string]any{"version": s.Version, "api": APIRevision, "networks": nets, "replaced": replaced()}
+	return map[string]any{"version": s.Version, "api": APIRevision, "networks": nets}
 }
 
-// APIRevision: raised when the app needs something new from the daemon; an
-// app that finds an older one running (an update doesn't restart the user
-// service) restarts it. 2: logins carry the account's picture, events say
+// APIRevision: raised when the app needs something new from the bridge; the
+// two come in one package, and the app says when they do not match. 2: logins carry the account's picture, events say
 // what the connector couldn't show. 3: WhatsApp's stars, deleting for me,
 // played receipts, presence and the app's session. 4: retry. 5: send_album,
 // cancel. 6: events say their seq.

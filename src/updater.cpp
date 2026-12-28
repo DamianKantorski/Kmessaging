@@ -3,6 +3,7 @@
 #include "accountdirs.h"
 
 #include "autostart.h"
+#include "olddaemon.h"
 #include "update/folderupdate.h"
 #include "update/updatesig.h"
 
@@ -20,14 +21,12 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
-#include <QThread>
 #include <QThreadPool>
 #include <QTimer>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
 #else
-#include <csignal>
 #include <cstdio>
 #include <unistd.h>
 #endif
@@ -166,7 +165,7 @@ Updater::Updater(QObject *parent)
         if (!service.isEmpty() && QFileInfo(service).absolutePath().compare(here, Qt::CaseInsensitive) == 0)
             m_kind = WindowsService;
         // (an installed one whose service is gone is not the portable one)
-        else if (QFile::exists(here + u"/uninstall.exe"_s) || !QFile::exists(here + u"/" KMESSAGING_BRIDGED ".exe"_s))
+        else if (QFile::exists(here + u"/uninstall.exe"_s) || !QFile::exists(here + u"/" KMESSAGING_EXE "-bridge.dll"_s))
             m_reason = tr("The update service is missing: install the new version with its installer.");
         else if (!folderupdate::writable(here))
             m_reason = tr("The app's folder is not writable (%1): it can't update itself there.").arg(QDir::toNativeSeparators(here));
@@ -583,7 +582,6 @@ void Updater::installPackage()
             m_installed = true;
             QFile::remove(downloadPath());
             QFile::remove(downloadPath() + u".sig"_s);
-            restartBridged();
             startAfterExit(u"/usr/bin/" KMESSAGING_EXE ""_s);
             QCoreApplication::quit();
             return;
@@ -631,14 +629,12 @@ bool Updater::install(bool restart)
         // over to the other flavour: its programs have other names
         QStringList gone;
         if (m_switching)
-            gone = {u"" KMESSAGING_EXE ".exe"_s, u"" KMESSAGING_BRIDGED ".exe"_s, u"" KMESSAGING_EXE "-weblogin.exe"_s};
+            gone = {u"" KMESSAGING_EXE ".exe"_s, u"" KMESSAGING_EXE "-bridge.dll"_s, u"" KMESSAGING_EXE "-weblogin.exe"_s};
         QString trouble;
         const bool done = folderupdate::apply(here, gone, &trouble);
         if (done) {
             qCInfo(lcUpdate) << here << "is now" << m_version;
             QFile::remove(path);
-            // the old one still runs; the new app starts the new one
-            restartBridged();
         } else {
             qCWarning(lcUpdate) << "could not replace" << trouble << "- the old version stays";
             if (m_switching)
@@ -707,7 +703,7 @@ bool Updater::install(bool restart)
 }
 
 // ---------------------------------------------------------------------------
-// the accounts of the bridge daemon (WhatsApp, Messenger, Instagram) between
+// the accounts of the bridge (WhatsApp, Messenger, Instagram) between
 // the two flavours: taken over after an update moved the app over, or
 // imported by hand (Settings > Updates: the Arch and .deb packages of the two
 // install side by side, with no update between them)
@@ -724,7 +720,7 @@ QString bridgedDir(const QString &name)
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/"_s + name;
 }
 
-// a daemon's folder with an account in it: a network's database
+// a bridge's folder with an account in it: a network's database
 bool hasAccounts(const QString &dir)
 {
     const QStringList nets = QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
@@ -736,70 +732,10 @@ bool hasAccounts(const QString &dir)
 }
 
 // "import-from-<exe>": asked in the settings, done at the next start, before
-// the daemon is started
+// the bridge is started
 QString importMarker(QLatin1StringView fromExe)
 {
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/import-from-"_s + fromExe;
-}
-
-// a bridge daemon stopped (this flavour's too: it may still run from before,
-// holding its database)
-void stopBridged(const QString &name)
-{
-#ifdef Q_OS_WIN
-    QProcess p;
-    p.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *a) { a->flags |= CREATE_NO_WINDOW; });
-    p.start(u"taskkill.exe"_s, {u"/F"_s, u"/IM"_s, name + u".exe"_s});
-    p.waitForFinished(10000);
-#else
-    // (a systemd user service, as the .deb/Arch packages install it)
-    if (!QStandardPaths::findExecutable(u"systemctl"_s).isEmpty())
-        QProcess::execute(u"systemctl"_s, {u"--user"_s, u"stop"_s, name + u".service"_s});
-    // started by the AppImage, or by hand: found by its name, this user's only
-    QList<pid_t> pids;
-    const QStringList procs = QDir(u"/proc"_s).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-    for (const QString &d : procs) {
-        bool ok = false;
-        const pid_t pid = pid_t(d.toInt(&ok));
-        if (!ok || pid == pid_t(QCoreApplication::applicationPid()))
-            continue;
-        QFile cmd(u"/proc/"_s + d + u"/cmdline"_s);
-        if (!cmd.open(QIODevice::ReadOnly) || QFileInfo(cmd).ownerId() != uint(getuid()))
-            continue;
-        const QByteArray argv0 = cmd.read(4096).split('\0').value(0);
-        if (QFileInfo(QString::fromLocal8Bit(argv0)).fileName() == name)
-            pids.append(pid);
-    }
-    for (pid_t pid : std::as_const(pids))
-        ::kill(pid, SIGTERM);
-    for (int i = 0; i < 50 && !pids.isEmpty(); ++i) {
-        QThread::msleep(100);
-        pids.removeIf([](pid_t pid) { return ::kill(pid, 0) != 0; });
-    }
-    for (pid_t pid : std::as_const(pids))
-        ::kill(pid, SIGKILL);
-#endif
-}
-
-// this flavour's daemon, still the old program after an update: the user
-// service again, or, started by the app itself, stopped (the app starts it)
-void restartBridgedNow()
-{
-#ifdef Q_OS_WIN
-    stopBridged(QStringLiteral(KMESSAGING_BRIDGED));
-#else
-    const QString unit = QStringLiteral(KMESSAGING_BRIDGED ".service");
-    const bool systemd = !QStandardPaths::findExecutable(u"systemctl"_s).isEmpty();
-    if (systemd) {
-        QProcess::execute(u"systemctl"_s, {u"--user"_s, u"daemon-reload"_s});
-        if (QProcess::execute(u"systemctl"_s, {u"--user"_s, u"--quiet"_s, u"is-active"_s, unit}) == 0
-            && QProcess::execute(u"systemctl"_s, {u"--user"_s, u"restart"_s, unit}) == 0) {
-            qCInfo(lcUpdate) << unit << "restarted";
-            return;
-        }
-    }
-    stopBridged(QStringLiteral(KMESSAGING_BRIDGED));
-#endif
 }
 
 // the other flavour's accounts become this one's; what this one had is kept
@@ -807,8 +743,9 @@ void restartBridgedNow()
 bool moveAccounts()
 {
     accountdirs::moveAll(!kDev, QDateTime::currentDateTime().toString(u"yyyyMMdd-HHmmss"_s));
-    stopBridged(otherBridged());
-    stopBridged(QStringLiteral(KMESSAGING_BRIDGED));
+    // (the daemons of versions before 0.10, still running from before)
+    olddaemon::stop(otherBridged());
+    olddaemon::stop(QStringLiteral(KMESSAGING_BRIDGED));
     const QString from = bridgedDir(otherBridged());
     const QString to = bridgedDir(QStringLiteral(KMESSAGING_BRIDGED));
     if (!QFileInfo::exists(from))
@@ -830,11 +767,6 @@ bool moveAccounts()
 }
 
 } // namespace
-
-void Updater::restartBridged()
-{
-    restartBridgedNow();
-}
 
 void Updater::takeOverFromOther()
 {
@@ -901,7 +833,7 @@ void Updater::importOtherAccounts()
     }
     f.write(QByteArray(KMESSAGING_VERSION "\n"));
     f.close();
-    // done at the next start, before this flavour's daemon is started
+    // done at the next start, before this flavour's bridge is started
     const QString appImage = qEnvironmentVariable("APPIMAGE");
     startAfterExit(appImage.isEmpty() ? QCoreApplication::applicationFilePath() : appImage);
     QCoreApplication::quit();

@@ -1,5 +1,5 @@
 # Testy przy każdym pushu i PR: kod C++ niezależny od TDLib i libsession
-# (tests/) na Ubuntu 26.04, jak pakiety wydań, i demon mostków w Go.
+# (tests/) na Ubuntu 26.04, jak pakiety wydań, i mostek w Go.
 # Samych pakietów CI nie buduje: robi to build-local.sh.
 name: Tests
 
@@ -45,7 +45,7 @@ jobs:
         working-directory: report-server
 
   go:
-    name: kmessaging-bridged (Go)
+    name: Bridge (Go)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -65,3 +65,9 @@ jobs:
       - run: go test -race ./...
       # what the race detector is kept from (outgoing_test.go)
       - run: go test ./internal/api
+      # the library as the app sees it: only C, loaded at run time
+      - name: The library
+        run: |
+          ./build-lib.sh "$RUNNER_TEMP/kmb/libkmbridge.so"
+          cc -Wall -Wextra -Werror -o "$RUNNER_TEMP/kmb/try" test/library.c -Icmd/libkmbridge
+          "$RUNNER_TEMP/kmb/try" "$RUNNER_TEMP/kmb/libkmbridge.so" "$RUNNER_TEMP/kmb/data"

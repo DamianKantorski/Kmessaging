@@ -16,20 +16,22 @@
 
 namespace {
 
-wchar_t s_path[MAX_PATH * 2] = {};
-HANDLE s_file = INVALID_HANDLE_VALUE;
+// the log, and the file of this crash alone
+wchar_t s_path[2][MAX_PATH * 2] = {};
+HANDLE s_file[2] = {INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE};
 volatile LONG s_once = 0;
 
 // plain Win32 writes: nothing that allocates or takes Qt's locks
 void put(const char *s)
 {
-    if (s_file == INVALID_HANDLE_VALUE)
-        s_file = CreateFileW(s_path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                             OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (s_file == INVALID_HANDLE_VALUE)
-        return;
-    DWORD n = 0;
-    WriteFile(s_file, s, DWORD(strlen(s)), &n, nullptr);
+    for (int i = 0; i < 2; ++i) {
+        if (s_file[i] == INVALID_HANDLE_VALUE && s_path[i][0])
+            s_file[i] = CreateFileW(s_path[i], FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                    OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD n = 0;
+        if (s_file[i] != INVALID_HANDLE_VALUE)
+            WriteFile(s_file[i], s, DWORD(strlen(s)), &n, nullptr);
+    }
 }
 
 void putf(const char *fmt, ...)
@@ -164,11 +166,17 @@ void onBadParameter(const wchar_t *expr, const wchar_t *fn, const wchar_t *file,
 void installCrashLog(const QString &logPath)
 {
     const std::wstring p = logPath.toStdWString();
-    wcsncpy(s_path, p.c_str(), sizeof s_path / sizeof *s_path - 1);
+    wcsncpy(s_path[0], p.c_str(), MAX_PATH * 2 - 1);
     SetUnhandledExceptionFilter(onFault);
     std::set_terminate(onTerminate);
     signal(SIGABRT, onAbort);
     _set_invalid_parameter_handler(onBadParameter);
     // abort() without the "report to Microsoft" fast fail, so SIGABRT runs
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+}
+
+void alsoCrashLog(const QString &path)
+{
+    const std::wstring p = path.toStdWString();
+    wcsncpy(s_path[1], p.c_str(), MAX_PATH * 2 - 1);
 }

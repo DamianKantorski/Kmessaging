@@ -1,7 +1,9 @@
 #include "bridge.h"
 
 #include "cookies.h"
+#include "crashwatch.h"
 #include "media.h"
+#include "olddaemon.h"
 #include "pbconvert.h"
 #include "view.h"
 #include "whatevr/v2/frame.pb.h"
@@ -9,12 +11,14 @@
 #include <utility>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJSEngine>
 #include <QJsonArray>
 #include <QUrl>
 #include <QJsonDocument>
+#include <QLibrary>
 #include <QLoggingCategory>
 #include <QMimeDatabase>
 #include <QProcess>
@@ -76,43 +80,20 @@ Bridges *s_bridges = nullptr;
 
 } // namespace
 
-// ---------------------------------------------------------------- the socket
+// ---------------------------------------------------------------- the library
+
+// what this app needs of the bridge (its api.APIRevision)
+constexpr int kBridgeApi = 6;
 
 BridgedConnection::BridgedConnection(QObject *parent)
     : QObject(parent)
 {
     s_connection = this;
     m_retry.setInterval(2000);
-    connect(&m_retry, &QTimer::timeout, this, &BridgedConnection::tryConnect);
-    connect(&m_socket, &QLocalSocket::connected, this, [this] {
-        m_retry.stop();
-        m_up = true;
-        Q_EMIT upChanged();
-        request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) {
-            if (!restartOutdated(r))
-                Q_EMIT hello(r);
-        });
-    });
-    connect(&m_socket, &QLocalSocket::disconnected, this, [this] {
-        const bool was = m_up;
-        m_up = false;
-        m_buffer.clear();
-        const auto pending = std::exchange(m_pending, {});
-        for (const Callback &cb : pending)
-            if (cb)
-                cb({}, QJsonObject{{"code"_L1, u"unavailable"_s}, {"message"_L1, tr("The bridge daemon went away")}});
-        if (was)
-            Q_EMIT upChanged();
-        m_retry.start();
-    });
-    connect(&m_socket, &QLocalSocket::errorOccurred, this, [this](QLocalSocket::LocalSocketError) {
-        if (!m_triedStart)
-            startDaemon();
-        if (!m_retry.isActive())
-            m_retry.start();
-    });
-    connect(&m_socket, &QLocalSocket::readyRead, this, &BridgedConnection::onReadyRead);
-    QTimer::singleShot(0, this, &BridgedConnection::tryConnect);
+    m_retry.setSingleShot(true);
+    connect(&m_retry, &QTimer::timeout, this, &BridgedConnection::start);
+    // (once the event loop runs: the window first)
+    QTimer::singleShot(0, this, &BridgedConnection::start);
 }
 
 BridgedConnection::~BridgedConnection()
@@ -122,8 +103,9 @@ BridgedConnection::~BridgedConnection()
     // the answers that never came: their callbacks may hold QML functions,
     // which have to go before the engine does (main() deletes us first)
     m_pending.clear();
-    disconnect(&m_socket, nullptr, this, nullptr);
-    m_socket.abort();
+    // it saves and closes what it has; nothing comes from it after this
+    if (m_handle > 0 && m_stop(m_handle) != KMB_OK)
+        qCWarning(lcBridge) << "the bridge did not stop in time";
 }
 
 BridgedConnection *BridgedConnection::instance()
@@ -131,91 +113,98 @@ BridgedConnection *BridgedConnection::instance()
     return s_connection;
 }
 
-QString BridgedConnection::socketPath() const
+// the library: beside the app (Windows, one's own build), or in the app's
+// folder in lib (the packages, the AppImage)
+bool BridgedConnection::load()
 {
-    const QString env = qEnvironmentVariable("KMESSAGING_BRIDGED_SOCKET");
-    if (!env.isEmpty())
-        return env;
+    if (m_start)
+        return true;
 #ifdef Q_OS_WIN
-    // a named pipe (\\.\pipe\<name>), one per user: the daemon makes the
-    // same name (bridged/internal/api, listen_windows.go)
-    return QStringLiteral(KMESSAGING_BRIDGED "-") + qEnvironmentVariable("USERNAME");
+    const QString name = u"" KMESSAGING_EXE "-bridge.dll"_s;
+#else
+    const QString name = u"libkmbridge.so"_s;
 #endif
-    return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + u"/"_s + QStringLiteral(KMESSAGING_BRIDGED) + u".sock"_s;
+    const QString here = QCoreApplication::applicationDirPath();
+    QStringList places{here + u'/' + name, here + u"/../lib/" KMESSAGING_EXE "/"_s + name};
+#ifdef KMESSAGING_IS_DEV
+    // another one, to try something
+    if (const QString own = qEnvironmentVariable("KMESSAGING_BRIDGE"); !own.isEmpty())
+        places = {own};
+#endif
+    QString path = places.constFirst();
+    for (const QString &p : std::as_const(places)) {
+        if (QFile::exists(p)) {
+            path = QFileInfo(p).canonicalFilePath();
+            break;
+        }
+    }
+    QLibrary lib(path);
+    lib.setLoadHints(QLibrary::ResolveAllSymbolsHint | QLibrary::PreventUnloadHint);
+    // (its own functions, whatever else the app has under the same names)
+    const auto abi = lib.load() ? reinterpret_cast<decltype(&kmb_abi_version)>(lib.resolve("kmb_abi_version")) : nullptr;
+    if (abi && abi() == KMB_ABI) {
+        m_send = reinterpret_cast<decltype(m_send)>(lib.resolve("kmb_send"));
+        m_stop = reinterpret_cast<decltype(m_stop)>(lib.resolve("kmb_stop"));
+        m_start = m_send && m_stop ? reinterpret_cast<decltype(m_start)>(lib.resolve("kmb_start")) : nullptr;
+    }
+    if (!m_start) {
+        qCWarning(lcBridge) << "can't use" << path << (abi ? u"(another version)"_s : lib.errorString());
+        setError(tr("A file of the app is missing or damaged: %1. Install Kmessaging again.").arg(QDir::toNativeSeparators(path)));
+    }
+    return m_start;
 }
 
-void BridgedConnection::tryConnect()
+void BridgedConnection::start()
 {
-    if (m_socket.state() != QLocalSocket::UnconnectedState)
+    if (m_handle > 0 || !load())
         return;
-    m_socket.connectToServer(socketPath());
-}
-
-// the program: beside the app first (the AppImage carries it), else on PATH
-static QString bridgedExe()
-{
-    QString exe = QStandardPaths::findExecutable(QStringLiteral(KMESSAGING_BRIDGED), {QCoreApplication::applicationDirPath()});
-    if (exe.isEmpty())
-        exe = QStandardPaths::findExecutable(QStringLiteral(KMESSAGING_BRIDGED));
-    return exe;
-}
-
-// not running: its user service first, else the program itself
-void BridgedConnection::startDaemon()
-{
-    m_triedStart = true;
-    if (qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_NOSTART") == 1)
-        return;
-    const auto direct = [] {
-        const QString exe = bridgedExe();
-        if (exe.isEmpty())
-            return;
-        qCInfo(lcBridge) << "starting" << exe << "directly";
-        QProcess::startDetached(exe, {});
-    };
-    if (!QStandardPaths::findExecutable(u"systemctl"_s).isEmpty()) {
-        auto *p = new QProcess(this);
-        connect(p, &QProcess::finished, this, [p, direct](int code) {
-            p->deleteLater();
-            if (code != 0)
-                direct();
-        });
-        p->start(u"systemctl"_s, {u"--user"_s, u"start"_s, QStringLiteral(KMESSAGING_BRIDGED ".service")});
+    if (!std::exchange(m_lookedForOld, true))
+        olddaemon::stop(QStringLiteral(KMESSAGING_BRIDGED));
+    const QByteArray config = QJsonDocument(QJsonObject{
+        {"data_dir"_L1, QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/" KMESSAGING_BRIDGED ""_s},
+        {"version"_L1, u"" KMESSAGING_VERSION ""_s},
+        {"crash_file"_L1, crashwatch::file()},
+        {"demo"_L1, qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_DEMO") == 1},
+    }).toJson(QJsonDocument::Compact);
+    m_handle = m_start(reinterpret_cast<const uint8_t *>(config.constData()), int32_t(config.size()), &BridgedConnection::fromBridge, this);
+    if (m_handle > 0) {
+        // (Go's runtime is up by now, its handlers in place)
+        crashwatch::withGo(reinterpret_cast<const void *>(m_start));
+        setError({});
         return;
     }
-    direct();
+    qCWarning(lcBridge) << "the bridge did not start:" << m_handle;
+    if (m_handle == KMB_IN_USE) {
+        // (one that is still closing, usually)
+        setError(tr("Its data is in use by another program, perhaps another Kmessaging that is still closing."));
+        m_retry.start();
+    } else {
+        setError(tr("The folder with its data can't be opened."));
+    }
 }
 
-// what this app needs of the daemon (its api.APIRevision)
-constexpr int kBridgedApi = 6;
-
-bool BridgedConnection::restartOutdated(const QJsonObject &info)
+void BridgedConnection::setError(const QString &why)
 {
-    const int api = info.value("api"_L1).toInt(1);
-    // an update puts new files in and leaves the old program running
-    const bool old = api < kBridgedApi || info.value("replaced"_L1).toBool();
-    if (!old || m_triedRestart || qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_NOSTART") == 1
-        || QStandardPaths::findExecutable(u"systemctl"_s).isEmpty())
-        return false;
-    m_triedRestart = true;
-    qCInfo(lcBridge) << KMESSAGING_BRIDGED << info.value("version"_L1).toString() << "speaks revision" << api
-                     << "of" << kBridgedApi << (info.value("replaced"_L1).toBool() ? "and was updated" : "") << "- restarting it";
-    auto *p = new QProcess(this);
-    connect(p, &QProcess::finished, this, [this, p, info](int code) {
-        p->deleteLater();
-        // not a user service (started by hand): go on with the one running
-        if (code != 0 && m_up)
-            Q_EMIT hello(info);
-    });
-    p->start(u"systemctl"_s, {u"--user"_s, u"restart"_s, QStringLiteral(KMESSAGING_BRIDGED ".service")});
-    return true;
+    if (m_error == why)
+        return;
+    m_error = why;
+    Q_EMIT upChanged();
+}
+
+// on a thread of the bridge's: the bytes over to ours
+void BridgedConnection::fromBridge(void *context, const uint8_t *data, int32_t size)
+{
+    auto *self = static_cast<BridgedConnection *>(context);
+    QMetaObject::invokeMethod(self, [self, raw = QByteArray(reinterpret_cast<const char *>(data), size)] {
+        self->onMessage(raw);
+    }, Qt::QueuedConnection);
 }
 
 void BridgedConnection::request(const QString &method, const QJsonObject &params, Callback cb)
 {
     if (!m_up) {
         if (cb)
-            cb({}, QJsonObject{{"code"_L1, u"unavailable"_s}, {"message"_L1, tr("The bridge daemon is not running")}});
+            cb({}, QJsonObject{{"code"_L1, u"unavailable"_s}, {"message"_L1, tr("The bridge is not running")}});
         return;
     }
     const qint64 id = m_nextId++;
@@ -223,64 +212,45 @@ void BridgedConnection::request(const QString &method, const QJsonObject &params
     if (hasCallback)
         m_pending.insert(id, std::move(cb));
     QJsonObject req{{"id"_L1, id}, {"method"_L1, method}, {"params"_L1, params}};
-    const QByteArray payload = QJsonDocument(req).toJson(QJsonDocument::Compact) + '\n';
-    if (m_socket.write(payload) != payload.size()) {
-        const Callback failed = m_pending.take(id);
-        if (failed)
-            failed({}, QJsonObject{{"code"_L1, u"write_failed"_s}, {"message"_L1, m_socket.errorString()}});
-        m_socket.abort();
-        return;
-    }
+    const QByteArray raw = QJsonDocument(req).toJson(QJsonDocument::Compact);
+    m_send(m_handle, reinterpret_cast<const uint8_t *>(raw.constData()), int32_t(raw.size()));
     // an answer that doesn't come is given up on after 30 s; login_wait waits
     // on purpose (a QR code or an approval on the phone can take minutes) and
-    // ends when the daemon answers or the login is cancelled
+    // ends when the bridge answers or the login is cancelled
     if (hasCallback && method != "login_wait"_L1) {
         QTimer::singleShot(30000, this, [this, id] {
             const Callback timedOut = m_pending.take(id);
             if (timedOut)
-                timedOut({}, QJsonObject{{"code"_L1, u"timeout"_s}, {"message"_L1, tr("The bridge daemon did not answer in time")}});
+                timedOut({}, QJsonObject{{"code"_L1, u"timeout"_s}, {"message"_L1, tr("The bridge did not answer in time")}});
         });
     }
 }
 
-void BridgedConnection::onReadyRead()
+void BridgedConnection::onMessage(const QByteArray &raw)
 {
-    m_buffer += m_socket.readAll();
-    constexpr qsizetype maxFrame = 16 * 1024 * 1024;
-    if (m_buffer.size() > maxFrame && !m_buffer.contains('\n')) {
-        qCWarning(lcBridge) << "bridge daemon sent an oversized JSON frame";
-        m_socket.abort();
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(raw, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        qCWarning(lcBridge) << "invalid JSON from the bridge:" << parseError.errorString();
         return;
     }
-    qsizetype nl;
-    while ((nl = m_buffer.indexOf('\n')) >= 0) {
-        const QByteArray line = m_buffer.left(nl);
-        m_buffer.remove(0, nl + 1);
-        if (line.size() > maxFrame) {
-            qCWarning(lcBridge) << "bridge daemon sent an oversized JSON line";
-            m_socket.abort();
+    const QJsonObject m = document.object();
+    if (const QString kind = str(m, "update"_L1); kind == "ready"_L1) {
+        if (m.value("api"_L1).toInt() < kBridgeApi) {
+            qCWarning(lcBridge) << "the bridge speaks revision" << m.value("api"_L1).toInt() << "of" << kBridgeApi;
+            setError(tr("The app and its bridge are of different versions. Install Kmessaging again."));
             return;
         }
-        QJsonParseError parseError;
-        const QJsonDocument document = QJsonDocument::fromJson(line, &parseError);
-        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-            qCWarning(lcBridge) << "invalid JSON from bridge daemon:" << parseError.errorString();
-            continue;
-        }
-        const QJsonObject m = document.object();
-        if (m.contains("update"_L1)) {
-            Q_EMIT update(m);
-            continue;
-        }
-        const qint64 id = num(m, "id"_L1);
-        const Callback cb = m_pending.take(id);
-        if (cb)
-            cb(obj(m, "result"_L1), obj(m, "error"_L1));
+        m_up = true;
+        Q_EMIT upChanged();
+        request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) { Q_EMIT hello(r); });
+        return;
+    } else if (!kind.isEmpty()) {
+        Q_EMIT update(m);
+        return;
     }
-    if (m_buffer.size() > maxFrame) {
-        qCWarning(lcBridge) << "bridge daemon sent an oversized partial JSON frame";
-        m_socket.abort();
-    }
+    if (const Callback cb = m_pending.take(num(m, "id"_L1)))
+        cb(obj(m, "result"_L1), obj(m, "error"_L1));
 }
 
 // ---------------------------------------------------------------- a network
@@ -336,6 +306,11 @@ bool BridgeClient::daemonUp() const
     return BridgedConnection::instance() && BridgedConnection::instance()->isUp();
 }
 
+QString BridgeClient::bridgeError() const
+{
+    return BridgedConnection::instance() ? BridgedConnection::instance()->error() : QString();
+}
+
 bool BridgeClient::isConnected() const
 {
     return daemonUp() && !m_logins.isEmpty();
@@ -375,6 +350,8 @@ void BridgeClient::onUpConnectionChanged()
         setStep({});
         Q_EMIT stateChanged();
         Q_EMIT serviceConnectedChanged();
+    } else {
+        Q_EMIT stateChanged();
     }
 }
 
@@ -1957,7 +1934,7 @@ Bridges::Bridges(QObject *parent)
     m_clients << new BridgeClient(u"messenger"_s, u"Messenger"_s, u"fb"_s, this);
     m_clients << new BridgeClient(u"instagram"_s, u"Instagram"_s, u"ig"_s, this);
     m_clients << new BridgeClient(u"signal"_s, u"Signal"_s, u"sig"_s, this);
-    // the made-up network of the daemon's --demo, for tests and screenshots
+    // the bridge's made-up network, for tests and screenshots
     if (qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_DEMO") == 1)
         m_clients << new BridgeClient(u"demo"_s, u"Demo"_s, u"demo"_s, this);
 }

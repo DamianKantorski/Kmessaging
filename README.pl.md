@@ -79,7 +79,7 @@ własne ryzyko.
 
 ## Licencja
 
-GPL-3.0-or-later ([LICENSE](LICENSE)); demon w `bridged/` na AGPL-3.0-or-later. Ikony:
+GPL-3.0-or-later ([LICENSE](LICENSE)); zawarta w nim biblioteka `bridged/` na AGPL-3.0-or-later. Ikony:
 [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki (GPL-3.0). Dane emoji:
 [emojibase](https://emojibase.dev) (MIT). Emoji Fluent: [Microsoft](https://github.com/microsoft/fluentui-emoji),
 jako [czcionka](https://github.com/tetunori/fluent-emoji-webfont) Tetsunoriego Nakayamy (MIT). `proto/` pochodzi z

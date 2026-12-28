@@ -3,7 +3,7 @@ project(kmessaging VERSION 0.10.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
-# bridge daemon (kmessaging-dev-bridged, with accounts of its own); the stable
+# bridge's data (kmessaging-dev-bridged, with accounts of its own); the stable
 # line (branch main, default OFF) kmessaging. The two packages install side
 # by side. They share the settings and the D-Bus name (Telegram's and
 # Session's accounts are apart too: src/accountdirs.h), so
@@ -13,7 +13,8 @@ project(kmessaging VERSION 0.10.0 LANGUAGES CXX)
 option(KMESSAGING_DEV "Build the development flavour (kmessaging-dev)" ON)
 if(KMESSAGING_DEV)
     set(KM_EXE kmessaging-dev)
-    # its own daemon, data and accounts, beside the stable app's
+    # the bridge's data, its own beside the stable app's (named after the
+    # daemon it was until 0.9)
     set(KM_BRIDGED kmessaging-dev-bridged)
     set(KM_APPID io.github.damiankantorski.kmessaging-dev)
     set(KM_DISPLAY "Kmessaging dev")
@@ -354,10 +355,11 @@ if(KMESSAGING_DEV)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_IS_DEV)
 endif()
 # the app's own code in src/, each protocol's in a folder of its own:
-# src/telegram (TDLib), src/bridge (kmessaging-bridged), src/session (libsession)
+# src/telegram (TDLib), src/bridge (the library from bridged/), src/session (libsession)
 target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/telegram ${CMAKE_CURRENT_SOURCE_DIR}/src/bridge
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/session ${CMAKE_CURRENT_SOURCE_DIR}/src/linked)
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/session ${CMAKE_CURRENT_SOURCE_DIR}/src/linked
+    ${CMAKE_CURRENT_SOURCE_DIR}/bridged/cmd/libkmbridge)
 
 qt_add_qml_module(kmessaging
     URI Kmessaging
@@ -375,6 +377,8 @@ qt_add_qml_module(kmessaging
         src/desktop.h src/desktop.cpp
         src/applog.h src/applog.cpp
         src/bugreport.h src/bugreport.cpp
+        src/crashwatch.h src/crashwatch.cpp
+        src/crashreport.h src/crashreport.cpp
         src/report/redact.h src/report/redact.cpp
         src/report/seal.h src/report/seal.cpp
         src/privatefiles.h src/privatefiles.cpp
@@ -383,6 +387,7 @@ qt_add_qml_module(kmessaging
         src/accountdirs.h src/accountdirs.cpp
         src/migrations.h src/migrations.cpp
         src/bridge/cookies.h src/bridge/cookies.cpp
+        src/bridge/olddaemon.h src/bridge/olddaemon.cpp
         src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
         src/autostart.h src/autostart.cpp
         src/voicerecorder.h src/voicerecorder.cpp
@@ -414,6 +419,7 @@ qt_add_qml_module(kmessaging
         qml/WorkspaceView.qml
         qml/SettingsWindow.qml
         qml/BugReportWindow.qml
+        qml/CrashWindow.qml
         qml/LinkedChatsWindow.qml
         qml/EmojiPicker.qml
         qml/StickerPicker.qml

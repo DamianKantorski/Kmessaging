@@ -4,7 +4,7 @@
 
 ## Building by hand
 
-Go (for `kmessaging-bridged`), TDLib (AUR `telegram-tdlib`, or built from source
+Go (for the bridge, `bridged/`), TDLib (AUR `telegram-tdlib`, or built from source
 as in `docker/build-tdlib.sh`) and the KDE/Qt libraries:
 
 ```fish
@@ -12,7 +12,7 @@ sudo pacman -S --needed qt6-base qt6-declarative qt6-webengine qt6-multimedia qt
     kirigami kiconthemes knotifications kstatusnotifieritem kwindowsystem kdbusaddons prison \
     qqc2-desktop-style sonnet protobuf ffmpeg qt6-tools cmake extra-cmake-modules ninja gperf
 paru -S telegram-tdlib
-(cd bridged && go build -o ../build/kmessaging-bridged ./cmd/kmessaging-bridged)
+bridged/build-lib.sh build/bin/libkmbridge.so
 ```
 
 ```fish
@@ -53,12 +53,11 @@ Telegram client.
 
 ## Arch Linux package
 
-One package holds everything: `kmessaging-bridged`, TDLib and this frontend.
+One package holds everything: the bridge, TDLib and this frontend.
 
 ```fish
 cd packaging/arch
 makepkg -siC
-systemctl --user enable --now kmessaging-bridged   # optional: the app starts it too
 ```
 
 TDLib takes long to compile. With `KMESSAGING_TDLIB_CACHE=~/.cache/kmessaging-tdlib
@@ -97,9 +96,9 @@ in it needs more. The Docker build keeps Arch's generic `x86-64`. `KMESSAGING_NA
 keeps the system flags. Missing dependencies are printed as a `pacman` command; the script
 installs nothing itself.
 
-Every package also contains `kmessaging-bridged`. The .deb and Arch packages
-install it as a systemd user service (`kmessaging-bridged.service`), which the
-app starts; the AppImage starts the daemon from itself.
+Every package also contains the bridge to WhatsApp, Messenger, Instagram and Signal, a library the
+app loads: `/usr/lib/<app>/libkmbridge.so`, on Windows `<app>-bridge.dll` beside the program. Until
+0.9 it was a daemon of its own (`kmessaging-bridged`); the app stops one that still runs from before.
 
 ## Updates
 
@@ -128,9 +127,7 @@ administrator's password.
   `/usr/lib/<app>/package-update` through `pkexec`, which asks for the password each time
   (`share/polkit-1/actions/io.github.damiankantorski.<app>.policy`). The helper copies the
   package where only root writes, checks the name, the version and the signature of that copy
-  itself, and hands it to `apt-get install` or `pacman -U`. Then the app restarts the bridge
-  daemon and itself. A daemon still running from a replaced program is restarted too when the
-  package was installed by hand. Stable and dev packages install side by side, so each follows
+  itself, and hands it to `apt-get install` or `pacman -U`. Then the app restarts itself. Stable and dev packages install side by side, so each follows
   its own kind only. The first version that can do this (0.8.0) has to be installed by hand.
 
 Every update file has an Ed25519 signature (`<file>.sig`; for the Arch package `<file>.ed25519`, as pacman takes a `.sig` for a PGP one), checked with the public key built
@@ -147,8 +144,8 @@ higher version number, dev pre-releases included.
 ## Development version (branch `dev`)
 
 The `dev` branch builds **kmessaging-dev**, which installs beside `kmessaging`:
-its own program name, menu entry and icon (DEV badge), and its own daemon,
-`kmessaging-dev-bridged` (data in `~/.local/share/kmessaging-dev-bridged`, so
+its own program name, menu entry and icon (DEV badge), and its own bridge
+accounts (data in `~/.local/share/kmessaging-dev-bridged`, so
 WhatsApp, Messenger, Instagram and Signal are logged in separately). Telegram and Session
 are separate too, in `~/.local/share/kmessaging-dev` (before 0.7.0 they were shared), so a
 newer library in the dev version doesn't touch the stable one's databases. The two apps
@@ -171,6 +168,10 @@ cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON
 cmake --build build/tests
 ctest --test-dir build/tests --output-on-failure
 (cd bridged && go test -race ./... && go test ./internal/api)
+# the library as an app sees it, how it dies included
+bridged/build-lib.sh /tmp/kmb/libkmbridge.so
+cc -o /tmp/kmb/try bridged/test/library.c -Ibridged/cmd/libkmbridge
+/tmp/kmb/try /tmp/kmb/libkmbridge.so /tmp/kmb/data
 ```
 
 GitHub runs both on every push to `main` and `dev` (`.github/workflows/tests.yml`).
@@ -213,7 +214,7 @@ option is turned off.
 
 ## Signal on the real network
 
-`tests/signal-live.py` tries Signal through the daemon with two accounts of
+`tests/signal-live.py` tries Signal through the bridge with two accounts of
 [signal-cli](https://github.com/AsamK/signal-cli), without a phone: messages, replies, reactions,
 edits, deleting, files, albums, receipts, a group. It needs two spare numbers, registered by you;
 the script says how. Not for CI.
@@ -221,9 +222,9 @@ the script says how. Not for CI.
 ## Switches and tools
 
 - `kmessaging --hidden`: start straight in the tray; Settings → Autostart sets this up with the desktop session
-- `KMESSAGING_BRIDGED_SOCKET=/path/to/socket`: a different daemon socket
-- `kmessaging-bridged --debug`: the daemon's debug log (`journalctl --user -u kmessaging-bridged`)
-- Logs kept for problem reports, 2 MB each and as much before (`.1`): the app's in `~/.local/state/kmessaging/kmessaging.log`, the daemon's in its data folder, `daemon.log` (Windows: both under `%LOCALAPPDATA%`)
+- `KMESSAGING_BRIDGE=/path/to/libkmbridge.so`: another bridge library (kmessaging-dev only)
+- `go run ./cmd/kmessaging-bridged --data <folder> --socket <path> --debug` in `bridged/`: the bridge without the app, JSON lines on a socket
+- Logs kept for problem reports, 2 MB each and as much before (`.1`): the app's in `~/.local/state/kmessaging/kmessaging.log`, the bridge's in its data folder, `daemon.log` (Windows: both under `%LOCALAPPDATA%`). A crash: `kmessaging.crash` beside the app's log, `.crash.last` once shown
 - `packaging/report-key.sh`: once, the key pair Settings → About → "Report a problem" encrypts for (private: `~/.config/kmessaging/report-key.pem`, back it up; public: `packaging/report-cert.pem`, commit it). Without it a report can only be saved to a file
 - `tools/open-report.sh report.txt`: opens a report somebody sent, by its number (from the server, `report-server/`) or the file, from GitHub or an e-mail (the address: `kAddress` in `src/bugreport.cpp`)
 - `tools/report-viewer.py`: the same in a window, with the list of reports, search and the logs' errors (needs `pyside6`); `--menu` adds it to the desktop's menu
@@ -236,11 +237,12 @@ the script says how. Not for CI.
 
 | file | role |
 | --- | --- |
-| `src/bridge/` | `kmessaging-bridged`: the socket (JSON lines), each network as a service, its rows in the app's format |
+| `src/bridge/` | the bridge's library (loaded, asked and told in JSON), each network as a service, its rows in the app's format; `olddaemon`: the daemon of 0.9 stopped |
+| `src/crashwatch.*` | a crash written down by the dying process and shown by a second one (`qml/CrashWindow.qml`), which waits for that asleep |
 | `src/telegram/` | Telegram through TDLib (`telegram_p.h`: what its files share) |
 | `src/linked/` | chats of several networks linked in one: a service over the others (`linkedchats`), their messages in order without gaps (`merge`), the groups' file (`groups`). It keeps no messages: each network's own store has them |
 | `src/session/` | Session through libsession-util's client: `session_account` (account, network), `session_callbacks` (libsession's changes), `session_rows` (rows), `session_views`, `session_methods` (one member per method, in a table), `session_media` (files, pictures), `session_jpeg` (HEIC as JPEG through libvips), `session_p.h` (shared, libsession's headers); `session_off.cpp` when built without it |
-| `bridged/` | `kmessaging-bridged`, the daemon (Go, AGPL-3.0): mautrix bridgev2 connectors with a local Matrix side |
+| `bridged/` | the bridge (Go, AGPL-3.0): mautrix bridgev2 connectors with a local Matrix side, as a library with four C functions (`cmd/libkmbridge/kmbridge.h`: bytes and a callback, so any front end can use it) |
 | `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/kmessaging/workspace.conf`); QML only draws it |
 | `src/settings.*` | settings (`~/.config/kmessaging/settings.conf`), font sizes, colour contrast, Ctrl+wheel |
 | `src/emojimodel.*` | emoji: categories, search, suggestions, recently used |
@@ -261,12 +263,11 @@ The connectors come from Go modules (`bridged/go.mod`); updating them is
 Signal's also needs Signal's own library, libsignal (Rust): `packaging/libsignal.sh` builds the
 version it is made for, with a Rust of its own, once into `build-dist/cache/libsignal` (a few
 minutes; about 2 GB on the disk with its tools). The packages do it themselves. By hand, the
-daemon with Signal is:
+bridge with Signal is:
 
 ```fish
-cd bridged
-set -x CGO_LDFLAGS -L(../packaging/libsignal.sh ../build-dist/cache/libsignal | tail -1)
-go build -tags signal ./cmd/kmessaging-bridged
+set -x SIGNAL_DIR (packaging/libsignal.sh build-dist/cache/libsignal | tail -1)
+bridged/build-lib.sh build/bin/libkmbridge.so
 ```
 
-Without `-tags signal` it builds without the library, and without Signal.
+Without `SIGNAL_DIR` it builds without libsignal, and without Signal.

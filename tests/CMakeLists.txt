@@ -62,6 +62,12 @@ km_test(tst_updatesig SOURCES update/updatesig.h update/updatesig.cpp LIBS OpenS
 target_compile_definitions(tst_updatesig PRIVATE
     KMESSAGING_UPDATE_PUBKEY="11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=")
 
+if(UNIX)
+    km_test(tst_olddaemon SOURCES bridge/olddaemon.h bridge/olddaemon.cpp)
+    km_test(tst_crashwatch SOURCES crashwatch.h crashwatch.cpp)
+    target_compile_definitions(tst_crashwatch PRIVATE KMESSAGING_EXE="crashwatch-test" KMESSAGING_VERSION="0")
+endif()
+
 # on a session bus of its own: never the user's wallet
 find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)
 km_test(tst_secretservice SOURCES secretservice.h secretservice_p.h secretservice.cpp LIBS Qt6::DBus

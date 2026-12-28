@@ -1,4 +1,5 @@
 #include "desktop.h"
+#include "crashwatch.h"
 #include "sounds.h"
 #include "thumbnails.h"
 #ifdef Q_OS_WIN
@@ -108,6 +109,9 @@ Desktop::Desktop(QObject *parent)
     : QObject(parent)
 {
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &Desktop::clipboardChanged);
+    // (the window after a crash is only that)
+    if (crashwatch::isWindow())
+        return;
 #ifdef Q_OS_WIN
     m_byName = false;
     m_tray = new QSystemTrayIcon(trayIcon(kIcon), this);

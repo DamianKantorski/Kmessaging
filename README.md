@@ -78,7 +78,7 @@ unofficial clients may break their terms and can get an account banned. Use at y
 
 ## License
 
-GPL-3.0-or-later ([LICENSE](LICENSE)); the `bridged/` daemon is AGPL-3.0-or-later. Icons:
+GPL-3.0-or-later ([LICENSE](LICENSE)); the `bridged/` library in it is AGPL-3.0-or-later. Icons:
 [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) by L4ki (GPL-3.0). Emoji data:
 [emojibase](https://emojibase.dev) (MIT). Fluent emoji: [Microsoft](https://github.com/microsoft/fluentui-emoji),
 as a [font](https://github.com/tetunori/fluent-emoji-webfont) by Tetsunori Nakayama (MIT). `proto/` comes from

@@ -4,6 +4,8 @@
 
 Czaty tej samej osoby z różnych sieci jako jedna rozmowa (`src/linked/`), dłuższe przewijanie,
 odstępy emotek Fluent, rozmiar ikon nad listą.
+Mostek jako biblioteka w aplikacji zamiast demona, z małym API w C (`kmbridge.h`): pierwszy krok do
+Androida. Dalej: próba na telefonie (jedna sieć, doba w tle), dopiero potem wydzielenie rdzenia C++.
 Do sprawdzenia na prawdziwych kontach: łączenie z Telegramem i Session, wysyłka do każdej z sieci.
 
 ## 0.9: Signal
