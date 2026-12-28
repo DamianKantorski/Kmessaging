@@ -379,56 +379,65 @@ Item {
 
             TapHandler {
                 acceptedButtons: Qt.RightButton
-                onTapped: chatMenu.popup()
+                onTapped: {
+                    chatMenu.active = true;
+                    chatMenu.item.popup();
+                }
             }
             TapHandler {
                 acceptedButtons: Qt.MiddleButton
                 onTapped: Workspace.openBeside(del.chat.id)
             }
 
-            QQC2.Menu {
+            // made at the first right click: one ready in every row of every
+            // network's list was most of what the lists take
+            Loader {
                 id: chatMenu
-                QQC2.MenuItem {
-                    text: qsTr("Open in a new tab")
-                    icon.name: "tab-new"
-                    onTriggered: Workspace.openChat(del.chat.id)
-                }
-                QQC2.MenuItem {
-                    text: qsTr("Open beside the current chat")
-                    icon.name: "view-split-left-right"
-                    enabled: Workspace.count > 0
-                    onTriggered: Workspace.openBeside(del.chat.id)
-                }
-                QQC2.MenuSeparator {}
-                QQC2.MenuItem {
-                    text: del.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
-                    icon.name: "pin"
-                    onTriggered: Messenger.call("chat_pin", {chat_id: del.chat.id, pinned: !del.chat.pinned})
-                }
-                QQC2.MenuItem {
-                    text: del.chat.muted ? qsTr("Unmute") : qsTr("Mute")
-                    icon.name: del.chat.muted ? "notifications" : "notifications-disabled"
-                    onTriggered: Messenger.call("chat_mute", {chat_id: del.chat.id, muted: !del.chat.muted, duration_ms: 0})
-                }
-                QQC2.MenuItem {
-                    visible: page.service === "linked"
-                    height: visible ? implicitHeight : 0
-                    text: qsTr("Change the linked chats…")
-                    icon.name: "document-edit"
-                    onTriggered: root.openLinked(del.chat.id)
-                }
-                QQC2.MenuItem {
-                    visible: page.service !== "linked"
-                    height: visible ? implicitHeight : 0
-                    text: del.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
-                    icon.name: "archive-insert"
-                    onTriggered: Messenger.call("chat_archive", {chat_id: del.chat.id, archived: !del.chat.archived})
-                }
-                QQC2.MenuItem {
-                    text: qsTr("Mark as read")
-                    icon.name: "mail-mark-read"
-                    enabled: del.hasUnread
-                    onTriggered: root.markChatRead(del.chat.id)
+                active: false
+                sourceComponent: QQC2.Menu {
+                    parent: del
+                    QQC2.MenuItem {
+                        text: qsTr("Open in a new tab")
+                        icon.name: "tab-new"
+                        onTriggered: Workspace.openChat(del.chat.id)
+                    }
+                    QQC2.MenuItem {
+                        text: qsTr("Open beside the current chat")
+                        icon.name: "view-split-left-right"
+                        enabled: Workspace.count > 0
+                        onTriggered: Workspace.openBeside(del.chat.id)
+                    }
+                    QQC2.MenuSeparator {}
+                    QQC2.MenuItem {
+                        text: del.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
+                        icon.name: "pin"
+                        onTriggered: Messenger.call("chat_pin", {chat_id: del.chat.id, pinned: !del.chat.pinned})
+                    }
+                    QQC2.MenuItem {
+                        text: del.chat.muted ? qsTr("Unmute") : qsTr("Mute")
+                        icon.name: del.chat.muted ? "notifications" : "notifications-disabled"
+                        onTriggered: Messenger.call("chat_mute", {chat_id: del.chat.id, muted: !del.chat.muted, duration_ms: 0})
+                    }
+                    QQC2.MenuItem {
+                        visible: page.service === "linked"
+                        height: visible ? implicitHeight : 0
+                        text: qsTr("Change the linked chats…")
+                        icon.name: "document-edit"
+                        onTriggered: root.openLinked(del.chat.id)
+                    }
+                    QQC2.MenuItem {
+                        visible: page.service !== "linked"
+                        height: visible ? implicitHeight : 0
+                        text: del.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
+                        icon.name: "archive-insert"
+                        onTriggered: Messenger.call("chat_archive", {chat_id: del.chat.id, archived: !del.chat.archived})
+                    }
+                    QQC2.MenuItem {
+                        text: qsTr("Mark as read")
+                        icon.name: "mail-mark-read"
+                        enabled: del.hasUnread
+                        onTriggered: root.markChatRead(del.chat.id)
+                    }
                 }
             }
 

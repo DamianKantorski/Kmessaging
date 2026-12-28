@@ -107,7 +107,10 @@ QQC2.AbstractButton {
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: tabMenu.popup()
+        onTapped: {
+            tabMenu.active = true;
+            tabMenu.item.popup();
+        }
     }
     DragHandler {
         id: drag
@@ -232,46 +235,52 @@ QQC2.AbstractButton {
         }
     }
 
-    QQC2.Menu {
+    // made at the first right click: ready in every tab it was most of
+    // the tab, over 1 MB each
+    Loader {
         id: tabMenu
-        QQC2.MenuItem {
-            text: qsTr("Close tab")
-            icon.name: "tab-close"
-            onTriggered: Workspace.closeTab(tab.index)
-        }
-        QQC2.MenuItem {
-            text: qsTr("Close other tabs")
-            icon.name: "tab-close-other"
-            enabled: Workspace.count > 1
-            onTriggered: Workspace.closeOtherTabs(tab.index)
-        }
-        QQC2.MenuSeparator {}
-        QQC2.MenuItem {
-            text: qsTr("Split the group into separate tabs")
-            icon.name: "view-split-left-right"
-            enabled: tab.size > 1
-            onTriggered: Workspace.splitTab(tab.index)
-        }
-        QQC2.Menu {
-            id: mergeMenu
-            title: qsTr("Merge with tab")
-            enabled: Workspace.count > 1
-            Instantiator {
-                model: Workspace
-                delegate: QQC2.MenuItem {
-                    required property int index
-                    required property var chats
-                    // names of the other tab, from the strip's own copy
-                    text: {
-                        const other = tab.ListView.view ? tab.ListView.view.itemAtIndex(index) : null;
-                        return other ? other.title : qsTr("Tab %1").arg(index + 1);
+        active: false
+        sourceComponent: QQC2.Menu {
+            parent: tab
+            QQC2.MenuItem {
+                text: qsTr("Close tab")
+                icon.name: "tab-close"
+                onTriggered: Workspace.closeTab(tab.index)
+            }
+            QQC2.MenuItem {
+                text: qsTr("Close other tabs")
+                icon.name: "tab-close-other"
+                enabled: Workspace.count > 1
+                onTriggered: Workspace.closeOtherTabs(tab.index)
+            }
+            QQC2.MenuSeparator {}
+            QQC2.MenuItem {
+                text: qsTr("Split the group into separate tabs")
+                icon.name: "view-split-left-right"
+                enabled: tab.size > 1
+                onTriggered: Workspace.splitTab(tab.index)
+            }
+            QQC2.Menu {
+                id: mergeMenu
+                title: qsTr("Merge with tab")
+                enabled: Workspace.count > 1
+                Instantiator {
+                    model: Workspace
+                    delegate: QQC2.MenuItem {
+                        required property int index
+                        required property var chats
+                        // names of the other tab, from the strip's own copy
+                        text: {
+                            const other = tab.ListView.view ? tab.ListView.view.itemAtIndex(index) : null;
+                            return other ? other.title : qsTr("Tab %1").arg(index + 1);
+                        }
+                        visible: index !== tab.index
+                        height: visible ? implicitHeight : 0
+                        onTriggered: Workspace.mergeTabs(tab.index, index)
                     }
-                    visible: index !== tab.index
-                    height: visible ? implicitHeight : 0
-                    onTriggered: Workspace.mergeTabs(tab.index, index)
+                    onObjectAdded: (i, o) => mergeMenu.insertItem(i, o)
+                    onObjectRemoved: (i, o) => mergeMenu.removeItem(o)
                 }
-                onObjectAdded: (i, o) => mergeMenu.insertItem(i, o)
-                onObjectRemoved: (i, o) => mergeMenu.removeItem(o)
             }
         }
     }

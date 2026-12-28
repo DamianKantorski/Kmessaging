@@ -110,6 +110,11 @@ static int run(int argc, char *argv[])
     // each keeping its own free pages. A few shared ones hold far less.
     // Before any thread starts.
     mallopt(M_ARENA_MAX, 4);
+    // A picture's buffer is freed soon after it was needed. glibc takes the
+    // first such as a sign to keep the next ones (up to 32 MB each) in its
+    // arenas, where they stay after it; fixed, the limit sends each back to
+    // the system at once.
+    mallopt(M_MMAP_THRESHOLD, 256 * 1024);
 #endif
 #ifdef PR_SET_THP_DISABLE
     // where the system gives every program huge pages (2 MB at a time), a few

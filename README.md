@@ -6,7 +6,7 @@
 other Linux desktops and Windows. Qt 6 and Kirigami, not a browser in a window; your accounts
 talk to the networks straight from your computer, with no bridge server in between.
 
-![Two chats from two networks side by side](docs/screenshot.png)
+![One person's chats on WhatsApp and Signal linked in one, beside a Messenger group](docs/screenshot.png)
 
 | Light skin, album | Skin editor | Settings |
 |---|---|---|

@@ -6,7 +6,7 @@
 Plasma, innych pulpitów Linuksa i Windows. Qt 6 i Kirigami zamiast przeglądarki w oknie;
 konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredniczącego.
 
-![Dwa czaty z dwóch sieci obok siebie](docs/screenshot.png)
+![Czaty jednej osoby z WhatsAppa i Signala połączone w jeden, obok grupa z Messengera](docs/screenshot.png)
 
 | Jasna skórka, album | Edytor skórek | Ustawienia |
 |---|---|---|

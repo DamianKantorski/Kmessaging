@@ -40,10 +40,17 @@ QString process()
 #else
     QFile f(u"/proc/self/smaps_rollup"_s);
     if (f.open(QIODevice::ReadOnly)) {
+        // (what the system has put away in the swap is still the app's)
+        qint64 kb = 0, swap = 0;
         const auto lines = f.readAll().split('\n');
-        for (const QByteArray &l : lines)
+        for (const QByteArray &l : lines) {
+            const qint64 n = l.mid(l.indexOf(':') + 1).simplified().split(' ').value(0).toLongLong();
             if (l.startsWith("Private_Dirty:"))
-                out = u"private %1 MB"_s.arg(l.mid(14).simplified().split(' ').value(0).toLongLong() / 1024);
+                kb = n;
+            else if (l.startsWith("Swap:"))
+                swap = n;
+        }
+        out = u"private %1 MB (%2 MB of it swapped)"_s.arg((kb + swap) / 1024).arg(swap / 1024);
     }
 #endif
 #ifdef __GLIBC__

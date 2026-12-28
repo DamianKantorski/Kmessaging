@@ -419,6 +419,36 @@ FocusScope {
     }
 
     // --- the message menu
+    // an entry with a larger icon, to go with the reactions above: the style
+    // draws a menu's at 16 px whatever is asked
+    component MessageMenuItem: QQC2.MenuItem {
+        id: entry
+        contentItem: RowLayout {
+            spacing: Kirigami.Units.smallSpacing * 1.5
+            Item {
+                Layout.leftMargin: Kirigami.Units.smallSpacing * 1.5
+                Layout.preferredWidth: Math.round(Kirigami.Units.iconSizes.small * 1.4)
+                Layout.preferredHeight: Layout.preferredWidth
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    // (the star has no air around it, as the others do)
+                    width: entry.icon.name === "starred-symbolic" ? Kirigami.Units.iconSizes.small : parent.width
+                    height: width
+                    source: entry.icon.name
+                    color: entry.icon.color
+                    selected: entry.pressed
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.rightMargin: Kirigami.Units.smallSpacing * 1.5
+                text: entry.Kirigami.MnemonicData.richTextLabel
+                font: entry.font
+                color: entry.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                elide: Text.ElideRight
+            }
+        }
+    }
     QQC2.Menu {
         id: messageMenu
         readonly property var m: page.menuMessage
@@ -432,7 +462,7 @@ FocusScope {
         // what failed of this message (of an album: its files that did)
         readonly property var failedIds: H.idsOf(m || {id: ""}).filter(id => messages.failedIds.indexOf(id) >= 0)
 
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Send again")
             icon.name: "view-refresh"
             visible: messageMenu.failedIds.length > 0
@@ -440,14 +470,30 @@ FocusScope {
             onTriggered: page.sendAgain(messageMenu.failedIds)
         }
         QQC2.MenuItem {
-            // quick reactions in one row
+            // quick reactions in one row, as large as the menu's width lets them
+            leftPadding: Kirigami.Units.smallSpacing
+            rightPadding: Kirigami.Units.smallSpacing
             contentItem: RowLayout {
+                id: reactionRow
+                readonly property int cell: Math.round(Kirigami.Units.gridUnit * 2)
                 spacing: 0
                 Repeater {
                     model: H.quickReactions
                     delegate: QQC2.ToolButton {
                         required property string modelData
-                        text: modelData
+                        Accessible.name: modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: reactionRow.cell
+                        Layout.preferredHeight: reactionRow.cell
+                        padding: 0
+                        // (the style draws a button's own text at the menu's size)
+                        contentItem: Text {
+                            text: modelData
+                            font.family: Settings.ownEmoji ? Settings.emojiFamily(text, true) : Application.font.family
+                            font.pixelSize: Math.round(reactionRow.cell * 0.72)
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
                         onClicked: {
                             const mine = (messageMenu.m.reaction_counts || []).some(r => r.mine && r.emoji === modelData);
                             Messenger.call("message_react", {message_id: messageMenu.m.id, emoji: mine ? "" : modelData, toggle: modelData});
@@ -456,7 +502,12 @@ FocusScope {
                     }
                 }
                 QQC2.ToolButton {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: reactionRow.cell
+                    Layout.preferredHeight: reactionRow.cell
                     icon.name: "list-add"
+                    icon.width: Math.round(reactionRow.cell * 0.84)
+                    icon.height: Math.round(reactionRow.cell * 0.84)
                     display: QQC2.AbstractButton.IconOnly
                     text: qsTr("Other reaction…")
                     QQC2.ToolTip.text: text
@@ -474,41 +525,41 @@ FocusScope {
             height: visible ? implicitHeight : 0
         }
         QQC2.MenuSeparator { visible: page.canDo("react") && !messageMenu.unsent; height: visible ? implicitHeight : 0 }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Reply")
             icon.name: "mail-reply-sender"
             enabled: !messageMenu.m.revoked && !page.readOnly && !messageMenu.unsent
             onTriggered: { composer.replyTo = messageMenu.m; composer.editing = null; composer.focusInput(); }
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Edit")
             icon.name: "document-edit"
             visible: H.canEdit(messageMenu.m, Desktop.now()) && !messageMenu.unsent
             height: visible ? implicitHeight : 0
             onTriggered: composer.startEdit(messageMenu.m)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Copy text")
             icon.name: "edit-copy"
             visible: !!messageMenu.m.text
             height: visible ? implicitHeight : 0
             onTriggered: Desktop.copyText(messageMenu.m.text)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Copy image")
             icon.name: "edit-copy"
             visible: !!messageMenu.m && (messageMenu.m.body_case === "image" || messageMenu.m.body_case === "sticker") && !messageMenu.m.revoked
             height: visible ? implicitHeight : 0
             onTriggered: page.copyImage(messageMenu.m)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Forward…")
             icon.name: "mail-forward"
             visible: !messageMenu.m.revoked && !messageMenu.unsent
             height: visible ? implicitHeight : 0
             onTriggered: forwardDialog.forward(messageMenu.m)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Download")
             icon.name: "download"
             visible: (!!H.mediaOf(messageMenu.m || {}) && !messageMenu.media.path && !messageMenu.media.downloading)
@@ -517,7 +568,7 @@ FocusScope {
             height: visible ? implicitHeight : 0
             onTriggered: H.mediaIdsOf(messageMenu.m).forEach(id => Messenger.call("media_download", {message_id: id}))
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Save as…")
             icon.name: "document-save-as"
             visible: !!messageMenu.media.path
@@ -528,14 +579,14 @@ FocusScope {
                 saveDialog.open();
             }
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: qsTr("Show in folder")
             icon.name: "folder-open"
             visible: !!messageMenu.media.path
             height: visible ? implicitHeight : 0
             onTriggered: Desktop.showInFolder(messageMenu.media.path)
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: messageMenu.m.starred ? qsTr("Unstar") : qsTr("Star")
             icon.name: "starred-symbolic"
             visible: page.canDo("star") && !messageMenu.unsent
@@ -543,7 +594,7 @@ FocusScope {
             onTriggered: Messenger.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
         }
         QQC2.MenuSeparator {}
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: messageMenu.m.status === "MESSAGE_STATUS_FAILED" ? qsTr("Remove unsent message") : qsTr("Cancel sending")
             icon.name: "dialog-cancel"
             visible: messageMenu.unsent
@@ -554,14 +605,14 @@ FocusScope {
                 page.takeBack(unsent.length > 0 ? unsent : [messageMenu.m.id]);
             }
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: messageMenu.stands > 1 ? qsTr("Delete %n for me", "", messageMenu.stands) : qsTr("Delete for me")
             icon.name: "edit-delete"
             visible: !messageMenu.unsent && page.canDo("delete_for_me")
             height: visible ? implicitHeight : 0
             onTriggered: messageMenu.stands > 1 ? deleteMineDialog.open() : Messenger.call("message_delete", {message_id: H.idsOf(messageMenu.m)[0]})
         }
-        QQC2.MenuItem {
+        MessageMenuItem {
             text: messageMenu.stands > 1 ? qsTr("Delete %n for everyone", "", messageMenu.stands) : qsTr("Delete for everyone")
             icon.name: "edit-delete-remove"
             visible: !!messageMenu.m.from_me && !messageMenu.m.revoked && !messageMenu.unsent

@@ -74,20 +74,20 @@
 
   <screenshots>
     <screenshot type="default">
-      <caption>Chats from two networks side by side in one tab</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.8.0/docs/screenshot.png</image>
+      <caption>One person's chats on two networks linked in one, beside a group</caption>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.10.0/docs/screenshot.png</image>
     </screenshot>
     <screenshot>
       <caption>A chat in a light skin, with an album</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.8.0/docs/screenshot-chat.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.10.0/docs/screenshot-chat.png</image>
     </screenshot>
     <screenshot>
       <caption>The skin editor</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.8.0/docs/screenshot-skin.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.10.0/docs/screenshot-skin.png</image>
     </screenshot>
     <screenshot>
       <caption>Settings: a chat background for each network</caption>
-      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.8.0/docs/screenshot-settings.png</image>
+      <image>https://raw.githubusercontent.com/DamianKantorski/Kmessaging/v0.10.0/docs/screenshot-settings.png</image>
     </screenshot>
   </screenshots>
 
@@ -123,6 +123,13 @@
   </categories>
 
   <releases>
+    <release version="0.10.0" date="2026-12-28">
+      <description>
+        <p>Linked chats: one person's chats on several networks as a single conversation, each message in its network's colour, with a choice of the network an answer goes through.</p>
+        <p>WhatsApp, Messenger, Instagram and Signal no longer need a daemon: the bridge is part of the app. The daemon of earlier versions is stopped, the accounts and messages stay. After a crash a window says what happened and offers to report it.</p>
+        <p>Less memory. Longer scrolling back in a chat, a search for people under the chat list's, larger reactions and icons in a message's menu.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-26">
       <description>
         <p>Signal, linked with a QR code as another device beside the phone: messages, reactions, photos, albums, files, voice messages and groups. The phone can hand over its history.</p>
