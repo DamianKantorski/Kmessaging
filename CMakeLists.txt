@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.9.0 LANGUAGES CXX)
+project(kmessaging VERSION 0.10.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -357,7 +357,7 @@ endif()
 # src/telegram (TDLib), src/bridge (kmessaging-bridged), src/session (libsession)
 target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/telegram ${CMAKE_CURRENT_SOURCE_DIR}/src/bridge
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/session)
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/session ${CMAKE_CURRENT_SOURCE_DIR}/src/linked)
 
 qt_add_qml_module(kmessaging
     URI Kmessaging
@@ -391,6 +391,9 @@ qt_add_qml_module(kmessaging
         src/service.h src/service.cpp
         src/storage.h src/storage.cpp
         src/session/session.h src/session/session.cpp
+        src/linked/linkedchats.h src/linked/linkedchats.cpp
+        src/linked/merge.h src/linked/merge.cpp
+        src/linked/groups.h src/linked/groups.cpp
         src/telegram/telegram.h src/telegram/telegram_p.h src/telegram/telegram.cpp
         src/telegram/telegram_auth.cpp src/telegram/telegram_chats.cpp src/telegram/telegram_files.cpp
         src/telegram/telegram_messages.cpp src/telegram/telegram_views.cpp src/telegram/telegram_methods.cpp
@@ -411,6 +414,7 @@ qt_add_qml_module(kmessaging
         qml/WorkspaceView.qml
         qml/SettingsWindow.qml
         qml/BugReportWindow.qml
+        qml/LinkedChatsWindow.qml
         qml/EmojiPicker.qml
         qml/StickerPicker.qml
         qml/ForwardDialog.qml
@@ -477,6 +481,7 @@ qt_add_resources(kmessaging "networks"
     BASE assets/networks
     FILES assets/networks/whatsapp.svg assets/networks/telegram.svg assets/networks/messenger.svg
           assets/networks/instagram.svg assets/networks/signal.svg assets/networks/session.svg
+          assets/networks/linked.svg
 )
 # the skins that come with the app, the notification sounds
 qt_add_resources(kmessaging "skins"

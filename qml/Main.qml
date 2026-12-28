@@ -34,8 +34,10 @@ QtObject {
     property var tgTyping: ({})
     // networks through kmessaging-bridged: network -> {chat id: TypingRow}
     property var bridgeTyping: ({})
-    readonly property var typing: Object.assign({}, tgTyping,
-                                                ...Object.keys(bridgeTyping).map(k => bridgeTyping[k]))
+    readonly property var typing: {
+        const t = Object.assign({}, tgTyping, ...Object.keys(bridgeTyping).map(k => bridgeTyping[k]));
+        return LinkedChats.groups.length > 0 ? Object.assign(t, LinkedChats.typingIn(t)) : t;
+    }
 
     readonly property int bridgeUnread: Bridges.names.reduce((n, name) => n + Bridges.client(name).unread, 0)
     onBridgeUnreadChanged: updateUnread()
@@ -49,6 +51,8 @@ QtObject {
             return tgChats;
         if (service === "session")
             return sessionChats;
+        if (service === "linked")
+            return linkedChats;
         return bridgeChats[Bridges.names.indexOf(service)] || null;
     }
 
@@ -101,14 +105,24 @@ QtObject {
             console.warn(text);
     }
 
+    // a chat in the current tab, by itself or in a linked one
+    function isShown(chatId) {
+        return Workspace.isShown(chatId)
+            || LinkedChats.groups.some(g => Workspace.isShown(g.id) && g.members.some(m => m.chat === chatId));
+    }
+
     // the app in front or not, and the chat on show: WhatsApp shows us online
     // meanwhile, and then tells us who else is and who's typing; Messenger's
     // encrypted chats the same, while one of them is on show
     readonly property bool bridgeUp: Bridges.names.some(n => Bridges.client(n).ready)
+    // (of a linked one: the network an answer goes to)
+    function shownChat(id) {
+        return Messenger.serviceOf(id) === "linked" ? LinkedChats.targetOf(id) : id;
+    }
     function sendSession() {
         if (bridgeUp)
             Messenger.callOn(Bridges.names[0], "session_update",
-                             {focused: app.focused, active_chat_id: app.focused ? Workspace.focusChat : ""});
+                             {focused: app.focused, active_chat_id: app.focused ? shownChat(Workspace.focusChat) : ""});
     }
     onFocusedChanged: sendSession()
     onBridgeUpChanged: sendSession()
@@ -194,6 +208,16 @@ QtObject {
             enabled: SessionNet.ready
         },
 
+        // chats linked across networks (their messages are counted and
+        // announced by the networks themselves)
+        View {
+            id: linkedChats
+            service: "linked"
+            view: "chats"
+            params: ({filter: "CHAT_FILTER_ALL"})
+            limit: 500
+        },
+
         // the disk limit from the settings, kept by Storage
         Binding {
             target: Storage
@@ -202,6 +226,7 @@ QtObject {
         }
     ]
     readonly property View sessionChatsView: sessionChats
+    readonly property View linkedChatsView: linkedChats
     // Telegram's chat list, for the window's pane
     readonly property View tgChatsView: tgChats
 
@@ -226,7 +251,7 @@ QtObject {
         function show(id, item) {
             if (!ready || shown[id] === item.message_id)
                 return;
-            if (app.focused && Workspace.isShown(item.chat_id))
+            if (app.focused && app.isShown(item.chat_id))
                 return;
             shown[id] = item.message_id;
             Desktop.notify(item, service);

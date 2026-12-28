@@ -4,7 +4,8 @@
 // whatevrd's shapes, so QML draws either without knowing which it is.
 //
 // Ids say where they belong: a Telegram chat is "tg:<id>", its messages
-// "tg:<chat>/<message>"; everything else is WhatsApp's.
+// "tg:<chat>/<message>"; "ln:<id>" is several networks' chats linked in one
+// (linked/linkedchats.h).
 #pragma once
 
 #include <QJSValue>
@@ -29,6 +30,8 @@ public:
 
     virtual QString serviceName() const = 0;
     virtual bool isConnected() const = 0;
+    // the messages kept here can be read; the account may be logged out
+    virtual bool keepsHistory() const { return isConnected(); }
 
     virtual quint64 subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit) = 0;
     virtual void unsubscribe(quint64 sub) = 0;

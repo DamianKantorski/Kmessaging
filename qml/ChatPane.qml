@@ -14,9 +14,18 @@ FocusScope {
     required property string chatId
     // a network through kmessaging-bridged (WhatsApp, Messenger, ...)
     readonly property bool bridged: Bridges.client(Messenger.serviceOf(chatId)) !== null
-    // what this chat's network can do beyond the common things ("star", ...)
+    // chats of several networks as one (LinkedChats): each message is its own
+    // network's, and an answer goes to the one chosen, or to the one of the
+    // message it answers
+    readonly property bool linked: Messenger.serviceOf(chatId) === "linked"
+    readonly property var linkedGroup: linked && LinkedChats.groups.find(g => g.id === chatId) || ({})
+    readonly property string sendTo: !linked ? chatId
+        : composer.replyTo && composer.replyTo.chat_id ? composer.replyTo.chat_id : (linkedGroup.target || "")
+    readonly property bool readOnly: linked ? sendTo === "" : !!chat.read_only
+    // what the network of this chat (of the message the menu is for) can do
+    // beyond the common things ("star", ...)
     function canDo(feature) {
-        return Messenger.can(Messenger.serviceOf(chatId), feature);
+        return Messenger.can(Messenger.serviceOf(linked ? (menuMessage.id || "") : chatId), feature);
     }
     required property bool focused
     property bool inGroup: false
@@ -92,7 +101,7 @@ FocusScope {
     // the account itself, for my own picture beside my bubbles
     View {
         id: selfView
-        service: Messenger.serviceOf(page.chatId)
+        service: Messenger.serviceOf(page.sendTo || page.chatId)
         view: "self"
         enabled: Settings.bubbleAvatars === 2
     }
@@ -119,7 +128,11 @@ FocusScope {
             if (p.last_seen_ms > 0)
                 return qsTr("last seen %1 %2").arg(Desktop.formatDay(p.last_seen_ms).toLowerCase()).arg(Desktop.formatTime(p.last_seen_ms));
         }
-        return "";
+        return linked ? (linkedGroup.members || []).map(m => displayOf(m.service)).join(" · ") : "";
+    }
+    function displayOf(service) {
+        const b = Bridges.client(service);
+        return b ? b.display : service === "telegram" ? "Telegram" : "Session";
     }
 
     // --- read receipts: the newest message we actually see
@@ -150,7 +163,9 @@ FocusScope {
     // --- older history: the local store first, then the phone
     // as many bubbles as the list should hold; photos folded into an album
     // are not bubbles
-    readonly property int cap: Math.min(3000, 256 + Math.max(0, rows.count - messages.count))
+    // (everything is kept in the app: a few thousand is only what a list can
+    // hold and still be quick)
+    readonly property int cap: linked ? 6000 : 3000
     // the oldest bubble is in sight, or nearly: more, until it no longer is.
     // Sixty photos may be a single album, itself only a part of one
     function fillUp() {
@@ -194,8 +209,6 @@ FocusScope {
             pendingJump = "";
             return;
         }
-        // Telegram's history reaches far back; the daemon's window stops at 256
-        const cap = chatId.startsWith("tg:") ? 3000 : 256;
         if (jumpTries++ < 60 && !rows.exhausted && rows.windowSize < cap) {
             if (!rows.extending)
                 rows.extendOlder(100);
@@ -288,9 +301,10 @@ FocusScope {
         if (composing === on)
             return;
         composing = on;
-        Messenger.call("chat_typing", {chat_id: chatId, composing: on});
+        if (sendTo)
+            Messenger.call("chat_typing", {chat_id: sendTo, composing: on});
     }
-    Component.onDestruction: if (composing) Messenger.call("chat_typing", {chat_id: chatId, composing: false})
+    Component.onDestruction: if (composing && sendTo) Messenger.call("chat_typing", {chat_id: sendTo, composing: false})
 
     function send(text) {
         if (composer.editing) {
@@ -306,9 +320,9 @@ FocusScope {
         const replyTo = composer.replyTo ? composer.replyTo.id : "";
         if (composer.attachments.length > 0) {
             // prepared to the chosen quality, then sent in order (Outbox, C++)
-            Outbox.send(chatId, composer.attachments, text, replyTo, composer.asDocument, composer.quality, Settings.groupMedia);
+            Outbox.send(sendTo, composer.attachments, text, replyTo, composer.asDocument, composer.quality, Settings.groupMedia);
         } else {
-            Messenger.call("send_text", {chat_id: chatId, text: text, reply_to: replyTo, key: Messenger.newKey()});
+            Messenger.call("send_text", {chat_id: sendTo, text: text, reply_to: replyTo, key: Messenger.newKey()});
         }
         setComposing(false);
         typingTimer.stop();
@@ -346,12 +360,17 @@ FocusScope {
 
     // messages that did not go out, once more (oldest first)
     function sendAgain(ids) {
-        if (ids.length === 0)
-            return;
-        Messenger.call("send_retry", {message_id: ids[0], message_ids: ids}, (res, err) => {
-            if (err)
-                root.showError(qsTr("Could not send again: %1").arg(err.message));
-        });
+        // each chat's by themselves: linked ones have several
+        const byChat = {};
+        for (const id of ids) {
+            const c = messages.byId(id).chat_id || chatId;
+            byChat[c] = (byChat[c] || []).concat([id]);
+        }
+        for (const c in byChat)
+            Messenger.call("send_retry", {message_id: byChat[c][0], message_ids: byChat[c]}, (res, err) => {
+                if (err)
+                    root.showError(qsTr("Could not send again: %1").arg(err.message));
+            });
     }
 
     // messages on their way, or that never went, taken back
@@ -458,7 +477,7 @@ FocusScope {
         QQC2.MenuItem {
             text: qsTr("Reply")
             icon.name: "mail-reply-sender"
-            enabled: !messageMenu.m.revoked && !page.chat.read_only && !messageMenu.unsent
+            enabled: !messageMenu.m.revoked && !page.readOnly && !messageMenu.unsent
             onTriggered: { composer.replyTo = messageMenu.m; composer.editing = null; composer.focusInput(); }
         }
         QQC2.MenuItem {
@@ -553,7 +572,7 @@ FocusScope {
 
     ForwardDialog {
         id: forwardDialog
-        chats: root.app.chatsFor(Messenger.serviceOf(page.chatId))
+        chats: root.app.chatsFor(Messenger.serviceOf(page.linked ? (page.menuMessage.id || "") : page.chatId))
         onForwarded: n => root.showPassiveNotification(n > 1 ? qsTr("Forwarded to %1 chats").arg(n) : qsTr("Forwarded"))
         onFailed: text => root.showError(qsTr("Could not forward: %1").arg(text))
     }
@@ -677,6 +696,15 @@ FocusScope {
                             onTriggered: Messenger.call("chat_pin", {chat_id: page.chatId, pinned: !page.chat.pinned})
                         }
                         QQC2.MenuItem {
+                            visible: page.linked
+                            height: visible ? implicitHeight : 0
+                            text: qsTr("Change the linked chats…")
+                            icon.name: "document-edit"
+                            onTriggered: root.openLinked(page.chatId)
+                        }
+                        QQC2.MenuItem {
+                            visible: !page.linked
+                            height: visible ? implicitHeight : 0
                             text: page.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
                             icon.name: "archive-insert"
                             onTriggered: Messenger.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
@@ -853,6 +881,7 @@ FocusScope {
                         required property var model
                         width: ListView.view.width
                         isGroup: page.isGroup
+                        linked: page.linked
                         peerAvatar: page.isGroup ? "" : (page.chat.avatar_path || "")
                         selfAvatar: page.selfRow.avatar_path || ""
                         selfName: page.selfRow.push_name || ""
@@ -920,7 +949,7 @@ FocusScope {
                             }
                             QQC2.Button {
                                 Layout.alignment: Qt.AlignHCenter
-                                visible: rows.ready && rows.windowSize >= 256 && !rows.exhausted
+                                visible: rows.ready && rows.windowSize >= page.cap && !rows.exhausted
                                 text: qsTr("Find older messages by searching")
                                 flat: true
                                 enabled: false
@@ -1037,10 +1066,18 @@ FocusScope {
         Composer {
             id: composer
             Layout.fillWidth: true
-            chatId: page.chatId
+            chatId: page.sendTo
+            targets: page.linked ? (page.linkedGroup.members || []) : []
+            onTargetPicked: chat => {
+                // (an answer can't quote another network's message)
+                if (composer.replyTo && composer.replyTo.chat_id !== chat)
+                    composer.replyTo = null;
+                LinkedChats.setTarget(page.chatId, chat);
+                composer.focusInput();
+            }
             Component.onCompleted: text = Workspace.draft(page.chatId)
             onTextChanged: Workspace.setDraft(page.chatId, text)
-            readOnly: !!page.chat.read_only
+            readOnly: page.readOnly
             onSubmitted: text => page.send(text)
             onEdited: page.editLast()
             onTyped: {
@@ -1065,7 +1102,7 @@ FocusScope {
     // drop files anywhere on the chat to attach them
     DropArea {
         anchors.fill: parent
-        enabled: !page.chat.read_only
+        enabled: !page.readOnly
         onEntered: drag => drag.accepted = drag.hasUrls
         onDropped: drop => {
             if (drop.hasUrls)

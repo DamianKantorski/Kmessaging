@@ -238,6 +238,7 @@ the script says how. Not for CI.
 | --- | --- |
 | `src/bridge/` | `kmessaging-bridged`: the socket (JSON lines), each network as a service, its rows in the app's format |
 | `src/telegram/` | Telegram through TDLib (`telegram_p.h`: what its files share) |
+| `src/linked/` | chats of several networks linked in one: a service over the others (`linkedchats`), their messages in order without gaps (`merge`), the groups' file (`groups`). It keeps no messages: each network's own store has them |
 | `src/session/` | Session through libsession-util's client: `session_account` (account, network), `session_callbacks` (libsession's changes), `session_rows` (rows), `session_views`, `session_methods` (one member per method, in a table), `session_media` (files, pictures), `session_jpeg` (HEIC as JPEG through libvips), `session_p.h` (shared, libsession's headers); `session_off.cpp` when built without it |
 | `bridged/` | `kmessaging-bridged`, the daemon (Go, AGPL-3.0): mautrix bridgev2 connectors with a local Matrix side |
 | `src/workspace.*` | tabs, groups, focus, drafts (saved in `~/.config/kmessaging/workspace.conf`); QML only draws it |

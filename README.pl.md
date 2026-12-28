@@ -17,6 +17,7 @@ konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredni
 ## Możliwości
 
 - **Karty i grupy**: czaty ze wszystkich sieci jako karty, do 6 obok siebie w jednej
+- **Czaty łączone**: rozmowy tej samej osoby z kilku sieci jako jedna, każda wiadomość w kolorze swojej sieci
 - **Wiadomości**: odpowiedzi, reakcje, edycja, usuwanie, przekazywanie, formatowanie, szukanie w czacie, szkice; wysyłanie można anulować, a to, co nie wyszło, wysłać ponownie
 - **Media**: zdjęcia, filmy, pliki i wiadomości głosowe; kilka naraz idzie jako album, w jakości Standardowa, HD albo Oryginał
 - **Emoji, naklejki, GIF-y** i animowane emotki z 7TV; podpowiedzi emoji przy pisaniu

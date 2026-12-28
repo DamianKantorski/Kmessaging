@@ -17,6 +17,7 @@ talk to the networks straight from your computer, with no bridge server in betwe
 ## Features
 
 - **Tabs and groups**: chats from every network as tabs, up to 6 side by side in one
+- **Linked chats**: one person's chats on several networks as a single conversation, each message in its network's colour
 - **Messages**: replies, reactions, editing, deleting, forwarding, formatting, search in a chat, drafts; a send can be cancelled, and what didn't go out sent again
 - **Media**: photos, videos, files and voice messages; several at once go as an album, in Standard, HD or Original quality
 - **Emoji, stickers, GIFs** and animated 7TV emotes; emoji suggestions while typing

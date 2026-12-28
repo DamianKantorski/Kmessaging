@@ -1,5 +1,11 @@
 # Plan
 
+## 0.10: czaty łączone
+
+Czaty tej samej osoby z różnych sieci jako jedna rozmowa (`src/linked/`), dłuższe przewijanie,
+odstępy emotek Fluent, rozmiar ikon nad listą.
+Do sprawdzenia na prawdziwych kontach: łączenie z Telegramem i Session, wysyłka do każdej z sieci.
+
 ## 0.9: Signal
 
 Signal przez mautrix-signal i libsignal: logowanie kodem QR obok telefonu, albumy, głosówki w AAC.

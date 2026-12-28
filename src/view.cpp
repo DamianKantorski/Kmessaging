@@ -2,6 +2,7 @@
 #include "session/session.h"
 
 #include "bridge/bridge.h"
+#include "linked/linkedchats.h"
 
 #include "service.h"
 #include "pbconvert.h"
@@ -45,6 +46,7 @@ void View::componentComplete()
     if (Bridges *b = Bridges::instance())
         names += b->names();
     names += QString(SessionClient::name);
+    names += QString(LinkedChats::name);
     for (const QString &name : std::as_const(names)) {
         if (Service *s = Service::byName(name))
             connect(s, &Service::serviceConnectedChanged, this, [this, s] {
@@ -58,7 +60,7 @@ void View::componentComplete()
 void View::onServiceConnectedChanged()
 {
     Service *s = source();
-    if (s && s->isConnected()) {
+    if (s && reachable(s)) {
         resubscribe();
     } else {
         m_sub = 0;
@@ -68,6 +70,11 @@ void View::onServiceConnectedChanged()
             Q_EMIT readyChanged();
         }
     }
+}
+
+bool View::reachable(const Service *s) const
+{
+    return s->isConnected();
 }
 
 Service *View::source() const
@@ -172,7 +179,7 @@ void View::resubscribe()
     if (!m_enabled)
         return;
     Service *c = source();
-    if (!c || !c->isConnected())
+    if (!c || !reachable(c))
         return;
     // whatever we hold now is stale until the new window says otherwise
     m_stale = QSet<QString>(m_sortOf.keyBegin(), m_sortOf.keyEnd());

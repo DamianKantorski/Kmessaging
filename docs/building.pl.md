@@ -232,6 +232,7 @@ rejestrujesz sam; skrypt mówi jak. Nie do CI.
 | --- | --- |
 | `src/bridge/` | `kmessaging-bridged`: gniazdo (linie JSON), każda sieć jako usługa, jej wiersze w formacie aplikacji |
 | `src/telegram/` | Telegram przez TDLib |
+| `src/linked/` | czaty z kilku sieci połączone w jeden: usługa nad pozostałymi (`linkedchats`), ich wiadomości po kolei i bez luk (`merge`), plik z grupami (`groups`). Własnych wiadomości nie trzyma: są w bazach sieci |
 | `src/session/` | Session przez klienta libsession-util |
 | `bridged/` | `kmessaging-bridged`, demon (Go, AGPL-3.0): konektory mautrix bridgev2 z lokalną stroną Matrix |
 | `src/workspace.*` | karty, grupy, fokus, szkice (zapisywane w `~/.config/kmessaging/workspace.conf`); QML tylko to rysuje |

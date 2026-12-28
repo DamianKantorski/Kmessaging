@@ -52,6 +52,8 @@ class Settings : public QObject
     Q_PROPERTY(double listFontScale READ listFontScale WRITE setListFontScale NOTIFY listFontScaleChanged)
     Q_PROPERTY(int listPixelSize READ listPixelSize NOTIFY listFontScaleChanged)
     Q_PROPERTY(int listSmallPixelSize READ listSmallPixelSize NOTIFY listFontScaleChanged)
+    // the icons over the chat list, as a factor of the usual size
+    Q_PROPERTY(double headerIconScale READ headerIconScale WRITE setHeaderIconScale NOTIFY headerIconScaleChanged)
 
     // the whole window's zoom (Ctrl+wheel, Ctrl +/-/0)
     Q_PROPERTY(double uiScale READ uiScale WRITE setUiScale NOTIFY uiScaleChanged)
@@ -153,6 +155,8 @@ public:
     void setListFontScale(double s);
     int listPixelSize() const;
     int listSmallPixelSize() const;
+    double headerIconScale() const { return m_headerIconScale; }
+    void setHeaderIconScale(double s);
 
     double uiScale() const { return m_uiScale; }
     void setUiScale(double s);
@@ -232,6 +236,7 @@ Q_SIGNALS:
     void backgroundChanged();
     void fontScaleChanged();
     void listFontScaleChanged();
+    void headerIconScaleChanged();
     void ownEmojiChanged();
     void uiScaleChanged();
     void bubblesChanged();
@@ -260,6 +265,7 @@ private:
     bool m_unsaved = false;
     double m_fontScale = 1.0;
     double m_listFontScale = 1.0;
+    double m_headerIconScale = 1.0;
     bool m_ownEmoji = false;
     double m_uiScale = 1.0;
     QColor m_ownBubble;

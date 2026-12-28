@@ -31,6 +31,10 @@ Item {
     property string selfAvatar: ""
     property string selfName: ""
 
+    // of a linked chat: the bubble has its network's colour, the time its mark
+    property bool linked: false
+    readonly property color netColor: Messenger.colorForId(m.chat_id || "")
+
     signal contextMenuRequested(var message, Item at)
     signal openMedia(var message)
     // a photo of an album: the viewer steps through that album
@@ -92,7 +96,7 @@ Item {
     readonly property bool showDay: !older.t_ms || !Desktop.sameDay(older.t_ms, m.t_ms)
     // b follows a in one run: same sender, same day, within five minutes
     function joins(a, b) {
-        return !!a.t_ms && !!b.t_ms && !!a.sender && !!b.sender && a.sender.id === b.sender.id
+        return !!a.t_ms && !!b.t_ms && !!a.sender && !!b.sender && a.sender.id === b.sender.id && a.chat_id === b.chat_id
                && a.body_case !== "system" && b.body_case !== "system"
                && Desktop.sameDay(a.t_ms, b.t_ms) && (b.t_ms - a.t_ms) < 5 * 60 * 1000;
     }
@@ -113,8 +117,8 @@ Item {
 
     // the bubble's colour (Settings, or the colour scheme's) and the inks
     // that stay readable on it
-    readonly property bool customBubble: mine ? Settings.ownBubble.valid : Settings.otherBubble.valid
-    readonly property color bubbleColor: mine
+    readonly property bool customBubble: linked || (mine ? Settings.ownBubble.valid : Settings.otherBubble.valid)
+    readonly property color bubbleColor: linked ? Qt.tint(themeBackground, Qt.alpha(netColor, mine ? 0.78 : 0.34)) : mine
         ? (Settings.ownBubble.valid ? Settings.ownBubble : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.28)))
         : (Settings.otherBubble.valid ? Settings.otherBubble : del.themeAltBackground)
     readonly property color ink: customBubble ? Settings.textOn(bubbleColor) : Kirigami.Theme.textColor
@@ -124,6 +128,7 @@ Item {
     // Kirigami.Theme would get its own attached theme object, built anew
     // for each bubble scrolled into view
     readonly property color themeText: Kirigami.Theme.textColor
+    readonly property color themeBackground: Kirigami.Theme.backgroundColor
     readonly property color themeAltBackground: Kirigami.Theme.alternateBackgroundColor
     readonly property color themeNeutral: Kirigami.Theme.neutralTextColor
     readonly property color themeNegative: Kirigami.Theme.negativeTextColor
@@ -374,7 +379,7 @@ Item {
                         Text {
                             visible: del.showSender
                             text: del.m.sender ? (del.m.sender.name || ("+" + del.m.sender.phone)) : ""
-                            color: H.colorFor(del.m.sender ? del.m.sender.id : "")
+                            color: del.linked ? del.ink : H.colorFor(del.m.sender ? del.m.sender.id : "")
                             font.weight: Font.DemiBold
                             font.pixelSize: Settings.chatPixelSize
                             elide: Text.ElideRight
@@ -409,7 +414,7 @@ Item {
                             Rectangle {
                                 width: 3
                                 height: parent.height
-                                color: del.m.reply_to ? H.colorFor(del.m.reply_to.sender ? del.m.reply_to.sender.id : "") : "transparent"
+                                color: del.linked ? del.ink : del.m.reply_to ? H.colorFor(del.m.reply_to.sender ? del.m.reply_to.sender.id : "") : "transparent"
                             }
                             RowLayout {
                                 id: quoteRow
@@ -425,7 +430,7 @@ Item {
                                               ? (del.m.reply_to.sender.self ? qsTranslate("MessageDelegate", "You") : (del.m.reply_to.sender.name || del.m.reply_to.sender.phone)) : ""
                                         font.weight: Font.DemiBold
                                         font.pixelSize: Settings.chatSmallPixelSize
-                                        color: del.m.reply_to ? H.colorFor(del.m.reply_to.sender ? del.m.reply_to.sender.id : "") : "transparent"
+                                        color: del.linked ? del.ink : del.m.reply_to ? H.colorFor(del.m.reply_to.sender ? del.m.reply_to.sender.id : "") : "transparent"
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -646,6 +651,23 @@ Item {
                                     textFormat: Text.StyledText
                                     font: del.smallFont
                                     color: meta.dim
+                                }
+                                Loader {
+                                    active: del.linked
+                                    visible: active
+                                    Layout.preferredWidth: Math.round(Settings.chatSmallPixelSize * 1.6)
+                                    Layout.preferredHeight: Layout.preferredWidth
+                                    // on white, or the mark would melt into a
+                                    // bubble that has its own network's colour
+                                    sourceComponent: Rectangle {
+                                        radius: height * 0.3
+                                        color: "#f7f8fa"
+                                        NetworkIcon {
+                                            anchors.fill: parent
+                                            anchors.margins: Math.max(1, Math.round(parent.height * 0.1))
+                                            service: Messenger.serviceOf(del.m.chat_id || "")
+                                        }
+                                    }
                                 }
                                 Text {
                                     text: Desktop.formatTime(del.m.t_ms)

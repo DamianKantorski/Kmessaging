@@ -156,6 +156,7 @@ public:
     // Service
     QString serviceName() const override { return m_network; }
     bool isConnected() const override;
+    bool keepsHistory() const override { return daemonUp(); }
     quint64 subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit) override;
     void unsubscribe(quint64 sub) override;
     void extend(quint64 sub, uint count, bool older) override;

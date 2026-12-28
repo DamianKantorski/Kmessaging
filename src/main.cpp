@@ -64,6 +64,7 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #include "bridge/bridge.h"
 #include "session/session.h"
 #include "keywallet.h"
+#include "linked/linkedchats.h"
 #include "privatefiles.h"
 #include "storage.h"
 #include "updater.h"
@@ -209,6 +210,8 @@ static int run(int argc, char *argv[])
     new Bridges(&app);
     // Session, through libsession-util (when built with it)
     new SessionClient(&app);
+    // chats of several networks linked in one, over all of the above
+    new LinkedChats(&app);
     // the disk it takes, kept under the limit in the settings
     new Storage(&app);
     // updates of the Windows install and the AppImage

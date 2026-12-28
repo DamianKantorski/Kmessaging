@@ -28,9 +28,19 @@ QQC2.Control {
     property bool readOnly: false
     property alias text: input.text
 
+    // of linked chats: the networks an answer can go to ({chat, name, service,
+    // here}); chatId is the one it goes to
+    property var targets: []
+    signal targetPicked(string chat)
+
     signal submitted(string text)
     signal edited()
     signal typed()
+
+    function displayOf(service) {
+        const b = Bridges.client(service);
+        return b ? b.display : service === "telegram" ? "Telegram" : "Session";
+    }
 
     function focusInput() { input.forceActiveFocus() }
 
@@ -594,6 +604,66 @@ QQC2.Control {
                             if (img) {
                                 event.accepted = true;
                                 composer.addFiles([img]);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // linked chats: the network the answer goes to, picked here
+            QQC2.ToolButton {
+                id: targetButton
+                visible: composer.targets.length > 0 && !composer.editing
+                enabled: !recorder.recording
+                readonly property var target: composer.targets.find(t => t.chat === composer.chatId) || null
+                text: target ? qsTr("Answer on %1").arg(composer.displayOf(target.service)) : qsTr("Pick the network to answer on")
+                display: QQC2.AbstractButton.IconOnly
+                implicitWidth: targetRow.implicitWidth + Kirigami.Units.smallSpacing * 3
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: hovered && !targetMenu.visible
+                onClicked: targetMenu.popup(targetButton, 0, -targetMenu.implicitHeight)
+                RowLayout {
+                    id: targetRow
+                    anchors.centerIn: parent
+                    spacing: 2
+                    NetworkIcon {
+                        service: targetButton.target ? targetButton.target.service : "linked"
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                    }
+                    Kirigami.Icon {
+                        source: "arrow-up"
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small * 0.75
+                        Layout.preferredHeight: Layout.preferredWidth
+                    }
+                }
+                QQC2.Menu {
+                    id: targetMenu
+                    Repeater {
+                        model: composer.targets
+                        delegate: QQC2.MenuItem {
+                            id: targetItem
+                            required property var modelData
+                            enabled: modelData.here
+                            implicitWidth: itemRow.implicitWidth + Kirigami.Units.largeSpacing * 3
+                            text: composer.displayOf(modelData.service)
+                            onTriggered: composer.targetPicked(modelData.chat)
+                            contentItem: RowLayout {
+                                id: itemRow
+                                opacity: targetItem.enabled ? 1 : 0.45
+                                spacing: Kirigami.Units.largeSpacing
+                                NetworkIcon {
+                                    service: targetItem.modelData.service
+                                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    font.bold: targetItem.modelData.chat === composer.chatId
+                                    textFormat: Text.PlainText
+                                    text: targetItem.text + " — " + targetItem.modelData.name
+                                          + (targetItem.modelData.here ? "" : " (" + qsTr("not available") + ")")
+                                }
                             }
                         }
                     }
