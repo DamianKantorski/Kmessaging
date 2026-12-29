@@ -323,3 +323,39 @@ func TestOldAlbumsAreMarked(t *testing.T) {
 		t.Errorf("marked again: %d", n)
 	}
 }
+
+// what a chat takes is what its network's connector says of that chat
+func TestTakes(t *testing.T) {
+	r := newRig(t, nil)
+	other := ""
+	r.wait("the other chat", func() bool {
+		rooms, _ := r.n.Store.Rooms(context.Background())
+		for _, x := range rooms {
+			if strings.HasPrefix(x.Name, "Marco") {
+				other = x.ID
+			}
+		}
+		return other != ""
+	})
+	kinds := func(room string) map[string]any {
+		return r.must("takes", map[string]any{"room": room})["kinds"].(map[string]any)
+	}
+	// the group: photos and videos, no files
+	group := kinds(r.room)
+	if _, ok := group["file"]; ok || group["image"] == nil {
+		t.Errorf("the group: %v", group)
+	}
+	if video, _ := group["video"].([]any); len(video) != 1 || video[0] != "video/mp4" {
+		t.Errorf("the group: %v", group)
+	}
+	person := kinds(other)
+	if file, _ := person["file"].([]any); len(file) != 1 || file[0] != "*/*" {
+		t.Errorf("a person: %v", person)
+	}
+	if _, ok := person["video"]; ok {
+		t.Errorf("a person: %v", person)
+	}
+	if _, err := r.do("takes", map[string]any{"room": "!none"}); err == nil {
+		t.Error("a chat that isn't there")
+	}
+}

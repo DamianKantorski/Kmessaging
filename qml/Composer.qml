@@ -23,7 +23,11 @@ QQC2.Control {
     // more files than this fold into one line, opened by a click
     readonly property int fewFiles: 4
     property bool filesOpen: false
-    onAttachmentsChanged: if (attachments.length <= fewFiles) filesOpen = false
+    onAttachmentsChanged: {
+        if (attachments.length <= fewFiles)
+            filesOpen = false;
+        askTakes();
+    }
     readonly property bool hasMedia: attachments.some(p => /^(image|video)\//.test(Desktop.mimeOf(p)))
     // the files go to Gofile, a link to them into the chat (FileLinks)
     property bool asLink: false
@@ -48,11 +52,50 @@ QQC2.Control {
             composer.linkFiles(true);
         }
     }
-    // larger than the network is known to take, so far as that goes
-    readonly property bool tooLarge: {
-        const most = ({session: 10, signal: 100, messenger: 25, instagram: 25, telegram: 2000, whatsapp: 2000})[Messenger.serviceOf(chatId)] || 0;
-        return most > 0 && attachments.some(p => Desktop.fileSize(p) > most * 1000 * 1000);
+    // what kinds of files the chat takes ({image: [types], ..., file}),
+    // as its network says; null while that isn't known: then nothing is held back
+    property var takes: null
+    property string takesOf: ""
+    function askTakes() {
+        if (attachments.length === 0 || takesOf === chatId || chatId === "")
+            return;
+        const chat = chatId, service = Messenger.serviceOf(chat);
+        takesOf = chat;
+        if (!Bridges.client(service)) {
+            // Telegram and Session: any
+            const all = ["*/*"];
+            takes = {image: all, video: all, audio: all, file: all};
+            return;
+        }
+        takes = null;
+        Messenger.callOn(service, "chat_takes", {chat_id: chat}, (res, err) => {
+            if (composer.takesOf !== chat)
+                return;
+            composer.takes = err ? null : res.kinds;
+            if (err)
+                composer.takesOf = ""; // asked again with the next file
+        });
     }
+    onChatIdChanged: { takes = null; takesOf = ""; askTakes(); }
+    // a file as it would go: a photo or a video is converted if it must be
+    function kindOf(path, document) {
+        const major = Desktop.mimeOf(path).split("/")[0];
+        return !document && (major === "image" || major === "video" || major === "audio") ? major : "file";
+    }
+    function taken(path, document) {
+        if (!takes)
+            return true;
+        const kind = kindOf(path, document), k = takes[kind];
+        if (!k)
+            return false;
+        const mime = Desktop.mimeOf(path);
+        return kind !== "audio" || k.some(m => m === "*/*" || m === mime || m === mime.split("/")[0] + "/*");
+    }
+    readonly property bool documentsTaken: !takes || !!takes.file
+    onDocumentsTakenChanged: if (!documentsTaken) asDocument = false
+    // those the network would refuse
+    readonly property var refused: takes === null ? [] : attachments.filter(p => !taken(p, asDocument))
+
     property bool readOnly: false
     property alias text: input.text
 
@@ -349,7 +392,7 @@ QQC2.Control {
             }
         }
         Flow {
-            visible: composer.attachments.length > 0 && !composer.asLink
+            visible: composer.attachments.length > 0 && !composer.asLink && (composer.documentsTaken || composer.hasMedia)
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
             QQC2.CheckBox {
@@ -362,7 +405,7 @@ QQC2.Control {
                 QQC2.ToolTip.text: qsTr("Up to ten in one. The other side sees an album on Telegram, WhatsApp and Session, and in Messenger's chats that are not encrypted.")
             }
             QQC2.CheckBox {
-                visible: !composer.asLink
+                visible: !composer.asLink && composer.documentsTaken
                 text: qsTr("Send as a file (uncompressed)")
                 checked: composer.asDocument
                 onToggled: composer.asDocument = checked
@@ -438,14 +481,6 @@ QQC2.Control {
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 QQC2.ToolTip.text: qsTr("On: it stands under the link, and only Gofile is kept out. Off: you are shown it once the link is sent, to pass on some other way.")
             }
-        }
-        QQC2.Label {
-            visible: composer.tooLarge && !composer.asLink
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: qsTr("This may be more than %1 takes. A link has no such limit.").arg(composer.displayOf(Messenger.serviceOf(composer.chatId)))
-            color: Kirigami.Theme.neutralTextColor
-            font: Kirigami.Theme.smallFont
         }
 
         // files being prepared (scaled, converted) before they go, or going to

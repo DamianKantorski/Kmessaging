@@ -34,7 +34,7 @@ Item {
         id: player
         source: pane.source
         videoOutput: videoOut
-        audioOutput: AudioOutput { id: audioOut }
+        audioOutput: AudioOutput { id: audioOut; device: AudioDevices.outputDevice }
         loops: pane.loop ? MediaPlayer.Infinite : 1
         onSourceChanged: if (source.toString() !== "") play()
         onErrorOccurred: (error, errorString) => root.showError(qsTr("Player: %1").arg(errorString))
@@ -82,8 +82,13 @@ Item {
             onMoved: player.position = value
         }
         QQC2.ToolButton {
-            icon.name: audioOut.muted ? "audio-volume-muted" : "audio-volume-high"
+            // (a screen recording often has no sound at all)
+            readonly property bool soundless: player.mediaStatus >= MediaPlayer.LoadedMedia && !player.hasAudio
+            icon.name: audioOut.muted || soundless ? "audio-volume-muted" : "audio-volume-high"
             icon.color: "white"
+            opacity: soundless ? 0.5 : 1
+            QQC2.ToolTip.text: qsTr("This video has no sound")
+            QQC2.ToolTip.visible: hovered && soundless
             onClicked: audioOut.muted = !audioOut.muted
         }
         QQC2.Slider {

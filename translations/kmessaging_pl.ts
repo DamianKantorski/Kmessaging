@@ -29,6 +29,76 @@
     </message>
 </context>
 <context>
+    <name>AudioDevices</name>
+    <message>
+        <source>The system&apos;s default</source>
+        <translation>Domyślne systemowe</translation>
+    </message>
+    <message>
+        <source>The system&apos;s default (%1)</source>
+        <translation>Domyślne systemowe (%1)</translation>
+    </message>
+    <message>
+        <source>%1 (not connected)</source>
+        <translation>%1 (niepodłączone)</translation>
+    </message>
+</context>
+<context>
+    <name>AudioPage</name>
+    <message>
+        <source>Playing</source>
+        <translation>Odtwarzanie</translation>
+    </message>
+    <message>
+        <source>Play on:</source>
+        <translation>Odtwarzaj przez:</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>Nagrywanie</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation>Mikrofon:</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Zatrzymaj</translation>
+    </message>
+    <message>
+        <source>Level:</source>
+        <translation>Poziom:</translation>
+    </message>
+    <message>
+        <source>Say something; you will hear it in a moment.</source>
+        <translation>Powiedz coś, za chwilę to usłyszysz.</translation>
+    </message>
+    <message>
+        <source>This is what the microphone heard.</source>
+        <translation>To nagrał mikrofon.</translation>
+    </message>
+    <message>
+        <source>The microphone works.</source>
+        <translation>Mikrofon działa.</translation>
+    </message>
+    <message>
+        <source>No sound from the microphone. Check that it is connected and not muted.</source>
+        <translation>Z mikrofonu nie dochodzi dźwięk. Sprawdź, czy jest podłączony i niewyciszony.</translation>
+    </message>
+    <message>
+        <source>The microphone can&apos;t be used</source>
+        <translation>Nie można użyć mikrofonu</translation>
+    </message>
+    <message>
+        <source>The test records five seconds and plays them back. Nothing is kept.</source>
+        <translation>Test nagrywa pięć sekund i je odtwarza. Nagranie nie jest zachowywane.</translation>
+    </message>
+</context>
+<context>
     <name>Autostart</name>
     <message>
         <source>Start with the desktop session, in the tray</source>
@@ -1545,6 +1615,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ta wiadomość została usunięta</translation>
     </message>
     <message>
+        <source>%1 does not take files of this kind</source>
+        <translation>%1 nie przyjmuje takich plików</translation>
+    </message>
+    <message>
         <source>Could not delete the message: %1</source>
         <translation>Nie udało się usunąć wiadomości: %1</translation>
     </message>
@@ -1821,10 +1895,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>On: it stands under the link, and only Gofile is kept out. Off: you are shown it once the link is sent, to pass on some other way.</source>
         <translation>Włączone: hasło jest pod linkiem i chroni tylko przed Gofile. Wyłączone: zobaczysz je po wysłaniu linku, żeby przekazać je inną drogą.</translation>
-    </message>
-    <message>
-        <source>This may be more than %1 takes. A link has no such limit.</source>
-        <translation>Tego %1 może nie przyjąć ze względu na rozmiar. Link nie ma takiego ograniczenia.</translation>
     </message>
     <message>
         <source>Locking %1…</source>
@@ -2943,6 +3013,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Sounds</source>
         <translation>Dźwięki</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <translation>Audio</translation>
     </message>
     <message>
         <source>About</source>
@@ -4496,6 +4570,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Player: %1</source>
         <translation>Odtwarzacz: %1</translation>
+    </message>
+    <message>
+        <source>This video has no sound</source>
+        <translation>Ten film nie ma dźwięku</translation>
     </message>
 </context>
 <context>

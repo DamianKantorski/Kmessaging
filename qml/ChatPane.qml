@@ -326,6 +326,10 @@ FocusScope {
         if (composer.attachments.length > 0 && composer.asLink) {
             FileLinks.send(sendTo, composer.attachments, text, replyTo, Settings.linkLock,
                            composer.linkPassword.trim() || FileLinks.newPassword(), Settings.linkTellPassword);
+        } else if (composer.refused.length > 0) {
+            // (it would only fail; they stay, to be sent as a link or taken out)
+            root.showError(qsTr("%1 does not take files of this kind").arg(composer.displayOf(Messenger.serviceOf(sendTo))));
+            return;
         } else if (composer.attachments.length > 0) {
             // prepared to the chosen quality, then sent in order (Outbox, C++)
             Outbox.send(sendTo, composer.attachments, text, replyTo, composer.asDocument, composer.quality, Settings.groupMedia);

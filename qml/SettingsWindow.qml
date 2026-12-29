@@ -378,6 +378,7 @@ QQC2.ApplicationWindow {
         {name: qsTr("Skins"), icon: "preferences-desktop-color"},
         {name: qsTr("Messages"), icon: "mail-message"},
         {name: qsTr("Sounds"), icon: "preferences-desktop-sound"},
+        {name: qsTr("Audio"), icon: "audio-headphones"},
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
         {name: qsTr("Autostart"), icon: "system-run"},
         {name: qsTr("Accounts"), icon: "preferences-system-users"},
@@ -1355,6 +1356,15 @@ QQC2.ApplicationWindow {
                     visible: Qt.platform.os !== "windows"
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
+                }
+                }
+
+                SettingsPage {
+                // -------------------------------------------------------- audio
+                Loader {
+                    Layout.fillWidth: true
+                    active: dialog.visible && dialog.categories[dialog.page].icon === "audio-headphones"
+                    source: "AudioPage.qml"
                 }
                 }
 

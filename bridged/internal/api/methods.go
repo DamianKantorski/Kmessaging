@@ -103,6 +103,8 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.typing(ctx, raw)
 	case "media":
 		return s.media(ctx, raw)
+	case "takes":
+		return s.takes(ctx, raw)
 	case "people":
 		return s.people(ctx, raw)
 	case "search_people":

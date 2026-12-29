@@ -415,6 +415,7 @@ qt_add_qml_module(kmessaging
         src/update/folderupdate.h src/update/folderupdate.cpp
         src/zip.h src/zip.cpp
         src/sounds.h src/sounds.cpp
+        src/audiodevices.h src/audiodevices.cpp
         src/skins.h src/skins.cpp
         src/skinscheme.h src/skinscheme.cpp
     QML_FILES
@@ -452,6 +453,7 @@ qt_add_qml_module(kmessaging
         qml/MediaViewer.qml
         qml/VideoPane.qml
         qml/AudioPlayer.qml
+        qml/AudioPage.qml
         qml/Avatar.qml
         qml/TelegramNewChatDialog.qml
         qml/SessionLoginPage.qml

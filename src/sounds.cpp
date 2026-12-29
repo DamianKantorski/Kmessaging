@@ -1,5 +1,7 @@
 #include "sounds.h"
 
+#include "audiodevices.h"
+
 #include <QAudioOutput>
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -291,6 +293,8 @@ void Sounds::start(const QUrl &url)
         m_output = new QAudioOutput(this);
         m_player = new QMediaPlayer(this);
         m_player->setAudioOutput(m_output);
+        connect(AudioDevices::instance(), &AudioDevices::changed, m_output,
+                [out = m_output] { out->setDevice(AudioDevices::instance()->outputDevice()); });
         // let go some time after it has ended, however long it is
         connect(m_player, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState s) {
             if (s == QMediaPlayer::StoppedState)
@@ -301,6 +305,7 @@ void Sounds::start(const QUrl &url)
             m_release.start();
         });
     }
+    m_output->setDevice(AudioDevices::instance()->outputDevice());
     // squared: the slider's steps then sound about even
     m_output->setVolume(float(m_volume * m_volume));
     m_player->stop();
