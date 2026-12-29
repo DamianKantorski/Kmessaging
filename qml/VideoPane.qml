@@ -34,7 +34,7 @@ Item {
         id: player
         source: pane.source
         videoOutput: videoOut
-        audioOutput: AudioOutput { id: audioOut; device: AudioDevices.outputDevice }
+        audioOutput: AudioOutput { id: audioOut; device: AudioDevices.outputDevice; volume: AudioDevices.gain }
         loops: pane.loop ? MediaPlayer.Infinite : 1
         onSourceChanged: if (source.toString() !== "") play()
         onErrorOccurred: (error, errorString) => root.showError(qsTr("Player: %1").arg(errorString))
@@ -95,8 +95,8 @@ Item {
             Layout.preferredWidth: Kirigami.Units.gridUnit * 5
             from: 0
             to: 1
-            value: audioOut.volume
-            onMoved: audioOut.volume = value
+            value: AudioDevices.volume
+            onMoved: AudioDevices.volume = value
         }
         QQC2.ToolButton {
             icon.name: root.visibility === Window.FullScreen ? "view-restore" : "view-fullscreen"

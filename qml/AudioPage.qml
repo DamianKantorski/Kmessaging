@@ -4,8 +4,8 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kmessaging
 
-// What the app plays on and records from, with a test of each. Loaded by url
-// when its page is shown: it starts Qt Multimedia, and what it tests ends with it.
+// What the app plays on and records from, how loud, with a test of each: the
+// upper part of the Sound page. Loaded by url when that is shown: it starts Qt Multimedia, and what it tests ends with it.
 ColumnLayout {
     id: page
     spacing: Kirigami.Units.smallSpacing
@@ -23,6 +23,23 @@ ColumnLayout {
         onActivated: index => {
             box.picked(model[index].id);
             currentIndex = Qt.binding(() => Math.max(0, box.model.findIndex(d => d.id === box.chosen)));
+        }
+    }
+
+    component VolumeRow: RowLayout {
+        id: row
+        property real volume
+        signal moved(real to)
+        Layout.fillWidth: true
+        QQC2.Label { text: qsTr("Volume:") }
+        QQC2.Slider {
+            Layout.fillWidth: true
+            value: row.volume
+            onMoved: row.moved(value)
+        }
+        QQC2.Label {
+            text: Math.round(row.volume * 100) + "%"
+            Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
         }
     }
 
@@ -46,6 +63,10 @@ ColumnLayout {
             onClicked: AudioDevices.testOutput()
         }
     }
+    VolumeRow {
+        volume: AudioDevices.volume
+        onMoved: to => AudioDevices.volume = to
+    }
 
     Kirigami.Heading {
         level: 4
@@ -67,6 +88,10 @@ ColumnLayout {
             text: AudioDevices.listening ? qsTr("Stop") : qsTr("Test")
             onClicked: AudioDevices.listening ? AudioDevices.stopInput() : AudioDevices.testInput()
         }
+    }
+    VolumeRow {
+        volume: AudioDevices.inputVolume
+        onMoved: to => AudioDevices.inputVolume = to
     }
     RowLayout {
         Layout.fillWidth: true

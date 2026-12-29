@@ -377,8 +377,7 @@ QQC2.ApplicationWindow {
         {name: qsTr("Appearance"), icon: "preferences-desktop-theme-global"},
         {name: qsTr("Skins"), icon: "preferences-desktop-color"},
         {name: qsTr("Messages"), icon: "mail-message"},
-        {name: qsTr("Sounds"), icon: "preferences-desktop-sound"},
-        {name: qsTr("Audio"), icon: "audio-headphones"},
+        {name: qsTr("Sound"), icon: "preferences-desktop-sound"},
         {name: qsTr("Typing"), icon: "tools-check-spelling"},
         {name: qsTr("Autostart"), icon: "system-run"},
         {name: qsTr("Accounts"), icon: "preferences-system-users"},
@@ -1265,10 +1264,16 @@ QQC2.ApplicationWindow {
                 }
 
                 SettingsPage {
-                // ------------------------------------------------------- sounds
+                // -------------------------------------------------------- sound
+                Loader {
+                    Layout.fillWidth: true
+                    active: dialog.visible && dialog.categories[dialog.page].icon === "preferences-desktop-sound"
+                    source: "AudioPage.qml"
+                }
                 Kirigami.Heading {
                     level: 4
                     text: qsTr("New message sound")
+                    Layout.topMargin: Kirigami.Units.largeSpacing
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
                 RowLayout {
@@ -1356,15 +1361,6 @@ QQC2.ApplicationWindow {
                     visible: Qt.platform.os !== "windows"
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
-                }
-                }
-
-                SettingsPage {
-                // -------------------------------------------------------- audio
-                Loader {
-                    Layout.fillWidth: true
-                    active: dialog.visible && dialog.categories[dialog.page].icon === "audio-headphones"
-                    source: "AudioPage.qml"
                 }
                 }
 

@@ -46,6 +46,10 @@
 <context>
     <name>AudioPage</name>
     <message>
+        <source>Volume:</source>
+        <translation>Głośność:</translation>
+    </message>
+    <message>
         <source>Playing</source>
         <translation>Odtwarzanie</translation>
     </message>
@@ -3011,14 +3015,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Skórki</translation>
     </message>
     <message>
-        <source>Sounds</source>
-        <translation>Dźwięki</translation>
-    </message>
-    <message>
-        <source>Audio</source>
-        <translation>Audio</translation>
-    </message>
-    <message>
         <source>About</source>
         <translation>O aplikacji</translation>
     </message>
@@ -3513,6 +3509,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Not logged in.</source>
         <translation>Niezalogowano.</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Dźwięk</translation>
     </message>
     <message>
         <source>Log out</source>

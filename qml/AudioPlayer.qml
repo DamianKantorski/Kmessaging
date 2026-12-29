@@ -13,7 +13,7 @@ MediaPlayer {
     signal started()
     signal finished()
 
-    audioOutput: AudioOutput { device: AudioDevices.outputDevice }
+    audioOutput: AudioOutput { device: AudioDevices.outputDevice; volume: AudioDevices.gain }
 
     onPlaybackStateChanged: {
         if (playbackState === MediaPlayer.PlayingState)

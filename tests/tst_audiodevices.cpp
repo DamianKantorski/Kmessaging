@@ -1,6 +1,7 @@
 #include "audiodevices.h"
 
 #include <QSettings>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
 #include <QtEndian>
@@ -21,7 +22,11 @@ class TestAudioDevices : public QObject
     }
 
 private Q_SLOTS:
-    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QSettings(u"kmessaging"_s, u"settings"_s).remove(u"audio"_s);
+    }
 
     // what a microphone gives, as 16-bit mono; a frame cut short is left out
     void mono()
@@ -59,6 +64,25 @@ private Q_SLOTS:
         QCOMPARE(qFromLittleEndian<quint32>(w.constData() + 4), 40u);
         QCOMPARE(qFromLittleEndian<quint32>(w.constData() + 24), 44100u);
         QCOMPARE(qFromLittleEndian<quint32>(w.constData() + 40), 4u);
+    }
+
+    // kept, held between 0 and 1, and squared for the players
+    void volume()
+    {
+        {
+            AudioDevices d(nullptr);
+            QCOMPARE(d.volume(), 1.0);
+            QCOMPARE(d.inputGain(), 1.0);
+            QSignalSpy said(&d, &AudioDevices::volumeChanged);
+            d.setVolume(0.5);
+            d.setVolume(0.5);
+            d.setInputVolume(-3);
+            QCOMPARE(said.count(), 2);
+            QCOMPARE(d.gain(), 0.25);
+        }
+        AudioDevices again(nullptr);
+        QCOMPARE(again.volume(), 0.5);
+        QCOMPARE(again.inputVolume(), 0.0);
     }
 
     // a chosen device that is gone stays chosen, and the system's is used

@@ -3,7 +3,7 @@
 // plays). Everything with sound asks here: Qt's players otherwise stay with the
 // device that was the default one when they were made.
 //
-// Also the tests of the Audio page: a sound on the chosen output, and a few
+// Also how loud, and the tests of the Sound page: a sound on the chosen output, and a few
 // seconds from the microphone, with their level, played back afterwards.
 //
 // Kept in settings.conf, [audio]. Made when first needed: Qt Multimedia is tens
@@ -41,6 +41,13 @@ class AudioDevices : public QObject
     // what to play on now
     Q_PROPERTY(QAudioDevice outputDevice READ outputDevice NOTIFY changed)
 
+    // 0 to 1, as the sliders have them: of what is played (videos, voice
+    // messages; the sound of a new message has its own) and of the microphone
+    Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
+    Q_PROPERTY(double inputVolume READ inputVolume WRITE setInputVolume NOTIFY volumeChanged)
+    // the same as Qt's players take it
+    Q_PROPERTY(double gain READ gain NOTIFY volumeChanged)
+
     Q_PROPERTY(bool playing READ playing NOTIFY testChanged)
     Q_PROPERTY(bool listening READ listening NOTIFY testChanged)
     // 0 to 1, of the microphone's last moment
@@ -64,6 +71,14 @@ public:
     QAudioDevice outputDevice() const;
     QAudioDevice inputDevice() const;
 
+    double volume() const { return m_volume; }
+    double inputVolume() const { return m_inputVolume; }
+    void setVolume(double v);
+    void setInputVolume(double v);
+    // squared: a slider's steps then sound about even
+    double gain() const { return m_volume * m_volume; }
+    double inputGain() const { return m_inputVolume * m_inputVolume; }
+
     bool playing() const { return m_playing; }
     bool listening() const { return m_source != nullptr; }
     double level() const { return m_level; }
@@ -84,6 +99,7 @@ public:
 
 Q_SIGNALS:
     void changed();
+    void volumeChanged();
     void testChanged();
     void levelChanged();
 
@@ -101,6 +117,7 @@ private:
 
     QMediaDevices m_devices;
     Choice m_output, m_input;
+    double m_volume = 1, m_inputVolume = 1;
 
     std::unique_ptr<QMediaPlayer> m_player;
     QAudioOutput *m_playerOutput = nullptr;

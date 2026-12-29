@@ -43,6 +43,8 @@ AudioDevices::AudioDevices(QObject *parent)
     const QSettings s = store();
     m_output = {s.value(u"audio/output"_s).toString(), s.value(u"audio/outputName"_s).toString()};
     m_input = {s.value(u"audio/input"_s).toString(), s.value(u"audio/inputName"_s).toString()};
+    m_volume = std::clamp(s.value(u"audio/volume"_s, 1.0).toDouble(), 0.0, 1.0);
+    m_inputVolume = std::clamp(s.value(u"audio/inputVolume"_s, 1.0).toDouble(), 0.0, 1.0);
     // (also when only the system's default one becomes another)
     connect(&m_devices, &QMediaDevices::audioOutputsChanged, this, &AudioDevices::changed);
     connect(&m_devices, &QMediaDevices::audioInputsChanged, this, &AudioDevices::changed);
@@ -124,6 +126,30 @@ void AudioDevices::setInput(const QString &id)
     choose(m_input, id, QMediaDevices::audioInputs(), u"input"_s);
 }
 
+void AudioDevices::setVolume(double v)
+{
+    v = std::clamp(v, 0.0, 1.0);
+    if (m_volume == v)
+        return;
+    m_volume = v;
+    store().setValue(u"audio/volume"_s, v);
+    if (m_player)
+        m_playerOutput->setVolume(float(gain()));
+    Q_EMIT volumeChanged();
+}
+
+void AudioDevices::setInputVolume(double v)
+{
+    v = std::clamp(v, 0.0, 1.0);
+    if (m_inputVolume == v)
+        return;
+    m_inputVolume = v;
+    store().setValue(u"audio/inputVolume"_s, v);
+    if (m_source)
+        m_source->setVolume(inputGain());
+    Q_EMIT volumeChanged();
+}
+
 // ------------------------------------------------------------------- tests
 
 void AudioDevices::play()
@@ -139,6 +165,7 @@ void AudioDevices::play()
         });
     }
     m_playerOutput->setDevice(outputDevice());
+    m_playerOutput->setVolume(float(gain()));
 }
 
 void AudioDevices::testOutput()
@@ -167,6 +194,7 @@ void AudioDevices::testInput()
         return;
     }
     m_source = std::make_unique<QAudioSource>(device, m_format);
+    m_source->setVolume(inputGain());
     m_stream = m_source->start();
     if (!m_stream || m_source->error() != QAudio::NoError) {
         m_source.reset();

@@ -122,6 +122,7 @@ void VoiceRecorder::start()
         return;
     }
     m_input.setDevice(device);
+    m_input.setVolume(float(AudioDevices::instance()->inputGain()));
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/voice"_s;
     QDir().mkpath(dir);
     m_path = dir + u"/voice-%1.ogg"_s.arg(QDateTime::currentMSecsSinceEpoch());
