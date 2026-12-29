@@ -137,10 +137,111 @@ Item {
     readonly property font smallFont: Qt.font({family: Kirigami.Theme.defaultFont.family, pixelSize: Settings.chatSmallPixelSize})
 
     implicitHeight: column.implicitHeight
-    height: implicitHeight
+    height: folding < 0 ? implicitHeight : foldedFrom + ((vanishing ? 0 : implicitHeight) - foldedFrom) * folding
+
+    // Deleted, a bubble falls to dust. The list holds its row (MessageGroups)
+    // until then: what the network makes of it comes to light after, the
+    // rows around closing up, or the mark that it was deleted in its place.
+    property var groups: null
+    property string crumblingId: ""
+    property bool vanishing: false
+    property real foldedFrom: 0
+    // 0 the row as it was .. 1 as it will be; -1 nothing of the kind
+    property real folding: -1
+    z: crumblingId !== "" ? 5 : 0
+    readonly property bool canCrumble: !system && !!groups && Kirigami.Units.longDuration > 1
+                                       && GraphicsInfo.api !== GraphicsInfo.Software
+    // (as fast as the system's animations are set to be, and the app's settings)
+    readonly property real tempo: Math.max(0.4, Math.min(2, Kirigami.Units.longDuration / 200)) / Settings.dustSpeed
+    function crumble() {
+        foldedFrom = height;
+        crumblingId = m.id;
+        dustLoader.active = true;
+        settling.restart();
+    }
+    function crumbled() {
+        settling.stop();
+        closing.stop();
+        dustLoader.active = false;
+        crumblingId = "";
+        vanishing = false;
+        folding = -1;
+    }
+    Timer {
+        id: settling
+        interval: 1550 * del.tempo
+        onTriggered: {
+            del.vanishing = del.groups.fate(del.crumblingId) !== "revoked";
+            del.folding = 0;
+            if (!del.vanishing) {
+                dustLoader.item.showSource = true;
+                del.groups.release(del.crumblingId);
+            }
+            closing.start();
+        }
+    }
+    NumberAnimation {
+        id: closing
+        target: del
+        property: "folding"
+        from: 0
+        to: 1
+        duration: 1050 * del.tempo
+        easing.type: Easing.InOutCubic
+        onFinished: del.closed()
+    }
+    // both the dust gone and the row closed up
+    function closed() {
+        if (closing.running || dustLoader.active)
+            return;
+        if (vanishing)
+            groups.release(crumblingId);
+        else
+            crumbled();
+    }
+    Connections {
+        target: del.groups
+        enabled: del.crumblingId !== ""
+        // still here: it could not be deleted, or its mark came late
+        function onUnheld(id) {
+            if (id === del.crumblingId && (del.vanishing || del.folding < 0))
+                del.crumbled();
+        }
+    }
+    ListView.onPooled: {
+        if (crumblingId !== "") {
+            groups.release(crumblingId);
+            crumbled();
+        }
+    }
+    Loader {
+        id: dustLoader
+        active: false
+        z: 20
+        property point at
+        x: at.x
+        // the row closes up from above: its lower edge stays
+        y: at.y + (del.folding < 0 ? 0 : del.height - del.foldedFrom)
+        sourceComponent: DustEffect {
+            readonly property real edge: del.tailOut + 8 + bubble.tiltRoom
+            source: bubbleColumn
+            area: Qt.rect(0, 0, 0, 0)
+            direction: del.mine ? -1 : 1
+            duration: 3125 * del.tempo
+            Component.onCompleted: {
+                area = Qt.rect(-edge, -edge, bubbleColumn.width + edge * 2, bubbleColumn.height + edge * 2);
+                dustLoader.at = bubbleColumn.mapToItem(del, -edge, -edge);
+            }
+            onFinished: {
+                dustLoader.active = false;
+                del.closed();
+            }
+        }
+    }
 
     ColumnLayout {
         id: column
+        opacity: del.vanishing ? 1 - del.folding : 1
         width: parent.width
         spacing: Kirigami.Units.smallSpacing
 
@@ -196,7 +297,7 @@ Item {
             // hovered: every styled control is its own rendered image
             Loader {
                 z: 10
-                active: rowHover.hovered && !del.m.revoked
+                active: rowHover.hovered && !del.m.revoked && del.crumblingId === ""
                 y: Math.max(0, (bubble.height - height) / 2)
                 x: del.mine ? bubbleColumn.x - width : bubbleColumn.x + bubbleColumn.width
                 sourceComponent: Row {
@@ -237,6 +338,8 @@ Item {
             ColumnLayout {
                 id: bubbleColumn
                 spacing: 2
+                // (the mark of a deleted one, from behind the dust)
+                opacity: del.folding >= 0 && !del.vanishing ? del.folding : 1
                 x: del.mine ? parent.width - width - del.edge - del.avatarSlot
                             : del.edge + del.avatarSlot
                 width: Math.max(bubble.fitWidth, reactionBar.visible ? reactionBar.implicitWidth + Kirigami.Units.smallSpacing * 4 : 0)

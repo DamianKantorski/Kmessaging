@@ -32,6 +32,23 @@ public:
         rows << m;
         endInsertRows();
     }
+    void prepend(const QVariantMap &m)
+    {
+        beginInsertRows({}, 0, 0);
+        rows.prepend(m);
+        endInsertRows();
+    }
+    void remove(int row)
+    {
+        beginRemoveRows({}, row, row);
+        rows.removeAt(row);
+        endRemoveRows();
+    }
+    void set(int row, const QVariantMap &m)
+    {
+        rows[row] = m;
+        emit dataChanged(index(row), index(row));
+    }
 };
 
 } // namespace
@@ -223,6 +240,125 @@ private Q_SLOTS:
         QCOMPARE(removed.count(), 0);
         QCOMPARE(inserted.count(), 1);
         QCOMPARE(inserted.first().at(1).toInt(), 2);
+    }
+
+    static QVariantMap text(const QString &id, qint64 t, bool revoked = false)
+    {
+        return {{u"id"_s, id}, {u"body_case"_s, u"text_body"_s}, {u"t_ms"_s, t}, {u"revoked"_s, revoked}};
+    }
+    static QStringList idsOf(const MessageGroups &g)
+    {
+        QStringList out;
+        for (int i = 0; i < g.count(); ++i)
+            out << g.get(i).value(u"id"_s).toString() + (g.get(i).value(u"revoked"_s).toBool() ? u"!"_s : QString());
+        return out;
+    }
+
+    // a bubble being deleted stays, in its place, until it is let go
+    void heldWhileDeleted()
+    {
+        Rows rows;
+        rows.rows = {text(u"d"_s, 4), text(u"c"_s, 3), text(u"b"_s, 2), text(u"a"_s, 1)};
+        MessageGroups g;
+        g.setSource(&rows);
+        QSignalSpy unheld(&g, &MessageGroups::unheld);
+        g.hold(u"c"_s);
+        QCOMPARE(g.fate(u"c"_s), u"same"_s);
+        rows.remove(1);
+        QCOMPARE(idsOf(g), (QStringList{u"d"_s, u"c"_s, u"b"_s, u"a"_s}));
+        QCOMPARE(g.fate(u"c"_s), u"gone"_s);
+        // one comes in, and its neighbours go
+        rows.prepend(text(u"e"_s, 5));
+        rows.remove(1);
+        QCOMPARE(idsOf(g), (QStringList{u"e"_s, u"c"_s, u"b"_s, u"a"_s}));
+        QCOMPARE(unheld.count(), 0);
+        g.release(u"c"_s);
+        QCOMPARE(idsOf(g), (QStringList{u"e"_s, u"b"_s, u"a"_s}));
+        QCOMPARE(unheld.count(), 1);
+
+        // the newest; one more after it meanwhile
+        g.hold(u"e"_s);
+        rows.remove(0);
+        rows.prepend(text(u"f"_s, 6));
+        QCOMPARE(idsOf(g), (QStringList{u"f"_s, u"e"_s, u"b"_s, u"a"_s}));
+        g.release(u"e"_s);
+        QCOMPARE(idsOf(g), (QStringList{u"f"_s, u"b"_s, u"a"_s}));
+    }
+
+    // let go before the network has answered: gone once it has
+    void heldUntilAnswered()
+    {
+        Rows rows;
+        rows.rows = {text(u"b"_s, 2), text(u"a"_s, 1)};
+        MessageGroups g;
+        g.setSource(&rows);
+        g.hold(u"b"_s);
+        g.release(u"b"_s);
+        QCOMPARE(idsOf(g), (QStringList{u"b"_s, u"a"_s}));
+        rows.remove(0);
+        QCOMPARE(idsOf(g), (QStringList{u"a"_s}));
+        // refused: it is back as it is
+        QSignalSpy unheld(&g, &MessageGroups::unheld);
+        g.hold(u"a"_s);
+        g.release(u"a"_s, true);
+        QCOMPARE(unheld.count(), 1);
+        QCOMPARE(idsOf(g), (QStringList{u"a"_s}));
+    }
+
+    // deleted for everyone, some networks leave a mark
+    void heldThenRevoked()
+    {
+        Rows rows;
+        rows.rows = {text(u"b"_s, 2), text(u"a"_s, 1)};
+        MessageGroups g;
+        g.setSource(&rows);
+        g.hold(u"b"_s);
+        rows.set(0, text(u"b"_s, 2, true));
+        QCOMPARE(idsOf(g), (QStringList{u"b"_s, u"a"_s}));
+        QCOMPARE(g.fate(u"b"_s), u"revoked"_s);
+        QSignalSpy removed(&g, &QAbstractItemModel::rowsRemoved);
+        g.release(u"b"_s);
+        QCOMPARE(idsOf(g), (QStringList{u"b!"_s, u"a"_s}));
+        QCOMPARE(removed.count(), 0);
+    }
+
+    // the marks of deleted messages left out: one's own goes as if for good
+    void marksHidden()
+    {
+        Rows rows;
+        rows.rows = {text(u"c"_s, 3), text(u"b"_s, 2, true), text(u"a"_s, 1)};
+        MessageGroups g;
+        g.setSource(&rows);
+        QCOMPARE(idsOf(g), (QStringList{u"c"_s, u"b!"_s, u"a"_s}));
+        g.setHideDeleted(true);
+        QCOMPARE(idsOf(g), (QStringList{u"c"_s, u"a"_s}));
+        g.hold(u"c"_s);
+        rows.set(0, text(u"c"_s, 3, true));
+        QCOMPARE(g.fate(u"c"_s), u"gone"_s);
+        QCOMPARE(idsOf(g), (QStringList{u"c"_s, u"a"_s}));
+        g.release(u"c"_s);
+        QCOMPARE(idsOf(g), (QStringList{u"a"_s}));
+        g.setHideDeleted(false);
+        QCOMPARE(idsOf(g), (QStringList{u"c!"_s, u"b!"_s, u"a"_s}));
+    }
+
+    // an album goes file by file; it is one bubble all the while
+    void heldAlbum()
+    {
+        Rows rows;
+        rows.rows = {text(u"z"_s, 9), photo(u"3"_s, 3, u"ala"_s, u"A"_s), photo(u"2"_s, 2, u"ala"_s, u"A"_s),
+                     photo(u"1"_s, 1, u"ala"_s, u"A"_s), text(u"a"_s, 0)};
+        MessageGroups g;
+        g.setSource(&rows);
+        QCOMPARE(g.count(), 3);
+        g.hold(u"3"_s);
+        rows.remove(1);
+        QCOMPARE(idsOf(g), (QStringList{u"z"_s, u"3"_s, u"a"_s}));
+        g.release(u"3"_s);
+        QCOMPARE(g.count(), 3);
+        rows.remove(1);
+        rows.remove(1);
+        QCOMPARE(idsOf(g), (QStringList{u"z"_s, u"a"_s}));
     }
 };
 

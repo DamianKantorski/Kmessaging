@@ -625,7 +625,7 @@ QQC2.Control {
                 implicitWidth: targetRow.implicitWidth + Kirigami.Units.smallSpacing * 3
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered && !targetMenu.visible
-                onClicked: targetMenu.popup(targetButton, 0, -targetMenu.implicitHeight)
+                onClicked: targetMenu.open()
                 RowLayout {
                     id: targetRow
                     anchors.centerIn: parent
@@ -641,8 +641,12 @@ QQC2.Control {
                         Layout.preferredHeight: Layout.preferredWidth
                     }
                 }
-                QQC2.Menu {
+                ScaledMenu {
                     id: targetMenu
+                    // above the button; bound, as its height is only known
+                    // once its entries are made, when it first opens
+                    parent: targetButton
+                    y: -implicitHeight
                     Repeater {
                         model: composer.targets
                         delegate: QQC2.MenuItem {

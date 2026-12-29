@@ -1529,6 +1529,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Na usunięcie dla wszystkich jest już za późno</translation>
     </message>
     <message>
+        <source>This message was deleted</source>
+        <translation>Ta wiadomość została usunięta</translation>
+    </message>
+    <message>
+        <source>Could not delete the message: %1</source>
+        <translation>Nie udało się usunąć wiadomości: %1</translation>
+    </message>
+    <message>
         <source>Delete for me?</source>
         <translation>Usunąć u mnie?</translation>
     </message>
@@ -3088,6 +3096,30 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Video encoder: %1, then %2</source>
         <translation>Koder wideo: %1, a gdy zawiedzie: %2</translation>
+    </message>
+    <message>
+        <source>Deleted messages</source>
+        <translation>Usunięte wiadomości</translation>
+    </message>
+    <message>
+        <source>Hide “This message was deleted”</source>
+        <translation>Ukrywaj „Ta wiadomość została usunięta”</translation>
+    </message>
+    <message>
+        <source>Bubbles left by messages deleted for everyone, yours and other people&apos;s, are not shown in the chats, nor as the last message in the chat list. Turned off again, they come back.</source>
+        <translation>Dymki pozostałe po wiadomościach usuniętych u wszystkich, Twoich i cudzych, nie są pokazywane w czatach ani jako ostatnia wiadomość na liście czatów. Po wyłączeniu tej opcji wrócą.</translation>
+    </message>
+    <message>
+        <source>Speed at which a deleted bubble falls apart:</source>
+        <translation>Prędkość rozpadania się usuwanego dymka:</translation>
+    </message>
+    <message>
+        <source>Click to see it 👋</source>
+        <translation>Kliknij, aby zobaczyć 👋</translation>
+    </message>
+    <message>
+        <source>Animations are off in the system</source>
+        <translation>Animacje są wyłączone w systemie</translation>
     </message>
     <message>
         <source>New message sound</source>

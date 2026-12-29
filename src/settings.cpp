@@ -117,6 +117,8 @@ Settings::Settings(QObject *parent)
         m_ownEmoji = emojifont::use(true);
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_cacheLimitMb = std::max(0, s.value(QStringLiteral("cacheLimitMb"), 0).toInt());
+    m_dustSpeed = std::clamp(s.value(QStringLiteral("crumbleSpeed"), 1.0).toDouble(), 0.25, 4.0);
+    m_hideDeleted = s.value(QStringLiteral("hideDeleted"), false).toBool();
     m_groupMedia = s.value(QStringLiteral("groupMedia"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
     m_linkPreviews = std::clamp(s.value(QStringLiteral("linkPreviews"), 1).toInt(), 0, 2);
@@ -187,6 +189,8 @@ void Settings::save() const
     s.setValue(QStringLiteral("emojiHints"), m_emojiHints);
     s.setValue(QStringLiteral("cacheLimitMb"), m_cacheLimitMb);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
+    s.setValue(QStringLiteral("crumbleSpeed"), m_dustSpeed);
+    s.setValue(QStringLiteral("hideDeleted"), m_hideDeleted);
     s.setValue(QStringLiteral("groupMedia"), m_groupMedia);
     s.setValue(QStringLiteral("linkPreviews"), m_linkPreviews);
     s.setValue(QStringLiteral("linkPreviewSites"), m_linkPreviewSites);
@@ -583,6 +587,25 @@ void Settings::setEmojiHints(bool on)
         return;
     m_emojiHints = on;
     Q_EMIT typingChanged();
+    scheduleSave();
+}
+
+void Settings::setDustSpeed(double s)
+{
+    s = std::clamp(std::round(s * 100.0) / 100.0, 0.25, 4.0);
+    if (qFuzzyCompare(m_dustSpeed, s))
+        return;
+    m_dustSpeed = s;
+    Q_EMIT dustSpeedChanged();
+    scheduleSave();
+}
+
+void Settings::setHideDeleted(bool on)
+{
+    if (m_hideDeleted == on)
+        return;
+    m_hideDeleted = on;
+    Q_EMIT hideDeletedChanged();
     scheduleSave();
 }
 

@@ -24,8 +24,10 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QHash>
 #include <QPointer>
 #include <QQmlEngine>
+#include <QTimer>
 
 class MessageGroups : public QAbstractListModel
 {
@@ -34,6 +36,8 @@ class MessageGroups : public QAbstractListModel
 
     Q_PROPERTY(QAbstractItemModel *source READ source WRITE setSource NOTIFY sourceChanged)
     Q_PROPERTY(QString service READ service WRITE setService NOTIFY serviceChanged)
+    // messages of which only a mark is left that they were deleted: left out
+    Q_PROPERTY(bool hideDeleted READ hideDeleted WRITE setHideDeleted NOTIFY hideDeletedChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     // my messages here that did not go out, oldest first (each file of an
     // album by itself)
@@ -54,6 +58,8 @@ public:
     void setSource(QAbstractItemModel *s);
     QString service() const { return m_service; }
     void setService(const QString &s);
+    bool hideDeleted() const { return m_hideDeleted; }
+    void setHideDeleted(bool on);
     int count() const { return int(m_entries.size()); }
     QStringList failedIds() const { return m_failed; }
     QStringList pendingIds() const { return m_pending; }
@@ -68,15 +74,28 @@ public:
     // albums opened up: what the viewer steps through
     Q_INVOKABLE QVariantList media() const;
 
+    // A bubble being deleted falls to dust first (MessageDelegate): held, its
+    // entry stays as it was, whatever becomes of its messages.
+    Q_INVOKABLE void hold(const QString &id);
+    // what has become of a held entry's messages: "same", "gone", or
+    // "revoked" (each leaves a mark that it was deleted, and marks are shown)
+    Q_INVOKABLE QString fate(const QString &id) const;
+    // The dust has settled: the entry goes as soon as its messages have; now,
+    // if they are not to go after all.
+    Q_INVOKABLE void release(const QString &id, bool now = false);
+
     // the grouping itself, for tests: which source rows make each entry
     static QList<QList<int>> groups(const QList<QVariantMap> &rows, bool whatsApp);
 
 signals:
     void sourceChanged();
     void serviceChanged();
+    void hideDeletedChanged();
     void countChanged();
     void failedIdsChanged();
     void pendingIdsChanged();
+    // an entry held before is an ordinary one again, if it is still here
+    void unheld(const QString &id);
 
 private:
     struct Entry {
@@ -84,12 +103,22 @@ private:
         QVariantMap item;
         QStringList members;
     };
+    // an entry kept as it was; let go: once its messages are deleted
+    struct Held {
+        Entry entry;
+        bool letGo = false;
+    };
     QList<Entry> build() const;
+    void keepHeld(QList<Entry> &next);
+    QHash<QString, Held> m_held;
+    // the network never answered: the message is still there, and shown
+    QTimer m_heldTimeout;
     void refresh();
     void reset();
 
     QPointer<QAbstractItemModel> m_source;
     QString m_service;
+    bool m_hideDeleted = false;
     void findUnsent();
     QList<Entry> m_entries;
     QStringList m_failed;

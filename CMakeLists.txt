@@ -433,6 +433,8 @@ qt_add_qml_module(kmessaging
         qml/MediaBox.qml
         qml/AlbumGrid.qml
         qml/LottieSticker.qml
+        qml/ScaledMenu.qml
+        qml/DustEffect.qml
         qml/ThinScrollBar.qml
         qml/ServiceRail.qml
         qml/NetworkIcon.qml
@@ -486,6 +488,12 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
     string(SUBSTRING "${KM_EMOJI_HASH}" 0 16 KM_EMOJI_HASH)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_OWN_EMOJI KMESSAGING_EMOJI_HASH="${KM_EMOJI_HASH}")
 endif()
+# baked by tools/bake-shaders.sh
+qt_add_resources(kmessaging "shaders"
+    PREFIX "/shaders"
+    BASE shaders
+    FILES shaders/dust.frag.qsb
+)
 # the networks' marks in the rail
 qt_add_resources(kmessaging "networks"
     PREFIX "/networks"

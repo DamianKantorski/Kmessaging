@@ -216,6 +216,8 @@ private:
     void sendSelf(Sub &sub);
     // the person of a DM: online, last seen (WhatsApp)
     void sendPresence(Sub &sub);
+    // the list's last messages with or without the deleted ones
+    void hideDeletedChanged();
     void roomChanged(const QString &room);
     void fetchHistory(quint64 subId, int limit);
     void eventChanged(const QJsonObject &ev, bool live);
