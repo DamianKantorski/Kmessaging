@@ -778,6 +778,106 @@ bool toAac(const QString &from, const QString &to, QString *error)
     return run(job, false, [](double) {}, error);
 }
 
+QImage stillOf(const QString &path, int side, QString *error)
+{
+    QString err;
+    const auto fail = [&](const QString &what) {
+        qCDebug(lcMedia) << "no still:" << what;
+        if (error)
+            *error = what;
+        return QImage();
+    };
+    Input in = openInput(path, &err);
+    const int vi = in ? firstStream(in.get(), AVMEDIA_TYPE_VIDEO) : -1;
+    if (vi < 0)
+        return fail(err.isEmpty() ? u"no video stream"_s : err);
+    const AVStream *stream = in->streams[vi];
+    Codec dec = openDecoder(stream, {}, &err);
+    if (!dec)
+        return fail(err);
+
+    Chain chain;
+    QImage best;
+    int bestLight = -1, seen = 0;
+    bool done = false;
+    // one decoded frame: scaled, turned, and weighed
+    const auto look = [&](AVFrame *f) {
+        // from the dark of a fade in, every fifth is enough
+        if (seen++ % 5 != 0)
+            return true;
+        if (!chain.graph) {
+            chain.graph.reset(avfilter_graph_alloc());
+            chain.src = avfilter_graph_alloc_filter(chain.graph.get(), avfilter_get_by_name("buffer"), "in");
+            AVBufferSrcParameters *par = av_buffersrc_parameters_alloc();
+            if (!chain.src || !par) {
+                av_free(par);
+                return false;
+            }
+            par->format = f->format;
+            par->width = f->width;
+            par->height = f->height;
+            par->time_base = stream->time_base;
+            par->sample_aspect_ratio = f->sample_aspect_ratio.num ? f->sample_aspect_ratio : AVRational{1, 1};
+            const int r = av_buffersrc_parameters_set(chain.src, par);
+            av_free(par);
+            if (r < 0)
+                return false;
+            av_opt_set_int(chain.src, "colorspace", f->colorspace, AV_OPT_SEARCH_CHILDREN);
+            av_opt_set_int(chain.src, "range", f->color_range, AV_OPT_SEARCH_CHILDREN);
+            if (avfilter_init_str(chain.src, nullptr) < 0)
+                return false;
+            QStringList parts;
+            if (const QString turn = rotationFilter(quarterTurns(stream)); !turn.isEmpty())
+                parts << turn;
+            parts << scaleIntoBox(side, side) << u"format=rgb24"_s;
+            if (!linkChain(chain, false, parts.join(u','), nullptr, &err))
+                return false;
+        }
+        if (av_buffersrc_add_frame_flags(chain.src, f, AV_BUFFERSRC_FLAG_KEEP_REF) < 0)
+            return false; // (the size changed on the way: what there is will do)
+        Frame out(av_frame_alloc());
+        while (av_buffersink_get_frame(chain.sink, out.get()) >= 0) {
+            const QImage img(out->data[0], out->width, out->height, out->linesize[0], QImage::Format_RGB888);
+            qint64 light = 0, n = 0;
+            for (int y = 0; y < img.height(); y += 8) {
+                const uchar *row = img.constScanLine(y);
+                for (int x = 0; x < img.width(); x += 8, ++n)
+                    light += row[x * 3] + 2 * row[x * 3 + 1] + row[x * 3 + 2];
+            }
+            const int mean = n ? int(light / n / 4) : 0;
+            if (mean > bestLight) {
+                bestLight = mean;
+                best = img.copy();
+            }
+            av_frame_unref(out.get());
+        }
+        done = bestLight >= 40 || seen > 90;
+        return true;
+    };
+
+    Packet p(av_packet_alloc());
+    Frame f(av_frame_alloc());
+    bool good = true;
+    const auto receive = [&] {
+        while (good && !done && avcodec_receive_frame(dec.get(), f.get()) >= 0) {
+            good = look(f.get());
+            av_frame_unref(f.get());
+        }
+    };
+    while (good && !done && av_read_frame(in.get(), p.get()) >= 0) {
+        if (p->stream_index == vi && avcodec_send_packet(dec.get(), p.get()) >= 0)
+            receive();
+        av_packet_unref(p.get());
+    }
+    if (good && !done) {
+        avcodec_send_packet(dec.get(), nullptr);
+        receive();
+    }
+    if (best.isNull())
+        return fail(err.isEmpty() ? u"no frame"_s : err);
+    return best;
+}
+
 QString scaleIntoBox(int longSide, int shortSide)
 {
     return u"scale='if(gte(iw,ih),min(%1,iw),min(%2,iw))':'if(gte(iw,ih),min(%2,ih),min(%1,ih))'"

@@ -169,4 +169,14 @@ Enter your Messenger secure storage PIN to restore encrypted chat history. Leave
         </translation>
     </message>
 </context>
+<context>
+    <name>FileLinks</name>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n file</numerusform>
+            <numerusform>%n files</numerusform>
+        </translation>
+    </message>
+</context>
 </TS>

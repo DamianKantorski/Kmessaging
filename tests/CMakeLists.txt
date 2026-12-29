@@ -55,8 +55,9 @@ km_test(tst_folderupdate SOURCES update/folderupdate.h update/folderupdate.cpp z
 km_test(tst_cookies SOURCES bridge/cookies.h bridge/cookies.cpp)
 km_test(tst_messagegroups SOURCES messagegroups.h messagegroups.cpp LIBS Qt6::Qml)
 km_test(tst_linkpreviews SOURCES linkpreviews.h linkpreviews.cpp LIBS Qt6::Gui Qt6::Network Qt6::Qml)
-km_test(tst_media SOURCES media.h media.cpp LIBS PkgConfig::FFMPEG)
+km_test(tst_media SOURCES media.h media.cpp LIBS Qt6::Gui PkgConfig::FFMPEG)
 km_test(tst_updatesig SOURCES update/updatesig.h update/updatesig.cpp LIBS OpenSSL::Crypto)
+km_test(tst_sealed SOURCES links/sealed.h links/sealed.cpp LIBS OpenSSL::Crypto)
 # the public half of the key the test signs with (RFC 8032, 7.1, test 1),
 # not the releases' one
 target_compile_definitions(tst_updatesig PRIVATE

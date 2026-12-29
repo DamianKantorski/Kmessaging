@@ -76,6 +76,7 @@ public:
     Q_INVOKABLE bool copyImage(const QString &path) const;
     Q_INVOKABLE QString mimeOf(const QString &path) const;
     Q_INVOKABLE QString formatSize(double bytes) const;
+    Q_INVOKABLE double fileSize(const QString &path) const;
     Q_INVOKABLE QString formatDuration(double ms) const;
     Q_INVOKABLE QString formatTime(double ms) const;
     Q_INVOKABLE QString formatDay(double ms) const;

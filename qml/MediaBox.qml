@@ -43,7 +43,11 @@ Item {
     // a sticker that is a Lottie or a WebM: its still picture under the animation
     readonly property bool playable: isSticker && !!message.sticker && !!message.sticker.animated && hasFile
     readonly property bool stillOnly: isVideo || (isSticker && !!media.mime && !media.mime.startsWith("image/"))
-    readonly property string shownPath: stillOnly ? (media.thumbnail_path || "")
+    // a video's still out of the file, where the network sent none, or not
+    // even its size
+    readonly property var still: isVideo && hasFile && (!media.thumbnail_path || !(media.width > 0 && media.height > 0))
+                                 ? (VideoPosters.revision, VideoPosters.of(media.path)) : ({})
+    readonly property string shownPath: stillOnly ? (media.thumbnail_path || still.path || "")
                                                   : (media.path || media.thumbnail_path || "")
     // the frames, once something plays them: the still picture then goes,
     // or it would show through a sticker's transparent parts
@@ -69,8 +73,8 @@ Item {
 
     signal openRequested(var message)
 
-    readonly property real naturalW: media.width > 0 ? media.width : Kirigami.Units.gridUnit * 16
-    readonly property real naturalH: media.height > 0 ? media.height : Kirigami.Units.gridUnit * 12
+    readonly property real naturalW: media.width > 0 ? media.width : still.width > 0 ? still.width : Kirigami.Units.gridUnit * 16
+    readonly property real naturalH: media.height > 0 ? media.height : still.height > 0 ? still.height : Kirigami.Units.gridUnit * 12
     readonly property real scale_: isSticker ? Math.min(1, Kirigami.Units.gridUnit * (isEmoji ? 6 : 8) / Math.max(naturalW, naturalH))
                                              : Math.min(1, maxWidth / naturalW, maxHeight / naturalH)
 

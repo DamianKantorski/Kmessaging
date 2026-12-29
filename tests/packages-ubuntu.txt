@@ -12,3 +12,4 @@ libavfilter-dev
 libswresample-dev
 libavutil-dev
 dbus
+7zip

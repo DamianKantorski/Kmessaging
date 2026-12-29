@@ -204,6 +204,34 @@ Kirigami.ApplicationWindow {
         function onFailed(chatId, message) { root.showError(message) }
     }
     Connections {
+        target: FileLinks
+        function onFailed(chatId, message) { root.showError(message) }
+        function onPasswordToTell(name, password) {
+            passwordDialog.name = name;
+            passwordDialog.password = password;
+            passwordDialog.open();
+        }
+    }
+    // a link has gone without its password (Composer)
+    Kirigami.PromptDialog {
+        id: passwordDialog
+        property string name: ""
+        property string password: ""
+        title: qsTr("The link has been sent")
+        subtitle: qsTr("The password to %1 is not in the message. Pass it on some other way; you find it again in Settings, Storage.").arg(name)
+        standardButtons: Kirigami.Dialog.Close
+        customFooterActions: Kirigami.Action {
+            text: qsTr("Copy the password")
+            icon.name: "edit-copy"
+            onTriggered: Desktop.copyText(passwordDialog.password)
+        }
+        QQC2.TextField {
+            readOnly: true
+            text: passwordDialog.password
+            font.family: "monospace"
+        }
+    }
+    Connections {
         target: Emotes
         function onFailed(chatId, message) { root.showError(message) }
     }

@@ -1143,6 +1143,27 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
+                // --------------------------------------------------- linked chats
+                Kirigami.Heading {
+                    level: 4
+                    text: qsTr("Linked chats")
+                    Layout.topMargin: Kirigami.Units.largeSpacing
+                }
+                Kirigami.Separator { Layout.fillWidth: true }
+                QQC2.Switch {
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    text: qsTr("Notifications open the linked chat")
+                    checked: Settings.notificationsToLinked
+                    onToggled: Settings.notificationsToLinked = checked
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("A click on a notification from someone whose chats are linked opens the linked chat. Off: the chat of the network the message came by.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+
                 // ------------------------------------------------- deleted messages
                 Kirigami.Heading {
                     level: 4
@@ -1747,6 +1768,82 @@ QQC2.ApplicationWindow {
                         subtitle: qsTr("Previews, thumbnails, stickers and Telegram's downloaded files are deleted; they are fetched again when shown. Messages and the accounts stay.")
                         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                         onAccepted: Storage.clearCache()
+                    }
+
+                    // ------------------------------------ files sent as a link
+                    Kirigami.Heading {
+                        visible: FileLinks.sent.length > 0
+                        level: 4
+                        text: qsTr("Files on Gofile")
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Kirigami.Separator { visible: FileLinks.sent.length > 0; Layout.fillWidth: true }
+                    QQC2.Label {
+                        visible: FileLinks.sent.length > 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Sent as a link. Gofile deletes them after ten days without a download; deleted here, their links stop working at once.")
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                        font: Kirigami.Theme.smallFont
+                    }
+                    Repeater {
+                        model: FileLinks.sent
+                        delegate: RowLayout {
+                            id: sentLink
+                            required property var modelData
+                            Layout.fillWidth: true
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    text: sentLink.modelData.name
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideMiddle
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    text: Desktop.formatDay(sentLink.modelData.ms) + ", " + Desktop.formatTime(sentLink.modelData.ms) + " · " + sentLink.modelData.link
+                                    elide: Text.ElideRight
+                                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                                    font: Kirigami.Theme.smallFont
+                                }
+                            }
+                            QQC2.ToolButton {
+                                icon.name: "edit-copy"
+                                text: qsTr("Link")
+                                onClicked: Desktop.copyText(sentLink.modelData.link)
+                                QQC2.ToolTip.text: qsTr("Copy the link")
+                                QQC2.ToolTip.visible: hovered
+                            }
+                            QQC2.ToolButton {
+                                visible: sentLink.modelData.password !== ""
+                                icon.name: "edit-copy"
+                                text: qsTr("Password")
+                                onClicked: Desktop.copyText(sentLink.modelData.password)
+                                QQC2.ToolTip.text: qsTr("Copy the password")
+                                QQC2.ToolTip.visible: hovered
+                            }
+                            QQC2.ToolButton {
+                                icon.name: "edit-delete"
+                                display: QQC2.AbstractButton.IconOnly
+                                text: qsTr("Delete from Gofile")
+                                onClicked: {
+                                    deleteLinkDialog.what = sentLink.modelData;
+                                    deleteLinkDialog.open();
+                                }
+                                QQC2.ToolTip.text: text
+                                QQC2.ToolTip.visible: hovered
+                            }
+                        }
+                    }
+                    Kirigami.PromptDialog {
+                        id: deleteLinkDialog
+                        property var what: ({})
+                        title: qsTr("Delete from Gofile?")
+                        subtitle: qsTr("%1 can't be downloaded any more. The message with the link stays in the chat.").arg(what.name || "")
+                        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+                        onAccepted: FileLinks.remove(what.id)
                     }
                 }
 

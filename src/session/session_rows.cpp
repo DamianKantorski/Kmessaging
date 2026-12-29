@@ -63,9 +63,10 @@ bool fetchedItself(const sc::Message &m, size_t index, const QString &path)
         return false;
     if (m.gallery_viewable)
         return true;
-    // no type given: fetched to see what it is (a picture, most likely)
+    // no type given: fetched to see what it is (a picture, most likely); a
+    // video for the still in its bubble
     const QString mime = attachmentMime(a, path);
-    return mime.isEmpty() || mime == "application/octet-stream"_L1 || shownAsPicture(mime) || needsDisplayCopy(mime);
+    return mime.isEmpty() || mime.startsWith("video/"_L1) || mime == "application/octet-stream"_L1 || shownAsPicture(mime) || needsDisplayCopy(mime);
 }
 
 } // namespace sess

@@ -118,6 +118,10 @@ Settings::Settings(QObject *parent)
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_cacheLimitMb = std::max(0, s.value(QStringLiteral("cacheLimitMb"), 0).toInt());
     m_dustSpeed = std::clamp(s.value(QStringLiteral("crumbleSpeed"), 1.0).toDouble(), 0.25, 4.0);
+    m_notificationsToLinked = s.value(QStringLiteral("notificationsToLinked"), true).toBool();
+    m_linksExplained = s.value(QStringLiteral("linksExplained"), false).toBool();
+    m_linkLock = std::clamp(s.value(QStringLiteral("linkLock"), 0).toInt(), 0, 2);
+    m_linkTellPassword = s.value(QStringLiteral("linkTellPassword"), true).toBool();
     m_hideDeleted = s.value(QStringLiteral("hideDeleted"), false).toBool();
     m_groupMedia = s.value(QStringLiteral("groupMedia"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
@@ -191,6 +195,10 @@ void Settings::save() const
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
     s.setValue(QStringLiteral("crumbleSpeed"), m_dustSpeed);
     s.setValue(QStringLiteral("hideDeleted"), m_hideDeleted);
+    s.setValue(QStringLiteral("linksExplained"), m_linksExplained);
+    s.setValue(QStringLiteral("linkLock"), m_linkLock);
+    s.setValue(QStringLiteral("linkTellPassword"), m_linkTellPassword);
+    s.setValue(QStringLiteral("notificationsToLinked"), m_notificationsToLinked);
     s.setValue(QStringLiteral("groupMedia"), m_groupMedia);
     s.setValue(QStringLiteral("linkPreviews"), m_linkPreviews);
     s.setValue(QStringLiteral("linkPreviewSites"), m_linkPreviewSites);
@@ -597,6 +605,43 @@ void Settings::setDustSpeed(double s)
         return;
     m_dustSpeed = s;
     Q_EMIT dustSpeedChanged();
+    scheduleSave();
+}
+
+void Settings::setNotificationsToLinked(bool on)
+{
+    if (m_notificationsToLinked == on)
+        return;
+    m_notificationsToLinked = on;
+    Q_EMIT notificationsToLinkedChanged();
+    scheduleSave();
+}
+
+void Settings::setLinksExplained(bool on)
+{
+    if (m_linksExplained == on)
+        return;
+    m_linksExplained = on;
+    Q_EMIT linksChanged();
+    scheduleSave();
+}
+
+void Settings::setLinkLock(int lock)
+{
+    lock = std::clamp(lock, 0, 2);
+    if (m_linkLock == lock)
+        return;
+    m_linkLock = lock;
+    Q_EMIT linksChanged();
+    scheduleSave();
+}
+
+void Settings::setLinkTellPassword(bool on)
+{
+    if (m_linkTellPassword == on)
+        return;
+    m_linkTellPassword = on;
+    Q_EMIT linksChanged();
     scheduleSave();
 }
 

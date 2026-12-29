@@ -323,7 +323,10 @@ FocusScope {
             return;
         }
         const replyTo = composer.replyTo ? composer.replyTo.id : "";
-        if (composer.attachments.length > 0) {
+        if (composer.attachments.length > 0 && composer.asLink) {
+            FileLinks.send(sendTo, composer.attachments, text, replyTo, Settings.linkLock,
+                           composer.linkPassword.trim() || FileLinks.newPassword(), Settings.linkTellPassword);
+        } else if (composer.attachments.length > 0) {
             // prepared to the chosen quality, then sent in order (Outbox, C++)
             Outbox.send(sendTo, composer.attachments, text, replyTo, composer.asDocument, composer.quality, Settings.groupMedia);
         } else {
