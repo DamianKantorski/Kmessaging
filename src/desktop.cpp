@@ -477,6 +477,11 @@ QString Desktop::mimeOf(const QString &path) const
     return QMimeDatabase().mimeTypeForFile(path).name();
 }
 
+double Desktop::fileSize(const QString &path) const
+{
+    return double(QFileInfo(path).size());
+}
+
 QString Desktop::formatSize(double bytes) const
 {
     return QLocale().formattedDataSize(qint64(bytes), 1, QLocale::DataSizeTraditionalFormat);

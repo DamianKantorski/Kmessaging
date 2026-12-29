@@ -39,6 +39,32 @@ private Q_SLOTS:
         QVERIFY(m_tmp.isValid());
     }
 
+    // a still for the bubble: scaled down, and not the dark it fades in from
+    void still()
+    {
+        const QImage small = media::stillOf(clip(640, 360), 960);
+        QCOMPARE(small.size(), QSize(640, 360));
+        QCOMPARE(media::stillOf(clip(1080, 1920), 960).size(), QSize(540, 960));
+
+        const QString path = m_tmp.filePath(u"fade.y4m"_s);
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("YUV4MPEG2 W64 H64 F10:1 Ip A1:1 C420jpeg\n");
+        for (int i = 0; i < 20; ++i)
+            f.write("FRAME\n" + QByteArray(64 * 64, char(i < 10 ? 0 : 200)) + QByteArray(2 * 32 * 32, char(0x80)));
+        f.close();
+        const QImage lit = media::stillOf(path, 960);
+        QVERIFY(qGray(lit.pixel(32, 32)) > 150);
+
+        QString error;
+        QFile junk(m_tmp.filePath(u"junk.mp4"_s));
+        QVERIFY(junk.open(QIODevice::WriteOnly));
+        junk.write("not a video");
+        junk.close();
+        QVERIFY(media::stillOf(junk.fileName(), 960, &error).isNull());
+        QVERIFY(!error.isEmpty());
+    }
+
     void scaleIntoBox_data()
     {
         QTest::addColumn<QSize>("from");

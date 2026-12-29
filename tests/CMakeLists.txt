@@ -21,7 +21,7 @@ if(KMESSAGING_TESTS_SANITIZE)
     add_link_options(-fsanitize=address,undefined)
 endif()
 
-find_package(Qt6 6.7 REQUIRED COMPONENTS Core DBus Gui Network Qml Test)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Core DBus Gui Multimedia Network Qml Test)
 find_package(ZLIB REQUIRED)
 find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
 find_package(PkgConfig REQUIRED)
@@ -55,8 +55,12 @@ km_test(tst_folderupdate SOURCES update/folderupdate.h update/folderupdate.cpp z
 km_test(tst_cookies SOURCES bridge/cookies.h bridge/cookies.cpp)
 km_test(tst_messagegroups SOURCES messagegroups.h messagegroups.cpp LIBS Qt6::Qml)
 km_test(tst_linkpreviews SOURCES linkpreviews.h linkpreviews.cpp LIBS Qt6::Gui Qt6::Network Qt6::Qml)
-km_test(tst_media SOURCES media.h media.cpp LIBS PkgConfig::FFMPEG)
+km_test(tst_media SOURCES media.h media.cpp LIBS Qt6::Gui PkgConfig::FFMPEG)
 km_test(tst_updatesig SOURCES update/updatesig.h update/updatesig.cpp LIBS OpenSSL::Crypto)
+km_test(tst_audiodevices SOURCES audiodevices.h audiodevices.cpp LIBS Qt6::Multimedia Qt6::Qml)
+# (Qt's backend looks for video decoders, and NVIDIA's driver leaks as it does)
+set_property(TEST tst_audiodevices APPEND PROPERTY ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+km_test(tst_sealed SOURCES links/sealed.h links/sealed.cpp LIBS OpenSSL::Crypto)
 # the public half of the key the test signs with (RFC 8032, 7.1, test 1),
 # not the releases' one
 target_compile_definitions(tst_updatesig PRIVATE

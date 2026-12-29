@@ -1,5 +1,6 @@
 #include "voicerecorder.h"
 
+#include "audiodevices.h"
 #include "media.h"
 
 #include <QDateTime>
@@ -7,7 +8,6 @@
 #include <QFile>
 #include <QAudioDevice>
 #include <QAudioFormat>
-#include <QMediaDevices>
 #include <QMediaFormat>
 #include <QCoreApplication>
 #include <QPointer>
@@ -109,22 +109,20 @@ void VoiceRecorder::start()
     if (m_recording)
         return;
     setError({});
-    const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
-    if (inputs.isEmpty()) {
+    // the chosen one, or the one the system uses now (it may have changed)
+    const QAudioDevice device = AudioDevices::instance()->inputDevice();
+    if (device.isNull()) {
         setError(tr("No microphone found"));
         return;
     }
-    // the one the system uses now (it may have changed since); one that is
-    // listed and can't be opened (a virtual machine's) has no format, and
-    // recording from it is an error Qt says only after it has begun
-    QAudioDevice device = QMediaDevices::defaultAudioInput();
-    if (device.isNull())
-        device = inputs.constFirst();
+    // one that is listed and can't be opened (a virtual machine's) has no
+    // format, and recording from it is an error Qt says only after it has begun
     if (!device.preferredFormat().isValid()) {
         setError(tr("The microphone can't be used"));
         return;
     }
     m_input.setDevice(device);
+    m_input.setVolume(float(AudioDevices::instance()->inputGain()));
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/voice"_s;
     QDir().mkpath(dir);
     m_path = dir + u"/voice-%1.ogg"_s.arg(QDateTime::currentMSecsSinceEpoch());

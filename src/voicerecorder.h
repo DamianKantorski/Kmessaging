@@ -8,7 +8,7 @@
 #include <QQmlEngine>
 #include <QTimer>
 
-// A voice message from the default microphone: Opus in Ogg (what Telegram
+// A voice message from the microphone (AudioDevices): Opus in Ogg (what Telegram
 // takes as a voice note), with its duration and the waveform the bubble
 // draws (Telegram's: 5-bit samples, packed, base64). One per composer.
 class VoiceRecorder : public QObject

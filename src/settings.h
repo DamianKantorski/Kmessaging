@@ -82,6 +82,13 @@ class Settings : public QObject
     // how fast a deleted bubble falls to dust: 1 as the system's animations
     Q_PROPERTY(double dustSpeed READ dustSpeed WRITE setDustSpeed NOTIFY dustSpeedChanged)
     // no "This message was deleted" in the chats
+    // a click on a notification: the linked chat its chat is in, if any
+    Q_PROPERTY(bool notificationsToLinked READ notificationsToLinked WRITE setNotificationsToLinked NOTIFY notificationsToLinkedChanged)
+    // files as a link (FileLinks): how it works has been read; locked with
+    // FileLinks.Lock, and the password in the message, as the last time
+    Q_PROPERTY(bool linksExplained READ linksExplained WRITE setLinksExplained NOTIFY linksChanged)
+    Q_PROPERTY(int linkLock READ linkLock WRITE setLinkLock NOTIFY linksChanged)
+    Q_PROPERTY(bool linkTellPassword READ linkTellPassword WRITE setLinkTellPassword NOTIFY linksChanged)
     Q_PROPERTY(bool hideDeleted READ hideDeleted WRITE setHideDeleted NOTIFY hideDeletedChanged)
     Q_PROPERTY(bool groupMedia READ groupMedia WRITE setGroupMedia NOTIFY groupMediaChanged)
     Q_PROPERTY(int mediaQuality READ mediaQuality WRITE setMediaQuality NOTIFY mediaQualityChanged)
@@ -182,6 +189,14 @@ public:
     bool emojiHints() const { return m_emojiHints; }
     double dustSpeed() const { return m_dustSpeed; }
     void setDustSpeed(double s);
+    bool notificationsToLinked() const { return m_notificationsToLinked; }
+    void setNotificationsToLinked(bool on);
+    bool linksExplained() const { return m_linksExplained; }
+    void setLinksExplained(bool on);
+    int linkLock() const { return m_linkLock; }
+    void setLinkLock(int lock);
+    bool linkTellPassword() const { return m_linkTellPassword; }
+    void setLinkTellPassword(bool on);
     bool hideDeleted() const { return m_hideDeleted; }
     void setHideDeleted(bool on);
     bool groupMedia() const { return m_groupMedia; }
@@ -251,6 +266,8 @@ Q_SIGNALS:
     void mediaQualityChanged();
     void dustSpeedChanged();
     void hideDeletedChanged();
+    void linksChanged();
+    void notificationsToLinkedChanged();
     void groupMediaChanged();
     void linkPreviewsChanged();
     void animatedStickersChanged();
@@ -290,6 +307,10 @@ private:
     int m_mediaQuality = 0;
     double m_dustSpeed = 1.0;
     bool m_hideDeleted = false;
+    bool m_linksExplained = false;
+    int m_linkLock = 0;
+    bool m_linkTellPassword = true;
+    bool m_notificationsToLinked = true;
     bool m_groupMedia = true;
     int m_linkPreviews = 1;
     QStringList m_linkPreviewSites;

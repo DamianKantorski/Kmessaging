@@ -1698,6 +1698,11 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
             events.append(eventOf(id));
         p.insert("events"_L1, events);
         conn->request(u"retry"_s, p, done);
+    } else if (method == "chat_takes"_L1) {
+        conn->request(u"takes"_s, p, [reply](const QJsonObject &r, const QJsonObject &err) {
+            if (reply)
+                reply(r.toVariantMap(), err.isEmpty() ? QVariantMap() : errorMap(err));
+        });
     } else if (method == "send_cancel"_L1) {
         p.insert("event"_L1, event);
         conn->request(u"cancel"_s, p, done);

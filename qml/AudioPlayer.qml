@@ -1,5 +1,6 @@
 import QtQuick
 import QtMultimedia
+import Kmessaging
 
 // A voice note's player, created on the first play by url (see AudioBox in
 // MessageDelegate), so QtMultimedia stays unloaded until it's needed.
@@ -12,7 +13,7 @@ MediaPlayer {
     signal started()
     signal finished()
 
-    audioOutput: AudioOutput {}
+    audioOutput: AudioOutput { device: AudioDevices.outputDevice; volume: AudioDevices.gain }
 
     onPlaybackStateChanged: {
         if (playbackState === MediaPlayer.PlayingState)

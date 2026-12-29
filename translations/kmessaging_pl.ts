@@ -15,6 +15,92 @@
             <numerusform>W jednej karcie mieści się najwyżej %n czatów</numerusform>
         </translation>
     </message>
+    <message>
+        <source>The link has been sent</source>
+        <translation>Link został wysłany</translation>
+    </message>
+    <message>
+        <source>The password to %1 is not in the message. Pass it on some other way; you find it again in Settings, Storage.</source>
+        <translation>Hasła do „%1” nie ma w wiadomości. Przekaż je inną drogą. Znajdziesz je też w Ustawienia → Pamięć.</translation>
+    </message>
+    <message>
+        <source>Copy the password</source>
+        <translation>Kopiuj hasło</translation>
+    </message>
+</context>
+<context>
+    <name>AudioDevices</name>
+    <message>
+        <source>The system&apos;s default</source>
+        <translation>Domyślne systemowe</translation>
+    </message>
+    <message>
+        <source>The system&apos;s default (%1)</source>
+        <translation>Domyślne systemowe (%1)</translation>
+    </message>
+    <message>
+        <source>%1 (not connected)</source>
+        <translation>%1 (niepodłączone)</translation>
+    </message>
+</context>
+<context>
+    <name>AudioPage</name>
+    <message>
+        <source>Volume:</source>
+        <translation>Głośność:</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>Odtwarzanie</translation>
+    </message>
+    <message>
+        <source>Play on:</source>
+        <translation>Odtwarzaj przez:</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>Nagrywanie</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation>Mikrofon:</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Zatrzymaj</translation>
+    </message>
+    <message>
+        <source>Level:</source>
+        <translation>Poziom:</translation>
+    </message>
+    <message>
+        <source>Say something; you will hear it in a moment.</source>
+        <translation>Powiedz coś, za chwilę to usłyszysz.</translation>
+    </message>
+    <message>
+        <source>This is what the microphone heard.</source>
+        <translation>To nagrał mikrofon.</translation>
+    </message>
+    <message>
+        <source>The microphone works.</source>
+        <translation>Mikrofon działa.</translation>
+    </message>
+    <message>
+        <source>No sound from the microphone. Check that it is connected and not muted.</source>
+        <translation>Z mikrofonu nie dochodzi dźwięk. Sprawdź, czy jest podłączony i niewyciszony.</translation>
+    </message>
+    <message>
+        <source>The microphone can&apos;t be used</source>
+        <translation>Nie można użyć mikrofonu</translation>
+    </message>
+    <message>
+        <source>The test records five seconds and plays them back. Nothing is kept.</source>
+        <translation>Test nagrywa pięć sekund i je odtwarza. Nagranie nie jest zachowywane.</translation>
+    </message>
 </context>
 <context>
     <name>Autostart</name>
@@ -1533,6 +1619,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ta wiadomość została usunięta</translation>
     </message>
     <message>
+        <source>%1 does not take files of this kind</source>
+        <translation>%1 nie przyjmuje takich plików</translation>
+    </message>
+    <message>
         <source>Could not delete the message: %1</source>
         <translation>Nie udało się usunąć wiadomości: %1</translation>
     </message>
@@ -1691,6 +1781,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>Composer</name>
     <message>
+        <source>Files as a link</source>
+        <translation>Pliki jako link</translation>
+    </message>
+    <message>
+        <source>The files go to Gofile (gofile.io), a service of its own, without an account; the chat gets a link to them. Whoever has the link can download them, and Gofile can read them, also when the chat itself is encrypted: lock them with a password to keep it out. It sees your IP address. It deletes the files after ten days without a download; you can delete them earlier in Settings, Storage.</source>
+        <translation>Pliki trafiają do Gofile (gofile.io), osobnego serwisu, bez zakładania konta, a na czat idzie link do nich. Pobrać może je każdy, kto ma link, a Gofile może je odczytać, nawet gdy sam czat jest szyfrowany. Żeby temu zapobiec, zabezpiecz je hasłem. Gofile widzi Twój adres IP. Usuwa pliki po dziesięciu dniach bez pobierania, a wcześniej usuniesz je w Ustawienia → Pamięć.</translation>
+    </message>
+    <message>
         <source>Choose files to send</source>
         <translation>Wybierz pliki do wysłania</translation>
     </message>
@@ -1769,6 +1867,46 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Standard: photos up to 4 MP, videos 720p. HD: photos up to 12 MP, videos 1080p. Original: files as they are, videos only moved to MP4.</source>
         <translation>Standardowa: zdjęcia do 4 MP, filmy 720p. HD: zdjęcia do 12 MP, filmy 1080p. Oryginał: pliki bez zmian, filmy tylko przepakowane do MP4.</translation>
+    </message>
+    <message>
+        <source>Send as a link (Gofile)</source>
+        <translation>Wyślij jako link (Gofile)</translation>
+    </message>
+    <message>
+        <source>Lock:</source>
+        <translation>Zabezpieczenie:</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Brak</translation>
+    </message>
+    <message>
+        <source>The files in an archive only the password opens. 7z hides their names too; in a ZIP these can be seen. On Windows either needs 7-Zip or WinRAR.</source>
+        <translation>Pliki trafiają do archiwum, które otwiera tylko hasło. 7z ukrywa też ich nazwy, w ZIP nazwy są widoczne. Na Windows oba wymagają programu 7-Zip lub WinRAR.</translation>
+    </message>
+    <message>
+        <source>Password:</source>
+        <translation>Hasło:</translation>
+    </message>
+    <message>
+        <source>Another password</source>
+        <translation>Inne hasło</translation>
+    </message>
+    <message>
+        <source>Password in the message</source>
+        <translation>Hasło w wiadomości</translation>
+    </message>
+    <message>
+        <source>On: it stands under the link, and only Gofile is kept out. Off: you are shown it once the link is sent, to pass on some other way.</source>
+        <translation>Włączone: hasło jest pod linkiem i chroni tylko przed Gofile. Wyłączone: zobaczysz je po wysłaniu linku, żeby przekazać je inną drogą.</translation>
+    </message>
+    <message>
+        <source>Locking %1…</source>
+        <translation>Zabezpieczanie: %1…</translation>
+    </message>
+    <message>
+        <source>Uploading %1 to Gofile…</source>
+        <translation>Wysyłanie na Gofile: %1…</translation>
     </message>
     <message>
         <source>Preparing %1 (%2 of %3)…</source>
@@ -2090,6 +2228,65 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The emote couldn&apos;t be prepared for sending.</source>
         <translation>Nie udało się przygotować emotki do wysłania.</translation>
+    </message>
+</context>
+<context>
+    <name>FileLinks</name>
+    <message>
+        <source>The file changed while it was read</source>
+        <translation>Plik zmienił się podczas odczytu</translation>
+    </message>
+    <message>
+        <source>There is no file %1</source>
+        <translation>Nie ma pliku %1</translation>
+    </message>
+    <message>
+        <source>The files are empty</source>
+        <translation>Pliki są puste</translation>
+    </message>
+    <message>
+        <source>Password: %1</source>
+        <translation>Hasło: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n plik</numerusform>
+            <numerusform>%n pliki</numerusform>
+            <numerusform>%n plików</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Could not lock the files: %1</source>
+        <translation>Nie udało się zabezpieczyć plików: %1</translation>
+    </message>
+    <message>
+        <source>Could not read %1: %2</source>
+        <translation>Nie udało się odczytać pliku %1: %2</translation>
+    </message>
+    <message>
+        <source>Gofile takes no more from this address for now. Try again later.</source>
+        <translation>Gofile chwilowo nie przyjmuje więcej plików z tego adresu. Spróbuj później.</translation>
+    </message>
+    <message>
+        <source>Gofile&apos;s limit for guests is used up.</source>
+        <translation>Wyczerpano limit Gofile dla gości.</translation>
+    </message>
+    <message>
+        <source>Gofile did not take the file (%1).</source>
+        <translation>Gofile nie przyjął pliku (%1).</translation>
+    </message>
+    <message>
+        <source>Could not reach Gofile: %1</source>
+        <translation>Nie udało się połączyć z Gofile: %1</translation>
+    </message>
+    <message>
+        <source>Gofile&apos;s answer was not understood.</source>
+        <translation>Odpowiedź Gofile jest niezrozumiała.</translation>
+    </message>
+    <message>
+        <source>Could not delete the file from Gofile: %1</source>
+        <translation>Nie udało się usunąć pliku z Gofile: %1</translation>
     </message>
 </context>
 <context>
@@ -2818,10 +3015,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Skórki</translation>
     </message>
     <message>
-        <source>Sounds</source>
-        <translation>Dźwięki</translation>
-    </message>
-    <message>
         <source>About</source>
         <translation>O aplikacji</translation>
     </message>
@@ -3098,6 +3291,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Koder wideo: %1, a gdy zawiedzie: %2</translation>
     </message>
     <message>
+        <source>Linked chats</source>
+        <translation>Czaty łączone</translation>
+    </message>
+    <message>
+        <source>Notifications open the linked chat</source>
+        <translation>Powiadomienia otwierają czat łączony</translation>
+    </message>
+    <message>
+        <source>A click on a notification from someone whose chats are linked opens the linked chat. Off: the chat of the network the message came by.</source>
+        <translation>Kliknięcie powiadomienia od osoby, której czaty są połączone, otwiera czat łączony. Po wyłączeniu: czat sieci, przez którą przyszła wiadomość.</translation>
+    </message>
+    <message>
         <source>Deleted messages</source>
         <translation>Usunięte wiadomości</translation>
     </message>
@@ -3194,6 +3399,42 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Telegram</translation>
     </message>
     <message>
+        <source>Files on Gofile</source>
+        <translation>Pliki na Gofile</translation>
+    </message>
+    <message>
+        <source>Sent as a link. Gofile deletes them after ten days without a download; deleted here, their links stop working at once.</source>
+        <translation>Wysłane jako link. Gofile usuwa je po dziesięciu dniach bez pobierania. Po usunięciu tutaj link od razu przestaje działać.</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Copy the link</source>
+        <translation>Kopiuj link</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Hasło</translation>
+    </message>
+    <message>
+        <source>Copy the password</source>
+        <translation>Kopiuj hasło</translation>
+    </message>
+    <message>
+        <source>Delete from Gofile</source>
+        <translation>Usuń z Gofile</translation>
+    </message>
+    <message>
+        <source>Delete from Gofile?</source>
+        <translation>Usunąć z Gofile?</translation>
+    </message>
+    <message>
+        <source>%1 can&apos;t be downloaded any more. The message with the link stays in the chat.</source>
+        <translation>Pliku „%1” nie będzie można już pobrać. Wiadomość z linkiem zostanie na czacie.</translation>
+    </message>
+    <message>
         <source>Look for updates and download them automatically</source>
         <translation>Sprawdzaj i pobieraj aktualizacje automatycznie</translation>
     </message>
@@ -3268,6 +3509,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Not logged in.</source>
         <translation>Niezalogowano.</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Dźwięk</translation>
     </message>
     <message>
         <source>Log out</source>
@@ -4325,6 +4570,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Player: %1</source>
         <translation>Odtwarzacz: %1</translation>
+    </message>
+    <message>
+        <source>This video has no sound</source>
+        <translation>Ten film nie ma dźwięku</translation>
     </message>
 </context>
 <context>

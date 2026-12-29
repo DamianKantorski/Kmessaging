@@ -6,6 +6,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QImage>
 #include <QString>
 #include <QStringList>
 
@@ -58,6 +59,11 @@ struct Job {
 // when cancelled turned true. progress gets 0..1 against the input's length.
 bool run(const Job &job, const std::atomic_bool &cancelled, const std::function<void(double)> &progress,
          QString *error);
+
+// a frame to stand for the whole video, upright, at most side x side (never
+// larger than it is): the first that is not dark, of its first moments; null
+// when there is none to be had
+QImage stillOf(const QString &path, int side, QString *error = nullptr);
 
 // the filter that scales a picture down into longSide x shortSide (upright
 // ones into it turned), its shape kept, to even sizes; never up

@@ -20,6 +20,7 @@ konta łączą się z sieciami prosto z Twojego komputera, bez serwera pośredni
 - **Czaty łączone**: rozmowy tej samej osoby z kilku sieci jako jedna, każda wiadomość w kolorze swojej sieci
 - **Wiadomości**: odpowiedzi, reakcje, edycja, usuwanie, przekazywanie, formatowanie, szukanie w czacie, szkice; wysyłanie można anulować, a to, co nie wyszło, wysłać ponownie
 - **Media**: zdjęcia, filmy, pliki i wiadomości głosowe; kilka naraz idzie jako album, w jakości Standardowa, HD albo Oryginał
+- **Pliki jako link** przez [Gofile](https://gofile.io), gdy sieć ich nie przyjmie, na życzenie zabezpieczone hasłem (7z, ZIP)
 - **Emoji, naklejki, GIF-y** i animowane emotki z 7TV; podpowiedzi emoji przy pisaniu
 - **Wygląd**: siedem skórek i [edytor własnych](docs/skins.md), osobne tło czatu dla każdej sieci, dymki 3D, skala interfejsu
 - **Pulpit**: powiadomienia z odpowiedzią, własne dźwięki, zasobnik, sprawdzanie pisowni, autostart

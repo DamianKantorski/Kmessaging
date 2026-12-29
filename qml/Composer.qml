@@ -23,8 +23,79 @@ QQC2.Control {
     // more files than this fold into one line, opened by a click
     readonly property int fewFiles: 4
     property bool filesOpen: false
-    onAttachmentsChanged: if (attachments.length <= fewFiles) filesOpen = false
+    onAttachmentsChanged: {
+        if (attachments.length <= fewFiles)
+            filesOpen = false;
+        askTakes();
+    }
     readonly property bool hasMedia: attachments.some(p => /^(image|video)\//.test(Desktop.mimeOf(p)))
+    // the files go to Gofile, a link to them into the chat (FileLinks)
+    property bool asLink: false
+    property string linkPassword: ""
+    function linkFiles(on) {
+        if (on && !Settings.linksExplained) {
+            linkExplained.open();
+            return;
+        }
+        asLink = on;
+        if (on && linkPassword === "")
+            linkPassword = FileLinks.newPassword();
+    }
+    Kirigami.PromptDialog {
+        id: linkExplained
+        maximumWidth: Kirigami.Units.gridUnit * 28
+        title: qsTr("Files as a link")
+        subtitle: qsTr("The files go to Gofile (gofile.io), a service of its own, without an account; the chat gets a link to them. Whoever has the link can download them, and Gofile can read them, also when the chat itself is encrypted: lock them with a password to keep it out. It sees your IP address. It deletes the files after ten days without a download; you can delete them earlier in Settings, Storage.")
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+        onAccepted: {
+            Settings.linksExplained = true;
+            composer.linkFiles(true);
+        }
+    }
+    // what kinds of files the chat takes ({image: [types], ..., file}),
+    // as its network says; null while that isn't known: then nothing is held back
+    property var takes: null
+    property string takesOf: ""
+    function askTakes() {
+        if (attachments.length === 0 || takesOf === chatId || chatId === "")
+            return;
+        const chat = chatId, service = Messenger.serviceOf(chat);
+        takesOf = chat;
+        if (!Bridges.client(service)) {
+            // Telegram and Session: any
+            const all = ["*/*"];
+            takes = {image: all, video: all, audio: all, file: all};
+            return;
+        }
+        takes = null;
+        Messenger.callOn(service, "chat_takes", {chat_id: chat}, (res, err) => {
+            if (composer.takesOf !== chat)
+                return;
+            composer.takes = err ? null : res.kinds;
+            if (err)
+                composer.takesOf = ""; // asked again with the next file
+        });
+    }
+    onChatIdChanged: { takes = null; takesOf = ""; askTakes(); }
+    // a file as it would go: a photo or a video is converted if it must be
+    function kindOf(path, document) {
+        const major = Desktop.mimeOf(path).split("/")[0];
+        return !document && (major === "image" || major === "video" || major === "audio") ? major : "file";
+    }
+    function taken(path, document) {
+        if (!takes)
+            return true;
+        const kind = kindOf(path, document), k = takes[kind];
+        if (!k)
+            return false;
+        const mime = Desktop.mimeOf(path);
+        return kind !== "audio" || k.some(m => m === "*/*" || m === mime || m === mime.split("/")[0] + "/*");
+    }
+    readonly property bool documentsTaken: !takes || !!takes.file
+    onDocumentsTakenChanged: if (!documentsTaken) asDocument = false
+    // those the network would refuse
+    readonly property var refused: takes === null ? [] : attachments.filter(p => !taken(p, asDocument))
+
     property bool readOnly: false
     property alias text: input.text
 
@@ -134,6 +205,8 @@ QQC2.Control {
         editing = null;
         attachments = [];
         asDocument = false;
+        asLink = false;
+        linkPassword = "";
         quality = Qt.binding(() => Settings.mediaQuality);
     }
 
@@ -319,11 +392,11 @@ QQC2.Control {
             }
         }
         Flow {
-            visible: composer.attachments.length > 0
+            visible: composer.attachments.length > 0 && !composer.asLink && (composer.documentsTaken || composer.hasMedia)
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
             QQC2.CheckBox {
-                visible: composer.mediaCount > 1 && !composer.asDocument
+                visible: composer.mediaCount > 1 && !composer.asDocument && !composer.asLink
                 text: qsTr("Together, as an album")
                 checked: Settings.groupMedia
                 onToggled: Settings.groupMedia = checked
@@ -332,12 +405,13 @@ QQC2.Control {
                 QQC2.ToolTip.text: qsTr("Up to ten in one. The other side sees an album on Telegram, WhatsApp and Session, and in Messenger's chats that are not encrypted.")
             }
             QQC2.CheckBox {
+                visible: !composer.asLink && composer.documentsTaken
                 text: qsTr("Send as a file (uncompressed)")
                 checked: composer.asDocument
                 onToggled: composer.asDocument = checked
             }
             RowLayout {
-                visible: composer.hasMedia && !composer.asDocument
+                visible: composer.hasMedia && !composer.asDocument && !composer.asLink
                 QQC2.Label { text: qsTr("Quality:") }
                 QQC2.ComboBox {
                     model: [qsTr("Standard"), qsTr("HD"), qsTr("Original")]
@@ -350,16 +424,78 @@ QQC2.Control {
             }
         }
 
-        // files being prepared (scaled, converted) before they go
+        // as a link instead, locked with a password or not
+        Flow {
+            visible: composer.attachments.length > 0
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.CheckBox {
+                height: Math.max(implicitHeight, lockBox.implicitHeight)
+                text: qsTr("Send as a link (Gofile)")
+                checked: composer.asLink
+                onToggled: {
+                    composer.linkFiles(checked);
+                    // (not before what it means has been read)
+                    checked = Qt.binding(() => composer.asLink);
+                }
+            }
+            RowLayout {
+                visible: composer.asLink
+                QQC2.Label { text: qsTr("Lock:") }
+                QQC2.ComboBox {
+                    id: lockBox
+                    model: [qsTr("None"), "7z (AES-256)", "ZIP (AES-256)"]
+                    currentIndex: Settings.linkLock
+                    onActivated: index => Settings.linkLock = index
+                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    QQC2.ToolTip.text: qsTr("The files in an archive only the password opens. 7z hides their names too; in a ZIP these can be seen. On Windows either needs 7-Zip or WinRAR.")
+                }
+            }
+            RowLayout {
+                visible: composer.asLink && Settings.linkLock > 0
+                QQC2.Label { text: qsTr("Password:") }
+                QQC2.TextField {
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 13
+                    font.family: "monospace"
+                    text: composer.linkPassword
+                    onTextEdited: composer.linkPassword = text
+                    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData
+                }
+                QQC2.ToolButton {
+                    icon.name: "view-refresh"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Another password")
+                    QQC2.ToolTip.text: text
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: composer.linkPassword = FileLinks.newPassword()
+                }
+            }
+            QQC2.CheckBox {
+                visible: composer.asLink && Settings.linkLock > 0
+                height: Math.max(implicitHeight, lockBox.implicitHeight)
+                text: qsTr("Password in the message")
+                checked: Settings.linkTellPassword
+                onToggled: Settings.linkTellPassword = checked
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.text: qsTr("On: it stands under the link, and only Gofile is kept out. Off: you are shown it once the link is sent, to pass on some other way.")
+            }
+        }
+
+        // files being prepared (scaled, converted) before they go, or going to
+        // Gofile
         RowLayout {
             id: preparingRow
-            readonly property var state: Outbox.preparing[composer.chatId] ?? null
+            readonly property var state: Outbox.preparing[composer.chatId] ?? FileLinks.sending[composer.chatId] ?? null
             visible: state !== null
             Layout.fillWidth: true
             QQC2.Label {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: !preparingRow.state ? ""
+                    : preparingRow.state.stage === "lock" ? qsTr("Locking %1…").arg(preparingRow.state.name)
+                    : preparingRow.state.stage === "upload" ? qsTr("Uploading %1 to Gofile…").arg(preparingRow.state.name)
                     : preparingRow.state.count > 1
                         ? qsTr("Preparing %1 (%2 of %3)…").arg(preparingRow.state.name).arg(preparingRow.state.index + 1).arg(preparingRow.state.count)
                         : qsTr("Preparing %1…").arg(preparingRow.state.name)
@@ -405,7 +541,12 @@ QQC2.Control {
                 text: qsTr("Cancel sending")
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.text: text
-                onClicked: Outbox.cancel(composer.chatId)
+                onClicked: {
+                    if (Outbox.preparing[composer.chatId])
+                        Outbox.cancel(composer.chatId);
+                    else
+                        FileLinks.cancel(composer.chatId);
+                }
             }
         }
 

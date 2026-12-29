@@ -34,7 +34,7 @@ Item {
         id: player
         source: pane.source
         videoOutput: videoOut
-        audioOutput: AudioOutput { id: audioOut }
+        audioOutput: AudioOutput { id: audioOut; device: AudioDevices.outputDevice; volume: AudioDevices.gain }
         loops: pane.loop ? MediaPlayer.Infinite : 1
         onSourceChanged: if (source.toString() !== "") play()
         onErrorOccurred: (error, errorString) => root.showError(qsTr("Player: %1").arg(errorString))
@@ -82,16 +82,21 @@ Item {
             onMoved: player.position = value
         }
         QQC2.ToolButton {
-            icon.name: audioOut.muted ? "audio-volume-muted" : "audio-volume-high"
+            // (a screen recording often has no sound at all)
+            readonly property bool soundless: player.mediaStatus >= MediaPlayer.LoadedMedia && !player.hasAudio
+            icon.name: audioOut.muted || soundless ? "audio-volume-muted" : "audio-volume-high"
             icon.color: "white"
+            opacity: soundless ? 0.5 : 1
+            QQC2.ToolTip.text: qsTr("This video has no sound")
+            QQC2.ToolTip.visible: hovered && soundless
             onClicked: audioOut.muted = !audioOut.muted
         }
         QQC2.Slider {
             Layout.preferredWidth: Kirigami.Units.gridUnit * 5
             from: 0
             to: 1
-            value: audioOut.volume
-            onMoved: audioOut.volume = value
+            value: AudioDevices.volume
+            onMoved: AudioDevices.volume = value
         }
         QQC2.ToolButton {
             icon.name: root.visibility === Window.FullScreen ? "view-restore" : "view-fullscreen"

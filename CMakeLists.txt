@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.10.1 LANGUAGES CXX)
+project(kmessaging VERSION 0.10.2 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -360,7 +360,7 @@ endif()
 # src/telegram (TDLib), src/bridge (the library from bridged/), src/session (libsession)
 target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/telegram ${CMAKE_CURRENT_SOURCE_DIR}/src/bridge
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/session ${CMAKE_CURRENT_SOURCE_DIR}/src/linked
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/session ${CMAKE_CURRENT_SOURCE_DIR}/src/linked ${CMAKE_CURRENT_SOURCE_DIR}/src/links
     ${CMAKE_CURRENT_SOURCE_DIR}/bridged/cmd/libkmbridge)
 
 qt_add_qml_module(kmessaging
@@ -374,6 +374,8 @@ qt_add_qml_module(kmessaging
         src/emojimodel.h src/emojimodel.cpp
         src/emojifont.h src/emojifont.cpp
         src/outbox.h src/outbox.cpp src/albums.h
+        src/links/sealed.h src/links/sealed.cpp
+        src/links/filelinks.h src/links/filelinks.cpp
         src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
         src/desktop.h src/desktop.cpp
@@ -408,10 +410,12 @@ qt_add_qml_module(kmessaging
         src/stickers.h src/stickers.cpp
         src/emotes.h src/emotes.cpp
         src/waveforms.h src/waveforms.cpp
+        src/videoposters.h src/videoposters.cpp
         src/updater.h src/updater.cpp
         src/update/folderupdate.h src/update/folderupdate.cpp
         src/zip.h src/zip.cpp
         src/sounds.h src/sounds.cpp
+        src/audiodevices.h src/audiodevices.cpp
         src/skins.h src/skins.cpp
         src/skinscheme.h src/skinscheme.cpp
     QML_FILES
@@ -449,6 +453,7 @@ qt_add_qml_module(kmessaging
         qml/MediaViewer.qml
         qml/VideoPane.qml
         qml/AudioPlayer.qml
+        qml/AudioPage.qml
         qml/Avatar.qml
         qml/TelegramNewChatDialog.qml
         qml/SessionLoginPage.qml
@@ -539,6 +544,7 @@ target_link_libraries(kmessaging PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
     Qt6::Network Qt6::Multimedia
     ZLIB::ZLIB
+    OpenSSL::Crypto
     kmupdatesig
     ${KM_FFMPEG}
 )

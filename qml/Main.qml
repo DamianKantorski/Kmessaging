@@ -92,6 +92,12 @@ QtObject {
         }
     }
 
+    // what a click on a chat's notification opens: the linked chat it is in,
+    // or the chat itself (Settings.notificationsToLinked)
+    function behindNotification(chatId) {
+        const group = Settings.notificationsToLinked ? LinkedChats.groups.find(g => g.members.some(m => m.chat === chatId)) : null;
+        return group ? group.id : chatId;
+    }
     function openChat(chatId) {
         if (!chatId)
             return;
@@ -156,7 +162,7 @@ QtObject {
         Connections {
             target: Desktop
             function onWindowLoadedChanged() { app.syncWindow() }
-            function onNotificationActivated(chatId) { app.openChat(chatId) }
+            function onNotificationActivated(chatId) { app.openChat(app.behindNotification(chatId)) }
             function onNotificationReplied(chatId, messageId, text) {
                 // then read up to the chat's newest message as it is stored
                 Messenger.call("send_text", {chat_id: chatId, text: text, key: Messenger.newKey()},

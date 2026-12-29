@@ -400,6 +400,15 @@ func (cl *client) GetUserInfo(ctx context.Context, ghost *bridgev2.Ghost) (*brid
 }
 
 func (cl *client) GetCapabilities(ctx context.Context, portal *bridgev2.Portal) *event.RoomFeatures {
+	files := event.FileFeatureMap{
+		event.MsgImage: {MimeTypes: map[string]event.CapabilitySupportLevel{"image/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
+		event.MsgFile:  {MimeTypes: map[string]event.CapabilitySupportLevel{"*/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
+	}
+	// the group takes photos and videos but no files, as Instagram does
+	if portal != nil && portal.ID == "hike" {
+		delete(files, event.MsgFile)
+		files[event.MsgVideo] = &event.FileFeatures{MimeTypes: map[string]event.CapabilitySupportLevel{"video/mp4": event.CapLevelFullySupported}}
+	}
 	return &event.RoomFeatures{
 		Reply:               event.CapLevelFullySupported,
 		Edit:                event.CapLevelFullySupported,
@@ -408,10 +417,7 @@ func (cl *client) GetCapabilities(ctx context.Context, portal *bridgev2.Portal) 
 		ReactionCount:       1,
 		ReadReceipts:        true,
 		TypingNotifications: true,
-		File: event.FileFeatureMap{
-			event.MsgImage: {MimeTypes: map[string]event.CapabilitySupportLevel{"image/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
-			event.MsgFile:  {MimeTypes: map[string]event.CapabilitySupportLevel{"*/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
-		},
+		File:                files,
 	}
 }
 
