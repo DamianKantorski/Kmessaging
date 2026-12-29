@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.10.1 LANGUAGES CXX)
+project(kmessaging VERSION 0.10.2 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and

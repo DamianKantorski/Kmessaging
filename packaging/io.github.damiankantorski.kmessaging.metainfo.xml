@@ -123,6 +123,13 @@
   </categories>
 
   <releases>
+    <release version="0.10.2" date="2026-12-30">
+      <description>
+        <p>Files can go as a link (Gofile), if you like in a 7z or ZIP archive locked with a password.</p>
+        <p>Sound follows the system's output, so headphones put in while something plays are used at once. Settings, Sound: the output and the microphone, their volume and a test of both.</p>
+        <p>Videos have a still in every network, and a notification opens the linked chat its chat belongs to.</p>
+      </description>
+    </release>
     <release version="0.10.1" date="2026-12-29">
       <description>
         <p>A deleted message's bubble falls to dust, as fast as you set it. “This message was deleted” can be hidden, in the chats and in the chat list.</p>
