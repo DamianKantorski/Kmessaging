@@ -79,6 +79,10 @@ class Settings : public QObject
     // the default quality of photos and videos sent (Outbox::Quality):
     // 0 Standard, 1 HD, 2 Original
     // several photos and videos at once go as an album
+    // how fast a deleted bubble falls to dust: 1 as the system's animations
+    Q_PROPERTY(double dustSpeed READ dustSpeed WRITE setDustSpeed NOTIFY dustSpeedChanged)
+    // no "This message was deleted" in the chats
+    Q_PROPERTY(bool hideDeleted READ hideDeleted WRITE setHideDeleted NOTIFY hideDeletedChanged)
     Q_PROPERTY(bool groupMedia READ groupMedia WRITE setGroupMedia NOTIFY groupMediaChanged)
     Q_PROPERTY(int mediaQuality READ mediaQuality WRITE setMediaQuality NOTIFY mediaQualityChanged)
     // previews of links that came without one: 0 never, 1 known sites (YouTube,
@@ -176,6 +180,10 @@ public:
     void setAutostart(bool on);
     QString autostartError() const { return m_autostartError; }
     bool emojiHints() const { return m_emojiHints; }
+    double dustSpeed() const { return m_dustSpeed; }
+    void setDustSpeed(double s);
+    bool hideDeleted() const { return m_hideDeleted; }
+    void setHideDeleted(bool on);
     bool groupMedia() const { return m_groupMedia; }
     void setGroupMedia(bool on);
     int mediaQuality() const { return m_mediaQuality; }
@@ -241,6 +249,8 @@ Q_SIGNALS:
     void uiScaleChanged();
     void bubblesChanged();
     void mediaQualityChanged();
+    void dustSpeedChanged();
+    void hideDeletedChanged();
     void groupMediaChanged();
     void linkPreviewsChanged();
     void animatedStickersChanged();
@@ -278,6 +288,8 @@ private:
     QString m_autostartError;
     bool m_emojiHints = true;
     int m_mediaQuality = 0;
+    double m_dustSpeed = 1.0;
+    bool m_hideDeleted = false;
     bool m_groupMedia = true;
     int m_linkPreviews = 1;
     QStringList m_linkPreviewSites;

@@ -197,16 +197,29 @@ func (c *Connector) applyState(ctx context.Context, roomID string, evtType event
 
 // ---- rows for the app ----
 
-type RoomRow struct {
-	*store.Room
+// LastRow: a room's last message, as the chat list shows it
+type LastRow struct {
 	Preview     string `json:"preview,omitempty"`
 	PreviewFrom string `json:"preview_from,omitempty"`
 	PreviewMine bool   `json:"preview_mine,omitempty"`
 	// of my last message: "sending", "sent", "failed"
 	PreviewStatus string `json:"preview_status,omitempty"`
-	Members       int    `json:"members"`
-	DMAvatar      string `json:"dm_avatar,omitempty"`
-	AvatarPath    string `json:"avatar_path,omitempty"`
+}
+
+// KeptRow: the last one that has not been deleted
+type KeptRow struct {
+	LastRow
+	TS int64 `json:"ts"`
+}
+
+type RoomRow struct {
+	*store.Room
+	LastRow
+	// only when the last one has been: the app may hide those
+	Kept       *KeptRow `json:"kept,omitempty"`
+	Members    int      `json:"members"`
+	DMAvatar   string   `json:"dm_avatar,omitempty"`
+	AvatarPath string   `json:"avatar_path,omitempty"`
 }
 
 // LocalPath: the file of an mxc:// URI in the media store ("" if unknown)
@@ -221,6 +234,16 @@ func (c *Connector) localPath(ctx context.Context, uri string) string {
 		return m.Path
 	}
 	return ""
+}
+
+func (c *Connector) lastRow(ctx context.Context, r *store.Room, last *store.Event) LastRow {
+	row := LastRow{Preview: previewOf(last), PreviewMine: last.Sender == string(c.MeMXID())}
+	if row.PreviewMine {
+		row.PreviewStatus = last.Status
+	} else if !r.IsDM {
+		row.PreviewFrom = c.displayName(ctx, r.ID, last.Sender)
+	}
+	return row
 }
 
 func (c *Connector) RoomRow(ctx context.Context, r *store.Room) *RoomRow {
@@ -256,13 +279,13 @@ func (c *Connector) RoomRow(ctx context.Context, r *store.Room) *RoomRow {
 		}
 	}
 	if last, _ := c.Store.LastMessage(ctx, r.ID); last != nil {
-		row.Preview = previewOf(last)
-		row.PreviewMine = last.Sender == me
-		if row.PreviewMine {
-			row.PreviewStatus = last.Status
-		}
-		if !row.PreviewMine && !r.IsDM {
-			row.PreviewFrom = c.displayName(ctx, r.ID, last.Sender)
+		row.LastRow = c.lastRow(ctx, r, last)
+		if last.Redacted {
+			if kept, _ := c.Store.LastKept(ctx, r.ID); kept != nil {
+				row.Kept = &KeptRow{LastRow: c.lastRow(ctx, r, kept), TS: kept.TS}
+			} else {
+				row.Kept = &KeptRow{}
+			}
 		}
 		if last.TS > r.LastTS {
 			r.LastTS = last.TS

@@ -5,6 +5,7 @@
 #include "media.h"
 #include "olddaemon.h"
 #include "pbconvert.h"
+#include "settings.h"
 #include "view.h"
 #include "whatevr/v2/frame.pb.h"
 
@@ -968,19 +969,24 @@ void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
     const bool dm = room.value("is_dm"_L1).toBool();
     row->set_type(dm ? v2::CHAT_TYPE_DIRECT : v2::CHAT_TYPE_GROUP);
     row->set_avatar_path(sd(str(room, "avatar_path"_L1)));
-    const QString preview = str(room, "preview"_L1);
+    // the last message; with the marks of deleted ones hidden, the last that is
+    // still there (as if the deleted had never come: its time too)
+    const QJsonObject kept = room.value("kept"_L1).toObject();
+    const bool hide = !kept.isEmpty() && Settings::instance() && Settings::instance()->hideDeleted();
+    const QJsonObject &last = hide ? kept : room;
+    const QString preview = str(last, "preview"_L1);
     if (!preview.isEmpty()) {
         auto *p = row->mutable_preview();
         QString text = previewText(preview);
-        const QString from = str(room, "preview_from"_L1);
+        const QString from = str(last, "preview_from"_L1);
         if (!from.isEmpty() && !dm)
             text = from.section(u' ', 0, 0) + u": "_s + text;
         p->set_text(sd(text.left(200)));
-        p->set_from_me(room.value("preview_mine"_L1).toBool());
+        p->set_from_me(last.value("preview_mine"_L1).toBool());
         if (p->from_me())
-            p->set_status(statusOf(str(room, "preview_status"_L1), v2::MESSAGE_STATUS_SENT));
+            p->set_status(statusOf(str(last, "preview_status"_L1), v2::MESSAGE_STATUS_SENT));
     }
-    row->set_last_ms(num(room, "last_ts"_L1));
+    row->set_last_ms(hide && num(kept, "ts"_L1) > 0 ? num(kept, "ts"_L1) : num(room, "last_ts"_L1));
     row->set_unread(uint(std::max(0, room.value("unread"_L1).toInt())));
     row->set_marked_unread(room.value("marked_unread"_L1).toBool());
     row->set_history_exhausted(true);
@@ -1227,6 +1233,9 @@ void BridgeClient::emitUpdate(Sub &sub, v2::ViewUpdate &u)
 
 quint64 BridgeClient::subscribe(View *view, const QString &viewName, const QVariantMap &params, uint limit)
 {
+    // (QML makes the settings, after the networks)
+    if (auto *settings = Settings::instance())
+        connect(settings, &Settings::hideDeletedChanged, this, &BridgeClient::hideDeletedChanged, Qt::UniqueConnection);
     const quint64 id = m_nextSub++;
     Sub sub;
     sub.id = id;
@@ -1382,6 +1391,16 @@ void BridgeClient::sendPresence(Sub &sub)
     }
     u.mutable_ready();
     emitUpdate(sub, u);
+}
+
+void BridgeClient::hideDeletedChanged()
+{
+    QStringList rooms;
+    for (auto it = m_rooms.cbegin(); it != m_rooms.cend(); ++it)
+        if (it->contains("kept"_L1))
+            rooms << it.key();
+    for (const QString &room : std::as_const(rooms))
+        roomChanged(room);
 }
 
 void BridgeClient::roomChanged(const QString &room)

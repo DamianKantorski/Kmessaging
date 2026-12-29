@@ -96,6 +96,7 @@ FocusScope {
         id: messages
         source: rows
         service: Messenger.serviceOf(page.chatId)
+        hideDeleted: Settings.hideDeleted
     }
 
     // the account itself, for my own picture beside my bubbles
@@ -209,7 +210,11 @@ FocusScope {
             pendingJump = "";
             return;
         }
-        if (jumpTries++ < 60 && !rows.exhausted && rows.windowSize < cap) {
+        if (rows.indexOf(pendingJump) >= 0) {
+            // loaded, but not shown (Settings.hideDeleted)
+            pendingJump = "";
+            root.showError(qsTr("This message was deleted"));
+        } else if (jumpTries++ < 60 && !rows.exhausted && rows.windowSize < cap) {
             if (!rows.extending)
                 rows.extendOlder(100);
         } else {
@@ -373,6 +378,29 @@ FocusScope {
             });
     }
 
+    // deleted, here ("message_delete") or for everyone ("message_revoke"). A
+    // bubble that goes with all it stands for falls to dust
+    function deleteMessages(ids, method) {
+        const row = messages.indexOf(ids[0]);
+        const entry = messages.get(row);
+        const bubble = H.idsOf(entry).length === ids.length ? list.itemAtIndex(row) : null;
+        if (bubble && bubble.canCrumble) {
+            messages.hold(entry.id);
+            bubble.crumble();
+        }
+        let told = false;
+        for (const id of ids)
+            Messenger.call(method, {message_id: id}, (res, err) => {
+                // (said once for all of an album)
+                if (!err || told)
+                    return;
+                told = true;
+                messages.release(entry.id, true);
+                root.showError(err.code === "ERROR_CODE_EXPIRED" ? qsTr("It is too late to delete this for everyone")
+                                                                 : qsTr("Could not delete the message: %1").arg(err.message));
+            });
+    }
+
     // messages on their way, or that never went, taken back
     function takeBack(ids) {
         for (const id of ids)
@@ -449,7 +477,7 @@ FocusScope {
             }
         }
     }
-    QQC2.Menu {
+    ScaledMenu {
         id: messageMenu
         readonly property var m: page.menuMessage
         readonly property var media: H.mediaOf(m || {}) || ({})
@@ -610,7 +638,7 @@ FocusScope {
             icon.name: "edit-delete"
             visible: !messageMenu.unsent && page.canDo("delete_for_me")
             height: visible ? implicitHeight : 0
-            onTriggered: messageMenu.stands > 1 ? deleteMineDialog.open() : Messenger.call("message_delete", {message_id: H.idsOf(messageMenu.m)[0]})
+            onTriggered: messageMenu.stands > 1 ? deleteMineDialog.open() : page.deleteMessages(H.idsOf(messageMenu.m), "message_delete")
         }
         MessageMenuItem {
             text: messageMenu.stands > 1 ? qsTr("Delete %n for everyone", "", messageMenu.stands) : qsTr("Delete for everyone")
@@ -644,10 +672,7 @@ FocusScope {
         subtitle: howMany > 1 ? qsTr("%n message(s), every photo and video of this bubble, will disappear for everyone in the chat.", "", howMany)
                             : qsTr("The message will disappear for everyone in the chat.")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-        onAccepted: H.idsOf(page.menuMessage).forEach(id => Messenger.call("message_revoke", {message_id: id}, (res, err) => {
-            if (err && err.code === "ERROR_CODE_EXPIRED")
-                root.showError(qsTr("It is too late to delete this for everyone"));
-        }))
+        onAccepted: page.deleteMessages(H.idsOf(page.menuMessage), "message_revoke")
     }
 
     Kirigami.PromptDialog {
@@ -656,7 +681,7 @@ FocusScope {
         title: qsTr("Delete for me?")
         subtitle: qsTr("%n message(s), every photo and video of this bubble, will be deleted here. For one of them, right-click it.", "", howMany)
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-        onAccepted: H.idsOf(page.menuMessage).forEach(id => Messenger.call("message_delete", {message_id: id}))
+        onAccepted: page.deleteMessages(H.idsOf(page.menuMessage), "message_delete")
     }
 
     FileDialog {
@@ -734,7 +759,7 @@ FocusScope {
                     display: QQC2.AbstractButton.IconOnly
                     text: qsTr("Chat")
                     onClicked: chatMenu.popup()
-                    QQC2.Menu {
+                    ScaledMenu {
                         id: chatMenu
                         QQC2.MenuItem {
                             text: page.chat.muted ? qsTr("Unmute") : qsTr("Mute")
@@ -944,6 +969,7 @@ FocusScope {
                     delegate: MessageDelegate {
                         required property var model
                         width: ListView.view.width
+                        groups: messages
                         isGroup: page.isGroup
                         linked: page.linked
                         peerAvatar: page.isGroup ? "" : (page.chat.avatar_path || "")

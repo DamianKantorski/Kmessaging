@@ -15,6 +15,10 @@ constexpr int kRun = 5;
 // WhatsApp's apps fold four already, when sent one right after another
 constexpr int kWhatsAppRun = 4;
 constexpr qint64 kWhatsAppGapMs = 60'000;
+// how long a network may take to delete a message, once its bubble is gone;
+// and the longest a bubble falls apart, at the slowest (Settings.dustSpeed)
+constexpr int kAnswerMs = 15'000;
+constexpr int kHeldMs = 45'000;
 
 bool isMedia(const QVariantMap &m)
 {
@@ -109,6 +113,14 @@ QVariantMap albumItem(const QList<QVariantMap> &members)
 MessageGroups::MessageGroups(QObject *parent)
     : QAbstractListModel(parent)
 {
+    m_heldTimeout.setSingleShot(true);
+    connect(&m_heldTimeout, &QTimer::timeout, this, [this] {
+        const QStringList ids = m_held.keys();
+        m_held.clear();
+        refresh();
+        for (const QString &id : ids)
+            emit unheld(id);
+    });
 }
 
 int MessageGroups::rowCount(const QModelIndex &parent) const
@@ -167,6 +179,15 @@ void MessageGroups::setService(const QString &s)
     refresh();
 }
 
+void MessageGroups::setHideDeleted(bool on)
+{
+    if (m_hideDeleted == on)
+        return;
+    m_hideDeleted = on;
+    emit hideDeletedChanged();
+    refresh();
+}
+
 QList<QList<int>> MessageGroups::groups(const QList<QVariantMap> &rows, bool whatsApp)
 {
     QList<QList<int>> out;
@@ -215,7 +236,10 @@ QList<MessageGroups::Entry> MessageGroups::build() const
     rows.reserve(n);
     for (int r = 0; r < n; ++r) {
         const QModelIndex ix = m_source->index(r, 0);
-        rows << m_source->data(ix, itemRole).toMap();
+        const QVariantMap row = m_source->data(ix, itemRole).toMap();
+        if (m_hideDeleted && row.value(u"revoked"_s).toBool())
+            continue;
+        rows << row;
         ids << m_source->data(ix, idRole).toString();
     }
     for (const QList<int> &g : groups(rows, m_service == "whatsapp"_L1)) {
@@ -252,6 +276,87 @@ QList<MessageGroups::Entry> MessageGroups::build() const
         out << Entry{memberIds.last(), albumItem(members), memberIds};
     }
     return out;
+}
+
+void MessageGroups::hold(const QString &id)
+{
+    for (const Entry &e : std::as_const(m_entries))
+        if (e.id == id) {
+            m_held.insert(id, Held{e});
+            m_heldTimeout.start(kHeldMs);
+            return;
+        }
+}
+
+QString MessageGroups::fate(const QString &id) const
+{
+    const auto it = m_held.constFind(id);
+    if (it == m_held.cend() || !m_source)
+        return u"same"_s;
+    const QHash<int, QByteArray> names = m_source->roleNames();
+    const int idRole = names.key("rowId", -1);
+    const int itemRole = names.key("item", -1);
+    int left = 0, marks = 0;
+    for (int r = 0; r < m_source->rowCount(); ++r) {
+        const QModelIndex ix = m_source->index(r, 0);
+        if (!it->entry.members.contains(m_source->data(ix, idRole).toString()))
+            continue;
+        const bool mark = m_source->data(ix, itemRole).toMap().value(u"revoked"_s).toBool();
+        if (mark && m_hideDeleted)
+            continue;
+        ++left;
+        marks += mark;
+    }
+    return left == 0 ? u"gone"_s : marks == left ? u"revoked"_s : u"same"_s;
+}
+
+void MessageGroups::release(const QString &id, bool now)
+{
+    const auto it = m_held.find(id);
+    if (it == m_held.end())
+        return;
+    if (now)
+        m_held.erase(it);
+    else
+        it->letGo = true;
+    refresh();
+    if (!m_held.isEmpty() && std::all_of(m_held.cbegin(), m_held.cend(), [](const Held &h) { return h.letGo; }))
+        m_heldTimeout.start(kAnswerMs);
+    if (now)
+        emit unheld(id);
+}
+
+// the held entries back where they were, in place of what their messages
+// make now
+void MessageGroups::keepHeld(QList<Entry> &next)
+{
+    for (const QString &id : m_held.keys())
+        if (m_held[id].letGo && fate(id) != "same"_L1)
+            m_held.remove(id);
+    // in the list's order: one's place may be told by another held one
+    for (qsizetype k = 0; k < m_entries.size(); ++k) {
+        const auto it = m_held.constFind(m_entries[k].id);
+        if (it == m_held.cend())
+            continue;
+        const QStringList &mine = it->entry.members;
+        next.removeIf([&mine](const Entry &e) {
+            return std::any_of(e.members.cbegin(), e.members.cend(), [&mine](const QString &m) { return mine.contains(m); });
+        });
+        // after the nearest entry above it that is still there
+        qsizetype at = 0;
+        for (qsizetype up = k - 1; up >= 0 && at == 0; --up)
+            for (qsizetype n = 0; n < next.size(); ++n)
+                if (next[n].id == m_entries[up].id) {
+                    at = n + 1;
+                    break;
+                }
+        // (nothing above it: new messages may have come before it)
+        if (at == 0 && k + 1 < m_entries.size())
+            for (qsizetype n = 0; n < next.size(); ++n)
+                if (next[n].id == m_entries[k + 1].id)
+                    at = n;
+        next.insert(at, it->entry);
+    }
 }
 
 void MessageGroups::findUnsent()
@@ -292,6 +397,7 @@ void MessageGroups::findUnsent()
 
 void MessageGroups::reset()
 {
+    m_held.clear();
     beginResetModel();
     m_entries = build();
     endResetModel();
@@ -301,7 +407,10 @@ void MessageGroups::reset()
 
 void MessageGroups::refresh()
 {
-    const QList<Entry> next = build();
+    QList<Entry> next = build();
+    const QStringList held = m_held.keys();
+    if (!held.isEmpty())
+        keepHeld(next);
     const qsizetype before = m_entries.size();
 
     // the same entries at both ends stay (changed ones are reported changed);
@@ -336,6 +445,9 @@ void MessageGroups::refresh()
     findUnsent();
     if (m_entries.size() != before)
         emit countChanged();
+    for (const QString &id : held)
+        if (!m_held.contains(id))
+            emit unheld(id);
 }
 
 QVariantMap MessageGroups::get(int row) const

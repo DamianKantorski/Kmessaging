@@ -147,3 +147,42 @@ func TestRequeue(t *testing.T) {
 		t.Fatalf("a sent one is %q", e.Status)
 	}
 }
+
+func TestLastKept(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.CreateRoom(ctx, &Room{ID: "!room:test"}); err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"$a", "$b", "$c"} {
+		if _, err := s.AddEvent(ctx, &Event{ID: id, RoomID: "!room:test", Sender: "@other:test", TS: int64(100 + i),
+			Type: "m.room.message", Content: json.RawMessage(`{"body":"hello"}`)}, "@me:test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, step := range []struct{ redact, want string }{{"", "$c"}, {"$c", "$b"}, {"$b", "$a"}, {"$a", ""}} {
+		if step.redact != "" {
+			if _, err := s.SetRedacted(ctx, step.redact, "@me:test"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e, err := s.LastKept(ctx, "!room:test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		if e != nil {
+			got = e.ID
+		}
+		if got != step.want {
+			t.Errorf("after %q: %q, not %q", step.redact, got, step.want)
+		}
+		if last, _ := s.LastMessage(ctx, "!room:test"); last == nil || last.ID != "$c" {
+			t.Errorf("the last message is %v", last)
+		}
+	}
+}

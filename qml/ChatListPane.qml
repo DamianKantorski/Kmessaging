@@ -87,7 +87,7 @@ Item {
         onActivated: page.openNewChat()
     }
 
-    QQC2.Menu {
+    ScaledMenu {
         id: filterMenu
         QQC2.MenuItem {
             text: qsTr("All")
@@ -394,7 +394,7 @@ Item {
             Loader {
                 id: chatMenu
                 active: false
-                sourceComponent: QQC2.Menu {
+                sourceComponent: ScaledMenu {
                     parent: del
                     QQC2.MenuItem {
                         text: qsTr("Open in a new tab")

@@ -123,6 +123,12 @@
   </categories>
 
   <releases>
+    <release version="0.10.1" date="2026-12-29">
+      <description>
+        <p>A deleted message's bubble falls to dust, as fast as you set it. “This message was deleted” can be hidden, in the chats and in the chat list.</p>
+        <p>The main window's menus follow the interface scale. A message cancelled just as it went out is no longer deleted at the other end.</p>
+      </description>
+    </release>
     <release version="0.10.0" date="2026-12-28">
       <description>
         <p>Linked chats: one person's chats on several networks as a single conversation, each message in its network's colour, with a choice of the network an answer goes through.</p>

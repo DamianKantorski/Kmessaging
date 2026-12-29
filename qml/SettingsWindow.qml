@@ -1142,6 +1142,104 @@ QQC2.ApplicationWindow {
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
+
+                // ------------------------------------------------- deleted messages
+                Kirigami.Heading {
+                    level: 4
+                    text: qsTr("Deleted messages")
+                    Layout.topMargin: Kirigami.Units.largeSpacing
+                }
+                Kirigami.Separator { Layout.fillWidth: true }
+                QQC2.Switch {
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    text: qsTr("Hide “This message was deleted”")
+                    checked: Settings.hideDeleted
+                    onToggled: Settings.hideDeleted = checked
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Bubbles left by messages deleted for everyone, yours and other people's, are not shown in the chats, nor as the last message in the chat list. Turned off again, they come back.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+                QQC2.Label { text: qsTr("Speed at which a deleted bubble falls apart:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+                RowLayout {
+                    Layout.fillWidth: true
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        // 25% .. 400%, with 100% in the middle: each step
+                        // is as much faster than the one before
+                        from: -1
+                        to: 1
+                        stepSize: 0.1
+                        value: Math.log(Settings.dustSpeed) / Math.log(4)
+                        onMoved: Settings.dustSpeed = Math.pow(4, value)
+                        onPressedChanged: if (!pressed) dustSample.play()
+                    }
+                    QQC2.Label {
+                        text: Math.round(Settings.dustSpeed * 100) + "%"
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+                    }
+                    QQC2.ToolButton {
+                        icon.name: "edit-undo"
+                        display: QQC2.AbstractButton.IconOnly
+                        text: qsTr("Reset to 100%")
+                        enabled: Settings.dustSpeed !== 1
+                        onClicked: { Settings.dustSpeed = 1; dustSample.play(); }
+                        QQC2.ToolTip.text: text
+                        QQC2.ToolTip.visible: hovered
+                    }
+                }
+                // a bubble to see it on
+                Item {
+                    id: dustSample
+                    Layout.fillWidth: true
+                    implicitHeight: Kirigami.Units.gridUnit * 5
+                    readonly property bool works: Kirigami.Units.longDuration > 1 && GraphicsInfo.api !== GraphicsInfo.Software
+                    function play() {
+                        if (!works)
+                            return;
+                        back.stop();
+                        sampleDust.active = false;
+                        sampleBubble.opacity = 1;
+                        sampleDust.active = true;
+                    }
+                    Rectangle {
+                        id: sampleBubble
+                        anchors.right: parent.right
+                        anchors.rightMargin: Kirigami.Units.largeSpacing
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Kirigami.Units.largeSpacing
+                        width: sampleText.implicitWidth + Kirigami.Units.largeSpacing * 3
+                        height: sampleText.implicitHeight + Kirigami.Units.largeSpacing * 2
+                        radius: Kirigami.Units.cornerRadius * 2
+                        color: Settings.ownBubble.valid ? Settings.ownBubble
+                                                        : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.28))
+                        Text {
+                            id: sampleText
+                            anchors.centerIn: parent
+                            text: dustSample.works ? qsTr("Click to see it 👋") : qsTr("Animations are off in the system")
+                            color: Settings.ownBubble.valid ? Settings.textOn(Settings.ownBubble) : Kirigami.Theme.textColor
+                            font.pixelSize: Settings.chatPixelSize
+                        }
+                        TapHandler { onTapped: if (!sampleDust.active) dustSample.play() }
+                        NumberAnimation on opacity { id: back; running: false; from: 0; to: 1; duration: Kirigami.Units.longDuration }
+                    }
+                    Loader {
+                        id: sampleDust
+                        active: false
+                        x: sampleBubble.x - 4
+                        y: sampleBubble.y - 4
+                        sourceComponent: DustEffect {
+                            source: sampleBubble
+                            area: Qt.rect(-4, -4, sampleBubble.width + 8, sampleBubble.height + 8)
+                            direction: -1
+                            duration: 3125 * Math.max(0.4, Math.min(2, Kirigami.Units.longDuration / 200)) / Settings.dustSpeed
+                            onFinished: { sampleBubble.opacity = 0; sampleDust.active = false; back.start(); }
+                        }
+                    }
+                }
                 }
 
                 SettingsPage {

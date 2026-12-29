@@ -512,6 +512,22 @@ func (s *Store) LastMessage(ctx context.Context, roomID string) (*Event, error) 
 	return list[0], nil
 }
 
+// LastKept: the newest that has not been deleted, for a list without the
+// marks of deleted ones
+func (s *Store) LastKept(ctx context.Context, roomID string) (*Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+eventCols+` FROM event
+		WHERE room_id = ? AND type IN ('m.room.message', 'm.sticker') AND rel_type != 'm.replace' AND redacted = 0
+		ORDER BY ts DESC, seq DESC LIMIT 1`, roomID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return nil, rows.Err()
+	}
+	return scanEvent(rows)
+}
+
 type Reaction struct {
 	Key     string   `json:"key"`
 	Count   int      `json:"count"`

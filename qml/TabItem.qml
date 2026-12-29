@@ -240,7 +240,7 @@ QQC2.AbstractButton {
     Loader {
         id: tabMenu
         active: false
-        sourceComponent: QQC2.Menu {
+        sourceComponent: ScaledMenu {
             parent: tab
             QQC2.MenuItem {
                 text: qsTr("Close tab")
@@ -260,7 +260,7 @@ QQC2.AbstractButton {
                 enabled: tab.size > 1
                 onTriggered: Workspace.splitTab(tab.index)
             }
-            QQC2.Menu {
+            ScaledMenu {
                 id: mergeMenu
                 title: qsTr("Merge with tab")
                 enabled: Workspace.count > 1
