@@ -9,6 +9,7 @@ Androida. Dalej: próba na telefonie (jedna sieć, doba w tle), dopiero potem wy
 Do sprawdzenia na prawdziwych kontach: łączenie z Telegramem i Session, wysyłka do każdej z sieci.
 0.10.1: usuwany dymek rozpada się na cząsteczki (`shaders/`), ślady po usuniętych można ukryć.
 0.10.2: pliki jako link przez Gofile (`src/links/`), wybór urządzeń dźwięku i podążanie za domyślnym (`src/audiodevices.*`).
+0.10.3: poprawki dla Windows sprawdzone na prawdziwym Windows 11 (dymki powiadomień, `src/windowsstyle.h`).
 
 ## 0.9: Signal
 
