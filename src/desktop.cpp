@@ -36,6 +36,7 @@
 #include <QPixmap>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QTimer>
 #ifdef Q_OS_WIN
 #include <QMenu>
 #include <QSystemTrayIcon>
@@ -98,8 +99,10 @@ bool silentToast(const QString &title, const QString &body, const QIcon &icon)
     const int size = GetSystemMetrics(SM_CXICON);
     d.hBalloonIcon = icon.pixmap(QSize(size, size)).toImage().toHICON();
     const bool ok = Shell_NotifyIconW(NIM_MODIFY, &d);
-    if (d.hBalloonIcon)
-        DestroyIcon(d.hBalloonIcon);
+    // Windows reads the icon after this has returned, and shows no message at
+    // all when it is gone by then
+    if (HICON used = d.hBalloonIcon)
+        QTimer::singleShot(60000, qApp, [used] { DestroyIcon(used); });
     return ok;
 }
 #endif
@@ -475,6 +478,25 @@ bool Desktop::copyImage(const QString &path) const
 QString Desktop::mimeOf(const QString &path) const
 {
     return QMimeDatabase().mimeTypeForFile(path).name();
+}
+
+QString Desktop::mimeIcon(const QString &mime) const
+{
+    const QMimeType type = QMimeDatabase().mimeTypeForName(mime);
+    QStringList names{QString(mime).replace(u'/', u'-')};
+    if (type.isValid())
+        names << type.iconName() << type.genericIconName();
+    // the app's own icons (all there is on Windows) have only a few of them
+    if (mime.startsWith(QLatin1String("image/")))
+        names << QStringLiteral("image-png");
+    else if (mime.startsWith(QLatin1String("video/")))
+        names << QStringLiteral("media-playback-start");
+    else if (mime.startsWith(QLatin1String("audio/")))
+        names << QStringLiteral("audio-volume-high");
+    for (const QString &name : std::as_const(names))
+        if (!name.isEmpty() && QIcon::hasThemeIcon(name))
+            return name;
+    return QStringLiteral("application-octet-stream");
 }
 
 double Desktop::fileSize(const QString &path) const

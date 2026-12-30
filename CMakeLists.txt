@@ -417,6 +417,7 @@ qt_add_qml_module(kmessaging
         src/sounds.h src/sounds.cpp
         src/audiodevices.h src/audiodevices.cpp
         src/skins.h src/skins.cpp
+        src/windowsstyle.h
         src/skinscheme.h src/skinscheme.cpp
     QML_FILES
         qml/Main.qml
@@ -438,6 +439,7 @@ qt_add_qml_module(kmessaging
         qml/AlbumGrid.qml
         qml/LottieSticker.qml
         qml/ScaledMenu.qml
+        qml/RowTint.qml
         qml/DustEffect.qml
         qml/ThinScrollBar.qml
         qml/ServiceRail.qml
