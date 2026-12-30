@@ -440,6 +440,7 @@ qt_add_qml_module(kmessaging
         qml/LottieSticker.qml
         qml/ScaledMenu.qml
         qml/RowTint.qml
+        qml/ProgressLine.qml
         qml/DustEffect.qml
         qml/ThinScrollBar.qml
         qml/ServiceRail.qml

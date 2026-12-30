@@ -1936,7 +1936,7 @@ QQC2.ApplicationWindow {
                         Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                     }
                 }
-                QQC2.ProgressBar {
+                ProgressLine {
                     Layout.fillWidth: true
                     visible: Updater.state === Updater.Downloading
                     value: Updater.progress
