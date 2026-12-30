@@ -114,6 +114,8 @@ QQC2.ApplicationWindow {
                     width: ListView.view.width - Kirigami.Units.smallSpacing * 2
                     x: Kirigami.Units.smallSpacing
                     highlighted: modelData.id === win.groupId
+                    readonly property Component tint: RowTint {}
+                    Component.onCompleted: if (Qt.platform.os === "windows") background = tint.createObject(entry, {row: entry})
                     onClicked: win.edit(modelData.id)
                     Accessible.name: title.text
                     contentItem: RowLayout {

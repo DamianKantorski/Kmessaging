@@ -306,7 +306,7 @@ QQC2.Popup {
                 RowLayout {
                     Layout.fillWidth: true
                     visible: Emotes.busy
-                    QQC2.ProgressBar {
+                    ProgressLine {
                         Layout.fillWidth: true
                         value: Emotes.progress
                         indeterminate: Emotes.progress === 0

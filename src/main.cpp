@@ -151,7 +151,12 @@ static int run(int argc, char *argv[])
     // the flavour's own entry and icon (kmessaging-dev beside kmessaging); the
     // name above stays, so both share the settings and the D-Bus name
     QApplication::setDesktopFileName(QStringLiteral(KMESSAGING_APPID));
+#ifdef Q_OS_WIN
+    // (the settings and other dialogs don't take the program's)
+    QApplication::setWindowIcon(QIcon(QStringLiteral(":/appicons/" KMESSAGING_APPID ".svg")));
+#else
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral(KMESSAGING_APPID)));
+#endif
     QApplication::setQuitOnLastWindowClosed(false);
 #ifdef Q_OS_WIN
     // Windows' text size on top of the display scale; before anything takes

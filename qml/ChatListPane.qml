@@ -364,6 +364,8 @@ Item {
 
             width: ListView.view.width
             highlighted: Workspace.currentChats.indexOf(chat.id) >= 0
+            readonly property Component tint: RowTint {}
+            Component.onCompleted: if (Qt.platform.os === "windows") background = tint.createObject(del, {row: del})
             onClicked: {
                 if (Desktop.keyboardModifiers() & Qt.ControlModifier)
                     Workspace.openBeside(chat.id);

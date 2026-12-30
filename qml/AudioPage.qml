@@ -96,7 +96,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         QQC2.Label { text: qsTr("Level:") }
-        QQC2.ProgressBar {
+        ProgressLine {
             Layout.fillWidth: true
             value: AudioDevices.level
             enabled: AudioDevices.listening

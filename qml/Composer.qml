@@ -379,7 +379,7 @@ QQC2.Control {
                         required property string modelData
                         required property int index
                         text: modelData.split("/").pop()
-                        icon.name: Desktop.mimeOf(modelData).replace("/", "-")
+                        icon.name: Desktop.mimeIcon(Desktop.mimeOf(modelData))
                         closable: true
                         checkable: false
                         onRemoved: {

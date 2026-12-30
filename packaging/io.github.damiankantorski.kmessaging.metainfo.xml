@@ -123,6 +123,11 @@
   </categories>
 
   <releases>
+    <release version="0.10.3" date="2026-12-31">
+      <description>
+        <p>Windows: notifications of new messages are shown again. What is chosen in the settings can be read, progress bars and the microphone's level can be seen.</p>
+      </description>
+    </release>
     <release version="0.10.2" date="2026-12-30">
       <description>
         <p>Files can go as a link (Gofile), if you like in a 7z or ZIP archive locked with a password.</p>

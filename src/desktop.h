@@ -75,6 +75,8 @@ public:
     // a picture file's picture to the clipboard; false when it can't be read
     Q_INVOKABLE bool copyImage(const QString &path) const;
     Q_INVOKABLE QString mimeOf(const QString &path) const;
+    // the icon of such files, one that is there
+    Q_INVOKABLE QString mimeIcon(const QString &mime) const;
     Q_INVOKABLE QString formatSize(double bytes) const;
     Q_INVOKABLE double fileSize(const QString &path) const;
     Q_INVOKABLE QString formatDuration(double ms) const;

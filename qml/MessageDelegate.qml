@@ -822,8 +822,7 @@ Item {
         }
         contentItem: RowLayout {
             Kirigami.Icon {
-                source: doc.media.mime ? doc.media.mime.replace("/", "-") : "application-octet-stream"
-                fallback: "application-octet-stream"
+                source: Desktop.mimeIcon(doc.media.mime || "")
                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                 Layout.preferredHeight: Kirigami.Units.iconSizes.medium
             }

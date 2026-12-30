@@ -4,6 +4,9 @@
 
 #include "settings.h"
 #include "sounds.h"
+#ifdef Q_OS_WIN
+#include "windowsstyle.h"
+#endif
 #include "zip.h"
 
 #include <QApplication>
@@ -294,8 +297,8 @@ void Skins::applyColors(const Skin &skin)
             qApp->setProperty(kPath, QVariant());
 #ifdef Q_OS_WIN
         QGuiApplication::styleHints()->unsetColorScheme();
-        if (QApplication::style()->name() != m_systemStyle)
-            QApplication::setStyle(m_systemStyle);
+        if (!dynamic_cast<WindowsStyle *>(QApplication::style()))
+            QApplication::setStyle(new WindowsStyle(m_systemStyle));
 #endif
         QApplication::setPalette(QPalette());
         pickIcons(false, false);
