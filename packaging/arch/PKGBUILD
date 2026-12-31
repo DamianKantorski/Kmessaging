@@ -211,8 +211,10 @@ package() {
   install -Dm644 "$srcdir/td/LICENSE_1_0.txt" "$share/licenses/$pkgname/LICENSE.tdlib"
 
   # build-native.sh: the ISA level the programs say they need, set back to
-  # what our flags built (CachyOS' glibc marks everything linked as v4)
+  # what our flags built (CachyOS' glibc marks everything linked as v4).
+  # Every program: with package-update left out, the app started on any CPU
+  # but could not update itself on one without AVX-512
   if [[ -n "${KMESSAGING_ISA_NEEDED:-}" ]]; then
-    python3 "$_root/packaging/arch/isa-needed.py" "$KMESSAGING_ISA_NEEDED" "$pkgdir"/usr/bin/* "$pkgdir"/usr/lib/*/libkmbridge.so
+    python3 "$_root/packaging/arch/isa-needed.py" "$KMESSAGING_ISA_NEEDED" "$pkgdir"/usr/bin/* "$pkgdir/usr/lib/$pkgname"/*
   fi
 }

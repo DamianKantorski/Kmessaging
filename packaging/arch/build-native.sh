@@ -91,7 +91,10 @@ if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
     for pkg in "$A"/out/"$pkgname-$pkgver"-*.pkg.tar.zst; do
         [[ "$pkg" == *-debug-* ]] && continue
         bsdtar -xf "$pkg" -C "$isa" usr/bin "usr/lib/$pkgname"
-        for bin in "$isa"/usr/bin/* "$isa/usr/lib/$pkgname/libkmbridge.so"; do
+        # każdy program z paczki, także package-update (bez niego aplikacja działa,
+        # ale na procesorze bez AVX-512 sama się nie zaktualizuje)
+        for bin in "$isa"/usr/bin/* "$isa/usr/lib/$pkgname"/*; do
+            [[ "$(head -c4 "$bin" 2>/dev/null | tr -d '\0')" == $'\x7fELF' ]] || continue
             name="$(basename "$bin")"
             needed="$(readelf -n "$bin" | sed -n 's/.*x86 ISA needed: *//p')"
             echo "Arch: $name wymaga: ${needed:-(brak oznaczenia)}"
@@ -101,7 +104,7 @@ if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
             fi
             # biblioteka w Go ma AVX-512 w środowisku Go (memmove, kryptografia),
             # wybierane w czasie działania po CPUID; jej poziom ustala GOAMD64=v3
-            [[ "$name" == "$pkgname" ]] || continue
+            [[ "$name" != libkmbridge.so ]] || continue
             # w programie przed wycięciem symboli z pakietu (z nazwami funkcji);
             # funkcje z "avx512" w nazwie to warianty wybierane w czasie działania
             # po CPUID (szyfry AEGIS w SQLite3MC libsession) i nie liczą się;
@@ -110,7 +113,7 @@ if [[ -z "${KMESSAGING_NATIVE_FLAGS:-}" ]]; then
             # Poly1305, RSA z IFMA, AES-GCM, tablica stałych za SHA-1) i Argon2
             # z libsodium (fill_block)
             asm='avx512|^<\.\.@|_ifma256>|^<poly1305_blocks_vpmadd52|^<chacha20_(16x|8xvl)>|^<ossl_extract_multiplier_.*_win5>|^<(skip_)?iv_len_12_init_iv>|^<sha1_block_data_order_avx2>|^<fill_block(_with_xor)?>'
-            unstripped="$A/build/$pkgname/src/build/bin/$pkgname"
+            unstripped="$A/build/$pkgname/src/build/bin/$name"
             [[ -f "$unstripped" ]] || unstripped="$bin"
             avx512="$(objdump -d --no-show-raw-insn "$unstripped" | ASM="$asm" awk '
                 /^[0-9a-f]+ <.*>:$/ { f = $2; skip = (tolower(f) ~ ENVIRON["ASM"]) }
