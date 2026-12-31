@@ -675,11 +675,6 @@ if(WIN32)
     endforeach()
     qt_import_qml_plugins(kmessaging PATH_TO_SCAN ${CMAKE_CURRENT_SOURCE_DIR}/qml)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_WINDOWS_STATIC)
-    file(GLOB _qt_qm "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_*.qm")
-    list(FILTER _qt_qm INCLUDE REGEX "qtbase_(pl|en)\\.qm$")
-    if(_qt_qm)
-        qt_add_resources(kmessaging qt_translations PREFIX /i18n BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}" FILES ${_qt_qm})
-    endif()
 elseif(ANDROID)
     # the package: the Java half, the manifest. The bridge and
     # the OpenSSL Qt loads (android/build.sh gives them) go beside the app's own
@@ -815,6 +810,16 @@ qt_add_translations(TARGETS kmessaging
     PLURALS_TS_FILE translations/kmessaging_en.ts
     RESOURCE_PREFIX /i18n
     LUPDATE_OPTIONS -no-obsolete -locations none)
+
+# Qt's own (OK, Cancel): in the program too, as an AppImage, a phone, Windows
+# and a system without that package have none
+file(GLOB _qt_qm "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_*.qm")
+list(FILTER _qt_qm INCLUDE REGEX "qtbase_(pl|en)\\.qm$")
+if(_qt_qm)
+    qt_add_resources(kmessaging qt_translations PREFIX /i18n BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}" FILES ${_qt_qm})
+else()
+    message(WARNING "Qt's translations not found: its buttons will be in English")
+endif()
 
 install(TARGETS kmessaging ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 if(WIN32 OR ANDROID)

@@ -195,7 +195,7 @@ static int run(int argc, char *argv[])
         if (t->load(QLocale(), QStringLiteral("kmessaging"), QStringLiteral("_"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(t);
         auto *qt = new QTranslator(&app);
-        // (the Windows .exe carries Qt's own under :/i18n)
+        // (the program carries Qt's own under :/i18n: CMakeLists.txt)
         if (qt->load(QLocale(), QStringLiteral("qt"), QStringLiteral("_"), QLibraryInfo::path(QLibraryInfo::TranslationsPath))
             || qt->load(QLocale(), QStringLiteral("qtbase"), QStringLiteral("_"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(qt);

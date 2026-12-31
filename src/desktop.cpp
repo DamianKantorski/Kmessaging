@@ -359,6 +359,23 @@ QString Desktop::clipboardText() const
     return QGuiApplication::clipboard()->text();
 }
 
+QStringList Desktop::clipboardFiles() const
+{
+    const QMimeData *md = QGuiApplication::clipboard()->mimeData();
+    if (!md || !md->hasUrls())
+        return {};
+    QStringList files;
+    for (const QUrl &url : md->urls()) {
+        // (a link copied in a browser: its text is pasted)
+        if (!url.isLocalFile())
+            return {};
+        const QFileInfo file(url.toLocalFile());
+        if (file.isFile())
+            files << file.absoluteFilePath();
+    }
+    return files;
+}
+
 QString Desktop::clipboardImageToFile() const
 {
     const QMimeData *md = QGuiApplication::clipboard()->mimeData();

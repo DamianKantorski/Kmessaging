@@ -99,6 +99,9 @@ public:
     Q_INVOKABLE double now() const;
     // what's held right now (QML clicks don't carry it)
     Q_INVOKABLE int keyboardModifiers() const;
+    // the files copied in a file manager (no folders); none when what is
+    // copied is anything else
+    Q_INVOKABLE QStringList clipboardFiles() const;
     // pasted image -> a temp file to send; "" if the clipboard has none
     Q_INVOKABLE QString clipboardImageToFile() const;
     bool clipboardHasImage() const;

@@ -193,6 +193,19 @@ QQC2.Control {
         focusInput();
     }
 
+    // the clipboard's files, or its picture (a screenshot), added to the
+    // message; false when it holds neither
+    function pasteFiles(): bool {
+        let files = Desktop.clipboardFiles();
+        if (files.length === 0) {
+            const picture = Desktop.clipboardImageToFile();
+            files = picture ? [picture] : [];
+        }
+        if (files.length > 0)
+            addFiles(files);
+        return files.length > 0;
+    }
+
     function startEdit(message) {
         replyTo = null;
         editing = message;
@@ -422,7 +435,7 @@ QQC2.Control {
                     model: [qsTr("Standard"), qsTr("HD"), qsTr("Original")]
                     currentIndex: composer.quality
                     onActivated: index => composer.quality = index
-                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.visible: hovered && !popup.visible // (it would cover the list)
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     QQC2.ToolTip.text: qsTr("Standard: photos up to 4 MP, videos 720p. HD: photos up to 12 MP, videos 1080p. Original: files as they are, videos only moved to MP4.")
                 }
@@ -452,7 +465,7 @@ QQC2.Control {
                     model: [qsTr("None"), "7z (AES-256)", "ZIP (AES-256)"]
                     currentIndex: Settings.linkLock
                     onActivated: index => Settings.linkLock = index
-                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.visible: hovered && !popup.visible // (it would cover the list)
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     QQC2.ToolTip.text: qsTr("The files in an archive only the password opens. 7z hides their names too; in a ZIP these can be seen. On Windows either needs 7-Zip or WinRAR.")
                 }
@@ -464,7 +477,7 @@ QQC2.Control {
                     model: [qsTr("None"), qsTr("Fast"), qsTr("Normal"), qsTr("Best")]
                     currentIndex: Settings.linkLevel
                     onActivated: index => Settings.linkLevel = index
-                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.visible: hovered && !popup.visible // (it would cover the list)
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     QQC2.ToolTip.text: qsTr("Documents, text and programs get smaller, the better the slower. Photos, videos and archives would not: they go as they are. Without a lock the files go in an ordinary ZIP.")
                 }
@@ -721,7 +734,8 @@ QQC2.Control {
 
                     // The style's context menu asks canPaste and calls
                     // paste(): with a picture in the clipboard (a
-                    // screenshot) Paste is there too, and adds it as a file
+                    // screenshot) Paste is there too, and adds it as a
+                    // file, as it does files copied in a file manager
                     readonly property bool canPaste: !readOnly && (Desktop.clipboardHasImage || clipboardText.length > 0)
                     property string clipboardText: ""
                     Connections {
@@ -730,11 +744,8 @@ QQC2.Control {
                     }
                     Component.onCompleted: clipboardText = Desktop.clipboardText()
                     function paste() {
-                        const img = Desktop.clipboardImageToFile();
-                        if (img) {
-                            composer.addFiles([img]);
+                        if (composer.pasteFiles())
                             return;
-                        }
                         const t = Desktop.clipboardText();
                         if (!t)
                             return;
@@ -787,11 +798,8 @@ QQC2.Control {
                             event.accepted = true;
                             composer.edited();
                         } else if (event.matches(StandardKey.Paste)) {
-                            const img = Desktop.clipboardImageToFile();
-                            if (img) {
+                            if (composer.pasteFiles())
                                 event.accepted = true;
-                                composer.addFiles([img]);
-                            }
                         }
                     }
                 }
