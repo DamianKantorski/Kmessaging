@@ -9,6 +9,7 @@ using Application = QApplication;
 #include <QPalette>
 #include <QStyleHints>
 #include <QCommandLineParser>
+#include <QFontDatabase>
 #include <QIcon>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
@@ -215,6 +216,17 @@ static int run(int argc, char *argv[])
     // them; for anything else on Linux there is the system's Breeze, when it
     // has one. Windows and the AppImage have only them.
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
+#ifdef Q_OS_ANDROID
+    // the letters people dress their names up with (mathematical bold,
+    // script...): Android has them in one of two fonts of the same name, and Qt
+    // finds the other. They count as of the script before them
+    if (const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/letters-font/KmessagingLetters.ttf")); id >= 0) {
+        for (const QString &family : QFontDatabase::applicationFontFamilies(id)) {
+            QFontDatabase::addApplicationFallbackFontFamily(QChar::Script_Common, family);
+            QFontDatabase::addApplicationFallbackFontFamily(QChar::Script_Latin, family);
+        }
+    }
+#endif
     // before anything is written there
     privatefiles::protect(privatefiles::folders());
     // before the first window: its colours, and the sound that goes with them

@@ -561,6 +561,11 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
     string(SUBSTRING "${KM_EMOJI_HASH}" 0 16 KM_EMOJI_HASH)
     target_compile_definitions(kmcore PUBLIC KMESSAGING_OWN_EMOJI KMESSAGING_EMOJI_HASH="${KM_EMOJI_HASH}")
 endif()
+if(ANDROID)
+    # (tools/make-letters-font.sh)
+    qt_add_resources(kmessaging "letters-font" PREFIX "/letters-font" BASE assets/letters-font
+        FILES assets/letters-font/KmessagingLetters.ttf)
+endif()
 # baked by tools/bake-shaders.sh
 qt_add_resources(kmessaging "shaders"
     PREFIX "/shaders"

@@ -40,6 +40,7 @@ android/emulator.sh stop
 | `app/java/…/Native.java` | to, o co prosi C++ (`src/androidplatform.cpp`): klucze w Keystore, pliki, powiadomienia |
 | `app/java/…/LoginActivity.java` | strona logowania sieci w systemowym WebView |
 | `app/java/…/RestartActivity.java` | uruchamia aplikację od nowa, gdy system zabrał jej okno |
+| `check-libs.py` | sprawdza, czy po usunięciu nieużywanych bibliotek pakiet jest kompletny (woła go `build.sh`) |
 | `own-names.sh` | osobne nazwy funkcji w GnuTLS (Session), które ma też OpenSSL |
 | `qml/Theme.qml` | kolory Kirigami z palety aplikacji |
 | `trial/` | próba z etapu 1: sam mostek (`android/in.sh android/trial/build.sh`), z serwerem `push-server.py` |

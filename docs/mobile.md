@@ -89,9 +89,16 @@ Android 16, sieć demo, `android/build.sh`:
 - Zdjęcia HEIC (z iPhone'a i wielu aparatów) czyta dekoder Androida, przez wtyczkę obrazów Qt (`src/androidheif.cpp`),
   więc działają w każdej sieci, a przy wysyłaniu zamieniają się na JPEG. Własnego dekodera HEVC nie niesiemy: patenty.
 
+- Po zalogowaniu mostek pobiera ok. 250 ostatnich wiadomości z każdego czatu; starsze dociąga po 50, gdy przewinąć czat
+  do początku (`bridged/internal/api/older.go`). WhatsApp prosi o nie telefon, więc musi on być włączony.
+
+- Nazwy i zdjęcia osób z Instagrama i Messengera mostek odświeża po otwarciu czatu, raz na dobę (`fresh.go`);
+  WhatsApp i Signal same mówią o zmianach.
+
 Czego nie ma: robienia zdjęć aparatem,
 sprawdzania pisowni, podpisu wydania i aktualizacji.
-Pakiet ma 279 MB, bo niesie wszystkie biblioteki nieskompresowane; do odchudzenia. Wersja arm64 się buduje,
+Pakiet ma 255 MB, bo biblioteki są w nim nieskompresowane (system ładuje je prosto z pliku); nieużywane części Qt
+zostają poza nim (`android/app/build.gradle.in`). Wersja arm64 się buduje,
 ale nie była uruchomiona.
 
 ## Źródła

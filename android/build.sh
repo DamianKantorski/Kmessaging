@@ -46,6 +46,7 @@ apk="$(find "$B/build/android-build" -name '*release*.apk' -printf '%T@ %p\n' | 
 KEY="$A/home/debug.keystore"
 [[ -f "$KEY" ]] || keytool -genkeypair -keystore "$KEY" -storepass android -alias debug -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Kmessaging trial" 2>/dev/null
+python3 -I android/check-libs.py "$apk" "$B/build/android-build/res/values/libs.xml" "$CLANG/llvm-readelf"
 "$BT/zipalign" -f -P 16 4 "$apk" "$B/aligned.apk"
 "$BT/apksigner" sign --ks "$KEY" --ks-pass pass:android --out "$A/kmessaging-$ABI.apk" "$B/aligned.apk"
 rm -f "$B/aligned.apk"
