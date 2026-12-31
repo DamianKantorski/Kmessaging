@@ -136,67 +136,101 @@ Rectangle {
         }
     }
 
-    GridLayout {
+    // more networks than fit are scrolled to; there the last one in sight is
+    // cut in half, which says that there are more
+    Flickable {
+        id: strip
+        readonly property real least: Kirigami.Units.gridUnit * 4
+        readonly property int count: rail.services.length
+        readonly property bool over: rail.horizontal && count * least > width
+        readonly property real cell: over ? width / (Math.max(1, Math.floor(width / least - 0.5)) + 0.5) : width / Math.max(1, count)
+
+        function showCurrent() {
+            const at = rail.services.indexOf(Settings.currentService);
+            if (over && at >= 0)
+                contentX = Math.max(0, Math.min(contentWidth - width, Math.max(Math.min(contentX, at * cell), (at + 1) * cell - width)));
+        }
+
         anchors.fill: parent
         anchors.topMargin: rail.horizontal ? 0 : Kirigami.Units.smallSpacing
-        columns: rail.horizontal ? 99 : 1
-        rowSpacing: Kirigami.Units.smallSpacing
-        columnSpacing: 0
-        uniformCellWidths: rail.horizontal
+        contentWidth: over ? cell * count : width
+        contentHeight: rail.horizontal ? height : Math.max(height, grid.implicitHeight)
+        flickableDirection: rail.horizontal ? Flickable.HorizontalFlick : Flickable.VerticalFlick
+        interactive: contentWidth > width || contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        onOverChanged: if (!over) contentX = 0
+        onContentWidthChanged: Qt.callLater(showCurrent)
+        Component.onCompleted: showCurrent()
 
-        Repeater {
-            model: rail.services
-            delegate: ServiceButton {
-                required property string modelData
-                // through kmessaging-bridged, or Telegram (TDLib, in the
-                // app), or Session (libsession, in the app)
-                readonly property bool isSession: modelData === "session"
-                readonly property bool isLinked: modelData === "linked"
-                readonly property var client: isSession ? SessionNet : Bridges.client(modelData)
-                service: modelData
-                label: isLinked ? qsTr("Linked") : client ? client.display : "Telegram"
-                unread: isLinked ? LinkedChats.unread : client ? client.unread : rail.telegramUnread
-                ready: isLinked || (client ? client.ready : rail.telegramReady)
-                loggedOut: !!client && client.loggedOut === true
-            }
+        Connections {
+            target: Settings
+            function onCurrentServiceChanged() { strip.showCurrent() }
         }
-        Item { visible: !rail.horizontal; Layout.fillHeight: true }
 
-        // about the app, at the bottom: opens its page in the settings
-        QQC2.AbstractButton {
-            id: about
-            visible: !rail.horizontal
-            Layout.fillWidth: true
-            Layout.bottomMargin: Kirigami.Units.smallSpacing
-            implicitHeight: Kirigami.Units.gridUnit * 3.5
-            hoverEnabled: true
-            text: qsTr("About")
-            onClicked: rail.aboutClicked()
-            QQC2.ToolTip.text: qsTr("About Kmessaging")
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            background: Rectangle {
-                color: about.hovered || about.visualFocus ? Qt.alpha(Kirigami.Theme.textColor, 0.07) : "transparent"
-            }
-            contentItem: ColumnLayout {
-                spacing: Kirigami.Units.smallSpacing / 2
-                Kirigami.Icon {
-                    Layout.alignment: Qt.AlignHCenter
-                    implicitWidth: Kirigami.Units.iconSizes.medium
-                    implicitHeight: implicitWidth
-                    source: "help-about"
+        GridLayout {
+            id: grid
+            width: strip.contentWidth
+            height: strip.contentHeight
+            columns: rail.horizontal ? 99 : 1
+            rowSpacing: Kirigami.Units.smallSpacing
+            columnSpacing: 0
+            uniformCellWidths: rail.horizontal
+
+            Repeater {
+                model: rail.services
+                delegate: ServiceButton {
+                    required property string modelData
+                    // through kmessaging-bridged, or Telegram (TDLib, in the
+                    // app), or Session (libsession, in the app)
+                    readonly property bool isSession: modelData === "session"
+                    readonly property bool isLinked: modelData === "linked"
+                    readonly property var client: isSession ? SessionNet : Bridges.client(modelData)
+                    service: modelData
+                    label: isLinked ? qsTr("Linked") : client ? client.display : "Telegram"
+                    unread: isLinked ? LinkedChats.unread : client ? client.unread : rail.telegramUnread
+                    ready: isLinked || (client ? client.ready : rail.telegramReady)
+                    loggedOut: !!client && client.loggedOut === true
                 }
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: about.width - Kirigami.Units.smallSpacing
-                    text: about.text
-                    elide: Text.ElideRight
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPointSize: Kirigami.Theme.smallFont.pointSize * 0.8
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Kirigami.Theme.textColor
-                    opacity: 0.75
-                    font: Kirigami.Theme.smallFont
+            }
+            Item { visible: !rail.horizontal; Layout.fillHeight: true }
+
+            // about the app, at the bottom: opens its page in the settings
+            QQC2.AbstractButton {
+                id: about
+                visible: !rail.horizontal
+                Layout.fillWidth: true
+                Layout.bottomMargin: Kirigami.Units.smallSpacing
+                implicitHeight: Kirigami.Units.gridUnit * 3.5
+                hoverEnabled: true
+                text: qsTr("About")
+                onClicked: rail.aboutClicked()
+                QQC2.ToolTip.text: qsTr("About Kmessaging")
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                background: Rectangle {
+                    color: about.hovered || about.visualFocus ? Qt.alpha(Kirigami.Theme.textColor, 0.07) : "transparent"
+                }
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.smallSpacing / 2
+                    Kirigami.Icon {
+                        Layout.alignment: Qt.AlignHCenter
+                        implicitWidth: Kirigami.Units.iconSizes.medium
+                        implicitHeight: implicitWidth
+                        source: "help-about"
+                    }
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.preferredWidth: about.width - Kirigami.Units.smallSpacing
+                        text: about.text
+                        elide: Text.ElideRight
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPointSize: Kirigami.Theme.smallFont.pointSize * 0.8
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Kirigami.Theme.textColor
+                        opacity: 0.75
+                        font: Kirigami.Theme.smallFont
+                    }
                 }
             }
         }

@@ -14,9 +14,14 @@ import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import androidx.webkit.UserAgentMetadata;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -36,7 +41,8 @@ public final class LoginActivity extends Activity {
     private final List<String> atStart = new ArrayList<>(), whenReady = new ArrayList<>();
     private WebView web;
     private Pattern pattern;
-    private boolean told;
+    private boolean told, before;
+    private String host = "";
 
     static void close() {
         final LoginActivity a = shown;
@@ -90,17 +96,31 @@ public final class LoginActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        if (!agent.isEmpty()) s.setUserAgentString(agent);
+        // as a computer's browser: a phone's is sent to other addresses (m.facebook.com) than the one the bridge waits for, and
+        // the bridge goes on with the session as a computer. Such pages are wide: shown whole, to be zoomed into
+        s.setUserAgentString(agent.isEmpty() ? desktop(s.getUserAgentString()) : agent);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA))
+            WebSettingsCompat.setUserAgentMetadata(s, new UserAgentMetadata.Builder(WebSettingsCompat.getUserAgentMetadata(s))
+                    .setMobile(false).setPlatform("Linux").setPlatformVersion("").setModel("").build());
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setSupportZoom(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        // messenger.com logs in through facebook.com
+        cookies.setAcceptThirdPartyCookies(web, true);
+        // before the page's own scripts; by an older WebView as early as it tells of the page
+        final boolean early = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
+        if (early) for (String js : atStart) WebViewCompat.addDocumentStartJavaScript(web, js, Set.of("*"));
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView v, String u, Bitmap icon) {
-                for (String js : atStart) v.evaluateJavascript(js, null);
+                if (!early) for (String js : atStart) v.evaluateJavascript(js, null);
             }
 
             @Override
             public void onPageFinished(WebView v, String u) {
                 for (String js : whenReady) v.evaluateJavascript(js, null);
-                look();
             }
         });
         // clear of the system's bars and the keyboard
@@ -125,17 +145,34 @@ public final class LoginActivity extends Activity {
         if (!told) clock.postDelayed(this::again, 1000);
     }
 
-    /** The session is there once every cookie it needs is. */
+    /** The engine's own version, on a computer: "(Linux; Android 16; …; wv)", "Version/4.0" and "Mobile" are the phone's. */
+    private static String desktop(String agent) {
+        return agent.replaceFirst("\\([^)]*\\)", "(X11; Linux x86_64)").replaceFirst(" Version/[0-9.]+", "").replaceFirst(" Mobile\\b", "");
+    }
+
+    /** Logged in: the address the bridge waits for with every cookie it needs, twice in a row (the last ones come with the page). */
     private void look() {
-        if (told || web == null || web.getUrl() == null || pattern != null && !pattern.matcher(web.getUrl()).find()) return;
+        final String answer = found();
+        if (answer != null && before) {
+            tell(answer);
+            finish();
+        }
+        before = answer != null;
+    }
+
+    private String found() {
+        if (told || web == null || web.getUrl() == null) return null;
+        // (only whose page it is: enough to tell from a log where a login stopped)
+        final String now = String.valueOf(android.net.Uri.parse(web.getUrl()).getHost());
+        if (!now.equals(host)) android.util.Log.i("kmessaging", "login page: " + (host = now));
+        if (pattern != null && !pattern.matcher(web.getUrl()).find()) return null;
         final StringBuilder answer = new StringBuilder();
         for (Cookie c : wanted) {
             final String value = value(c);
-            if (value == null && c.required) return;
+            if (value == null && c.required) return null;
             if (value != null) answer.append("cookie\t").append(c.name).append('\t').append(value).append('\n');
         }
-        tell(answer.append("done\n").toString());
-        finish();
+        return answer.append("done\n").toString();
     }
 
     private static String value(Cookie c) {
