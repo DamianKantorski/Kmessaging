@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.10.3 LANGUAGES CXX)
+project(kmessaging VERSION 0.10.4 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -304,7 +304,8 @@ endif()
 if(WIN32)
     # the update service (src/update/updateservice.cpp): beside the app,
     # registered by the installer
-    add_executable(kmupdateservice src/update/updateservice.cpp)
+    add_executable(kmupdateservice src/update/updateservice.cpp
+        src/update/progresswindow.h src/update/progresswindow.cpp)
     set_target_properties(kmupdateservice PROPERTIES OUTPUT_NAME ${KM_EXE}-update AUTOMOC OFF)
     target_compile_definitions(kmupdateservice PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
         KMESSAGING_EXE="${KM_EXE}" KMESSAGING_DISPLAY="${KM_DISPLAY}" KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}"
@@ -313,7 +314,7 @@ if(WIN32)
         target_compile_definitions(kmupdateservice PRIVATE KMESSAGING_IS_DEV)
     endif()
     target_link_options(kmupdateservice PRIVATE -municode)
-    target_link_libraries(kmupdateservice PRIVATE kmupdatesig wtsapi32 userenv advapi32)
+    target_link_libraries(kmupdateservice PRIVATE kmupdatesig wtsapi32 userenv advapi32 version gdi32 dwmapi)
 elseif(KM_UPDATE_PUBKEY)
     # what installs an update of the .deb and Arch packages, as root
     # (src/update/packageupdate.cpp), and the password question before it
@@ -561,6 +562,7 @@ if(WIN32)
     # (the resource compiler does not tell that it read the icon)
     set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc PROPERTIES OBJECT_DEPENDS "${KM_WIN_ICON}")
     target_sources(kmweblogin PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
+    target_sources(kmupdateservice PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/kmessaging.rc)
     target_sources(kmessaging PRIVATE src/singleinstance.h src/singleinstance.cpp
                                       src/wintaskbar.h src/wintaskbar.cpp
                                       src/wintextscale.h src/wintextscale.cpp

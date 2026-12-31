@@ -4,19 +4,24 @@
 // stops when done. Any signed-in user may start it (the installer lets
 // Authenticated Users do only that), and the app does, at quit, with:
 //
-//   install <installer.exe> <installer.exe.sig> <session id|->
+//   install <installer.exe> <installer.exe.sig> <session id|session id-|->
 //
 // Nothing of that is trusted: the files are copied into a fresh folder only
 // SYSTEM and administrators can write, and the copy must be the installer of
 // this flavour, of a newer version than this one, with a good Ed25519
 // signature by the built-in key (updatesig.h) before it runs, silently
-// (/S /UPDATE). With a session id the app is started again in that session.
+// (/S /UPDATE). With a session id the app is started again in that session,
+// also when nothing could be installed; with a "-" behind it, it is not.
+// Meanwhile a small window there says what is going on (progresswindow.h): this
+// program again, as the user.
 //
 //   --install    register (or re-register) the service; the installer calls it
 //   --uninstall  stop and remove it; the uninstaller calls it
+//   --progress <version> <0|1: the app comes back>  that window
 //
 // Plain Win32 and OpenSSL, no Qt: small, and little to run as SYSTEM.
 
+#include "progresswindow.h"
 #include "updatesig.h"
 
 #include <windows.h>
@@ -134,13 +139,14 @@ std::string readSmall(const fs::path &file)
     return s;
 }
 
-// the app again, as the user of that session, on their desktop
-void startApp(DWORD session, const fs::path &exe)
+// a program as the user of that session, on their desktop; its handle, or null
+HANDLE startAs(DWORD session, const fs::path &exe, const std::wstring &arguments = {})
 {
+    HANDLE started = nullptr;
     HANDLE token = nullptr;
     if (!WTSQueryUserToken(session, &token)) {
         log("no user in session " + std::to_string(session) + ": " + std::to_string(GetLastError()));
-        return;
+        return nullptr;
     }
     void *env = nullptr;
     CreateEnvironmentBlock(&env, token, FALSE);
@@ -149,17 +155,35 @@ void startApp(DWORD session, const fs::path &exe)
     wchar_t desktop[] = L"winsta0\\default";
     si.lpDesktop = desktop;
     PROCESS_INFORMATION pi{};
-    std::wstring cmd = L"\"" + exe.wstring() + L"\"";
-    if (CreateProcessAsUserW(token, exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_UNICODE_ENVIRONMENT, env,
+    std::wstring cmd = L"\"" + exe.wstring() + L"\"" + arguments;
+    if (CreateProcessAsUserW(token, exe.c_str(), cmd.data(), nullptr, nullptr, FALSE,
+                             CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW, env,
                              exe.parent_path().c_str(), &si, &pi)) {
         CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
+        started = pi.hProcess;
     } else {
-        log("could not start the app: " + std::to_string(GetLastError()));
+        log("could not start " + narrow(exe.filename().wstring()) + ": " + std::to_string(GetLastError()));
     }
     if (env)
         DestroyEnvironmentBlock(env);
     CloseHandle(token);
+    return started;
+}
+
+// the version of the app that is there: its file's, which can be behind this
+// program's (0.10.3's installer passed over an .exe still in use)
+std::string appVersion(const fs::path &exe)
+{
+    DWORD none = 0;
+    const DWORD size = GetFileVersionInfoSizeW(exe.c_str(), &none);
+    std::vector<char> data(size);
+    VS_FIXEDFILEINFO *info = nullptr;
+    UINT length = 0;
+    if (size == 0 || !GetFileVersionInfoW(exe.c_str(), 0, size, data.data())
+        || !VerQueryValueW(data.data(), L"\\", reinterpret_cast<void **>(&info), &length) || !info)
+        return {};
+    return std::to_string(HIWORD(info->dwFileVersionMS)) + '.' + std::to_string(LOWORD(info->dwFileVersionMS)) + '.'
+        + std::to_string(HIWORD(info->dwFileVersionLS));
 }
 
 // where the other flavour is installed (its installer writes it, as
@@ -176,13 +200,10 @@ fs::path otherInstall()
     return fs::path(buf);
 }
 
-// the work; 0 when the update went in
-DWORD installUpdate(const std::vector<std::wstring> &args)
+// the work; 0 when the update went in. `over`: it is the other flavour's, and
+// that is the app from now on
+DWORD installUpdate(const std::vector<std::wstring> &args, DWORD session, bool appComesBack, HANDLE *window, bool *over)
 {
-    if (args.size() != 4 || args[0] != L"install") {
-        log("bad request");
-        return ERROR_INVALID_PARAMETER;
-    }
     const fs::path setup(args[1]), sig(args[2]);
     const std::string name = narrow(setup.filename().wstring());
     // this flavour's installer, or the other one's (the app going over to
@@ -198,16 +219,12 @@ DWORD installUpdate(const std::vector<std::wstring> &args)
         log("refused: " + name + " is not this app's installer");
         return ERROR_INVALID_PARAMETER;
     }
-    if (!kmupdate::newerVersion(m[1].str(), KMESSAGING_VERSION)) {
-        log("refused: " + m[1].str() + " is not newer than " KMESSAGING_VERSION);
+    std::string have = appVersion(selfPath().parent_path() / kExe);
+    if (have.empty() || kmupdate::newerVersion(have, KMESSAGING_VERSION))
+        have = KMESSAGING_VERSION;
+    if (!kmupdate::newerVersion(m[1].str(), have)) {
+        log("refused: " + m[1].str() + " is not newer than " + have);
         return ERROR_INVALID_PARAMETER;
-    }
-    DWORD session = DWORD(-1);
-    if (args[3] != L"-") {
-        wchar_t *end = nullptr;
-        const unsigned long n = std::wcstoul(args[3].c_str(), &end, 10);
-        if (end && *end == L'\0' && !args[3].empty())
-            session = DWORD(n);
     }
 
     const fs::path home = selfPath().parent_path();
@@ -230,6 +247,9 @@ DWORD installUpdate(const std::vector<std::wstring> &args)
             log("refused: " + name + " has no valid signature");
         } else {
             log("installing " + name + " (" + sha + ")");
+            if (session != DWORD(-1))
+                *window = startAs(session, selfPath(),
+                                  L" --progress " + std::wstring(m[1].first, m[1].second) + (appComesBack ? L" 1" : L" 0"));
             STARTUPINFOW si{};
             si.cb = sizeof si;
             PROCESS_INFORMATION pi{};
@@ -247,17 +267,48 @@ DWORD installUpdate(const std::vector<std::wstring> &args)
                 CloseHandle(pi.hProcess);
                 log("installer finished: " + std::to_string(code));
                 result = code == 0 ? NO_ERROR : ERROR_INSTALL_FAILURE;
+                *over = toOther && code == 0;
             }
         }
     }
     fs::remove_all(work, ec);
     // (the user's download is left to the app to remove: deleting a path a
     // user names, as SYSTEM, could be turned on another file by links)
-    if (session != DWORD(-1)) {
-        if (!toOther)
-            startApp(session, home / kExe);
-        else if (const fs::path other = otherInstall(); !other.empty())
-            startApp(session, other / (std::wstring(kOtherExe) + L".exe"));
+    return result;
+}
+
+// an update asked for, from the app's quitting to its being back
+DWORD handle(const std::vector<std::wstring> &args)
+{
+    if (args.size() != 4 || args[0] != L"install") {
+        log("bad request");
+        return ERROR_INVALID_PARAMETER;
+    }
+    DWORD session = DWORD(-1);
+    wchar_t *end = nullptr;
+    const unsigned long n = std::wcstoul(args[3].c_str(), &end, 10);
+    const std::wstring rest(end);
+    if (end != args[3].c_str() && (rest.empty() || rest == L"-"))
+        session = DWORD(n);
+    const bool appComesBack = session != DWORD(-1) && rest.empty();
+
+    HANDLE window = nullptr;
+    bool over = false;
+    const DWORD result = installUpdate(args, session, appComesBack, &window, &over);
+    // whatever came of it, the app the user had is there again
+    if (appComesBack) {
+        fs::path app = selfPath().parent_path() / kExe;
+        if (const fs::path other = over ? otherInstall() : fs::path(); !other.empty())
+            app = other / (std::wstring(kOtherExe) + L".exe");
+        if (HANDLE started = startAs(session, app)) {
+            CloseHandle(started);
+            if (window)
+                Sleep(2500); // until its window is up
+        }
+    }
+    if (window) {
+        TerminateProcess(window, 0);
+        CloseHandle(window);
     }
     return result;
 }
@@ -269,16 +320,20 @@ void WINAPI serviceMain(DWORD argc, LPWSTR *argv)
     if (!g_status)
         return;
     report(SERVICE_RUNNING);
-    // what an update left: this program's old copy (renamed by the installer,
-    // as a running program can't be overwritten)
+    // what an update left: old copies (renamed by the installer, as a running
+    // program can't be overwritten)
     std::error_code ec;
-    fs::remove(selfPath().wstring() + L".old", ec);
+    for (const auto &entry : fs::directory_iterator(selfPath().parent_path(), ec))
+        if (entry.path().extension() == L".old") {
+            std::error_code busy;
+            fs::remove(entry.path(), busy);
+        }
     std::vector<std::wstring> args;
     for (DWORD i = 1; i < argc; ++i)
         args.emplace_back(argv[i]);
     DWORD result = NO_ERROR;
     if (!args.empty())
-        result = installUpdate(args);
+        result = handle(args);
     report(SERVICE_STOPPED, result == NO_ERROR ? NO_ERROR : ERROR_SERVICE_SPECIFIC_ERROR);
 }
 
@@ -350,6 +405,8 @@ int wmain(int argc, wchar_t **argv)
         return registerService();
     if (argc == 2 && std::wcscmp(argv[1], L"--uninstall") == 0)
         return unregisterService();
+    if (argc == 4 && std::wcscmp(argv[1], L"--progress") == 0)
+        return kmupdate::showProgress(argv[2], std::wcscmp(argv[3], L"1") == 0);
     SERVICE_TABLE_ENTRYW table[] = {{const_cast<wchar_t *>(kService), serviceMain}, {nullptr, nullptr}};
     if (!StartServiceCtrlDispatcherW(table)) {
         std::fprintf(stderr, "%s update service: started by Windows, or with --install / --uninstall\n",

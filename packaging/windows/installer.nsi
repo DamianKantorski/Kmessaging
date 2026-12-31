@@ -55,6 +55,35 @@ LangString CloseApp ${LANG_ENGLISH} "${DISPLAY} is running. It will be closed to
 LangString CloseApp ${LANG_POLISH} "${DISPLAY} jest uruchomiony. Zostanie zamknięty, aby kontynuować."
 
 Var Updating
+Var Aside
+
+LangString InUse ${LANG_ENGLISH} "${DISPLAY}'s files could not be replaced; the version you had stays. Restart the computer and try again."
+LangString InUse ${LANG_POLISH} "Nie udało się podmienić plików ${DISPLAY}; zostaje dotychczasowa wersja. Uruchom komputer ponownie i spróbuj jeszcze raz."
+
+; a program or library that may still be in use (the app takes a while to end,
+; the update service runs this installer): Windows lets it be renamed, not
+; overwritten. Under a name of this run, so an older one still there is no
+; hindrance; tried for ten seconds
+!macro PutAside FILE
+    ${If} ${FileExists} "$INSTDIR\${FILE}"
+        StrCpy $R9 0
+        ${Do}
+            ClearErrors
+            Rename "$INSTDIR\${FILE}" "$INSTDIR\${FILE}.$Aside.old"
+            ${IfNot} ${Errors}
+                ${ExitDo}
+            ${EndIf}
+            IntOp $R9 $R9 + 1
+            Sleep 500
+        ${LoopUntil} $R9 >= 20
+    ${EndIf}
+!macroend
+!macro PutBack FILE
+    ${If} ${FileExists} "$INSTDIR\${FILE}.$Aside.old"
+        Delete "$INSTDIR\${FILE}"
+        Rename "$INSTDIR\${FILE}.$Aside.old" "$INSTDIR\${FILE}"
+    ${EndIf}
+!macroend
 
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${DISPLAY}"
@@ -148,14 +177,36 @@ Section "Install"
         Delete "$INSTDIR\${BRIDGED}.exe"
     fresh:
     SetOutPath "$INSTDIR"
-    ; the update service's program may be running (it runs this installer
-    ; on an update): a running program can be renamed, not overwritten; it
-    ; removes the old copy itself the next time it starts
-    Delete "$INSTDIR\${EXE}-update.exe.old"
-    IfFileExists "$INSTDIR\${EXE}-update.exe" 0 +2
-        Rename "$INSTDIR\${EXE}-update.exe" "$INSTDIR\${EXE}-update.exe.old"
+    Delete "$INSTDIR\*.old"
+    System::Call 'kernel32::GetTickCount() i .s'
+    Pop $Aside
+    !insertmacro PutAside "${EXE}.exe"
+    !insertmacro PutAside "${BRIDGE}"
+    !insertmacro PutAside "${EXE}-weblogin.exe"
+    !insertmacro PutAside "${EXE}-update.exe"
+    ; silent, a file that can't be written is passed over and only the error
+    ; flag tells: then all of it goes back, and the update service hears of it
+    ClearErrors
     File /r "${SRC}\*.*"
-    Delete "$INSTDIR\${EXE}-update.exe.old"
+    StrCpy $R8 0
+    ${If} ${Errors}
+        StrCpy $R8 1
+    ${EndIf}
+    ${GetFileVersion} "$INSTDIR\${EXE}.exe" $R9
+    ${If} $R9 != "${VERSION}.0"
+        StrCpy $R8 1
+    ${EndIf}
+    ${If} $R8 = 1
+        !insertmacro PutBack "${EXE}.exe"
+        !insertmacro PutBack "${BRIDGE}"
+        !insertmacro PutBack "${EXE}-weblogin.exe"
+        !insertmacro PutBack "${EXE}-update.exe"
+        MessageBox MB_ICONSTOP|MB_OK "$(InUse)" /SD IDOK
+        SetErrorLevel 3
+        Quit
+    ${EndIf}
+    ; (one still running stays until the update service's next start)
+    Delete "$INSTDIR\*.old"
     ; the big programs kept compressed on the disk by Windows itself (10 and
     ; later, NTFS): it reads and unpacks only the parts in use, and to
     ; everyone else they look as they are. Where it can't, they stay as they
