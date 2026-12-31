@@ -71,6 +71,10 @@ public:
     Q_INVOKABLE void openFile(const QString &path) const;
     Q_INVOKABLE void showInFolder(const QString &path) const;
     Q_INVOKABLE bool saveCopy(const QString &path, const QUrl &target) const;
+    // where a save dialog starts: the folder last saved to, at first Downloads
+    Q_INVOKABLE QUrl saveFolder() const;
+    // a file of ours offered there under its own name
+    Q_INVOKABLE QUrl saveTarget(const QString &path) const;
     Q_INVOKABLE void copyText(const QString &text) const;
     // a picture file's picture to the clipboard; false when it can't be read
     Q_INVOKABLE bool copyImage(const QString &path) const;
@@ -106,6 +110,7 @@ Q_SIGNALS:
     void quitRequested();
 
 private:
+    mutable QString m_saveFolder;
     void updateTray();
     void setTrayToolTip(const QString &subTitle);
     void setWindowLoaded(bool on);

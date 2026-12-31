@@ -88,6 +88,7 @@ QQC2.ApplicationWindow {
         property string skinName
         title: qsTr("Save my look as a skin")
         fileMode: FileDialog.SaveFile
+        currentFolder: Desktop.saveFolder()
         defaultSuffix: "kmskin"
         nameFilters: [qsTr("Kmessaging skins (*.kmskin)")]
         onAccepted: Skins.exportCurrent(Desktop.localPath(selectedFile), skinName)

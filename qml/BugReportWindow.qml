@@ -60,6 +60,7 @@ QQC2.ApplicationWindow {
         id: saveDialog
         title: qsTr("Save the report")
         fileMode: FileDialog.SaveFile
+        currentFolder: Desktop.saveFolder()
         defaultSuffix: "txt"
         nameFilters: [qsTr("Text (*.txt)")]
         onAccepted: BugReport.saveReadable(win.everything, selectedFile)

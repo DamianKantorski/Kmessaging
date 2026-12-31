@@ -114,7 +114,6 @@ QQC2.Popup {
     FileDialog {
         id: saveDialog
         fileMode: FileDialog.SaveFile
-        currentFile: viewer.media.path ? "file:///" + viewer.media.path.split("/").pop() : ""
         onAccepted: {
             if (!Desktop.saveCopy(viewer.media.path, selectedFile))
                 root.showError(qsTr("Could not save the file"));
@@ -232,7 +231,10 @@ QQC2.Popup {
                 enabled: !!viewer.media.path
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
-                onClicked: saveDialog.open()
+                onClicked: {
+                    saveDialog.currentFile = Desktop.saveTarget(viewer.media.path);
+                    saveDialog.open();
+                }
             }
             QQC2.ToolButton {
                 icon.name: "document-open"

@@ -451,12 +451,33 @@ void Desktop::showInFolder(const QString &path) const
 #endif
 }
 
+QUrl Desktop::saveFolder() const
+{
+    if (m_saveFolder.isEmpty() || !QFileInfo(m_saveFolder).isDir()) {
+        m_saveFolder = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+        if (m_saveFolder.isEmpty() || !QFileInfo(m_saveFolder).isDir())
+            m_saveFolder = QDir::homePath();
+    }
+    return QUrl::fromLocalFile(m_saveFolder);
+}
+
+QUrl Desktop::saveTarget(const QString &path) const
+{
+    return QUrl::fromLocalFile(QDir(saveFolder().toLocalFile()).filePath(QFileInfo(path).fileName()));
+}
+
 bool Desktop::saveCopy(const QString &path, const QUrl &target) const
 {
     const QString dst = target.isLocalFile() ? target.toLocalFile() : target.toString();
+    // (over itself: the copy would begin with its deletion)
+    if (QFileInfo(path) == QFileInfo(dst))
+        return QFileInfo::exists(path);
     if (QFileInfo::exists(dst))
         QFile::remove(dst);
-    return QFile::copy(path, dst);
+    if (!QFile::copy(path, dst))
+        return false;
+    m_saveFolder = QFileInfo(dst).absolutePath();
+    return true;
 }
 
 void Desktop::copyText(const QString &text) const

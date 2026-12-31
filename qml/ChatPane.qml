@@ -610,7 +610,7 @@ FocusScope {
             height: visible ? implicitHeight : 0
             onTriggered: {
                 saveDialog.path = messageMenu.media.path;
-                saveDialog.currentFile = "file:///" + messageMenu.media.path.split("/").pop();
+                saveDialog.currentFile = Desktop.saveTarget(messageMenu.media.path);
                 saveDialog.open();
             }
         }
