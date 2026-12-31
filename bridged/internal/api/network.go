@@ -149,8 +149,11 @@ func (n *Network) start(ctx context.Context, dataDir string, notifier mx.Notifie
 		UnknownErrorMaxAutoReconnects: 10,
 		DeduplicateMatrixMessages:     true,
 		BridgeMute:                    true,
-		PortalEventBuffer:             64,
-		CrossRoomReplies:              true,
+		// none: a message is handled before the network hears it has arrived.
+		// Queued in memory, those behind a slow download were gone for good
+		// when the app was closed, as the network does not send them twice
+		PortalEventBuffer: 0,
+		CrossRoomReplies:  true,
 		Permissions: bridgeconfig.PermissionConfig{
 			"@me:" + n.MX.Server: &bridgeconfig.PermissionLevelAdmin,
 		},
@@ -223,6 +226,12 @@ func (n *Network) Stop() {
 	if n.Store != nil {
 		_ = n.Store.Close()
 	}
+}
+
+func init() {
+	// (in half minutes) a message that takes longer, a download that hangs,
+	// goes on by itself and lets the ones behind it through
+	bridgev2.EventHandlingTimeoutTicks = 2
 }
 
 type LoginInfo struct {

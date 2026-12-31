@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,6 +28,8 @@ type rig struct {
 	srv  *Server
 	n    *Network
 	room string
+	// as the app does when it closes
+	stop func()
 }
 
 func (r *rig) do(method string, params map[string]any) (map[string]any, error) {
@@ -93,8 +96,8 @@ func newRig(t *testing.T, together mx.Together) *rig {
 	if err := n.Start(ctx, t.TempDir(), srv, zerolog.Nop()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { n.Stop(); cancel() })
-	r := &rig{t: t, srv: srv, n: n}
+	r := &rig{t: t, srv: srv, n: n, stop: sync.OnceFunc(func() { cancel(); n.Stop() })}
+	t.Cleanup(r.stop)
 	p := r.must("login_start", map[string]any{"flow": "name"})["process"]
 	r.must("login_submit", map[string]any{"process": p, "input": map[string]string{"name": "Alex", "style": "Classic"}})
 	r.must("login_submit", map[string]any{"process": p, "input": map[string]string{"pin": ""}})
