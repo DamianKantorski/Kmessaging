@@ -11,6 +11,7 @@ Do sprawdzenia na prawdziwych kontach: łączenie z Telegramem i Session, wysył
 0.10.2: pliki jako link przez Gofile (`src/links/`), wybór urządzeń dźwięku i podążanie za domyślnym (`src/audiodevices.*`).
 0.10.3: poprawki dla Windows sprawdzone na prawdziwym Windows 11 (dymki powiadomień, `src/windowsstyle.h`).
 0.10.4: aktualizacja na Windows przy zajętych plikach, okienko postępu (`src/update/progresswindow.cpp`).
+0.10.5: wiadomość z mostków potwierdzana dopiero po zapisaniu (`PortalEventBuffer: 0` w `bridged/internal/api/network.go`).
 
 ## 0.9: Signal
 
