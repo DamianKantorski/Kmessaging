@@ -654,7 +654,8 @@ bool Updater::install(bool restart)
     ProcessIdToSessionId(GetCurrentProcessId(), &session);
     const std::wstring setup = QDir::toNativeSeparators(path).toStdWString();
     const std::wstring sig = QDir::toNativeSeparators(path + u".sig"_s).toStdWString();
-    const std::wstring who = restart ? std::to_wstring(session) : std::wstring(L"-");
+    // (with a "-": its window is shown here, the app isn't started again)
+    const std::wstring who = std::to_wstring(session) + (restart ? L"" : L"-");
     const wchar_t *args[] = {L"install", setup.c_str(), sig.c_str(), who.c_str()};
     if (!StartServiceW(svc, 4, args)) {
         qCWarning(lcUpdate) << "could not start the update service:" << GetLastError();
