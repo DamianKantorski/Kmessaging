@@ -1,0 +1,118 @@
+// Qt's own (src/android/templates of the Qt for Android), a few lines changed
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        //noinspection AndroidGradlePluginVersion
+        classpath 'com.android.tools.build:gradle:9.2.1'
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+apply plugin: qtGradlePluginType
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
+    //noinspection GradleDependency
+    implementation 'androidx.core:core:1.17.0'
+    // (LoginActivity: the page's scripts and what the browser says it is)
+    implementation 'androidx.webkit:webkit:1.14.0'
+}
+
+// What Qt puts into every package and this app never loads: the styles of
+// controls but Fusion (and Basic under it), StyleKit and the Widgets only it
+// needs, tests, the QML debugger, pictures nobody sends. (android/check-libs.py
+// sees that nothing left needs them)
+def unused = ['Qt6QuickControls2(Material|Universal|Imagine|FluentWinUI3)', 'qml_QtQuick_Controls_(Material|Universal|Imagine|FluentWinUI3)_',
+              'Qt6LabsStyleKit', 'qml_Qt_labs_StyleKit_', 'Qt6Widgets', 'Qt6Test', 'Qt6QuickTest', 'qml_QtTest_', 'plugins_qmltooling_',
+              'plugins_platforms_qoffscreen', 'plugins_imageformats_q(icns|tga|wbmp)', 'kmshim']
+def isUnused = { String lib -> unused.any { lib =~ '^(lib)?' + it } }
+// Qt loads all that this list has, when it starts
+def libsXml = file('res/values/libs.xml')
+if (libsXml.exists()) {
+    libsXml.text = libsXml.readLines().findAll { line ->
+        def one = line =~ /<item>[^;]+;([^:<]+)<\/item>/
+        !(one.find() && isUnused(one.group(1)))
+    }.collect { line ->
+        def many = line =~ /(<item>[^;]+;)([^<]*:[^<]*)(<\/item>)/
+        many.find() ? line.replace(many.group(2), many.group(2).split(':').findAll { !isUnused(it) }.join(':')) : line
+    }.join('\n') + '\n'
+}
+
+android {
+    /*******************************************************
+     * The following variables:
+     * - androidBuildToolsVersion,
+     * - androidCompileSdkVersion
+     * - qtAndroidDir - holds the path to qt android files
+     *                   needed to build any Qt application
+     *                   on Android.
+     * - qtGradlePluginType - whether to build an app or a library
+     *
+     * are defined in gradle.properties file. This file is
+     * updated by QtCreator and androiddeployqt tools.
+     * Changing them manually might break the compilation!
+     *******************************************************/
+
+    // (the code's own; applicationId, below, is the app's, another for dev)
+    namespace = 'io.github.damiankantorski.kmessaging'
+    compileSdkVersion androidCompileSdkVersion
+    buildToolsVersion androidBuildToolsVersion
+    ndkVersion = androidNdkVersion
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = [qtAndroidDir + '/src', 'src', 'java']
+            kotlin.srcDirs = [qtAndroidDir + '/src', 'src', 'kotlin']
+            aidl.srcDirs = [qtAndroidDir + '/src', 'src', 'aidl']
+            res.srcDirs = [qtAndroidDir + '/res', 'res']
+            resources.srcDirs = ['resources']
+            renderscript.srcDirs = ['src']
+            assets.srcDirs = ['assets']
+            jniLibs.srcDirs = ['libs']
+       }
+    }
+
+    tasks.withType(JavaCompile) {
+        options.compilerArgs += ['-Xlint:all,-deprecation']
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    aaptOptions {
+        // Do not compress Qt binary resources file
+        noCompress 'rcc'
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = legacyPackaging.toBoolean()
+            fileTree(dir: 'libs', include: '**/*.so').each { if (isUnused(it.name)) excludes += '**/' + it.name }
+        }
+    }
+
+    buildTypes {
+        release {
+            // for tests: lets `am start` give it variables (KMESSAGING_BRIDGED_DEMO)
+            debuggable = System.getenv('KM_DEBUGGABLE') == '1'
+        }
+    }
+
+    defaultConfig {
+        applicationId '@KM_ANDROID_ID@'
+        minSdkVersion qtMinSdkVersion
+        targetSdkVersion qtTargetSdkVersion
+        ndk.abiFilters = qtTargetAbiList.split(",")
+    }
+}

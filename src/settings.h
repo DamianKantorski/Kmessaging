@@ -10,8 +10,7 @@
 #include <QTimer>
 #include <QUrl>
 #include <QVariantMap>
-
-class QWindow;
+#include <QWindow>
 
 class Settings : public QObject
 {

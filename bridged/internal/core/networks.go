@@ -35,6 +35,8 @@ func addNetworks(srv *api.Server, opts Options) {
 		c.ArchiveTag = "m.lowpriority"
 		// polls as text the app rewrites (their MSC3381 part says what's in them)
 		c.ExtEvPolls = false
+		// what is older than the phone gave at the login: asked of it
+		c.HistorySync.BackwardsOnDemand = true
 		if err := c.PostProcess(); err != nil {
 			panic(err)
 		}

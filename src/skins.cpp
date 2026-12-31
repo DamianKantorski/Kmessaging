@@ -9,7 +9,12 @@
 #endif
 #include "zip.h"
 
+#ifdef Q_OS_ANDROID
+#include <QGuiApplication>
+#else
 #include <QApplication>
+#include <QStyle>
+#endif
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -22,10 +27,14 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
-#include <QStyle>
 #include <QStyleHints>
+#ifdef Q_OS_ANDROID
+#include <QMetaEnum>
+#include <QQmlProperty>
+#include <QWindow>
+#endif
 
-#ifndef Q_OS_WIN
+#if !defined(Q_OS_WIN) && !defined(Q_OS_ANDROID)
 #include <KIconLoader>
 #endif
 
@@ -156,7 +165,9 @@ Skins::Skins(QObject *parent)
     : QObject(parent)
 {
     s_instance = this;
+#ifndef Q_OS_ANDROID
     m_systemStyle = QApplication::style()->name();
+#endif
     m_systemPalette = QGuiApplication::palette();
     QSettings s = store();
     s.beginGroup(u"skin"_s);
@@ -169,6 +180,9 @@ Skins::Skins(QObject *parent)
             m_active.clear();
     }
     applyColors(skin);
+#ifdef Q_OS_ANDROID
+    qApp->installEventFilter(this);
+#endif
     if (skin.isValid()) {
         const QString sound = skin.json.value(u"sound"_s).toString();
         if (sound.contains(u'.'))
@@ -177,7 +191,11 @@ Skins::Skins(QObject *parent)
     // the system's light or dark mode changed
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
         if (m_active.isEmpty())
+#ifdef Q_OS_ANDROID
+            applyColors(Skin());
+#else
             pickIcons(false, false);
+#endif
     });
 }
 
@@ -272,15 +290,45 @@ QVariantList Skins::skins() const
     return out;
 }
 
+#ifdef Q_OS_ANDROID
+bool Skins::eventFilter(QObject *of, QEvent *e)
+{
+    if (e->type() == QEvent::Show && of->isWindowType())
+        dress(static_cast<QWindow *>(of));
+    return QObject::eventFilter(of, e);
+}
+
+void Skins::dress(QWindow *window)
+{
+    // QQuickWindow's grouped property, role by role
+    static const QMetaEnum roles = QMetaEnum::fromType<QPalette::ColorRole>();
+    const QPalette p = QGuiApplication::palette();
+    for (int i = 0; i < roles.keyCount(); ++i) {
+        const auto role = QPalette::ColorRole(roles.value(i));
+        if (role == QPalette::NoRole || role == QPalette::NColorRoles)
+            continue;
+        QString name = QString::fromLatin1(roles.key(i));
+        name[0] = name.at(0).toLower();
+        QQmlProperty::write(window, u"palette."_s + name, p.color(QPalette::Active, role));
+        QQmlProperty::write(window, u"palette.disabled."_s + name, p.color(QPalette::Disabled, role));
+    }
+}
+#endif
+
 void Skins::pickIcons(bool skinned, bool dark)
 {
+#ifdef Q_OS_ANDROID
+    // (called after every change of the palette)
+    for (QWindow *w : QGuiApplication::topLevelWindows())
+        dress(w);
+#endif
     // the app's own icons on every desktop (assets/icons, built in under
     // :/icons), with light or dark lines after the colours
     const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
     const bool systemDark = scheme == Qt::ColorScheme::Dark
         || (scheme == Qt::ColorScheme::Unknown && isDark(QGuiApplication::palette().window().color()));
     QIcon::setThemeName((skinned ? dark : systemDark) ? u"kmessaging-dark"_s : u"kmessaging-light"_s);
-#ifndef Q_OS_WIN
+#if !defined(Q_OS_WIN) && !defined(Q_OS_ANDROID)
     // KDE's icon loader, which draws Kirigami's icons, asks for the theme's
     // name once, on Plasma before we are here
     KIconLoader::global()->newIconLoader();
@@ -300,12 +348,20 @@ void Skins::applyColors(const Skin &skin)
         if (!dynamic_cast<WindowsStyle *>(QApplication::style()))
             QApplication::setStyle(new WindowsStyle(m_systemStyle));
 #endif
+#ifdef Q_OS_ANDROID
+        // the phone's own palette is not made for Qt's controls: Breeze's,
+        // light or dark as the phone is
+        const bool dark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+        QGuiApplication::setPalette(paletteOf(load(dark ? u"breeze-dark"_s : u"breeze-light"_s).scheme));
+#else
         QApplication::setPalette(QPalette());
+#endif
         pickIcons(false, false);
         return;
     }
     const bool dark = isDark(color(skin.scheme, u"Window"_s, u"BackgroundNormal"_s));
-#ifndef Q_OS_WIN
+#ifdef Q_OS_ANDROID
+#elif !defined(Q_OS_WIN)
     // under a name of its content: an open one is not read again
     const QByteArray text = writeColorsFile(skin.scheme, skin.json.value(u"name"_s).toString(skin.id));
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/skin-colors"_s;
@@ -325,7 +381,7 @@ void Skins::applyColors(const Skin &skin)
     if (QApplication::style()->name().compare(u"fusion"_s, Qt::CaseInsensitive) != 0)
         QApplication::setStyle(u"Fusion"_s);
 #endif
-    QApplication::setPalette(paletteOf(skin.scheme));
+    QGuiApplication::setPalette(paletteOf(skin.scheme));
     pickIcons(true, dark);
 }
 

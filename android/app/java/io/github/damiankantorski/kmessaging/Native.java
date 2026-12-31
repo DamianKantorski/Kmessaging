@@ -1,0 +1,218 @@
+package io.github.damiankantorski.kmessaging;
+
+import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.ColorSpace;
+import android.graphics.ImageDecoder;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.OpenableColumns;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.concurrent.CancellationException;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+/** What the app's C++ (src/androidplatform.cpp) asks of Android, and tells it. */
+public final class Native {
+    private static final String KEY = "kmessaging", SECRETS = "secrets", AES = "AES/GCM/NoPadding";
+
+    private Native() {}
+
+    // --- told to the app
+    static native void loginDone(String answer);
+
+    static native void chatFromNotification(String chat, String text);
+
+    /** Ends the app's core, the databases closed, and with it the process. */
+    static native void quit();
+
+    // --- from notifications, kept until the core is there to hear them (all on the main thread)
+    private static final ArrayList<String[]> untold = new ArrayList<>();
+    private static boolean up, ending;
+
+    /** A notification tapped, or answered with `text`. */
+    static void tell(String chat, String text) {
+        if (up) chatFromNotification(chat, text);
+        else untold.add(new String[] {chat, text});
+    }
+
+    private static void isUp() {
+        up = true;
+        if (ending) quit();
+        for (String[] t : untold) chatFromNotification(t[0], t[1]);
+        untold.clear();
+    }
+
+    /** quit(), or as soon as the core can hear it. */
+    static void end() {
+        ending = true;
+        if (up) quit();
+    }
+
+    // --- small secrets, encrypted with a key that never leaves the keystore
+    private static SecretKey key() throws Exception {
+        final KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        final KeyStore.Entry e = store.getEntry(KEY, null);
+        if (e != null) return ((KeyStore.SecretKeyEntry) e).getSecretKey();
+        final KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        g.init(new KeyGenParameterSpec.Builder(KEY, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
+        return g.generateKey();
+    }
+
+    /** null: it could not be read; "": there is none. */
+    static String readSecret(Context c, String name) {
+        final String kept = c.getSharedPreferences(SECRETS, Context.MODE_PRIVATE).getString(name, "");
+        if (kept.isEmpty()) return "";
+        try {
+            final byte[] b = Base64.decode(kept, Base64.NO_WRAP);
+            final Cipher a = Cipher.getInstance(AES);
+            a.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, b, 0, 12));
+            a.updateAAD(name.getBytes(StandardCharsets.UTF_8));
+            return new String(a.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            android.util.Log.w("kmessaging", "secret not read", e);
+            return null;
+        }
+    }
+
+    static boolean storeSecret(Context c, String name, String value) {
+        try {
+            final Cipher a = Cipher.getInstance(AES);
+            a.init(Cipher.ENCRYPT_MODE, key());
+            a.updateAAD(name.getBytes(StandardCharsets.UTF_8));
+            final byte[] iv = a.getIV(), body = a.doFinal(value.getBytes(StandardCharsets.UTF_8));
+            final byte[] all = Arrays.copyOf(iv, iv.length + body.length);
+            System.arraycopy(body, 0, all, iv.length, body.length);
+            return iv.length == 12 && c.getSharedPreferences(SECRETS, Context.MODE_PRIVATE).edit()
+                    .putString(name, Base64.encodeToString(all, Base64.NO_WRAP)).commit() && value.equals(readSecret(c, name));
+        } catch (Exception e) {
+            android.util.Log.w("kmessaging", "secret not stored", e);
+            return false;
+        }
+    }
+
+    static void removeSecret(Context c, String name) {
+        c.getSharedPreferences(SECRETS, Context.MODE_PRIVATE).edit().remove(name).commit();
+    }
+
+    // --- a network's login page
+    static void openLogin(Context c, String request) {
+        c.startActivity(new Intent(c, LoginActivity.class).putExtra("request", request).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    static void closeLogin() {
+        LoginActivity.close();
+    }
+
+    /** The core is up: with a window, from now on the service keeps it; without one, that has already begun. */
+    static void coreIsUp(Context c) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (!CoreService.isHere()) KmService.keep(c);
+            isUp();
+        });
+    }
+
+    // --- notifications
+    static void notify(Context c, String chat, String title, String body, String avatar, boolean sound) {
+        Notes.show(c, chat, title, body, avatar, sound);
+    }
+
+    static void closeNotification(Context c, String chat) {
+        Notes.close(c, chat);
+    }
+
+    // --- HEIC pictures, which Qt has no decoder for (src/androidheif.cpp)
+    private static ImageDecoder.Source source(byte[] file) {
+        return ImageDecoder.createSource(ByteBuffer.wrap(file));
+    }
+
+    /** Its width in the upper half, its height in the lower; 0: not one the system reads. */
+    static long heifSize(byte[] file) {
+        final long[] size = {0};
+        try {
+            // the only way to the size alone: out of the decoder once it is known
+            ImageDecoder.decodeBitmap(source(file), (d, info, s) -> {
+                size[0] = (long) info.getSize().getWidth() << 32 | info.getSize().getHeight();
+                throw new CancellationException();
+            });
+        } catch (CancellationException e) {
+            return size[0];
+        } catch (IOException | RuntimeException e) {
+            android.util.Log.w("kmessaging", "HEIC not read", e);
+        }
+        return 0;
+    }
+
+    /** The picture, `width` by `height` unless they are 0; null: it could not be decoded. */
+    static Bitmap heif(byte[] file, int width, int height) {
+        try {
+            final Bitmap b = ImageDecoder.decodeBitmap(source(file), (d, info, s) -> {
+                d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                d.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
+                if (width > 0 && height > 0) d.setTargetSize(width, height);
+            });
+            // (one of 10 bits a colour may come as such)
+            return b.getConfig() == Bitmap.Config.ARGB_8888 ? b : b.copy(Bitmap.Config.ARGB_8888, false);
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            android.util.Log.w("kmessaging", "HEIC not decoded", e);
+            return null;
+        }
+    }
+
+    // --- files
+    /** A chosen document into `dir` under its own name; its path, or "". */
+    static String copyDocument(Context c, String document, String dir) {
+        final Uri u = Uri.parse(document);
+        final ContentResolver r = c.getContentResolver();
+        String name = null;
+        try (Cursor q = r.query(u, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (q != null && q.moveToFirst()) name = q.getString(0);
+        } catch (RuntimeException e) {
+            android.util.Log.w("kmessaging", "document without a name", e);
+        }
+        // (the name comes from another app: only a name, never a path)
+        name = name == null ? "" : new File(name).getName();
+        if (name.isEmpty() || name.equals(".") || name.equals("..")) name = "file";
+        final File folder = new File(dir, Long.toHexString(System.nanoTime())), to = new File(folder, name);
+        if (!folder.mkdirs()) return "";
+        try (InputStream in = r.openInputStream(u); OutputStream out = new FileOutputStream(to)) {
+            final byte[] b = new byte[1 << 16];
+            for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+            return to.getPath();
+        } catch (Exception e) {
+            android.util.Log.w("kmessaging", "document not copied", e);
+            return "";
+        }
+    }
+
+    static void openFile(Context c, String path, String mime) {
+        final Uri u = Files.uriOf(new File(path));
+        try {
+            c.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException e) {
+            android.util.Log.w("kmessaging", "no app for " + mime);
+        }
+    }
+}

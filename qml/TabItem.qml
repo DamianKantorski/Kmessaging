@@ -107,6 +107,7 @@ QQC2.AbstractButton {
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus // (a finger has no buttons: it would do)
         onTapped: {
             tabMenu.active = true;
             tabMenu.item.popup();

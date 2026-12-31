@@ -145,7 +145,7 @@ FocusScope {
     }
 
     function markRead() {
-        if (!rows.ready || messages.count === 0 || !root.active || !root.visible || !page.visible)
+        if (!rows.ready || messages.count === 0 || !root.inFront || !root.visible || !page.visible)
             return;
         if (!(chat.unread > 0 || chat.marked_unread))
             return;
@@ -158,7 +158,7 @@ FocusScope {
 
     Connections {
         target: root
-        function onActiveChanged() { page.lastMarked = ""; page.markRead(); }
+        function onInFrontChanged() { page.lastMarked = ""; page.markRead(); }
     }
 
     // --- older history: the local store first, then the phone
@@ -173,6 +173,8 @@ FocusScope {
         if (rows.ready && !rows.extending && !rows.exhausted && messages.count > 0
                 && list.itemAtIndex(messages.count - 1) !== null)
             loadOlder();
+        else if (rows.ready && rows.exhausted && list.atOldestEdge() && list.contentHeight > list.height)
+            loadOlder(); // someone waits at the top: on to the network
     }
     function loadOlder() {
         if (!rows.ready || rows.extending)
@@ -477,7 +479,8 @@ FocusScope {
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.rightMargin: Kirigami.Units.smallSpacing * 1.5
-                text: entry.Kirigami.MnemonicData.richTextLabel
+                // (only the desktop style underlines letters)
+                text: entry.Kirigami.MnemonicData.richTextLabel || entry.text
                 font: entry.font
                 color: entry.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                 elide: Text.ElideRight
@@ -715,6 +718,13 @@ FocusScope {
             position: QQC2.ToolBar.Header
             contentItem: RowLayout {
                 spacing: Kirigami.Units.largeSpacing
+                QQC2.ToolButton {
+                    visible: Desktop.phone
+                    icon.name: "go-previous"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: qsTr("Back to chats")
+                    onClicked: root.showList()
+                }
                 Avatar {
                     path: page.chat.avatar_path || ""
                     name: page.chat.name || ""
@@ -801,6 +811,8 @@ FocusScope {
                             onTriggered: Workspace.detachChat(page.chatId)
                         }
                         QQC2.MenuItem {
+                            visible: !Desktop.phone
+                            height: visible ? implicitHeight : 0
                             text: page.inGroup ? qsTr("Close this chat") : qsTr("Close tab")
                             icon.name: "tab-close"
                             onTriggered: Workspace.closeChat(page.chatId)
@@ -959,6 +971,19 @@ FocusScope {
                         const bottom = originY + contentHeight + bottomMargin;
                         return bottom - (contentY + height) < Kirigami.Units.smallSpacing * 2;
                     }
+                    // at the oldest: what the network has before it, too (the
+                    // bubbles there may have been built long ago, and ask no
+                    // more). A chat that does not fill the view has a button
+                    onAtYBeginningChanged: {
+                        if (atYBeginning && count > 0 && contentHeight > height)
+                            page.loadOlder();
+                    }
+                    // (what is above the oldest bubble, the button or the
+                    // spinner, comes and goes)
+                    function atOldestEdge() {
+                        const above = topMargin + (footerItem ? footerItem.height : 0);
+                        return count > 0 && contentY - originY <= above + Kirigami.Units.smallSpacing;
+                    }
                     model: messages
                     verticalLayoutDirection: ListView.BottomToTop
                     spacing: 0
@@ -1055,7 +1080,7 @@ FocusScope {
                                 Layout.alignment: Qt.AlignHCenter
                                 visible: rows.ready && rows.exhausted && !page.chat.history_exhausted
                                          && !page.chat.loading_older
-                                text: qsTr("Load older from the phone")
+                                text: qsTr("Load older messages")
                                 icon.name: "view-history"
                                 onClicked: Messenger.call("chat_request_older", {chat_id: page.chatId})
                             }
@@ -1219,8 +1244,9 @@ FocusScope {
     }
 
     function focusComposer() { composer.focusInput() }
-    Component.onCompleted: if (focused) Qt.callLater(composer.focusInput)
-    onFocusedChanged: if (focused) composer.focusInput()
+    // (on a phone that would bring its keyboard up over the chat)
+    Component.onCompleted: if (focused && !Desktop.phone) Qt.callLater(composer.focusInput)
+    onFocusedChanged: if (focused && !Desktop.phone) composer.focusInput()
 
     // the focused pane of a group wears a frame
     Rectangle {

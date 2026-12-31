@@ -290,8 +290,12 @@ void SessionClient::fillAttachment(const sc::Message &m, size_t index, v2::Messa
         media->set_width(*a.width);
     if (a.height)
         media->set_height(*a.height);
-    if (copied && (!a.width || !a.height) && QFileInfo::exists(shown)) {
-        const QSize size = QImageReader(shown).size();
+    if ((copied || shownAsPicture(mime)) && (!a.width || !a.height) && QFileInfo::exists(shown)) {
+        // (once a file: the row is made again with every change to it)
+        static QHash<QString, QSize> sizes;
+        QSize &size = sizes[shown];
+        if (!size.isValid())
+            size = QImageReader(shown).size();
         media->set_width(size.width());
         media->set_height(size.height());
     }

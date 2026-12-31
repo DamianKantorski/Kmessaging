@@ -3,10 +3,6 @@
 <TS version="2.1" language="pl_PL" sourcelanguage="en_US">
 <context>
     <name>AppWindow</name>
-    <message>
-        <source>Linked chats</source>
-        <translation>Czaty łączone</translation>
-    </message>
     <message numerus="yes">
         <source>A tab holds at most %n chat(s)</source>
         <translation>
@@ -1461,6 +1457,13 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>ChatLists</name>
+    <message>
+        <source>Linked chats</source>
+        <translation>Czaty łączone</translation>
+    </message>
+</context>
+<context>
     <name>ChatPane</name>
     <message>
         <source>Group</source>
@@ -1643,6 +1646,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Nie udało się zapisać pliku</translation>
     </message>
     <message>
+        <source>Back to chats</source>
+        <translation>Wróć do czatów</translation>
+    </message>
+    <message>
         <source>Search in this chat</source>
         <translation>Szukaj w tym czacie</translation>
     </message>
@@ -1719,8 +1726,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Starsze wiadomości znajdziesz przez wyszukiwanie</translation>
     </message>
     <message>
-        <source>Load older from the phone</source>
-        <translation>Wczytaj starsze z telefonu</translation>
+        <source>Load older messages</source>
+        <translation>Wczytaj starsze wiadomości</translation>
     </message>
     <message>
         <source>No messages</source>
@@ -4512,6 +4519,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>Updater</name>
+    <message>
+        <source>On a phone a new version comes as a new package.</source>
+        <translation>Na telefonie nowa wersja to nowy pakiet do zainstalowania.</translation>
+    </message>
     <message>
         <source>This build has no key to check updates with; updates come with a new download.</source>
         <translation>Ta wersja nie ma klucza do sprawdzania aktualizacji; nowe wersje trzeba pobrać samemu.</translation>

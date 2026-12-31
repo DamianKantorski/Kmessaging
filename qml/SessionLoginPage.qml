@@ -96,6 +96,8 @@ Item {
                 Layout.preferredHeight: Kirigami.Units.gridUnit * 4
                 wrapMode: TextEdit.Wrap
                 placeholderText: qsTr("thirteen words, separated by spaces")
+                // nothing for a phone's keyboard to learn, or to hold back
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData
                 enabled: !SessionNet.busy
             }
             QQC2.Label {
@@ -165,8 +167,13 @@ Item {
                 visible: page.mode === "create"
                 text: qsTr("Create")
                 icon.name: "dialog-ok"
-                enabled: !SessionNet.busy && nameField.text.trim().length > 0
-                onClicked: SessionNet.createAccount(nameField.text)
+                // (a phone's keyboard keeps the word being typed to itself
+                // until it is committed)
+                enabled: !SessionNet.busy && (nameField.text + nameField.preeditText).trim().length > 0
+                onClicked: {
+                    Qt.inputMethod.commit();
+                    SessionNet.createAccount(nameField.text);
+                }
             }
             QQC2.Button {
                 visible: page.mode === "restore"

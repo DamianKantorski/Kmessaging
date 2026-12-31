@@ -129,7 +129,7 @@ QQC2.Control {
     // the microphone: a voice message, sent when stopped
     readonly property bool voiceAvailable: chatId !== ""
     readonly property bool voiceMode: voiceAvailable && !composer.readOnly && !composer.editing
-                                      && input.length === 0 && composer.attachments.length === 0
+                                      && input.length === 0 && input.preeditText.length === 0 && composer.attachments.length === 0
     VoiceRecorder {
         id: recorder
         onRecordingChanged: Messenger.call("chat_typing", {chat_id: composer.chatId, recording: recording})
@@ -211,6 +211,8 @@ QQC2.Control {
     }
 
     function submit() {
+        // the word a phone's keyboard still holds
+        Qt.inputMethod.commit();
         const t = input.text.trim();
         if (!t && attachments.length === 0)
             return;
@@ -835,7 +837,7 @@ QQC2.Control {
                 icon.name: composer.editing ? "dialog-ok-apply" : "document-send"
                 display: QQC2.AbstractButton.IconOnly
                 text: composer.editing ? qsTr("Save") : qsTr("Send")
-                enabled: !composer.readOnly && (input.text.trim().length > 0 || composer.attachments.length > 0)
+                enabled: !composer.readOnly && (input.text.trim().length > 0 || input.preeditText.length > 0 || composer.attachments.length > 0)
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
                 onClicked: composer.submit()

@@ -49,6 +49,9 @@ class MemberView : public View
 public:
     using View::View;
 
+    // it had nothing older, when last told
+    bool ended = false;
+
     void open(const QString &viewName, const QString &chat, int limit)
     {
         classBegin();
@@ -521,6 +524,17 @@ void LinkedChats::openMessages(Sub &sub)
         const auto state = [this, s, view, i] {
             // one that can't be read now holds nobody back
             const bool more = view->up() && !(view->ready() && view->exhausted());
+            if (view->ready() && view->exhausted()) {
+                view->ended = true;
+            } else if (view->ready() && more && view->ended) {
+                // its network was asked for older ones and gave them: a page
+                // of them at once, or the others' old rows would wait for it
+                view->ended = false;
+                s->wanted = std::max(s->wanted, int(s->sent.size()) + 50);
+                s->empties = 0;
+                s->before = -1;
+                s->asked = true;
+            }
             s->merge.setState(i, view->ready() || (!s->patient && !view->extending()), more && (view->ready() || s->patient));
             pumpLater(*s);
         };
@@ -606,6 +620,9 @@ void LinkedChats::pump(quint64 id)
             if (s.empties < 4) {
                 v.extendOlder(std::clamp(s.wanted - int(now.size()), 50, 200));
                 more = v.extending();
+                // what is on show stays until that page is here
+                if (more && now.size() < s.sent.size())
+                    return;
             }
         }
     }

@@ -13,10 +13,10 @@
 #pragma once
 
 #include "kmbridge.h"
+#include "platform.h"
 #include "service.h"
 
 #include <QPointer>
-#include <QProcess>
 #include <QHash>
 #include <QJsonObject>
 #include <QMap>
@@ -212,6 +212,9 @@ private:
 
     void emitUpdate(Sub &sub, whatevr::v2::ViewUpdate &u);
     void fullChats(Sub &sub);
+    // what the network has before the oldest message kept here
+    void requestOlder(const QString &room, const Reply &reply);
+    void olderEnded(const QString &room);
     // the account's own name and picture (the first login's), for "self"
     void sendSelf(Sub &sub);
     // the person of a DM: online, last seen (WhatsApp)
@@ -244,8 +247,8 @@ private:
     void setFirstLogin(bool on);
     bool m_busy = false;
     QString m_lastError;
-    void webLoginEnded(QProcess *p);
-    QPointer<QProcess> m_webLogin;
+    void webLoginEnded(const QByteArray &answer, const QString &trouble);
+    QPointer<WebLogin> m_webLogin;
     int m_unread = 0;
     bool m_chatsLoaded = false;
 
@@ -274,6 +277,11 @@ private:
     QVariantMap m_groupCaps;
     // a room the daemon just made: into the list, then chatStarted
     void openNewRoom(const QString &room);
+    // rooms older messages are being fetched for (with the try's number), and
+    // those that have none
+    QHash<QString, int> m_olderAsked;
+    int m_olderTry = 0;
+    QSet<QString> m_noOlder;
     QSet<QString> m_seen; // event ids already shown, so only new ones notify
     QSet<QString> m_notified;
 };

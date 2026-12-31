@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connected">Połączenie z Twoimi sieciami</string>
+    <string name="channel_kept">Połączenie w tle</string>
+    <string name="channel_news">Wiadomości</string>
+    <string name="channel_quiet">Wiadomości z dźwiękiem aplikacji</string>
+    <string name="reply">Odpowiedz</string>
+</resources>

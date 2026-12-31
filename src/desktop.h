@@ -13,7 +13,7 @@
 #ifdef Q_OS_WIN
 class QMenu;
 class QSystemTrayIcon;
-#else
+#elif !defined(Q_OS_ANDROID)
 class KNotification;
 class KStatusNotifierItem;
 #endif
@@ -27,6 +27,8 @@ class Desktop : public QObject
     Q_PROPERTY(QWindow *window READ window WRITE setWindow NOTIFY windowChanged)
     Q_PROPERTY(int unread READ unread WRITE setUnread NOTIFY unreadChanged)
     Q_PROPERTY(bool trayAvailable READ trayAvailable CONSTANT)
+    // laid out for a phone: always on one, on a computer with --mobile
+    Q_PROPERTY(bool phone READ phone CONSTANT)
     // Whether the window should exist. It is let go after a while hidden in
     // the tray (its tabs, lists and pictures are most of our memory) and
     // made again by raise(), the tray icon or a notification. --hidden
@@ -45,7 +47,13 @@ public:
     void setWindow(QWindow *w);
     int unread() const { return m_unread; }
     void setUnread(int n);
+    bool phone() const { return s_phone; }
+    static void setPhone(bool on) { s_phone = on; }
+#ifdef Q_OS_ANDROID
+    bool trayAvailable() const { return false; }
+#else
     bool trayAvailable() const { return m_tray != nullptr; }
+#endif
     bool windowLoaded() const { return m_windowLoaded; }
 
     // a NotificationRow from the daemon; same id replaces the popup
@@ -116,6 +124,7 @@ private:
     void setWindowLoaded(bool on);
     void windowVisibilityChanged();
 
+    static bool s_phone;
     QPointer<QWindow> m_window;
 #ifdef Q_OS_WIN
     // Qt's own tray icon (KStatusNotifierItem falls back to it on Windows
@@ -124,7 +133,7 @@ private:
     QSystemTrayIcon *m_tray = nullptr;
     QMenu *m_trayMenu = nullptr;
     QString m_toastChat;
-#else
+#elif !defined(Q_OS_ANDROID)
     KStatusNotifierItem *m_tray = nullptr;
 #endif
     bool m_byName = true;   // tray icons by name (Plasma) or as pictures
@@ -133,7 +142,7 @@ private:
     // raise() came while there was no window: done once it is there
     bool m_raisePending = false;
     QTimer m_unloadTimer;
-#ifndef Q_OS_WIN
+#if !defined(Q_OS_WIN) && !defined(Q_OS_ANDROID)
     QHash<QString, QPointer<KNotification>> m_notes;
 #endif
     QStringList m_noteOrder; // oldest first, to cap how many we keep alive

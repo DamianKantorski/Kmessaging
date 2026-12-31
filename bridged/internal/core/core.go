@@ -94,6 +94,11 @@ func Open(opts Options) (*Bridge, error) {
 	log := zerolog.New(out).Level(level).With().Timestamp().Logger()
 	defaultLog.Do(func() { zerolog.DefaultContextLogger = &log })
 	log.Info().Str("version", opts.Version).Str("system", runtime.GOOS).Msg("bridge")
+	if runtime.GOOS == "android" {
+		if err := ownTemp(opts.DataDir); err != nil {
+			log.Err(err).Msg("No folder for temporary files")
+		}
+	}
 
 	b := &Bridge{
 		Server: &api.Server{Version: opts.Version, Networks: map[string]*api.Network{}, Log: log},

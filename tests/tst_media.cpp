@@ -30,6 +30,27 @@ class TestMedia : public QObject
         return path;
     }
 
+    // a second of a tone, 48 kHz mono, as a WAV file
+    static bool writeTone(const QString &path)
+    {
+        const int n = 48000;
+        QByteArray pcm(n * 2, '\0');
+        for (int i = 0; i < n; ++i)
+            reinterpret_cast<qint16 *>(pcm.data())[i] = qint16(8000 * std::sin(i * 440 * 2 * M_PI / n));
+        const auto le = [](quint32 v, int bytes) {
+            QByteArray b;
+            for (int i = 0; i < bytes; ++i)
+                b.append(char(v >> (8 * i)));
+            return b;
+        };
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly))
+            return false;
+        f.write("RIFF" + le(36 + pcm.size(), 4) + "WAVEfmt " + le(16, 4) + le(1, 2) + le(1, 2) + le(n, 4) + le(n * 2, 4)
+                + le(2, 2) + le(16, 2) + "data" + le(pcm.size(), 4) + pcm);
+        return true;
+    }
+
 private Q_SLOTS:
     void initTestCase()
     {
@@ -126,23 +147,8 @@ private Q_SLOTS:
 
     void toAac()
     {
-        // a second of a tone, 48 kHz mono, as a WAV file
-        const int n = 48000;
-        QByteArray pcm(n * 2, '\0');
-        for (int i = 0; i < n; ++i)
-            reinterpret_cast<qint16 *>(pcm.data())[i] = qint16(8000 * std::sin(i * 440 * 2 * M_PI / n));
-        const auto le = [](quint32 v, int bytes) {
-            QByteArray b;
-            for (int i = 0; i < bytes; ++i)
-                b.append(char(v >> (8 * i)));
-            return b;
-        };
         const QString from = m_tmp.filePath(u"voice.wav"_s), to = m_tmp.filePath(u"voice.aac"_s);
-        QFile f(from);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("RIFF" + le(36 + pcm.size(), 4) + "WAVEfmt " + le(16, 4) + le(1, 2) + le(1, 2) + le(n, 4) + le(n * 2, 4)
-                + le(2, 2) + le(16, 2) + "data" + le(pcm.size(), 4) + pcm);
-        f.close();
+        QVERIFY(writeTone(from));
 
         QString error;
         QVERIFY2(media::toAac(from, to, &error), qPrintable(error));
@@ -161,6 +167,22 @@ private Q_SLOTS:
 
         QVERIFY(!media::toAac(clip(64, 64), m_tmp.filePath(u"none.aac"_s), &error));
         QCOMPARE(error, u"no audio stream"_s);
+    }
+
+    // (Android's recorder writes FLAC)
+    void toOpus()
+    {
+        if (!media::hasEncoder("libopus"))
+            QSKIP("no libopus in this FFmpeg");
+        const QString from = m_tmp.filePath(u"voice.wav"_s), to = m_tmp.filePath(u"voice.ogg"_s);
+        QVERIFY(writeTone(from));
+        QString error;
+        QVERIFY2(media::toOpus(from, to, &error), qPrintable(error));
+        const media::Info i = media::probe(to);
+        QCOMPARE(i.audio, u"opus"_s);
+        QCOMPARE(i.format, u"ogg"_s);
+        QVERIFY(std::abs(i.duration - media::probe(from).duration) < 0.1);
+        QVERIFY(!media::isSilent(media::decodeAudio(to, 8000)));
     }
 
     void notMedia()

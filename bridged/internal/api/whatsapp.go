@@ -191,6 +191,9 @@ func (s *Server) session(ctx context.Context, raw json.RawMessage) (any, error) 
 			_ = wc.Client.SendPresence(ctx, state)
 			continue
 		}
+		if p.Focused && p.Network == n.Name && p.Room != "" {
+			n.freshen(id.RoomID(p.Room))
+		}
 		login, err := n.defaultLogin()
 		if err != nil || !login.Client.IsLoggedIn() {
 			continue

@@ -190,6 +190,7 @@ Item {
                     onClicked: root.openSettings()
                 }
                 HeaderButton {
+                    visible: !Desktop.phone
                     icon.name: page.collapsed ? "sidebar-expand-left" : "sidebar-collapse-left"
                     text: page.collapsed ? qsTr("Expand the list (Ctrl+B)") : qsTr("Collapse the list to avatars (Ctrl+B)")
                     Layout.alignment: Qt.AlignHCenter
@@ -363,7 +364,7 @@ Item {
             readonly property bool hasUnread: chat.unread > 0 || chat.marked_unread
 
             width: ListView.view.width
-            highlighted: Workspace.currentChats.indexOf(chat.id) >= 0
+            highlighted: !Desktop.phone && Workspace.currentChats.indexOf(chat.id) >= 0
             readonly property Component tint: RowTint {}
             Component.onCompleted: if (Qt.platform.os === "windows") background = tint.createObject(del, {row: del})
             onClicked: {
@@ -374,6 +375,13 @@ Item {
                 if (page.searching)
                     searchField.clear();
             }
+            // (the button's own: the finger lifted after it is no click)
+            onPressAndHold: {
+                if (!Desktop.phone)
+                    return;
+                chatMenu.active = true;
+                chatMenu.item.popup();
+            }
 
             QQC2.ToolTip.text: chat.name + (typingText ? " — " + typingText : "")
             QQC2.ToolTip.visible: page.collapsed && hovered
@@ -381,7 +389,16 @@ Item {
 
             TapHandler {
                 acceptedButtons: Qt.RightButton
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus // (a finger has no buttons: it would do)
                 onTapped: {
+                    chatMenu.active = true;
+                    chatMenu.item.popup();
+                }
+            }
+            TapHandler {
+                enabled: !Desktop.phone
+                acceptedDevices: PointerDevice.TouchScreen
+                onLongPressed: {
                     chatMenu.active = true;
                     chatMenu.item.popup();
                 }
@@ -400,16 +417,23 @@ Item {
                     parent: del
                     QQC2.MenuItem {
                         text: qsTr("Open in a new tab")
+                        visible: !Desktop.phone
+                        height: visible ? implicitHeight : 0
                         icon.name: "tab-new"
                         onTriggered: Workspace.openChat(del.chat.id)
                     }
                     QQC2.MenuItem {
                         text: qsTr("Open beside the current chat")
+                        visible: !Desktop.phone
+                        height: visible ? implicitHeight : 0
                         icon.name: "view-split-left-right"
                         enabled: Workspace.count > 0
                         onTriggered: Workspace.openBeside(del.chat.id)
                     }
-                    QQC2.MenuSeparator {}
+                    QQC2.MenuSeparator {
+                        visible: !Desktop.phone
+                        height: visible ? implicitHeight : 0
+                    }
                     QQC2.MenuItem {
                         text: del.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
                         icon.name: "pin"

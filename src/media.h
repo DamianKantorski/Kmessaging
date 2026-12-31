@@ -50,7 +50,7 @@ struct Job {
     QByteArray hwDevice;         // "vaapi", "qsv", "d3d11va": a device for hwupload
     QString hwNode;              // its node or adapter ("/dev/dri/renderD128"); empty: the default
 
-    enum Audio { NoAudio, CopyAudio, AacAudio } audio = NoAudio;
+    enum Audio { NoAudio, CopyAudio, AacAudio, OpusAudio } audio = NoAudio;
     int audioBitrate = 128000;
     bool noVideo = false;        // the sound alone
 };
@@ -82,6 +82,9 @@ bool encoderWorks(const QByteArray &encoder, const QString &filter, const Option
 // a recording as AAC in ADTS, the one form Signal's apps take for a voice
 // message
 bool toAac(const QString &from, const QString &to, QString *error = nullptr);
+// a recording as Opus in Ogg, what the networks take for a voice message:
+// Qt's recorder writes another codec where it has no Opus (Android)
+bool toOpus(const QString &from, const QString &to, QString *error = nullptr);
 
 // the file's first audio stream as signed 16-bit mono samples at rate Hz
 QByteArray decodeAudio(const QString &path, int rate, QString *error = nullptr);

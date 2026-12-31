@@ -13,11 +13,12 @@ QQC2.ApplicationWindow {
     required property var app
 
     title: qsTr("Linked chats")
-    width: Kirigami.Units.gridUnit * 46
-    height: Kirigami.Units.gridUnit * 36
-    minimumWidth: Kirigami.Units.gridUnit * 34
+    width: Kirigami.Units.gridUnit * (Desktop.phone ? 22 : 46)
+    height: Kirigami.Units.gridUnit * (Desktop.phone ? 44 : 36)
+    minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 34)
     minimumHeight: Kirigami.Units.gridUnit * 24
-    flags: Qt.Dialog
+    // (Android gives a dialog the size it asks for, a window the whole screen)
+    flags: Qt.platform.os === "android" ? Qt.Window : Qt.Dialog
     color: Kirigami.Theme.backgroundColor
 
     // the group being changed; "" for a new one
@@ -79,7 +80,7 @@ QQC2.ApplicationWindow {
     }
 
     Shortcut {
-        sequences: [StandardKey.Cancel, StandardKey.Close]
+        sequences: [StandardKey.Cancel, StandardKey.Close, "Back"] // (a phone's)
         onActivated: win.close()
     }
 
@@ -96,12 +97,17 @@ QQC2.ApplicationWindow {
         }
     }
 
-    RowLayout {
+    GridLayout {
         anchors.fill: parent
-        spacing: 0
+        columnSpacing: 0
+        rowSpacing: 0
+        // (on a phone the groups are above the one being changed)
+        columns: Desktop.phone ? 1 : 3
 
         QQC2.ScrollView {
-            Layout.fillHeight: true
+            Layout.fillHeight: !Desktop.phone
+            Layout.fillWidth: Desktop.phone
+            Layout.preferredHeight: Desktop.phone ? Math.min(contentHeight + Kirigami.Units.smallSpacing * 2, Kirigami.Units.gridUnit * 9) : -1
             Layout.preferredWidth: Kirigami.Units.gridUnit * 12
             QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
             ListView {
@@ -154,7 +160,10 @@ QQC2.ApplicationWindow {
                 }
             }
         }
-        Kirigami.Separator { Layout.fillHeight: true }
+        Kirigami.Separator {
+            Layout.fillHeight: !Desktop.phone
+            Layout.fillWidth: Desktop.phone
+        }
 
         ColumnLayout {
             Layout.fillWidth: true

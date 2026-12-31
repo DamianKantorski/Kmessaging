@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app on Android; CMakeLists.txt fills in the @…@, androiddeployqt the %%…%%. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"
+    android:versionCode="-- %%INSERT_VERSION_CODE%% --" android:versionName="-- %%INSERT_VERSION_NAME%% --">
+    <!-- %%INSERT_PERMISSIONS -->
+    <!-- %%INSERT_FEATURES -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <supports-screens android:anyDensity="true" android:largeScreens="true" android:normalScreens="true" android:smallScreens="true" />
+    <!-- no backup: the folder holds the networks' keys, which the keystore of another phone could not open -->
+    <application android:name="org.qtproject.qt.android.bindings.QtApplication"
+        android:appComponentFactory="io.github.damiankantorski.kmessaging.Parts" tools:replace="android:appComponentFactory" android:label="@KM_DISPLAY@"
+        android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:dataExtractionRules="@xml/no_backup"
+        android:hardwareAccelerated="true" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="false"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        <activity android:name="io.github.damiankantorski.kmessaging.KmActivity" android:exported="true" android:launchMode="singleTask"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
+            android:windowSoftInputMode="adjustResize" android:screenOrientation="unspecified">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.lib_name" android:value="-- %%INSERT_APP_LIB_NAME%% --" />
+            <meta-data android:name="android.app.arguments" android:value="-- %%INSERT_APP_ARGUMENTS%% --" />
+            <!-- messages come while it is not on the screen -->
+            <meta-data android:name="android.app.background_running" android:value="true" />
+        </activity>
+        <activity android:name="io.github.damiankantorski.kmessaging.LoginActivity" android:exported="false"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name="io.github.damiankantorski.kmessaging.RestartActivity" android:exported="false" android:process=":restart"
+            android:taskAffinity="" android:excludeFromRecents="true" android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+        <service android:name="io.github.damiankantorski.kmessaging.KmService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the connections to the messaging networks, which have no push service for this app" />
+        </service>
+        <!-- the app's core without its window, started by the one above -->
+        <service android:name="io.github.damiankantorski.kmessaging.CoreService" android:exported="false">
+            <meta-data android:name="android.app.lib_name" android:value="-- %%INSERT_APP_LIB_NAME%% --" />
+            <meta-data android:name="android.app.arguments" android:value="--hidden" />
+        </service>
+        <receiver android:name="io.github.damiankantorski.kmessaging.ReplyReceiver" android:exported="false" />
+        <receiver android:name="io.github.damiankantorski.kmessaging.BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <provider android:name="io.github.damiankantorski.kmessaging.Files" android:authorities="@KM_ANDROID_ID@.files"
+            android:exported="false" android:grantUriPermissions="true" />
+    </application>
+</manifest>
