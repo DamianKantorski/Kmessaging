@@ -7,6 +7,7 @@
 #include <QUrl>
 
 #include <memory>
+#include <utility>
 
 class AndroidPlatform : public QObject, public Platform
 {
@@ -22,8 +23,6 @@ public:
     // the system's WebView
     bool hasWebLogin() const override { return true; }
     WebLogin *openWebLogin(const QByteArray &request, QObject *parent) override;
-    // the service lets go of the bridge it held while there was no app
-    void beforeBridge() override;
     QString crashFile() const override;
 
     // a chosen document copied into the cache under its name; its path, or ""
@@ -37,6 +36,11 @@ public:
     // the chat a notification asked for before anyone listened (the app was
     // started by it); from now on they are told by the signals
     QString listen();
+    // before Qt's application object, when there is no window (CoreService.java)
+    static void inService();
+    // the core is up: what notifications asked for is told, and the service
+    // keeps it while the app is not on the screen
+    static void ready();
 
 Q_SIGNALS:
     // a notification tapped, or answered
@@ -48,5 +52,6 @@ private:
     std::unique_ptr<SecretStore> m_secrets;
     bool m_listened = false;
     QString m_asked;
+    QList<std::pair<QString, QString>> m_answers;
     friend void tellChat(const QString &chat, const QString &text);
 };

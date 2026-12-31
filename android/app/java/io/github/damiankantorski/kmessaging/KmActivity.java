@@ -12,38 +12,30 @@ import org.qtproject.qt.android.bindings.QtActivity;
  */
 public final class KmActivity extends QtActivity {
     private static boolean begun;
-    private static String pending;
 
     @Override
     public void onCreate(Bundle state) {
         final boolean again = begun;
         begun = true;
+        KmService.appOpens();
         super.onCreate(state);
-        final String chat = getIntent().getStringExtra("chat");
         if (again) {
-            startActivity(new Intent(this, RestartActivity.class).putExtra("pid", android.os.Process.myPid()).putExtra("chat", chat)
-                    .putExtra("extraenvvars", getIntent().getStringExtra("extraenvvars")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
-            Native.quit();
+            RestartActivity.anew(this);
             return;
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 7);
-        pending = chat;
-    }
-
-    /** The app's core is up: what was tapped before that. */
-    static void ready() {
-        final String chat = pending;
-        pending = null;
-        if (chat != null) Native.chatFromNotification(chat, "");
+        open(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        open(i);
+    }
+
+    private static void open(Intent i) {
         final String chat = i.getStringExtra("chat");
-        if (chat == null) return;
-        if (KmService.appHasBridge()) Native.chatFromNotification(chat, "");
-        else pending = chat;
+        if (chat != null) Native.tell(chat, "");
     }
 }

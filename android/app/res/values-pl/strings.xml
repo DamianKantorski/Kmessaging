@@ -4,6 +4,5 @@
     <string name="channel_kept">Połączenie w tle</string>
     <string name="channel_news">Wiadomości</string>
     <string name="channel_quiet">Wiadomości z dźwiękiem aplikacji</string>
-    <string name="new_message">Nowa wiadomość</string>
     <string name="reply">Odpowiedz</string>
 </resources>

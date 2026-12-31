@@ -40,13 +40,10 @@ final class Notes {
                 .setAutoCancel(true).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE);
         final Bitmap face = small(avatar);
         if (face != null) b.setLargeIcon(face);
-        // answered where the app is there to send it
-        if (KmService.appHasBridge()) {
-            final PendingIntent answer = PendingIntent.getBroadcast(c, id, new Intent(c, ReplyReceiver.class).putExtra("chat", chat),
-                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
-            b.addAction(new Notification.Action.Builder((Icon) null, c.getString(R.string.reply), answer)
-                    .addRemoteInput(new RemoteInput.Builder("text").setLabel(c.getString(R.string.reply)).build()).build());
-        }
+        final PendingIntent answer = PendingIntent.getBroadcast(c, id, new Intent(c, ReplyReceiver.class).putExtra("chat", chat),
+                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+        b.addAction(new Notification.Action.Builder((Icon) null, c.getString(R.string.reply), answer)
+                .addRemoteInput(new RemoteInput.Builder("text").setLabel(c.getString(R.string.reply)).build()).build());
         c.getSystemService(NotificationManager.class).notify(chat, 2, b.build());
     }
 

@@ -1,6 +1,5 @@
 #include "androidplatform.h"
 
-#include "accountdirs.h"
 #include "crashwatch.h"
 
 #include <QCoreApplication>
@@ -9,17 +8,24 @@
 #include <QJniObject>
 #include <QPointer>
 #include <QStandardPaths>
+#include <QtPlugin>
+#include <QtCore/private/qjnihelpers_p.h>
 
 #include <utility>
 
 using namespace Qt::StringLiterals;
+
+// HEIC pictures (androidheif.cpp)
+Q_IMPORT_PLUGIN(AndroidHeifPlugin)
 
 void tellChat(const QString &chat, const QString &text)
 {
     auto *p = AndroidPlatform::instance();
     if (!p)
         return;
-    if (!text.isEmpty())
+    if (!text.isEmpty() && !p->m_listened)
+        p->m_answers.append({chat, text});
+    else if (!text.isEmpty())
         Q_EMIT p->answered(chat, text);
     else if (p->m_listened)
         Q_EMIT p->chatAsked(chat);
@@ -154,6 +160,8 @@ AndroidPlatform::~AndroidPlatform()
 QString AndroidPlatform::listen()
 {
     m_listened = true;
+    for (const auto &[chat, text] : std::exchange(m_answers, {}))
+        Q_EMIT answered(chat, text);
     return std::exchange(m_asked, {});
 }
 
@@ -162,11 +170,24 @@ WebLogin *AndroidPlatform::openWebLogin(const QByteArray &request, QObject *pare
     return new WebLoginActivity(request, parent);
 }
 
-void AndroidPlatform::beforeBridge()
+void AndroidPlatform::inService()
 {
-    // comes back once the service's own bridge has closed its databases
-    QJniObject::callStaticMethod<void>(kClass, "appTakesBridge", "(Landroid/content/Context;Ljava/lang/String;)V", context().object(),
-                                       jstr(accountdirs::bridged(QStringLiteral(KMESSAGING_BRIDGED))).object<jstring>());
+    // Android's main thread waits, in QtService, for the program to say what
+    // it answers a bind with. Qt means it to be said by QAndroidService, an
+    // application object without Gui; ours has Gui, whose clipboard waits for
+    // that main thread as it is made: said first, neither waits for ever.
+    // (CoreService answers a bind itself, this is never asked)
+    static struct : QtAndroidPrivate::OnBindListener {
+        jobject onBind(jobject) override { return nullptr; }
+    } nothing;
+    // (as its constructor does: one waits for what the other ends)
+    QtAndroidPrivate::acuqireServiceSetup(0);
+    QtAndroidPrivate::setOnBindListener(&nothing);
+}
+
+void AndroidPlatform::ready()
+{
+    QJniObject::callStaticMethod<void>(kClass, "coreIsUp", "(Landroid/content/Context;)V", context().object());
     QJniEnvironment().checkAndClearExceptions();
 }
 

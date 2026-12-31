@@ -60,6 +60,7 @@ Kirigami.Dialog {
             Layout.fillWidth: true
             placeholderText: "05…"
             font.family: "monospace"
+            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
             enabled: !dialog.starting
             onAccepted: dialog.start()
         }

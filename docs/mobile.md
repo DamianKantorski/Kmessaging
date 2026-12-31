@@ -44,7 +44,7 @@ Stan na 31.12.2026: etapy 1–4 zrobione, sprawdzone tylko w emulatorze. Zostaje
    Wspólny dla obu systemów, nie wymaga telefonu.
 3. *(zrobione)* **Wydzielenie rdzenia** do biblioteki bez Qt Widgets i bez bibliotek KDE; za interfejsami
    powiadomienia, klucze, logowanie w przeglądarce, aktualizacje. Wersje na komputer działają jak dotąd.
-4. *(zrobione bez Session i aparatu, wyniki niżej)* **Android:** pełna aplikacja (TDLib, libsession, FFmpeg, libsignal dla arm64), powiadomienia,
+4. *(zrobione bez aparatu, wyniki niżej)* **Android:** pełna aplikacja (TDLib, libsession, FFmpeg, libsignal dla arm64), powiadomienia,
    klucze w Keystore, wybór plików i aparat, podpisany APK.
 5. **Snap:** najpierw Ubuntu na komputerze (maszyna testowa), potem arm64 i Ubuntu Touch.
 
@@ -76,14 +76,22 @@ Android 16, sieć demo, `android/build.sh`:
 - Telegram łączy się i pokazuje kod QR, strona logowania Messengera otwiera się w WebView. Na żadne prawdziwe konto
   nikt się nie logował.
 - Powiadomienia z odpowiadaniem przychodzą, gdy aplikacja jest schowana; stuknięcie otwiera czat, także przy starcie od zera.
-- Po zamknięciu z listy ostatnich system w sekundę wznawia samą usługę, która trzyma mostek i powiadamia.
-  **Telegram wtedy milczy** do otwarcia aplikacji: jego biblioteka działa tylko w niej.
+- Po zamknięciu z listy ostatnich system wznawia samą usługę, a ona po 3 s uruchamia rdzeń aplikacji bez okna
+  (jak `--hidden` na komputerze): wszystkie sieci, także Telegram i Session, powiadamiają i przyjmują odpowiedzi.
+  Tak samo po włączeniu telefonu i po aktualizacji. Zajmuje wtedy ok. 120 MB (sieć demo).
+- Qt startuje w procesie tylko raz, więc otwarcie aplikacji kończy rdzeń bez okna (bazy zamknięte) i zaczyna proces
+  od nowa; samo przejęcie to ok. 0,1 s. Dwa rdzenie nigdy nie mają tych samych baz.
 - Nagranie głosu: Qt na Androidzie nie ma Opusa i zapisuje FLAC; przekodowujemy je sami. Demo głosu nie przyjmuje,
   więc samo wysłanie nie jest sprawdzone.
 
-Czego nie ma: Session (libsession z biblioteką vips trzeba dopiero zbudować dla Androida), robienia zdjęć aparatem,
-sprawdzania pisowni, startu po włączeniu telefonu, podpisu wydania i aktualizacji.
-Pakiet ma 257 MB, bo niesie wszystkie biblioteki nieskompresowane; do odchudzenia. Wersja arm64 się buduje,
+- Session: libsession buduje na Androida wszystkie swoje biblioteki sama. W emulatorze konto zakłada się i zostaje
+  po ponownym uruchomieniu (bez sieci), a osobna próba bez konta pobrała listę węzłów z prawdziwej sieci.
+- Zdjęcia HEIC (z iPhone'a i wielu aparatów) czyta dekoder Androida, przez wtyczkę obrazów Qt (`src/androidheif.cpp`),
+  więc działają w każdej sieci, a przy wysyłaniu zamieniają się na JPEG. Własnego dekodera HEVC nie niesiemy: patenty.
+
+Czego nie ma: robienia zdjęć aparatem,
+sprawdzania pisowni, podpisu wydania i aktualizacji.
+Pakiet ma 279 MB, bo niesie wszystkie biblioteki nieskompresowane; do odchudzenia. Wersja arm64 się buduje,
 ale nie była uruchomiona.
 
 ## Źródła

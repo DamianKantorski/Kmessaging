@@ -3,49 +3,58 @@ package io.github.damiankantorski.kmessaging;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import java.util.HashMap;
-import java.util.Map;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /**
- * Keeps the process, and with it the connections, while the app is not on the screen. The bridge is the app's as long as
- * there is one (it runs in this process). Closed from the list of recent apps, the app takes the process with it; the system
- * then starts this service again, alone, and it holds the bridge itself until the app is back.
+ * Keeps the process, and with it the connections, while the app is not on the screen. Closed from the list of recent apps, the
+ * app takes the process with it; the system then starts this service again, alone, and it starts the app's core without a
+ * window (CoreService), which tells of messages until the app is opened (Parts).
  */
 public final class KmService extends Service {
-    private static final Object lock = new Object();
-    private static boolean app, alone;
-    private static final Map<String, String> prefixes = Map.of("whatsapp", "wa", "messenger", "fb", "instagram", "ig", "signal", "sig", "demo", "demo");
+    // (all on the main thread)
+    private static boolean app;
 
-    private final Map<String, JSONObject> rooms = new HashMap<>();
+    private final Handler clock = new Handler(Looper.getMainLooper());
+    private final ServiceConnection core = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder binder) {}
 
-    static boolean appHasBridge() {
-        synchronized (lock) {
-            return app;
-        }
+        @Override
+        public void onServiceDisconnected(ComponentName name) {}
+    };
+    private boolean bound;
+
+    /** The app's window is being made in this process: the core is its own. */
+    static void appOpens() {
+        app = true;
     }
 
-    /** The app is about to open the bridge: back once this one's is closed and its databases with it. */
-    static void appTakes(Context c, String data) {
-        synchronized (lock) {
-            app = true;
-            if (alone) Bridge.close();
-            alone = false;
-        }
-        c.getSharedPreferences("service", MODE_PRIVATE).edit().putString("data", data)
-                .putBoolean("demo", "1".equals(System.getenv("KMESSAGING_BRIDGED_DEMO"))).apply();
+    private static SharedPreferences kept(Context c) {
+        return c.getSharedPreferences("service", MODE_PRIVATE);
+    }
+
+    /** From the app, once it is up. */
+    static void keep(Context c) {
+        kept(c).edit().putBoolean("used", true).putBoolean("demo", "1".equals(System.getenv("KMESSAGING_BRIDGED_DEMO"))).apply();
         c.startForegroundService(new Intent(c, KmService.class));
-        new Handler(Looper.getMainLooper()).post(KmActivity::ready);
+    }
+
+    /** Without the app: after the phone was turned on, or for an answer to a notification. Not before the app was ever opened. */
+    static void begin(Context c) {
+        if (kept(c).getBoolean("used", false)) c.startForegroundService(new Intent(c, KmService.class));
+    }
+
+    static boolean demo(Context c) {
+        return kept(c).getBoolean("demo", false);
     }
 
     @Override
@@ -57,54 +66,13 @@ public final class KmService extends Service {
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
         // (an app being opened comes within this)
-        new Handler(Looper.getMainLooper()).postDelayed(this::holdAlone, 4000);
+        clock.postDelayed(this::alone, 3000);
     }
 
-    private void holdAlone() {
-        final SharedPreferences kept = getSharedPreferences("service", MODE_PRIVATE);
-        final String data = kept.getString("data", "");
-        if (data.isEmpty()) return;
-        synchronized (lock) {
-            if (app || alone) return;
-            try {
-                alone = Bridge.open(new JSONObject().put("data_dir", data).put("version", "service")
-                        .put("demo", kept.getBoolean("demo", false)), this::update) > 0;
-            } catch (JSONException e) {
-                android.util.Log.w("kmessaging", e);
-            }
-            android.util.Log.i("kmessaging", "the service holds the bridge: " + alone);
-        }
-    }
-
-    private void update(JSONObject u) throws JSONException {
-        switch (u.getString("update")) {
-            case "ready":
-                for (String n : prefixes.keySet())
-                    Bridge.ask("chats", new JSONObject().put("network", n), a -> {
-                        final JSONObject r = a.optJSONObject("result");
-                        final JSONArray all = r == null ? null : r.optJSONArray("chats");
-                        for (int i = 0; all != null && i < all.length(); ++i) keep(n, all.getJSONObject(i));
-                    });
-                break;
-            case "room":
-                final String network = u.getString("network");
-                final JSONObject room = u.getJSONObject("room"), before = keep(network, room);
-                if (before != null && room.optInt("unread") > before.optInt("unread") && room.optLong("muted_until") < System.currentTimeMillis())
-                    Notes.show(this, prefixes.getOrDefault(network, network) + ":" + room.getString("id"), room.optString("name"), text(room), room.optString("avatar_path"), true);
-                break;
-            default:
-        }
-    }
-
-    private synchronized JSONObject keep(String network, JSONObject room) throws JSONException {
-        return rooms.put(network + room.getString("id"), room);
-    }
-
-    /** What came, or only that something did: kinds without words are codes here ("m.image"). */
-    private String text(JSONObject room) {
-        final String p = room.optString("preview"), who = room.optString("preview_from");
-        if (p.isEmpty() || p.startsWith("m.") || p.startsWith("call:") || p.equals("sticker") || p.equals("🚫")) return getString(R.string.new_message);
-        return who.isEmpty() ? p : who + ": " + p;
+    private void alone() {
+        if (app || bound || !kept(this).getBoolean("used", false)) return;
+        bound = bindService(new Intent(this, CoreService.class), core, BIND_AUTO_CREATE);
+        android.util.Log.i("kmessaging", "the core without a window: " + bound);
     }
 
     @Override
@@ -114,10 +82,8 @@ public final class KmService extends Service {
 
     @Override
     public void onDestroy() {
-        synchronized (lock) {
-            if (alone) Bridge.close();
-            alone = false;
-        }
+        clock.removeCallbacksAndMessages(null);
+        if (bound) unbindService(core);
         super.onDestroy();
     }
 

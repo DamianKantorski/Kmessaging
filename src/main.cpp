@@ -23,6 +23,7 @@ using Application = QApplication;
 #include <clocale>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 
 #if defined(__GLIBC__)
@@ -149,6 +150,10 @@ static int run(int argc, char *argv[])
         qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", "");
 
     applog::start();
+#ifdef Q_OS_ANDROID
+    if (argc > 1 && std::strcmp(argv[argc - 1], "--hidden") == 0)
+        AndroidPlatform::inService();
+#endif
     // Kirigami's desktop style needs QApplication (QStyle); a phone has another
     Application app(argc, argv);
     // Qt has just taken the system's locale; FFmpeg reads numbers with
@@ -359,6 +364,9 @@ static int run(int argc, char *argv[])
     });
 #endif
 
+#ifdef Q_OS_ANDROID
+    AndroidPlatform::ready();
+#endif
     const int rc = app.exec();
     crashwatch::finished();
     // The services keep QML callbacks (QJSValue) of requests still under way;

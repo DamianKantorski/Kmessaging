@@ -6,12 +6,15 @@
 #include "sounds.h"
 
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QTimer>
 
 Desktop::Desktop(QObject *parent)
     : QObject(parent)
 {
+    // the core alone, in the service (CoreService.java)
+    m_windowLoaded = !QCoreApplication::arguments().contains(QStringLiteral("--hidden"));
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &Desktop::clipboardChanged);
     if (auto *p = AndroidPlatform::instance()) {
         connect(p, &AndroidPlatform::chatAsked, this, [this](const QString &chat) {

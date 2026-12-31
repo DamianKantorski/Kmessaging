@@ -5,18 +5,27 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.ColorSpace;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.concurrent.CancellationException;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -35,6 +44,29 @@ public final class Native {
 
     /** Ends the app's core, the databases closed, and with it the process. */
     static native void quit();
+
+    // --- from notifications, kept until the core is there to hear them (all on the main thread)
+    private static final ArrayList<String[]> untold = new ArrayList<>();
+    private static boolean up, ending;
+
+    /** A notification tapped, or answered with `text`. */
+    static void tell(String chat, String text) {
+        if (up) chatFromNotification(chat, text);
+        else untold.add(new String[] {chat, text});
+    }
+
+    private static void isUp() {
+        up = true;
+        if (ending) quit();
+        for (String[] t : untold) chatFromNotification(t[0], t[1]);
+        untold.clear();
+    }
+
+    /** quit(), or as soon as the core can hear it. */
+    static void end() {
+        ending = true;
+        if (up) quit();
+    }
 
     // --- small secrets, encrypted with a key that never leaves the keystore
     private static SecretKey key() throws Exception {
@@ -93,9 +125,12 @@ public final class Native {
         LoginActivity.close();
     }
 
-    // --- the bridge: the app's while there is one, else the service's
-    static void appTakesBridge(Context c, String data) {
-        KmService.appTakes(c, data);
+    /** The core is up: with a window, from now on the service keeps it; without one, that has already begun. */
+    static void coreIsUp(Context c) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (!CoreService.isHere()) KmService.keep(c);
+            isUp();
+        });
     }
 
     // --- notifications
@@ -105,6 +140,44 @@ public final class Native {
 
     static void closeNotification(Context c, String chat) {
         Notes.close(c, chat);
+    }
+
+    // --- HEIC pictures, which Qt has no decoder for (src/androidheif.cpp)
+    private static ImageDecoder.Source source(byte[] file) {
+        return ImageDecoder.createSource(ByteBuffer.wrap(file));
+    }
+
+    /** Its width in the upper half, its height in the lower; 0: not one the system reads. */
+    static long heifSize(byte[] file) {
+        final long[] size = {0};
+        try {
+            // the only way to the size alone: out of the decoder once it is known
+            ImageDecoder.decodeBitmap(source(file), (d, info, s) -> {
+                size[0] = (long) info.getSize().getWidth() << 32 | info.getSize().getHeight();
+                throw new CancellationException();
+            });
+        } catch (CancellationException e) {
+            return size[0];
+        } catch (IOException | RuntimeException e) {
+            android.util.Log.w("kmessaging", "HEIC not read", e);
+        }
+        return 0;
+    }
+
+    /** The picture, `width` by `height` unless they are 0; null: it could not be decoded. */
+    static Bitmap heif(byte[] file, int width, int height) {
+        try {
+            final Bitmap b = ImageDecoder.decodeBitmap(source(file), (d, info, s) -> {
+                d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                d.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
+                if (width > 0 && height > 0) d.setTargetSize(width, height);
+            });
+            // (one of 10 bits a colour may come as such)
+            return b.getConfig() == Bitmap.Config.ARGB_8888 ? b : b.copy(Bitmap.Config.ARGB_8888, false);
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            android.util.Log.w("kmessaging", "HEIC not decoded", e);
+            return null;
+        }
     }
 
     // --- files

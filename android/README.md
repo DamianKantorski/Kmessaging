@@ -8,7 +8,7 @@ Pełna aplikacja z `src/` i `qml/`, z częścią w Javie (`app/java`) i z mostki
 docker build -t kmessaging-build:android -f docker/Dockerfile.android docker
 android/in.sh android/sdk.sh                        # raz: SDK, NDK, emulator, obraz systemu
 for p in qt openssl protobuf kde ffmpeg tdlib signal; do android/in.sh android/deps.sh x86_64 $p; done   # raz, ok. 10 minut
-android/in.sh android/build.sh x86_64               # dla emulatora; arm64-v8a: dla telefonów (i dla nich deps.sh)
+android/in.sh android/build.sh x86_64               # dla emulatora; arm64-v8a: dla telefonów (i dla nich deps.sh); za pierwszym razem dłużej, przez biblioteki Session
 ```
 
 Wynik: `build-dist/android/kmessaging-<procesor>.apk`, podpisany kluczem tego komputera, do prób, nie do rozdawania.
@@ -33,9 +33,13 @@ android/emulator.sh stop
 | Plik | Rola |
 |---|---|
 | `app/java/…/KmActivity.java` | okno Qt; czat z powiadomienia |
-| `app/java/…/KmService.java` | usługa w tle; sama trzyma mostek, gdy aplikacji nie ma |
+| `app/java/…/KmService.java` | usługa w tle; gdy aplikacji nie ma, uruchamia jej rdzeń bez okna |
+| `app/java/…/CoreService.java` | ten rdzeń (`--hidden`): wszystkie sieci i powiadomienia |
+| `app/java/…/Parts.java`, `HandoverActivity.java` | otwarcie aplikacji, gdy rdzeń bez okna działa: kończy go i zaczyna od nowa |
+| `app/java/…/BootReceiver.java` | start po włączeniu telefonu i po aktualizacji |
 | `app/java/…/Native.java` | to, o co prosi C++ (`src/androidplatform.cpp`): klucze w Keystore, pliki, powiadomienia |
 | `app/java/…/LoginActivity.java` | strona logowania sieci w systemowym WebView |
 | `app/java/…/RestartActivity.java` | uruchamia aplikację od nowa, gdy system zabrał jej okno |
+| `own-names.sh` | osobne nazwy funkcji w GnuTLS (Session), które ma też OpenSSL |
 | `qml/Theme.qml` | kolory Kirigami z palety aplikacji |
 | `trial/` | próba z etapu 1: sam mostek (`android/in.sh android/trial/build.sh`), z serwerem `push-server.py` |

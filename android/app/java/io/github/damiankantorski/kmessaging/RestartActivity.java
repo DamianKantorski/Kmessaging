@@ -12,6 +12,14 @@ public final class RestartActivity extends Activity {
     private final Handler clock = new Handler(Looper.getMainLooper());
     private int pid, tries;
 
+    /** The app opened as `a` was, in a new process once this one's core has ended. */
+    static void anew(Activity a) {
+        final Intent i = a.getIntent();
+        a.startActivity(new Intent(a, RestartActivity.class).putExtra("pid", android.os.Process.myPid()).putExtra("chat", i.getStringExtra("chat"))
+                .putExtra("extraenvvars", i.getStringExtra("extraenvvars")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+        Native.end();
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);

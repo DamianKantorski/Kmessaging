@@ -52,7 +52,7 @@ if(WIN32)
 elseif(ANDROID)
     # (android/build.sh) no Widgets, no D-Bus; the system's side is Java's
     # (android/app/java)
-    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Network Multimedia Svg LinguistTools)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Network Multimedia Svg LinguistTools CorePrivate)
     find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami Prison)
 else()
     find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
@@ -245,6 +245,22 @@ if(KMESSAGING_SESSION)
         set(STATIC_LINK ON CACHE BOOL "" FORCE)
         set(STATIC_LIBSTD ON CACHE BOOL "" FORCE)
     endif()
+    if(ANDROID)
+        # Android has none of them, and no glib but this one (Qt has its own
+        # event loop there): libsession builds all of it. Not LTO's halfway
+        # code, which the app's own link would have to finish each time
+        set(BUILD_STATIC_DEPS ON CACHE BOOL "" FORCE)
+        set(SESSIONDEPS_LTO OFF CACHE BOOL "" FORCE)
+        # it compiles them for Android 6 whatever the app is for, which has no
+        # iconv yet; its own check looks at the app's Android, which does
+        set(_sdep_libc_has_iconv OFF CACHE INTERNAL "")
+        # its makers' copies of the sources first: the authors' own servers
+        # drop a version once there is a newer one (each is checked by its sum)
+        set(LOCAL_MIRROR https://builds.session.codes/deps CACHE STRING "" FORCE)
+        # for those built with CMake: the NDK's toolchain, not Qt's around it
+        set(_km_toolchain "${CMAKE_TOOLCHAIN_FILE}")
+        set(CMAKE_TOOLCHAIN_FILE "${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake")
+    endif()
     # fmt and spdlog: always libsession's own (the system's, where it had
     # them, were linked as shared libraries no package named)
     set(DEPS_FORCE_liboxen-logging_SUBMODULE ON CACHE BOOL "" FORCE)
@@ -264,6 +280,9 @@ if(KMESSAGING_SESSION)
     add_subdirectory("${_ls}" libsession EXCLUDE_FROM_ALL SYSTEM)
     if(_km_arch_set)
         unset(CMAKE_LIBRARY_ARCHITECTURE)
+    endif()
+    if(ANDROID)
+        set(CMAKE_TOOLCHAIN_FILE "${_km_toolchain}")
     endif()
     unset(BUILD_SHARED_LIBS)
     set(CMAKE_AUTOMOC ON)
@@ -435,7 +454,11 @@ set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
 
 if(ANDROID)
     # the parts of the app that are a system's own
-    set(KM_APP_SYSTEM src/desktop_android.cpp src/androidplatform.h src/androidplatform.cpp)
+    set(KM_APP_SYSTEM src/desktop_android.cpp src/androidplatform.h src/androidplatform.cpp
+        src/androidheif.cpp)
+    # a plugin of Qt's, built in (Q_IMPORT_PLUGIN in androidplatform.cpp)
+    set_source_files_properties(src/androidheif.cpp PROPERTIES COMPILE_DEFINITIONS QT_STATICPLUGIN)
+    target_link_libraries(kmessaging PRIVATE jnigraphics)
 else()
     set(KM_APP_SYSTEM src/autostart.h src/autostart.cpp src/desktop_tray.cpp src/desktopplatform.h src/desktopplatform.cpp
         src/bridge/olddaemon.h src/bridge/olddaemon.cpp)
@@ -653,7 +676,7 @@ if(WIN32)
         qt_add_resources(kmessaging qt_translations PREFIX /i18n BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}" FILES ${_qt_qm})
     endif()
 elseif(ANDROID)
-    # the package: the Java half, the manifest. The bridge, its Java shim and
+    # the package: the Java half, the manifest. The bridge and
     # the OpenSSL Qt loads (android/build.sh gives them) go beside the app's own
     # library
     set(KMESSAGING_ANDROID_LIBS "" CACHE STRING "Libraries to put into the package")
@@ -699,7 +722,7 @@ elseif(ANDROID)
     qt_add_resources(kmessaging "kirigami_colours" PREFIX "/qt/qml/org/kde/kirigami/styles/Fusion"
         BASE android/qml FILES android/qml/Theme.qml)
     # (looked for by androiddeployqt: the icons are SVG)
-    target_link_libraries(kmessaging PRIVATE Qt6::Svg KF6::Kirigami)
+    target_link_libraries(kmessaging PRIVATE Qt6::Svg KF6::Kirigami Qt6::CorePrivate)
 else()
     target_sources(kmessaging PRIVATE src/secretservice.h src/secretservice_p.h src/secretservice.cpp)
     target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons
@@ -721,10 +744,24 @@ if(KMESSAGING_SESSION)
             set_property(TARGET sessiondep_ext_libevent_core APPEND PROPERTY INTERFACE_LINK_LIBRARIES iphlpapi ws2_32)
         endif()
     endif()
-    # the libvips libsession uses (the system's): HEIC pictures made JPEG for Qt
-    find_package(PkgConfig REQUIRED)
-    pkg_check_modules(KMESSAGING_VIPS REQUIRED IMPORTED_TARGET vips)
-    target_link_libraries(kmcore PRIVATE PkgConfig::KMESSAGING_VIPS)
+    # the libvips libsession uses (the system's; on Android the one it
+    # built): HEIC pictures made JPEG for Qt
+    if(ANDROID)
+        target_link_libraries(kmcore PRIVATE sessiondep::vips)
+        # its GnuTLS beside the OpenSSL of TDLib and ours
+        get_target_property(_km_gnutls sessiondep_ext_gnutls IMPORTED_LOCATION)
+        add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/gnutls-own-names"
+            COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/android/own-names.sh" "${CMAKE_NM}" "${CMAKE_OBJCOPY}"
+                "${_km_gnutls}" "${OPENSSL_CRYPTO_LIBRARY}" km_gnutls_
+            COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_BINARY_DIR}/gnutls-own-names"
+            DEPENDS sessiondep_gnutls_external "${CMAKE_CURRENT_SOURCE_DIR}/android/own-names.sh" VERBATIM)
+        add_custom_target(km_gnutls_names DEPENDS "${CMAKE_BINARY_DIR}/gnutls-own-names")
+        add_dependencies(kmcore km_gnutls_names)
+    else()
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(KMESSAGING_VIPS REQUIRED IMPORTED_TARGET vips)
+        target_link_libraries(kmcore PRIVATE PkgConfig::KMESSAGING_VIPS)
+    endif()
     target_compile_definitions(kmcore PUBLIC KMESSAGING_SESSION)
 else()
     target_sources(kmcore PRIVATE src/session/session_off.cpp)
