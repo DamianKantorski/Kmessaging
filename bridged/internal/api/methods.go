@@ -77,6 +77,8 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.members(ctx, raw)
 	case "history":
 		return s.history(ctx, raw)
+	case "older":
+		return s.older(ctx, raw)
 	case "event":
 		return s.event(ctx, raw)
 	case "search":
@@ -267,6 +269,7 @@ func (s *Server) loginStart(ctx context.Context, raw json.RawMessage) (any, erro
 		baseCancel()
 		return nil, err
 	}
+	proc = lastingLogin(proc)
 	run := &loginRun{net: n, proc: proc, ctx: lctx, baseCancel: baseCancel}
 	key, err := s.putLogin(ctx, run)
 	if err != nil {

@@ -12,6 +12,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -437,8 +438,44 @@ func text(body string) *bridgev2.ConvertedMessage {
 	}}}
 }
 
+// how much Anna's chat has before what is in it at first: more than is
+// fetched unasked
+const OlderMessages = 330
+
+func (cl *client) fetchOlder(p bridgev2.FetchMessagesParams) *bridgev2.FetchMessagesResponse {
+	left := OlderMessages
+	if p.Cursor != "" {
+		left, _ = strconv.Atoi(string(p.Cursor))
+	}
+	from := max(0, left-max(1, p.Count))
+	resp := &bridgev2.FetchMessagesResponse{HasMore: from > 0, Cursor: networkid.PaginationCursor(strconv.Itoa(from)), MarkRead: true}
+	// (the first of them a day before the rest, an hour between two)
+	start := time.Now().Truncate(24 * time.Hour).Add(-time.Duration(OlderMessages+24) * time.Hour)
+	for i := from; i < left; i++ {
+		who := "anna"
+		if i%3 == 0 {
+			who = ""
+		}
+		body := fmt.Sprintf("Earlier message %d", i+1)
+		if i == OlderMessages-1 {
+			// the letters people dress their names up with
+			body += ": 𝘕𝘢𝘵𝘢𝘭𝘪𝘢 𝙼𝚘𝚗𝚘 𝕭𝖔𝖑𝖉 𝒮𝒸𝓇𝒾𝓅𝓉 ꜱᴍᴀʟʟ Ⓒⓘⓡⓒⓛⓔ Ｗｉｄｅ"
+		}
+		resp.Messages = append(resp.Messages, &bridgev2.BackfillMessage{
+			ConvertedMessage: text(body),
+			Sender:           cl.sender(who),
+			ID:               networkid.MessageID(fmt.Sprintf("anna-older%d", i)),
+			Timestamp:        start.Add(time.Duration(i) * time.Hour),
+		})
+	}
+	return resp
+}
+
 func (cl *client) FetchMessages(ctx context.Context, p bridgev2.FetchMessagesParams) (*bridgev2.FetchMessagesResponse, error) {
 	ch := chatByID(p.Portal.ID)
+	if ch != nil && ch.id == "anna" && !p.Forward {
+		return cl.fetchOlder(p), nil
+	}
 	if ch == nil || p.AnchorMessage != nil {
 		return &bridgev2.FetchMessagesResponse{HasMore: false, Forward: p.Forward}, nil
 	}

@@ -1726,8 +1726,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Starsze wiadomości znajdziesz przez wyszukiwanie</translation>
     </message>
     <message>
-        <source>Load older from the phone</source>
-        <translation>Wczytaj starsze z telefonu</translation>
+        <source>Load older messages</source>
+        <translation>Wczytaj starsze wiadomości</translation>
     </message>
     <message>
         <source>No messages</source>

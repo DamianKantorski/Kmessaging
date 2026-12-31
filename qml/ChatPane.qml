@@ -173,6 +173,8 @@ FocusScope {
         if (rows.ready && !rows.extending && !rows.exhausted && messages.count > 0
                 && list.itemAtIndex(messages.count - 1) !== null)
             loadOlder();
+        else if (rows.ready && rows.exhausted && list.atOldestEdge() && list.contentHeight > list.height)
+            loadOlder(); // someone waits at the top: on to the network
     }
     function loadOlder() {
         if (!rows.ready || rows.extending)
@@ -969,6 +971,19 @@ FocusScope {
                         const bottom = originY + contentHeight + bottomMargin;
                         return bottom - (contentY + height) < Kirigami.Units.smallSpacing * 2;
                     }
+                    // at the oldest: what the network has before it, too (the
+                    // bubbles there may have been built long ago, and ask no
+                    // more). A chat that does not fill the view has a button
+                    onAtYBeginningChanged: {
+                        if (atYBeginning && count > 0 && contentHeight > height)
+                            page.loadOlder();
+                    }
+                    // (what is above the oldest bubble, the button or the
+                    // spinner, comes and goes)
+                    function atOldestEdge() {
+                        const above = topMargin + (footerItem ? footerItem.height : 0);
+                        return count > 0 && contentY - originY <= above + Kirigami.Units.smallSpacing;
+                    }
                     model: messages
                     verticalLayoutDirection: ListView.BottomToTop
                     spacing: 0
@@ -1065,7 +1080,7 @@ FocusScope {
                                 Layout.alignment: Qt.AlignHCenter
                                 visible: rows.ready && rows.exhausted && !page.chat.history_exhausted
                                          && !page.chat.loading_older
-                                text: qsTr("Load older from the phone")
+                                text: qsTr("Load older messages")
                                 icon.name: "view-history"
                                 onClicked: Messenger.call("chat_request_older", {chat_id: page.chatId})
                             }

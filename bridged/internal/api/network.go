@@ -49,6 +49,12 @@ type Network struct {
 	// closed when the accounts have been told to connect
 	connecting chan struct{}
 
+	olderRuns olderRuns
+
+	freshMu sync.Mutex
+	// how people are asked about (a test's own; nil: metaPeople)
+	freshAsk func(context.Context, *bridgev2.UserLogin, *bridgev2.Portal) error
+
 	presenceOnce sync.Once
 	presence     *presenceWatch
 }
@@ -161,7 +167,10 @@ func (n *Network) start(ctx context.Context, dataDir string, notifier mx.Notifie
 			UnreadHoursThreshold: 720,
 			Threads:              bridgeconfig.BackfillThreadsConfig{MaxInitialMessages: 50},
 			Queue: bridgeconfig.BackfillQueueConfig{
-				Enabled:    true,
+				Enabled: true,
+				// by itself only what costs nobody anything: the phone is
+				// asked for more only by "older" (older.go)
+				Manual:     true,
 				BatchSize:  50,
 				BatchDelay: 5,
 				MaxBatches: 4,

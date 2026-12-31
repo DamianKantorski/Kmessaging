@@ -420,6 +420,10 @@ void View::applyUpdate(const v2::ViewUpdate &u)
         m_ready = true;
         m_extending = false;
         m_exhausted = u.ready().exhausted();
+        // (what was asked for beyond the end is not there: it would count
+        // against how much the window may hold, once there is more)
+        if (m_exhausted)
+            m_window = std::max(m_limit, int(m_rows.size()));
         Q_EMIT readyChanged();
     }
     if (oldCount != m_rows.size())

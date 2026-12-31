@@ -203,8 +203,9 @@ void BridgedConnection::request(const QString &method, const QJsonObject &params
     m_send(m_handle, reinterpret_cast<const uint8_t *>(raw.constData()), int32_t(raw.size()));
     // an answer that doesn't come is given up on after 30 s; login_wait waits
     // on purpose (a QR code or an approval on the phone can take minutes) and
-    // ends when the bridge answers or the login is cancelled
-    if (hasCallback && method != "login_wait"_L1) {
+    // ends when the bridge answers or the login is cancelled; older messages
+    // come with their pictures, and the bridge ends that itself
+    if (hasCallback && method != "login_wait"_L1 && method != "older"_L1) {
         QTimer::singleShot(30000, this, [this, id] {
             const Callback timedOut = m_pending.take(id);
             if (timedOut)
@@ -341,6 +342,7 @@ void BridgeClient::onUpConnectionChanged()
 {
     if (!daemonUp()) {
         m_chatsLoaded = false;
+        m_olderAsked.clear();
         // its login processes went with it
         closeWebLogin();
         m_process.clear();
@@ -500,9 +502,23 @@ void BridgeClient::onUpdate(const QJsonObject &u)
     } else if (kind == "history"_L1) {
         // older messages arrived (backfill): the windows of that room again
         const QString room = str(u, "room"_L1);
-        for (auto it = m_subs.begin(); it != m_subs.end(); ++it)
-            if (it->kind == "messages"_L1 && it->room == room)
+        const qint64 until = num(u, "until"_L1);
+        for (auto it = m_subs.begin(); it != m_subs.end(); ++it) {
+            if (it->kind != "messages"_L1 || it->room != room)
+                continue;
+            const qint64 oldest = it->events.contains(it->oldest) ? num(it->events.value(it->oldest), "ts"_L1) : 0;
+            if (until > 0 && oldest > 0 && until <= oldest) {
+                // all of it before what the window shows, which stays as it
+                // is (someone is reading there): there is more to scroll to
+                it->exhausted = false;
+                v2::ViewUpdate more;
+                more.mutable_ready()->set_exhausted(false);
+                emitUpdate(*it, more);
+            } else {
                 fetchHistory(it->id, int(std::max<qsizetype>(it->limit, it->events.size())));
+            }
+        }
+        olderEnded(room);
     } else if (kind == "typing"_L1) {
         const QString room = str(u, "room"_L1);
         const QString user = str(u, "user"_L1);
@@ -533,6 +549,10 @@ void BridgeClient::onUpdate(const QJsonObject &u)
             }
         }
     } else if (kind == "state"_L1 || kind == "logins"_L1) {
+        // (another account's chats, perhaps; what the bridge knows it says
+        // again when asked)
+        if (kind == "logins"_L1)
+            m_noOlder.clear();
         BridgedConnection::instance()->request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) {
             onHello(r);
         });
@@ -693,8 +713,17 @@ void BridgeClient::stepReply(const QJsonObject &result, const QJsonObject &error
         const QString process = m_process;
         BridgedConnection::instance()->request(u"login_wait"_s, {{"process"_L1, process}},
                                                [this, process](const QJsonObject &r, const QJsonObject &e) {
-            if (process == m_process)
+            if (process != m_process)
+                return;
+            if (e.isEmpty()) {
                 stepReply(r, e);
+                return;
+            }
+            // the code on show is of no use any more: back to the ways to log
+            // in, with why
+            const QString why = str(e, "message"_L1);
+            cancelLogin();
+            setError(why);
         });
     }
 }
@@ -955,7 +984,8 @@ void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
     row->set_last_ms(hide && num(kept, "ts"_L1) > 0 ? num(kept, "ts"_L1) : num(room, "last_ts"_L1));
     row->set_unread(uint(std::max(0, room.value("unread"_L1).toInt())));
     row->set_marked_unread(room.value("marked_unread"_L1).toBool());
-    row->set_history_exhausted(true);
+    row->set_history_exhausted(m_noOlder.contains(id));
+    row->set_loading_older(m_olderAsked.contains(id));
     const qint64 muted = num(room, "muted_until"_L1);
     row->set_muted(muted > QDateTime::currentMSecsSinceEpoch());
     if (row->muted())
@@ -1291,6 +1321,50 @@ void BridgeClient::extend(quint64 sub, uint count, bool older)
         u.mutable_ready()->set_exhausted(it->exhausted);
         emitUpdate(*it, u);
     });
+}
+
+void BridgeClient::requestOlder(const QString &room, const Reply &reply)
+{
+    const auto done = [reply](bool requested) {
+        if (reply)
+            reply({{u"requested"_s, requested}}, {});
+    };
+    if (m_olderAsked.contains(room) || m_noOlder.contains(room) || !m_rooms.contains(room)) {
+        done(false);
+        return;
+    }
+    const int nth = ++m_olderTry;
+    m_olderAsked.insert(room, nth);
+    roomChanged(room);
+    BridgedConnection::instance()->request(u"older"_s, {{"network"_L1, m_network}, {"room"_L1, room}},
+                                           [this, room, nth, reply, done](const QJsonObject &r, const QJsonObject &err) {
+        if (!err.isEmpty()) {
+            olderEnded(room);
+            if (reply)
+                reply({}, errorMap(err));
+            return;
+        }
+        if (r.value("pending"_L1).toBool()) {
+            // the phone was asked, and answers when it can (a "history"
+            // update); not waited for on show for long
+            QTimer::singleShot(20000, this, [this, room, nth] {
+                if (m_olderAsked.value(room) == nth)
+                    olderEnded(room);
+            });
+        } else {
+            if (!r.value("more"_L1).toBool())
+                m_noOlder.insert(room);
+            m_olderAsked.remove(room);
+            roomChanged(room);
+        }
+        done(true);
+    });
+}
+
+void BridgeClient::olderEnded(const QString &room)
+{
+    if (m_olderAsked.remove(room))
+        roomChanged(room);
 }
 
 void BridgeClient::fullChats(Sub &sub)
@@ -1747,8 +1821,9 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
             }
             reply({{u"messages"_s, rows}, {u"more"_s, false}}, {});
         });
-    } else if (method == "media_download"_L1 || method == "media_stream"_L1
-               || method == "chat_request_older"_L1 || method == "daemon_reconnect"_L1
+    } else if (method == "chat_request_older"_L1) {
+        requestOlder(room, reply);
+    } else if (method == "media_download"_L1 || method == "media_stream"_L1 || method == "daemon_reconnect"_L1
                || method == "message_mark_played"_L1) {
         // the daemon keeps every file local already
         if (reply)
