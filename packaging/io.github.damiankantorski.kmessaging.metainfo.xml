@@ -126,6 +126,7 @@
     <release version="0.10.4" date="2026-12-31">
       <description>
         <p>Windows: an update is no longer left half done when the app was still in use, and the app always starts again after one. A small window shows that an update is going on.</p>
+        <p>Linux: saving a file starts in Downloads, then in the folder last used, not in the system's root folder.</p>
       </description>
     </release>
     <release version="0.10.3" date="2026-12-31">
