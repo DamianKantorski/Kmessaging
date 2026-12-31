@@ -12,11 +12,12 @@ QQC2.ApplicationWindow {
     id: dialog
 
     title: qsTr("Settings")
-    width: Kirigami.Units.gridUnit * 46
-    height: Kirigami.Units.gridUnit * 36
-    minimumWidth: Kirigami.Units.gridUnit * 30
+    width: Kirigami.Units.gridUnit * (Desktop.phone ? 22 : 46)
+    height: Kirigami.Units.gridUnit * (Desktop.phone ? 44 : 36)
+    minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 30)
     minimumHeight: Kirigami.Units.gridUnit * 22
-    flags: Qt.Dialog
+    // (Android gives a dialog the size it asks for, a window the whole screen)
+    flags: Qt.platform.os === "android" ? Qt.Window : Qt.Dialog
     color: Kirigami.Theme.backgroundColor
     // the category shown
     property int page: 0
@@ -42,7 +43,7 @@ QQC2.ApplicationWindow {
     }
 
     Shortcut {
-        sequences: [StandardKey.Cancel, StandardKey.Close]
+        sequences: [StandardKey.Cancel, StandardKey.Close, "Back"] // (a phone's)
         onActivated: dialog.close()
     }
 
@@ -359,6 +360,17 @@ QQC2.ApplicationWindow {
     }
 
     // a category's page: it scrolls by itself, its column as wide as the view
+    // (on a phone their texts are wrapped, not wider than the screen)
+    component LongSwitch: QQC2.Switch {
+        Layout.fillWidth: Desktop.phone
+        Layout.minimumWidth: Desktop.phone ? 0 : -1
+        Component.onCompleted: if (Desktop.phone && contentItem.wrapMode !== undefined) contentItem.wrapMode = Text.Wrap
+    }
+    component LongCheckBox: QQC2.CheckBox {
+        Layout.fillWidth: Desktop.phone
+        Layout.minimumWidth: Desktop.phone ? 0 : -1
+        Component.onCompleted: if (Desktop.phone && contentItem.wrapMode !== undefined) contentItem.wrapMode = Text.Wrap
+    }
     component SettingsPage: QQC2.ScrollView {
         id: sp
         readonly property real margin: Kirigami.Units.largeSpacing * 1.5
@@ -399,21 +411,28 @@ QQC2.ApplicationWindow {
             categoryFont.advanceWidth(c.name) > categoryFont.advanceWidth(a) ? c.name : a, "")
     }
 
-    RowLayout {
+    GridLayout {
         anchors.fill: parent
-        spacing: 0
+        columnSpacing: 0
+        rowSpacing: 0
+        // (on a phone the categories lie in a row above their pages)
+        columns: Desktop.phone ? 1 : 3
 
         // the categories, as in qBittorrent's or Dolphin's settings
         QQC2.ScrollView {
-            Layout.fillHeight: true
+            Layout.fillHeight: !Desktop.phone
+            Layout.fillWidth: Desktop.phone
+            Layout.preferredHeight: Desktop.phone ? categoryProbe.implicitHeight + Kirigami.Units.smallSpacing * 2 : -1
             // as wide as the longest name or the icon, whichever is wider,
             // measured on a delegate like the real ones
             Layout.preferredWidth: categoryProbe.implicitWidth + Kirigami.Units.smallSpacing * 2
                                    + (QQC2.ScrollBar.vertical.visible ? QQC2.ScrollBar.vertical.width : 0)
             QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+            QQC2.ScrollBar.vertical.policy: Desktop.phone ? QQC2.ScrollBar.AlwaysOff : QQC2.ScrollBar.AsNeeded
             ListView {
                 id: categoryList
                 model: dialog.categories
+                orientation: Desktop.phone ? ListView.Horizontal : ListView.Vertical
                 currentIndex: dialog.page
                 topMargin: Kirigami.Units.smallSpacing
                 bottomMargin: Kirigami.Units.smallSpacing
@@ -423,8 +442,10 @@ QQC2.ApplicationWindow {
                 delegate: QQC2.ItemDelegate {
                     required property var modelData
                     required property int index
-                    width: ListView.view.width - Kirigami.Units.smallSpacing * 2
-                    x: Kirigami.Units.smallSpacing
+                    // (Android starts no app with a session)
+                    visible: !(Qt.platform.os === "android" && modelData.icon === "system-run")
+                    width: !visible ? 0 : Desktop.phone ? categoryProbe.implicitWidth : ListView.view.width - Kirigami.Units.smallSpacing * 2
+                    Binding on x { when: !Desktop.phone; value: Kirigami.Units.smallSpacing }
                     highlighted: index === dialog.page
                     display: QQC2.AbstractButton.TextUnderIcon
                     icon.name: modelData.icon
@@ -435,7 +456,10 @@ QQC2.ApplicationWindow {
                 }
             }
         }
-        Kirigami.Separator { Layout.fillHeight: true }
+        Kirigami.Separator {
+            Layout.fillHeight: !Desktop.phone
+            Layout.fillWidth: Desktop.phone
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -666,7 +690,7 @@ QQC2.ApplicationWindow {
                         checked: !Settings.ownEmoji
                         onToggled: if (checked) Settings.ownEmoji = false
                     }
-                    QQC2.Label { text: "😀 😎 🫶 👍 🎉"; font.pixelSize: Settings.chatPixelSize * 1.4 }
+                    QQC2.Label { visible: !Desktop.phone; text: "😀 😎 🫶 👍 🎉"; font.pixelSize: Settings.chatPixelSize * 1.4 }
                 }
 
                 QQC2.Label { text: qsTr("Chat text size:"); Layout.topMargin: Kirigami.Units.smallSpacing }
@@ -824,9 +848,10 @@ QQC2.ApplicationWindow {
                         onActivated: index => Settings.bubbleAvatars = index
                     }
                 }
-                RowLayout {
+                GridLayout {
+                    columns: Desktop.phone ? 2 : 9
                     Layout.topMargin: Kirigami.Units.smallSpacing
-                    spacing: Kirigami.Units.largeSpacing
+                    columnSpacing: Kirigami.Units.largeSpacing
                     // only drawn with "Others' and mine" above
                     enabled: Settings.bubbleAvatars === 2
                     QQC2.Label { text: qsTr("My picture:") }
@@ -883,7 +908,7 @@ QQC2.ApplicationWindow {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    QQC2.Switch {
+                    LongSwitch {
                         id: scatter
                         text: qsTr("Scattered bubbles")
                         checked: Settings.bubbleTilt > 0
@@ -911,7 +936,7 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
-                QQC2.Switch {
+                LongSwitch {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     text: qsTr("Animated stickers and emoji")
                     checked: Settings.animatedStickers
@@ -1151,7 +1176,7 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.largeSpacing
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
-                QQC2.Switch {
+                LongSwitch {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     text: qsTr("Notifications open the linked chat")
                     checked: Settings.notificationsToLinked
@@ -1172,7 +1197,7 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.largeSpacing
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
-                QQC2.Switch {
+                LongSwitch {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     text: qsTr("Hide “This message was deleted”")
                     checked: Settings.hideDeleted
@@ -1373,12 +1398,12 @@ QQC2.ApplicationWindow {
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
 
-                QQC2.Switch {
+                LongSwitch {
                     checked: Settings.spellcheck
                     onToggled: Settings.spellcheck = checked
                     text: qsTr("Spell checking")
                 }
-                QQC2.Switch {
+                LongSwitch {
                     enabled: Settings.spellcheck
                     checked: Settings.spellAutoLanguage
                     onToggled: Settings.spellAutoLanguage = checked
@@ -1398,7 +1423,7 @@ QQC2.ApplicationWindow {
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
-                QQC2.Switch {
+                LongSwitch {
                     checked: Settings.emojiHints
                     onToggled: Settings.emojiHints = checked
                     text: qsTr("Suggest emoji while typing")
@@ -1420,7 +1445,7 @@ QQC2.ApplicationWindow {
                 }
                 Kirigami.Separator { Layout.fillWidth: true }
 
-                QQC2.Switch {
+                LongSwitch {
                     checked: Settings.autostart
                     onToggled: {
                         Settings.autostart = checked;
@@ -1632,8 +1657,9 @@ QQC2.ApplicationWindow {
                     }
                     Kirigami.Separator { Layout.fillWidth: true }
                     RowLayout {
+                        Layout.fillWidth: Desktop.phone
                         Layout.topMargin: Kirigami.Units.smallSpacing
-                        QQC2.CheckBox {
+                        LongCheckBox {
                             id: limitOn
                             text: qsTr("Keep the cache and Telegram's files under")
                             checked: Settings.cacheLimitMb > 0
@@ -1679,7 +1705,7 @@ QQC2.ApplicationWindow {
                         Layout.topMargin: Kirigami.Units.largeSpacing
                     }
                     Kirigami.Separator { Layout.fillWidth: true }
-                    QQC2.Switch {
+                    LongSwitch {
                         text: qsTr("Ask before changing the databases of Telegram and Session")
                         checked: Migrations.ask
                         onToggled: Migrations.ask = checked
@@ -1722,7 +1748,7 @@ QQC2.ApplicationWindow {
                         Layout.fillWidth: true
                         visible: KeyWallet.available || KeyWallet.enabled
                         spacing: Kirigami.Units.smallSpacing
-                        QQC2.Switch {
+                        LongSwitch {
                             text: qsTr("Keep the keys of Telegram's and Session's databases in the system wallet")
                             checked: KeyWallet.enabled
                             onToggled: {
@@ -1875,14 +1901,14 @@ QQC2.ApplicationWindow {
                     text: Updater.unsupportedReason
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                 }
-                QQC2.Switch {
+                LongSwitch {
                     visible: Updater.supported
                     checked: Updater.automatic
                     onToggled: Updater.automatic = checked
                     text: Updater.asksPassword ? qsTr("Look for updates and download them automatically")
                                                : qsTr("Download and install updates automatically")
                 }
-                QQC2.Switch {
+                LongSwitch {
                     visible: Updater.supported && !Updater.asksPassword
                     checked: Updater.devChannel
                     onToggled: Updater.devChannel = checked

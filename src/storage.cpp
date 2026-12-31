@@ -239,11 +239,12 @@ void Storage::countKept()
     QPointer<Storage> self(this);
     QThreadPool::globalInstance()->start([self] {
         const QString app = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-        const QString bridged = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-            + u'/' + QStringLiteral(KMESSAGING_BRIDGED);
+        const QString bridged = accountdirs::bridged(QStringLiteral(KMESSAGING_BRIDGED));
         // (the dev flavour's accounts are beside the common folder, which has
         // the stable one's: not this app's to count)
-        qint64 kept = dirSize(app) - dirSize(accountdirs::telegram() + u"/files"_s) + dirSize(bridged);
+        qint64 kept = dirSize(app) - dirSize(accountdirs::telegram() + u"/files"_s)
+            // (Android: inside the first already)
+            + (bridged.startsWith(app + u'/') ? 0 : dirSize(bridged));
         if (accountdirs::kDev)
             kept += dirSize(accountdirs::data()) - dirSize(accountdirs::telegram(false))
                 - dirSize(accountdirs::session(false));

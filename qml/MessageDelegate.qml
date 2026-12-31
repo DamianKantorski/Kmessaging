@@ -113,7 +113,7 @@ Item {
     readonly property real tailOut: Math.round(Settings.chatPixelSize * 0.6)
     readonly property real tailR: Math.round(Settings.chatPixelSize * Settings.bubbleRounding)
     readonly property real edge: Kirigami.Units.largeSpacing + tailOut
-    readonly property real maxBubble: Math.min(width * 0.75, Kirigami.Units.gridUnit * 32) - avatarSlot - tailOut
+    readonly property real maxBubble: Math.min(width * (Desktop.phone ? 0.85 : 0.75), Kirigami.Units.gridUnit * 32) - avatarSlot - tailOut
 
     // the bubble's colour (Settings, or the colour scheme's) and the inks
     // that stay readable on it
@@ -464,11 +464,12 @@ Item {
                     }
                     TapHandler {
                         acceptedButtons: Qt.RightButton
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus // (a finger has no buttons: it would do)
                         onTapped: eventPoint => bubble.menuAt(eventPoint.position)
                     }
                     TapHandler {
                         id: touchMenu
-                        acceptedDevices: PointerDevice.TouchScreen
+                        acceptedDevices: Desktop.phone ? PointerDevice.AllDevices : PointerDevice.TouchScreen
                         onLongPressed: bubble.menuAt(touchMenu.point.position)
                     }
 

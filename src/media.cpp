@@ -474,9 +474,10 @@ struct Runner {
         s.dec = openDecoder(s.in, {}, &error);
         if (!s.dec)
             return false;
-        const AVCodec *codec = avcodec_find_encoder(AV_CODEC_ID_AAC);
+        const bool opus = job.audio == Job::OpusAudio;
+        const AVCodec *codec = opus ? avcodec_find_encoder_by_name("libopus") : avcodec_find_encoder(AV_CODEC_ID_AAC);
         if (!codec) {
-            error = u"no AAC encoder"_s;
+            error = opus ? u"no Opus encoder"_s : u"no AAC encoder"_s;
             return false;
         }
         s.chain.graph.reset(avfilter_graph_alloc());
@@ -493,8 +494,8 @@ struct Runner {
         if (r < 0)
             return fail(r, "abuffer");
         // AAC as phones play it: planar float, at most stereo
-        QString f = u"aformat=sample_fmts=fltp"_s;
-        if (s.dec->ch_layout.nb_channels > 2)
+        QString f = opus ? u"aformat=sample_fmts=flt:sample_rates=48000:channel_layouts=mono"_s : u"aformat=sample_fmts=fltp"_s;
+        if (!opus && s.dec->ch_layout.nb_channels > 2)
             f += u":channel_layouts=stereo"_s;
         if (!linkChain(s.chain, true, f, nullptr, &error))
             return false;
@@ -508,7 +509,7 @@ struct Runner {
             e->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
         r = avcodec_open2(e.get(), codec, nullptr);
         if (r < 0)
-            return fail(r, "aac");
+            return fail(r, codec->name);
         if (!(codec->capabilities & AV_CODEC_CAP_VARIABLE_FRAME_SIZE))
             av_buffersink_set_frame_size(s.chain.sink, unsigned(e->frame_size));
         s.enc = std::move(e);
@@ -775,6 +776,18 @@ bool toAac(const QString &from, const QString &to, QString *error)
     job.noVideo = true;
     job.audio = Job::AacAudio;
     job.audioBitrate = 64000;
+    return run(job, false, [](double) {}, error);
+}
+
+bool toOpus(const QString &from, const QString &to, QString *error)
+{
+    Job job;
+    job.input = from;
+    job.output = to;
+    job.format = "ogg";
+    job.noVideo = true;
+    job.audio = Job::OpusAudio;
+    job.audioBitrate = 32000;
     return run(job, false, [](double) {}, error);
 }
 

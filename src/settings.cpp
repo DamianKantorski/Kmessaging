@@ -3,7 +3,7 @@
 #include "emojifont.h"
 
 #include <QUrl>
-#include "autostart.h"
+#include "platform.h"
 
 #include <QFileInfo>
 #include <QFontInfo>
@@ -563,18 +563,18 @@ void Settings::setSpellAutoLanguage(bool on)
 
 bool Settings::autostart() const
 {
-    return Autostart::inFlatpak() ? m_autostartAsked : Autostart::enabled();
+    return Platform::get().autostartOnlyAsked() ? m_autostartAsked : Platform::get().autostart();
 }
 
 void Settings::setAutostart(bool on)
 {
-    if (Autostart::setEnabled(on)) {
+    if (Platform::get().setAutostart(on)) {
         m_autostartAsked = on;
         m_autostartError.clear();
         scheduleSave();
     } else {
-        m_autostartError = on ? tr("Could not write %1").arg(Autostart::entryPath())
-                              : tr("Could not remove %1").arg(Autostart::entryPath());
+        m_autostartError = on ? tr("Could not write %1").arg(Platform::get().autostartPlace())
+                              : tr("Could not remove %1").arg(Platform::get().autostartPlace());
     }
     Q_EMIT autostartChanged();
 }

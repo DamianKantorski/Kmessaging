@@ -1,0 +1,41 @@
+# Kmessaging na Androidzie
+
+Pełna aplikacja z `src/` i `qml/`, z częścią w Javie (`app/java`) i z mostkiem jako biblioteką. Po co i co dalej:
+[docs/mobile.md](../docs/mobile.md). Wszystko, co pobrane i zbudowane, trafia do `build-dist/android`, poza repozytorium
+(ok. 31 GB; narzędzia Google na ich licencjach).
+
+```bash
+docker build -t kmessaging-build:android -f docker/Dockerfile.android docker
+android/in.sh android/sdk.sh                        # raz: SDK, NDK, emulator, obraz systemu
+for p in qt openssl protobuf kde ffmpeg tdlib signal; do android/in.sh android/deps.sh x86_64 $p; done   # raz, ok. 10 minut
+android/in.sh android/build.sh x86_64               # dla emulatora; arm64-v8a: dla telefonów (i dla nich deps.sh)
+```
+
+Wynik: `build-dist/android/kmessaging-<procesor>.apk`, podpisany kluczem tego komputera, do prób, nie do rozdawania.
+
+## Emulator
+
+```bash
+KM_DEBUGGABLE=1 android/in.sh android/build.sh x86_64
+android/emulator.sh start
+android/emulator.sh adb install -r "$PWD/build-dist/android/kmessaging-x86_64.apk"
+android/emulator.sh adb shell am start -n io.github.damiankantorski.kmessaging.dev/io.github.damiankantorski.kmessaging.KmActivity \
+    -e extraenvvars "$(printf 'KMESSAGING_BRIDGED_DEMO=1\tQSG_RHI_BACKEND=vulkan' | base64 -w0)"
+android/emulator.sh shot ekran.png
+android/emulator.sh stop
+```
+
+- `KM_DEBUGGABLE=1`: bez tego Qt nie przyjmuje zmiennych, więc nie ma sieci Demo.
+- `QSG_RHI_BACKEND=vulkan`: programowy OpenGL emulatora rysuje połowę każdego prostokąta. To jego błąd, nie aplikacji.
+
+## Co jest gdzie
+
+| Plik | Rola |
+|---|---|
+| `app/java/…/KmActivity.java` | okno Qt; czat z powiadomienia |
+| `app/java/…/KmService.java` | usługa w tle; sama trzyma mostek, gdy aplikacji nie ma |
+| `app/java/…/Native.java` | to, o co prosi C++ (`src/androidplatform.cpp`): klucze w Keystore, pliki, powiadomienia |
+| `app/java/…/LoginActivity.java` | strona logowania sieci w systemowym WebView |
+| `app/java/…/RestartActivity.java` | uruchamia aplikację od nowa, gdy system zabrał jej okno |
+| `qml/Theme.qml` | kolory Kirigami z palety aplikacji |
+| `trial/` | próba z etapu 1: sam mostek (`android/in.sh android/trial/build.sh`), z serwerem `push-server.py` |

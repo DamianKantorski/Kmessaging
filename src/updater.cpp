@@ -2,8 +2,12 @@
 
 #include "accountdirs.h"
 
+#ifndef Q_OS_ANDROID
 #include "autostart.h"
+#endif
+#ifndef Q_OS_ANDROID
 #include "olddaemon.h"
+#endif
 #include "update/folderupdate.h"
 #include "update/updatesig.h"
 
@@ -156,6 +160,11 @@ Updater::Updater(QObject *parent)
     // the stable one only when told to; both read the one setting)
     m_devChannel = store().value(u"updates/devChannel"_s, kDev).toBool();
 
+#ifdef Q_OS_ANDROID
+    // (an .apk is put in by the system, with the user's word each time)
+    m_reason = tr("On a phone a new version comes as a new package.");
+    return;
+#endif
     if (kmupdate::publicKey().empty()) {
         m_reason = tr("This build has no key to check updates with; updates come with a new download.");
     } else {
@@ -718,7 +727,7 @@ QString otherBridged()
 
 QString bridgedDir(const QString &name)
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/"_s + name;
+    return accountdirs::bridged(name);
 }
 
 // a bridge's folder with an account in it: a network's database
@@ -745,8 +754,10 @@ bool moveAccounts()
 {
     accountdirs::moveAll(!kDev, QDateTime::currentDateTime().toString(u"yyyyMMdd-HHmmss"_s));
     // (the daemons of versions before 0.10, still running from before)
+#ifndef Q_OS_ANDROID
     olddaemon::stop(otherBridged());
     olddaemon::stop(QStringLiteral(KMESSAGING_BRIDGED));
+#endif
     const QString from = bridgedDir(otherBridged());
     const QString to = bridgedDir(QStringLiteral(KMESSAGING_BRIDGED));
     if (!QFileInfo::exists(from))
@@ -795,7 +806,7 @@ void Updater::takeOverFromOther()
         run.sync();
         Autostart::setEnabled(true);
     }
-#else
+#elif !defined(Q_OS_ANDROID)
     const QString otherEntry = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
         + u"/autostart/io.github.damiankantorski."_s + kOther.exe + u".desktop"_s;
     if (QFile::exists(otherEntry)) {

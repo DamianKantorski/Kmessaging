@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connected">Connected to your networks</string>
+    <string name="channel_kept">Connection in the background</string>
+    <string name="channel_news">Messages</string>
+    <string name="channel_quiet">Messages, with the app\'s own sound</string>
+    <string name="new_message">New message</string>
+    <string name="reply">Reply</string>
+</resources>

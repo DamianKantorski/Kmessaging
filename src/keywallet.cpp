@@ -5,9 +5,7 @@
 #include <QSaveFile>
 #include <QSettings>
 
-#ifndef Q_OS_WIN
-#include "secretservice.h"
-#endif
+#include "platform.h"
 
 using namespace Qt::StringLiterals;
 
@@ -25,10 +23,8 @@ KeyWallet::KeyWallet(QObject *parent)
 {
     s_wallet = this;
     m_enabled = ::store().value(u"keysInWallet"_s, false).toBool();
-#ifndef Q_OS_WIN
-    m_secrets = new SecretService(QDBusConnection::sessionBus(), this);
-    m_available = m_secrets->available();
-#endif
+    m_secrets = Platform::get().secrets();
+    m_available = m_secrets && m_secrets->available();
 }
 
 KeyWallet::~KeyWallet()
@@ -69,34 +65,27 @@ void KeyWallet::setError(const QString &e)
 
 void KeyWallet::read(const QString &name, std::function<void(Status, const QByteArray &)> done)
 {
-#ifndef Q_OS_WIN
-    m_secrets->read(name, [done = std::move(done)](SecretService::Status s, const QByteArray &v) {
-        done(s == SecretService::Found ? Found : s == SecretService::Missing ? Missing : Failed, v);
+    if (!m_secrets) {
+        done(Failed, {});
+        return;
+    }
+    m_secrets->read(name, [done = std::move(done)](SecretStore::Status s, const QByteArray &v) {
+        done(s == SecretStore::Found ? Found : s == SecretStore::Missing ? Missing : Failed, v);
     });
-#else
-    Q_UNUSED(name)
-    done(Failed, {});
-#endif
 }
 
 void KeyWallet::store(const QString &name, const QByteArray &key, std::function<void(bool)> done)
 {
-#ifndef Q_OS_WIN
-    m_secrets->store(name, u"Kmessaging: "_s + name, key, std::move(done));
-#else
-    Q_UNUSED(name)
-    Q_UNUSED(key)
-    done(false);
-#endif
+    if (m_secrets)
+        m_secrets->store(name, u"Kmessaging: "_s + name, key, std::move(done));
+    else
+        done(false);
 }
 
 void KeyWallet::remove(const QString &name)
 {
-#ifndef Q_OS_WIN
-    m_secrets->remove(name, [](bool) {});
-#else
-    Q_UNUSED(name)
-#endif
+    if (m_secrets)
+        m_secrets->remove(name);
 }
 
 QByteArray KeyWallet::newKey()

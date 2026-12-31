@@ -11,11 +11,12 @@ QQC2.ApplicationWindow {
     id: editor
 
     title: name !== "" ? qsTr("Edit the skin “%1”").arg(name) : qsTr("New skin")
-    width: Kirigami.Units.gridUnit * 58
-    height: Kirigami.Units.gridUnit * 38
-    minimumWidth: Kirigami.Units.gridUnit * 44
+    width: Kirigami.Units.gridUnit * (Desktop.phone ? 22 : 58)
+    height: Kirigami.Units.gridUnit * (Desktop.phone ? 44 : 38)
+    minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 44)
     minimumHeight: Kirigami.Units.gridUnit * 28
-    flags: Qt.Dialog
+    // (Android gives a dialog the size it asks for, a window the whole screen)
+    flags: Qt.platform.os === "android" ? Qt.Window : Qt.Dialog
     color: Kirigami.Theme.backgroundColor
 
     // the skin it began with, and its name when that one is being changed
@@ -106,7 +107,7 @@ QQC2.ApplicationWindow {
     }
     Component.onDestruction: Skins.endPreview()
 
-    Shortcut { sequences: [StandardKey.Cancel, StandardKey.Close]; onActivated: editor.close() }
+    Shortcut { sequences: [StandardKey.Cancel, StandardKey.Close, "Back"]; onActivated: editor.close() }
     Shortcut { sequences: [StandardKey.Undo]; onActivated: editor.undo() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: editor.save() }
 

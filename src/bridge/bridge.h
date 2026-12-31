@@ -13,10 +13,10 @@
 #pragma once
 
 #include "kmbridge.h"
+#include "platform.h"
 #include "service.h"
 
 #include <QPointer>
-#include <QProcess>
 #include <QHash>
 #include <QJsonObject>
 #include <QMap>
@@ -244,8 +244,8 @@ private:
     void setFirstLogin(bool on);
     bool m_busy = false;
     QString m_lastError;
-    void webLoginEnded(QProcess *p);
-    QPointer<QProcess> m_webLogin;
+    void webLoginEnded(const QByteArray &answer, const QString &trouble);
+    QPointer<WebLogin> m_webLogin;
     int m_unread = 0;
     bool m_chatsLoaded = false;
 

@@ -24,7 +24,7 @@ QtObject {
     }
     Component.onCompleted: syncWindow()
     property Component windowComponent: Component { AppWindow {} }
-    readonly property bool focused: window !== null && window.active && window.visible
+    readonly property bool focused: window !== null && window.inFront && window.visible
     readonly property bool shown: window !== null && window.visible
     // kept across windows
     property rect windowGeometry: Qt.rect(0, 0, 0, 0)
@@ -103,6 +103,8 @@ QtObject {
             return;
         Desktop.raise();
         Workspace.openChat(chatId);
+        if (window)
+            window.chatWanted = true;
     }
     function showError(text) {
         if (window)
@@ -113,6 +115,9 @@ QtObject {
 
     // a chat in the current tab, by itself or in a linked one
     function isShown(chatId) {
+        // (on a phone the list may be in front of it)
+        if (Desktop.phone && !(window && window.chatShown))
+            return false;
         return Workspace.isShown(chatId)
             || LinkedChats.groups.some(g => Workspace.isShown(g.id) && g.members.some(m => m.chat === chatId));
     }
@@ -128,7 +133,7 @@ QtObject {
     function sendSession() {
         if (bridgeUp)
             Messenger.callOn(Bridges.names[0], "session_update",
-                             {focused: app.focused, active_chat_id: app.focused ? shownChat(Workspace.focusChat) : ""});
+                             {focused: app.focused, active_chat_id: app.focused && (!Desktop.phone || window.chatShown) ? shownChat(Workspace.focusChat) : ""});
     }
     onFocusedChanged: sendSession()
     onBridgeUpChanged: sendSession()

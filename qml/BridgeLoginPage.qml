@@ -210,6 +210,7 @@ Item {
                     enabled: !!page.client && !page.client.busy
                     highlighted: true
                     icon.name: page.client && page.client.webLoginOpen ? "window-close" : "internet-web-browser"
+                    icon.color: "transparent"
                     text: page.client && page.client.webLoginOpen ? qsTr("Close the login window") : qsTr("Log in on the website")
                     onClicked: page.client.webLoginOpen ? page.client.closeWebLogin() : page.client.openWebLogin()
                 }

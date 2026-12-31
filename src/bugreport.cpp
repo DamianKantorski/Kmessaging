@@ -1,5 +1,6 @@
 #include "bugreport.h"
 
+#include "accountdirs.h"
 #include "applog.h"
 #include "crashwatch.h"
 #include "report/redact.h"
@@ -47,6 +48,8 @@ QString installKind()
 #ifdef Q_OS_WIN
     const QDir here(QCoreApplication::applicationDirPath());
     return here.exists(u"uninstall.exe"_s) ? u"installer"_s : u"portable"_s;
+#elif defined(Q_OS_ANDROID)
+    return u"apk"_s;
 #else
     if (qEnvironmentVariableIsSet("APPIMAGE"))
         return u"AppImage"_s;
@@ -106,7 +109,7 @@ QString BugReport::system()
     add("Kernel", QSysInfo::kernelType() + u' ' + QSysInfo::kernelVersion());
     add("Processor", QSysInfo::currentCpuArchitecture() + u", %1 threads"_s.arg(QThread::idealThreadCount()));
     add("Memory", memory());
-    const QStorageInfo disk(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
+    const QStorageInfo disk(QFileInfo(accountdirs::bridged(QStringLiteral(KMESSAGING_BRIDGED))).absolutePath());
     add("Disk", u"%1 MB free, "_s.arg(disk.bytesAvailable() >> 20) + QString::fromLatin1(disk.fileSystemType()));
     add("Qt", QString::fromLatin1(qVersion()) + u" (built with " QT_VERSION_STR ")"_s);
     add("Window system", QGuiApplication::platformName() + u", "_s + graphics());
@@ -138,8 +141,7 @@ void BugReport::collect(bool withLogs)
 {
     m_text = u"== System ==\n"_s + system() + u'\n';
     if (withLogs) {
-        const QString daemon = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-            + u"/" KMESSAGING_BRIDGED "/daemon.log"_s;
+        const QString daemon = accountdirs::bridged(QStringLiteral(KMESSAGING_BRIDGED)) + u"/daemon.log"_s;
         const Redactor redactor; // one for all: a person keeps their made-up name
         // (the last crash first: what the rest is there to explain)
         for (const QString &path : QStringList{crashwatch::seenFile()} + applog::files() + QStringList{daemon + u".1"_s, daemon}) {

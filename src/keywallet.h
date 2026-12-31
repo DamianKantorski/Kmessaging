@@ -1,5 +1,5 @@
 // The keys of the accounts' databases (Telegram's, Session's) in the
-// desktop's wallet instead of on the disk beside them: an option, off by
+// system's store (Platform::secrets: a desktop's wallet) instead of on the disk beside them: an option, off by
 // default (Settings, Storage). Each client moves its own key when the option
 // changes; a file in the account's folder (kMarker) names the wallet's entry
 // that has the key, so that a wallet that is closed or gone is never taken for
@@ -15,7 +15,7 @@
 
 #include <functional>
 
-class SecretService;
+class SecretStore;
 
 class KeyWallet : public QObject
 {
@@ -65,7 +65,7 @@ Q_SIGNALS:
     void errorChanged();
 
 private:
-    SecretService *m_secrets = nullptr;
+    SecretStore *m_secrets = nullptr;
     bool m_available = false;
     bool m_enabled = false;
     QString m_error;

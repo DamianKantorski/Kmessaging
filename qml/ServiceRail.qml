@@ -10,6 +10,8 @@ Rectangle {
 
     property int telegramUnread: 0
     property bool telegramReady: false
+    // along the bottom of a phone's screen, without "About" (it is in the settings)
+    property bool horizontal: false
     signal aboutClicked()
     // Session (libsession, in the app), at the end
     // the order down the rail: WhatsApp, Telegram, then the other networks
@@ -27,6 +29,7 @@ Rectangle {
     Kirigami.Theme.inherit: false
     color: Kirigami.Theme.backgroundColor
     implicitWidth: Kirigami.Units.gridUnit * 5
+    implicitHeight: Kirigami.Units.gridUnit * 3.5
 
     component ServiceButton: QQC2.AbstractButton {
         id: button
@@ -52,10 +55,10 @@ Rectangle {
             // the current one's mark, against the edge
             Rectangle {
                 visible: button.current
-                width: 3
-                height: parent.height * 0.6
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
+                width: rail.horizontal ? parent.width * 0.6 : 3
+                height: rail.horizontal ? 3 : parent.height * 0.6
+                x: rail.horizontal ? (parent.width - width) / 2 : 0
+                y: rail.horizontal ? 0 : (parent.height - height) / 2
                 radius: 1.5
                 color: Kirigami.Theme.highlightColor
             }
@@ -133,10 +136,13 @@ Rectangle {
         }
     }
 
-    ColumnLayout {
+    GridLayout {
         anchors.fill: parent
-        anchors.topMargin: Kirigami.Units.smallSpacing
-        spacing: Kirigami.Units.smallSpacing
+        anchors.topMargin: rail.horizontal ? 0 : Kirigami.Units.smallSpacing
+        columns: rail.horizontal ? 99 : 1
+        rowSpacing: Kirigami.Units.smallSpacing
+        columnSpacing: 0
+        uniformCellWidths: rail.horizontal
 
         Repeater {
             model: rail.services
@@ -154,11 +160,12 @@ Rectangle {
                 loggedOut: !!client && client.loggedOut === true
             }
         }
-        Item { Layout.fillHeight: true }
+        Item { visible: !rail.horizontal; Layout.fillHeight: true }
 
         // about the app, at the bottom: opens its page in the settings
         QQC2.AbstractButton {
             id: about
+            visible: !rail.horizontal
             Layout.fillWidth: true
             Layout.bottomMargin: Kirigami.Units.smallSpacing
             implicitHeight: Kirigami.Units.gridUnit * 3.5

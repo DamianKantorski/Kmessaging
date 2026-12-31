@@ -6,10 +6,14 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QAudioDevice>
 #include <QAudioFormat>
 #include <QMediaFormat>
 #include <QCoreApplication>
+#ifdef Q_OS_ANDROID
+#include <QPermissions>
+#endif
 #include <QPointer>
 #include <QThreadPool>
 #include <QStandardPaths>
@@ -109,6 +113,16 @@ void VoiceRecorder::start()
     if (m_recording)
         return;
     setError({});
+#ifdef Q_OS_ANDROID
+    // the phone asks once; the recording is started again by hand after that
+    if (const QMicrophonePermission microphone; qApp->checkPermission(microphone) != Qt::PermissionStatus::Granted) {
+        qApp->requestPermission(microphone, this, [this](const QPermission &p) {
+            if (p.status() != Qt::PermissionStatus::Granted)
+                setError(tr("The microphone can't be used"));
+        });
+        return;
+    }
+#endif
     // the chosen one, or the one the system uses now (it may have changed)
     const QAudioDevice device = AudioDevices::instance()->inputDevice();
     if (device.isNull()) {
@@ -177,7 +191,21 @@ void VoiceRecorder::deliver()
     const QString actual = m_recorder.actualLocation().toLocalFile();
     const QString file = actual.isEmpty() ? path : actual;
     QPointer<VoiceRecorder> self(this);
-    QThreadPool::globalInstance()->start([self, file, duration] {
+    QThreadPool::globalInstance()->start([self, recorded = file, duration] {
+        QString file = recorded;
+        // Qt had no Opus here (Android's writes FLAC): the networks take
+        // nothing else for a voice message
+        if (const QString codec = media::probe(file).audio; !codec.isEmpty() && codec != "opus"_L1) {
+            const QString opus = QFileInfo(file).path() + u'/' + QFileInfo(file).completeBaseName() + u"-opus.ogg"_s;
+            QString error;
+            if (media::toOpus(file, opus, &error)) {
+                QFile::remove(file);
+                file = opus;
+            } else {
+                qWarning() << "voice message left as" << codec << ':' << error;
+                QFile::remove(opus);
+            }
+        }
         const QByteArray pcm = media::decodeAudio(file, 8000);
         // nothing to hear: said, not sent
         const bool silent = media::isSilent(pcm);

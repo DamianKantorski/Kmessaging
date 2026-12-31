@@ -1,9 +1,9 @@
 #include "bridge.h"
 
+#include "accountdirs.h"
 #include "cookies.h"
-#include "crashwatch.h"
 #include "media.h"
-#include "olddaemon.h"
+#include "platform.h"
 #include "pbconvert.h"
 #include "settings.h"
 #include "view.h"
@@ -22,7 +22,6 @@
 #include <QLibrary>
 #include <QLoggingCategory>
 #include <QMimeDatabase>
-#include <QProcess>
 #include <QRegularExpression>
 #include <QLocale>
 #include <QStandardPaths>
@@ -114,24 +113,11 @@ BridgedConnection *BridgedConnection::instance()
     return s_connection;
 }
 
-// the library: beside the app (Windows, one's own build), or in the app's
-// folder in lib (the packages, the AppImage)
 bool BridgedConnection::load()
 {
     if (m_start)
         return true;
-#ifdef Q_OS_WIN
-    const QString name = u"" KMESSAGING_EXE "-bridge.dll"_s;
-#else
-    const QString name = u"libkmbridge.so"_s;
-#endif
-    const QString here = QCoreApplication::applicationDirPath();
-    QStringList places{here + u'/' + name, here + u"/../lib/" KMESSAGING_EXE "/"_s + name};
-#ifdef KMESSAGING_IS_DEV
-    // another one, to try something
-    if (const QString own = qEnvironmentVariable("KMESSAGING_BRIDGE"); !own.isEmpty())
-        places = {own};
-#endif
+    const QStringList places = Platform::get().bridgeLibraries();
     QString path = places.constFirst();
     for (const QString &p : std::as_const(places)) {
         if (QFile::exists(p)) {
@@ -159,22 +145,18 @@ void BridgedConnection::start()
 {
     if (m_handle > 0 || !load())
         return;
-    if (!std::exchange(m_lookedForOld, true)) {
-        olddaemon::stop(QStringLiteral(KMESSAGING_BRIDGED));
-        // the other flavour's (stable, dev) has other data, but nobody to
-        // show it to: the two apps never run at once, and its own starts it
-        olddaemon::stop(QStringLiteral(KMESSAGING_OTHER_BRIDGED));
-    }
+    if (!std::exchange(m_lookedForOld, true))
+        Platform::get().beforeBridge();
     const QByteArray config = QJsonDocument(QJsonObject{
-        {"data_dir"_L1, QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/" KMESSAGING_BRIDGED ""_s},
+        {"data_dir"_L1, accountdirs::bridged(QStringLiteral(KMESSAGING_BRIDGED))},
         {"version"_L1, u"" KMESSAGING_VERSION ""_s},
-        {"crash_file"_L1, crashwatch::file()},
+        {"crash_file"_L1, Platform::get().crashFile()},
         {"demo"_L1, qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_DEMO") == 1},
     }).toJson(QJsonDocument::Compact);
     m_handle = m_start(reinterpret_cast<const uint8_t *>(config.constData()), int32_t(config.size()), &BridgedConnection::fromBridge, this);
     if (m_handle > 0) {
         // (Go's runtime is up by now, its handlers in place)
-        crashwatch::withGo(reinterpret_cast<const void *>(m_start));
+        Platform::get().bridgeStarted(reinterpret_cast<const void *>(m_start));
         setError({});
         return;
     }
@@ -761,13 +743,6 @@ void BridgeClient::submitCookies(const QString &pasted)
 
 // ---- the cookies step in a window of the app's own (src/weblogin/request.h)
 
-static QString webLoginExe()
-{
-    // beside the app, as every package has it
-    return QStandardPaths::findExecutable(QStringLiteral(KMESSAGING_EXE "-weblogin"),
-                                          {QCoreApplication::applicationDirPath()});
-}
-
 bool BridgeClient::webLoginAvailable() const
 {
     const QVariantMap params = m_step.value(u"cookies"_s).toMap();
@@ -787,7 +762,7 @@ bool BridgeClient::webLoginAvailable() const
         else if (field.value(u"required"_s).toBool())
             return false;
     }
-    return any && !webLoginExe().isEmpty();
+    return any && Platform::get().hasWebLogin();
 }
 
 void BridgeClient::openWebLogin()
@@ -827,25 +802,18 @@ void BridgeClient::openWebLogin()
             line({u"script"_s, when, QString::fromLatin1(js.toUtf8().toHex())});
     line({u"end"_s});
 
-    auto *p = new QProcess(this);
-    m_webLogin = p;
-    p->setProcessChannelMode(QProcess::ForwardedErrorChannel);
-    connect(p, &QProcess::finished, this, [this, p] { webLoginEnded(p); });
-    connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
-        if (e == QProcess::FailedToStart)
-            webLoginEnded(p);
-    });
-    p->start(webLoginExe(), {});
-    p->write(request);
-    p->closeWriteChannel();
+    m_webLogin = Platform::get().openWebLogin(request, this);
+    if (!m_webLogin)
+        return;
+    connect(m_webLogin, &WebLogin::finished, this, &BridgeClient::webLoginEnded);
     Q_EMIT webLoginOpenChanged();
 }
 
-void BridgeClient::webLoginEnded(QProcess *p)
+void BridgeClient::webLoginEnded(const QByteArray &answer, const QString &trouble)
 {
-    p->deleteLater();
-    if (p != m_webLogin)
+    if (sender() != m_webLogin)
         return; // closed from here
+    m_webLogin->deleteLater();
     m_webLogin.clear();
     Q_EMIT webLoginOpenChanged();
     // cookie name -> the field it answers (the same with every step so far)
@@ -857,7 +825,7 @@ void BridgeClient::webLoginEnded(QProcess *p)
                    field.value(u"id"_s).toString());
     }
     QVariantMap cookies;
-    const QList<QByteArray> lines = p->readAllStandardOutput().split('\n');
+    const QList<QByteArray> lines = answer.split('\n');
     for (const QByteArray &raw : lines) {
         const QStringList f = QString::fromUtf8(raw).split(u'\t');
         if (f.value(0) == "cookie"_L1 && ids.contains(f.value(1))) {
@@ -876,16 +844,14 @@ void BridgeClient::webLoginEnded(QProcess *p)
             return;
         }
     }
-    setError(tr("The login window did not work (%1). The cookies can be copied by hand.").arg(p->errorString()));
+    setError(tr("The login window did not work (%1). The cookies can be copied by hand.").arg(trouble));
 }
 
 void BridgeClient::closeWebLogin()
 {
     if (!m_webLogin)
         return;
-    QProcess *p = m_webLogin;
-    m_webLogin.clear();
-    p->kill();
+    delete std::exchange(m_webLogin, nullptr);
     Q_EMIT webLoginOpenChanged();
 }
 

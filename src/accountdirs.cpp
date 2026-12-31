@@ -30,6 +30,15 @@ QString data(bool dev)
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + (dev ? u"-dev"_s : QString());
 }
 
+QString bridged(const QString &name)
+{
+#ifdef Q_OS_ANDROID
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u'/' + name;
+#else
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u'/' + name;
+#endif
+}
+
 QString telegram(bool dev) { return data(dev) + u"/telegram"_s; }
 QString session(bool dev) { return data(dev) + u"/session"_s; }
 

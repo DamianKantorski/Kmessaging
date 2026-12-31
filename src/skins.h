@@ -21,6 +21,8 @@
 #include "skinscheme.h"
 #include "zip.h"
 
+class QWindow;
+
 class Skins : public QObject
 {
     Q_OBJECT
@@ -78,6 +80,14 @@ public:
 Q_SIGNALS:
     void changed();
     void errorChanged();
+
+#ifdef Q_OS_ANDROID
+protected:
+    // the controls' style has colours of the phone's own: each window gets the
+    // app's, and what is in it takes them from there
+    bool eventFilter(QObject *of, QEvent *e) override;
+    void dress(QWindow *window);
+#endif
 
 private:
     struct Skin {

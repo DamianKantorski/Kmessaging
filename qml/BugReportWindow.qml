@@ -12,11 +12,12 @@ QQC2.ApplicationWindow {
     id: win
 
     title: qsTr("Report a problem")
-    width: Kirigami.Units.gridUnit * 38
-    height: Kirigami.Units.gridUnit * 34
-    minimumWidth: Kirigami.Units.gridUnit * 34
+    width: Kirigami.Units.gridUnit * (Desktop.phone ? 22 : 38)
+    height: Kirigami.Units.gridUnit * (Desktop.phone ? 44 : 34)
+    minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 34)
     minimumHeight: Kirigami.Units.gridUnit * 26
-    flags: Qt.Dialog
+    // (Android gives a dialog the size it asks for, a window the whole screen)
+    flags: Qt.platform.os === "android" ? Qt.Window : Qt.Dialog
     color: Kirigami.Theme.backgroundColor
 
     property bool made: false
@@ -55,6 +56,8 @@ QQC2.ApplicationWindow {
         else
             BugReport.openIssue(description.text);
     }
+
+    Shortcut { sequence: "Back"; onActivated: win.close() } // (a phone's)
 
     FileDialog {
         id: saveDialog
