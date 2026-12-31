@@ -459,7 +459,7 @@ func (cl *client) fetchOlder(p bridgev2.FetchMessagesParams) *bridgev2.FetchMess
 		body := fmt.Sprintf("Earlier message %d", i+1)
 		if i == OlderMessages-1 {
 			// the letters people dress their names up with
-			body += ": 𝘕𝘢𝘵𝘢𝘭𝘪𝘢 𝙼𝚘𝚗𝚘 𝕭𝖔𝖑𝖉 𝒮𝒸𝓇𝒾𝓅𝓉 ꜱᴍᴀʟʟ Ⓒⓘⓡⓒⓛⓔ Ｗｉｄｅ"
+			body += ": 𝘐𝘵𝘢𝘭𝘪𝘤 𝙼𝚘𝚗𝚘 𝕭𝖔𝖑𝖉 𝒮𝒸𝓇𝒾𝓅𝓉 ꜱᴍᴀʟʟ Ⓒⓘⓡⓒⓛⓔ Ｗｉｄｅ"
 		}
 		resp.Messages = append(resp.Messages, &bridgev2.BackfillMessage{
 			ConvertedMessage: text(body),

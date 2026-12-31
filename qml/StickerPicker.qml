@@ -38,8 +38,9 @@ QQC2.Popup {
         function onSetAdded(set) { picker.emoteSet = set; picker.adding = false }
     }
 
-    width: Kirigami.Units.gridUnit * 24
-    height: Kirigami.Units.gridUnit * 22
+    readonly property Item room: QQC2.Overlay.overlay
+    width: Math.min(Kirigami.Units.gridUnit * 24, room ? room.width - margins * 2 : Infinity)
+    height: Math.min(Kirigami.Units.gridUnit * 22, room ? room.height - margins * 2 : Infinity)
     padding: Kirigami.Units.smallSpacing
     margins: Kirigami.Units.smallSpacing
     modal: false
