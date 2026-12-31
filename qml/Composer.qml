@@ -32,6 +32,8 @@ QQC2.Control {
     // the files go to Gofile, a link to them into the chat (FileLinks)
     property bool asLink: false
     property string linkPassword: ""
+    // typed, not made here
+    property bool linkPasswordOwn: false
     function linkFiles(on) {
         if (on && !Settings.linksExplained) {
             linkExplained.open();
@@ -207,6 +209,7 @@ QQC2.Control {
         asDocument = false;
         asLink = false;
         linkPassword = "";
+        linkPasswordOwn = false;
         quality = Qt.binding(() => Settings.mediaQuality);
     }
 
@@ -455,13 +458,38 @@ QQC2.Control {
                 }
             }
             RowLayout {
+                visible: composer.asLink
+                QQC2.Label { text: qsTr("Compression:") }
+                QQC2.ComboBox {
+                    model: [qsTr("None"), qsTr("Fast"), qsTr("Normal"), qsTr("Best")]
+                    currentIndex: Settings.linkLevel
+                    onActivated: index => Settings.linkLevel = index
+                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    QQC2.ToolTip.text: qsTr("Documents, text and programs get smaller, the better the slower. Photos, videos and archives would not: they go as they are. Without a lock the files go in an ordinary ZIP.")
+                }
+            }
+            QQC2.CheckBox {
+                visible: composer.asLink
+                height: Math.max(implicitHeight, lockBox.implicitHeight)
+                text: qsTr("Don't upload the same files again")
+                checked: Settings.linkReuse
+                onToggled: Settings.linkReuse = checked
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.text: qsTr("Files that are on Gofile already, sent from here and locked the same way, are known by what is in them: the link they have goes into the chat, with its password. Deleted in Settings, Storage, they are gone for everyone who got that link.")
+            }
+            RowLayout {
                 visible: composer.asLink && Settings.linkLock > 0
                 QQC2.Label { text: qsTr("Password:") }
                 QQC2.TextField {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 13
                     font.family: "monospace"
                     text: composer.linkPassword
-                    onTextEdited: composer.linkPassword = text
+                    onTextEdited: {
+                        composer.linkPassword = text;
+                        composer.linkPasswordOwn = true;
+                    }
                     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData
                 }
                 QQC2.ToolButton {
@@ -470,7 +498,10 @@ QQC2.Control {
                     text: qsTr("Another password")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
-                    onClicked: composer.linkPassword = FileLinks.newPassword()
+                    onClicked: {
+                        composer.linkPassword = FileLinks.newPassword();
+                        composer.linkPasswordOwn = false;
+                    }
                 }
             }
             QQC2.CheckBox {
@@ -496,6 +527,8 @@ QQC2.Control {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: !preparingRow.state ? ""
+                    : preparingRow.state.stage === "check" ? qsTr("Checking %1…").arg(preparingRow.state.name)
+                    : preparingRow.state.stage === "pack" ? qsTr("Packing %1…").arg(preparingRow.state.name)
                     : preparingRow.state.stage === "lock" ? qsTr("Locking %1…").arg(preparingRow.state.name)
                     : preparingRow.state.stage === "upload" ? qsTr("Uploading %1 to Gofile…").arg(preparingRow.state.name)
                     : preparingRow.state.count > 1
@@ -562,7 +595,11 @@ QQC2.Control {
                 enabled: !composer.readOnly && !composer.editing
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
-                onClicked: fileDialog.open()
+                onClicked: {
+                    emojiPicker.close();
+                    stickerPicker.close();
+                    fileDialog.open();
+                }
             }
 
             QQC2.ToolButton {
@@ -594,7 +631,10 @@ QQC2.Control {
                 enabled: !composer.readOnly && !composer.editing && !recorder.recording
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
-                onClicked: stickerPicker.opened ? stickerPicker.close() : stickerPicker.open()
+                onClicked: {
+                    emojiPicker.close();
+                    stickerPicker.opened ? stickerPicker.close() : stickerPicker.open();
+                }
                 StickerPicker {
                     id: stickerPicker
                     y: -height - Kirigami.Units.smallSpacing

@@ -87,6 +87,10 @@ class Settings : public QObject
     // FileLinks.Lock, and the password in the message, as the last time
     Q_PROPERTY(bool linksExplained READ linksExplained WRITE setLinksExplained NOTIFY linksChanged)
     Q_PROPERTY(int linkLock READ linkLock WRITE setLinkLock NOTIFY linksChanged)
+    // how small they are packed (sealed::Level); and what was sent before is
+    // not sent again
+    Q_PROPERTY(int linkLevel READ linkLevel WRITE setLinkLevel NOTIFY linksChanged)
+    Q_PROPERTY(bool linkReuse READ linkReuse WRITE setLinkReuse NOTIFY linksChanged)
     Q_PROPERTY(bool linkTellPassword READ linkTellPassword WRITE setLinkTellPassword NOTIFY linksChanged)
     Q_PROPERTY(bool hideDeleted READ hideDeleted WRITE setHideDeleted NOTIFY hideDeletedChanged)
     Q_PROPERTY(bool groupMedia READ groupMedia WRITE setGroupMedia NOTIFY groupMediaChanged)
@@ -195,6 +199,10 @@ public:
     int linkLock() const { return m_linkLock; }
     void setLinkLock(int lock);
     bool linkTellPassword() const { return m_linkTellPassword; }
+    int linkLevel() const { return m_linkLevel; }
+    void setLinkLevel(int level);
+    bool linkReuse() const { return m_linkReuse; }
+    void setLinkReuse(bool on);
     void setLinkTellPassword(bool on);
     bool hideDeleted() const { return m_hideDeleted; }
     void setHideDeleted(bool on);
@@ -309,6 +317,8 @@ private:
     bool m_linksExplained = false;
     int m_linkLock = 0;
     bool m_linkTellPassword = true;
+    int m_linkLevel = 0;
+    bool m_linkReuse = true;
     bool m_notificationsToLinked = true;
     bool m_groupMedia = true;
     int m_linkPreviews = 1;

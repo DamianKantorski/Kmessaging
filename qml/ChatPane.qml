@@ -327,7 +327,9 @@ FocusScope {
         const replyTo = composer.replyTo ? composer.replyTo.id : "";
         if (composer.attachments.length > 0 && composer.asLink) {
             FileLinks.send(sendTo, composer.attachments, text, replyTo, Settings.linkLock,
-                           composer.linkPassword.trim() || FileLinks.newPassword(), Settings.linkTellPassword);
+                           composer.linkPassword.trim() || FileLinks.newPassword(), Settings.linkLevel,
+                           {tellPassword: Settings.linkTellPassword, reuse: Settings.linkReuse,
+                            ownPassword: composer.linkPasswordOwn && composer.linkPassword.trim() !== ""});
         } else if (composer.refused.length > 0) {
             // (it would only fail; they stay, to be sent as a link or taken out)
             root.showError(qsTr("%1 does not take files of this kind").arg(composer.displayOf(Messenger.serviceOf(sendTo))));

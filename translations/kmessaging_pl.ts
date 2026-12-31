@@ -23,6 +23,10 @@
         <source>Copy the password</source>
         <translation>Kopiuj hasło</translation>
     </message>
+    <message>
+        <source>%1 was on Gofile already: its link has been sent</source>
+        <translation>%1 było już na Gofile: wysłano ten sam link</translation>
+    </message>
 </context>
 <context>
     <name>AudioDevices</name>
@@ -1991,6 +1995,42 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Send</source>
         <translation>Wyślij</translation>
     </message>
+    <message>
+        <source>Compression:</source>
+        <translation>Kompresja:</translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation>Szybka</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Zwykła</translation>
+    </message>
+    <message>
+        <source>Best</source>
+        <translation>Najlepsza</translation>
+    </message>
+    <message>
+        <source>Documents, text and programs get smaller, the better the slower. Photos, videos and archives would not: they go as they are. Without a lock the files go in an ordinary ZIP.</source>
+        <translation>Dokumenty, teksty i programy zmniejszą się, im lepsza kompresja, tym wolniej. Zdjęcia, filmy i archiwa nie: idą tak, jak są. Bez hasła pliki idą w zwykłym archiwum ZIP.</translation>
+    </message>
+    <message>
+        <source>Don&apos;t upload the same files again</source>
+        <translation>Nie wysyłaj ponownie tych samych plików</translation>
+    </message>
+    <message>
+        <source>Files that are on Gofile already, sent from here and locked the same way, are known by what is in them: the link they have goes into the chat, with its password. Deleted in Settings, Storage, they are gone for everyone who got that link.</source>
+        <translation>Pliki, które są już na Gofile, wysłane stąd i tak samo zabezpieczone, są rozpoznawane po zawartości: do czatu trafia link, który już mają, z jego hasłem. Usunięte w Ustawieniach, na stronie Pamięć, znikają dla wszystkich, którzy ten link dostali.</translation>
+    </message>
+    <message>
+        <source>Checking %1…</source>
+        <translation>Sprawdzanie: %1…</translation>
+    </message>
+    <message>
+        <source>Packing %1…</source>
+        <translation>Pakowanie: %1…</translation>
+    </message>
 </context>
 <context>
     <name>CrashWindow</name>
@@ -2294,6 +2334,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Could not delete the file from Gofile: %1</source>
         <translation>Nie udało się usunąć pliku z Gofile: %1</translation>
+    </message>
+    <message>
+        <source>Could not pack the files: %1</source>
+        <translation>Nie udało się spakować plików: %1</translation>
     </message>
 </context>
 <context>

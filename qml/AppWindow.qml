@@ -243,6 +243,7 @@ Kirigami.ApplicationWindow {
     Connections {
         target: FileLinks
         function onFailed(chatId, message) { root.showError(message) }
+        function onReused(name) { root.showPassiveNotification(qsTr("%1 was on Gofile already: its link has been sent").arg(name)) }
         function onPasswordToTell(name, password) {
             passwordDialog.name = name;
             passwordDialog.password = password;

@@ -122,6 +122,8 @@ Settings::Settings(QObject *parent)
     m_linksExplained = s.value(QStringLiteral("linksExplained"), false).toBool();
     m_linkLock = std::clamp(s.value(QStringLiteral("linkLock"), 0).toInt(), 0, 2);
     m_linkTellPassword = s.value(QStringLiteral("linkTellPassword"), true).toBool();
+    m_linkLevel = std::clamp(s.value(QStringLiteral("linkLevel"), 0).toInt(), 0, 3);
+    m_linkReuse = s.value(QStringLiteral("linkReuse"), true).toBool();
     m_hideDeleted = s.value(QStringLiteral("hideDeleted"), false).toBool();
     m_groupMedia = s.value(QStringLiteral("groupMedia"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
@@ -198,6 +200,8 @@ void Settings::save() const
     s.setValue(QStringLiteral("linksExplained"), m_linksExplained);
     s.setValue(QStringLiteral("linkLock"), m_linkLock);
     s.setValue(QStringLiteral("linkTellPassword"), m_linkTellPassword);
+    s.setValue(QStringLiteral("linkLevel"), m_linkLevel);
+    s.setValue(QStringLiteral("linkReuse"), m_linkReuse);
     s.setValue(QStringLiteral("notificationsToLinked"), m_notificationsToLinked);
     s.setValue(QStringLiteral("groupMedia"), m_groupMedia);
     s.setValue(QStringLiteral("linkPreviews"), m_linkPreviews);
@@ -632,6 +636,25 @@ void Settings::setLinkLock(int lock)
     if (m_linkLock == lock)
         return;
     m_linkLock = lock;
+    Q_EMIT linksChanged();
+    scheduleSave();
+}
+
+void Settings::setLinkLevel(int level)
+{
+    level = std::clamp(level, 0, 3);
+    if (m_linkLevel == level)
+        return;
+    m_linkLevel = level;
+    Q_EMIT linksChanged();
+    scheduleSave();
+}
+
+void Settings::setLinkReuse(bool on)
+{
+    if (m_linkReuse == on)
+        return;
+    m_linkReuse = on;
     Q_EMIT linksChanged();
     scheduleSave();
 }
