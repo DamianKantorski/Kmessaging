@@ -256,6 +256,7 @@ func (c *Connector) GetStateEvent(ctx context.Context, roomID id.RoomID, eventTy
 
 func (c *Connector) BatchSend(ctx context.Context, roomID id.RoomID, req *mautrix.ReqBeeperBatchSend, extras []*bridgev2.MatrixSendExtra) (*mautrix.RespBeeperBatchSend, error) {
 	resp := &mautrix.RespBeeperBatchSend{EventIDs: make([]id.EventID, len(req.Events))}
+	// (the app need not read again what it shows when all this is older)
 	var lastTS int64
 	albums := albumsOf(extras)
 	for i, evt := range req.Events {
@@ -283,7 +284,7 @@ func (c *Connector) BatchSend(ctx context.Context, roomID id.RoomID, req *mautri
 		_ = c.Store.MarkRead(ctx, string(roomID), lastTS, string(c.MeMXID()))
 	}
 	c.notifyRoom(ctx, string(roomID))
-	c.Notifier.Notify(Update{"update": "history", "network": c.Network, "room": string(roomID)})
+	c.Notifier.Notify(Update{"update": "history", "network": c.Network, "room": string(roomID), "until": lastTS})
 	return resp, nil
 }
 

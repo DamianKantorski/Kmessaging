@@ -21,17 +21,30 @@ QQC2.Control {
     // two or more of them: they can go as one album
     readonly property int mediaCount: attachments.filter(p => /^(image|video)\//.test(Desktop.mimeOf(p)) && Desktop.mimeOf(p) !== "image/gif").length
     // more files than this fold into one line, opened by a click
-    readonly property int fewFiles: 4
+    // (on a phone always one: the chat has to stay in sight)
+    readonly property int fewFiles: Desktop.phone ? 0 : 4
     property bool filesOpen: false
+    // how they go: on a phone under a button as well, its choices said in
+    // the line of the files
+    property bool optionsOpen: false
+    readonly property bool optionsShown: attachments.length > 0 && (!Desktop.phone || optionsOpen)
+    readonly property string optionsSaid: asLink ? qsTr("As a link (Gofile)")
+        : asDocument ? qsTr("As a file")
+        : [mediaCount > 1 && Settings.groupMedia ? qsTr("Album") : "",
+           hasMedia ? [qsTr("Standard"), qsTr("HD"), qsTr("Original")][quality] : ""].filter(s => s !== "").join(" · ")
     onAttachmentsChanged: {
         if (attachments.length <= fewFiles)
             filesOpen = false;
+        if (attachments.length === 0)
+            optionsOpen = false;
         askTakes();
     }
     readonly property bool hasMedia: attachments.some(p => /^(image|video)\//.test(Desktop.mimeOf(p)))
     // the files go to Gofile, a link to them into the chat (FileLinks)
     property bool asLink: false
     property string linkPassword: ""
+    // typed, not made here
+    property bool linkPasswordOwn: false
     function linkFiles(on) {
         if (on && !Settings.linksExplained) {
             linkExplained.open();
@@ -41,15 +54,17 @@ QQC2.Control {
         if (on && linkPassword === "")
             linkPassword = FileLinks.newPassword();
     }
-    Kirigami.PromptDialog {
+    OnDemand {
         id: linkExplained
-        maximumWidth: Kirigami.Units.gridUnit * 28
-        title: qsTr("Files as a link")
-        subtitle: qsTr("The files go to Gofile (gofile.io), a service of its own, without an account; the chat gets a link to them. Whoever has the link can download them, and Gofile can read them, also when the chat itself is encrypted: lock them with a password to keep it out. It sees your IP address. It deletes the files after ten days without a download; you can delete them earlier in Settings, Storage.")
-        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-        onAccepted: {
-            Settings.linksExplained = true;
-            composer.linkFiles(true);
+        what: PromptBox {
+            maximumWidth: Kirigami.Units.gridUnit * 28
+            title: qsTr("Files as a link")
+            subtitle: qsTr("The files go to Gofile (gofile.io), a service of its own, without an account; the chat gets a link to them. Whoever has the link can download them, and Gofile can read them, also when the chat itself is encrypted: lock them with a password to keep it out. It sees your IP address. It deletes the files after ten days without a download; you can delete them earlier in Settings, Storage.")
+            standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+            onAccepted: {
+                Settings.linksExplained = true;
+                composer.linkFiles(true);
+            }
         }
     }
     // what kinds of files the chat takes ({image: [types], ..., file}),
@@ -129,7 +144,7 @@ QQC2.Control {
     // the microphone: a voice message, sent when stopped
     readonly property bool voiceAvailable: chatId !== ""
     readonly property bool voiceMode: voiceAvailable && !composer.readOnly && !composer.editing
-                                      && input.length === 0 && composer.attachments.length === 0
+                                      && input.length === 0 && input.preeditText.length === 0 && composer.attachments.length === 0
     VoiceRecorder {
         id: recorder
         onRecordingChanged: Messenger.call("chat_typing", {chat_id: composer.chatId, recording: recording})
@@ -142,7 +157,7 @@ QQC2.Control {
             const p = composer.telegram
                 ? {chat_id: composer.chatId, kind: "voice_note", path: path,
                    duration: Math.round(ms / 1000), waveform: wave, key: Messenger.newKey()}
-                : {chat_id: composer.chatId, path: path, voice: true, key: Messenger.newKey()};
+                : {chat_id: composer.chatId, path: path, voice: true, duration: Math.max(1, Math.round(ms / 1000)), key: Messenger.newKey()};
             if (composer.replyTo)
                 p.reply_to = composer.replyTo.id;
             Messenger.call("send_media", p);
@@ -162,7 +177,7 @@ QQC2.Control {
     // taking the arrows; ↓ lets go of the word being typed too
     property int hintCursor: -1
     readonly property string hintWord: {
-        if (!Settings.emojiHints || composer.readOnly || !input.activeFocus
+        if (Desktop.phone || !Settings.emojiHints || composer.readOnly || !input.activeFocus
                 || input.cursorPosition !== hintCursor)
             return "";
         const w = EmojiModel.hintWord(input.text.substring(0, input.cursorPosition));
@@ -191,6 +206,19 @@ QQC2.Control {
         focusInput();
     }
 
+    // the clipboard's files, or its picture (a screenshot), added to the
+    // message; false when it holds neither
+    function pasteFiles(): bool {
+        let files = Desktop.clipboardFiles();
+        if (files.length === 0) {
+            const picture = Desktop.clipboardImageToFile();
+            files = picture ? [picture] : [];
+        }
+        if (files.length > 0)
+            addFiles(files);
+        return files.length > 0;
+    }
+
     function startEdit(message) {
         replyTo = null;
         editing = message;
@@ -207,11 +235,17 @@ QQC2.Control {
         asDocument = false;
         asLink = false;
         linkPassword = "";
+        linkPasswordOwn = false;
         quality = Qt.binding(() => Settings.mediaQuality);
     }
 
     function submit() {
-        const t = input.text.trim();
+        // the word a phone's keyboard still holds; some hand it over only
+        // later, and it is sent all the same
+        const at = input.cursorPosition;
+        const whole = input.text.slice(0, at) + input.preeditText + input.text.slice(at);
+        Qt.inputMethod.commit();
+        const t = (input.text.length < whole.length ? whole : input.text).trim();
         if (!t && attachments.length === 0)
             return;
         submitted(t);
@@ -233,11 +267,30 @@ QQC2.Control {
         onAccepted: composer.addFiles(selectedFiles.map(u => Desktop.localPath(u)))
     }
 
+    // pictures and films from the phone's gallery or camera
+    property bool asked: false
+    function ask(open) {
+        asked = true;
+        if (!open()) {
+            asked = false;
+            root.showError(qsTr("There is no app for that on this phone"));
+        }
+    }
+    Connections {
+        target: Desktop
+        enabled: composer.asked
+        function onFilesPicked(paths, shot) {
+            composer.asked = false;
+            composer.addFiles(paths);
+        }
+    }
+
     // the emoji hints float just above the composer, over the empty strip the
     // transcript keeps under its newest bubble (hintRoom)
     // the strip's own height (a button plus its 2 px paddings), the gap
     // between it and the composer, and a gap above it
-    readonly property real hintRoom: hintProbe.implicitHeight + 4 + Kirigami.Units.smallSpacing * 3
+    // (on a phone the keyboard has the emoji and offers them itself)
+    readonly property real hintRoom: Desktop.phone ? 0 : hintProbe.implicitHeight + 4 + Kirigami.Units.smallSpacing * 3
     QQC2.ToolButton {
         id: hintProbe
         visible: false
@@ -343,19 +396,45 @@ QQC2.Control {
                 Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
                 Layout.preferredHeight: Layout.preferredWidth
             }
-            QQC2.Label {
+            ColumnLayout {
                 Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: composer.mediaCount === composer.attachments.length
-                    ? qsTr("%n photo(s) and video(s)", "", composer.attachments.length)
-                    : qsTr("%n file(s)", "", composer.attachments.length)
+                spacing: 0
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    elide: composer.attachments.length === 1 ? Text.ElideMiddle : Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: composer.attachments.length === 1 ? composer.attachments[0].split("/").pop()
+                        : composer.mediaCount === composer.attachments.length
+                        ? qsTr("%n photo(s) and video(s)", "", composer.attachments.length)
+                        : qsTr("%n file(s)", "", composer.attachments.length)
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Desktop.phone && text !== ""
+                    elide: Text.ElideRight
+                    text: composer.optionsSaid
+                    font: Kirigami.Theme.smallFont
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                }
             }
             QQC2.ToolButton {
+                visible: Desktop.phone
+                display: QQC2.AbstractButton.IconOnly
+                icon.name: "configure"
+                text: qsTr("How they are sent")
+                checkable: true
+                checked: composer.optionsOpen
+                onToggled: composer.optionsOpen = checked
+            }
+            QQC2.ToolButton {
+                visible: composer.attachments.length > 1
+                display: Desktop.phone ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
                 text: composer.filesOpen ? qsTr("Hide the list") : qsTr("Show the list")
                 icon.name: composer.filesOpen ? "arrow-down" : "arrow-up"
                 onClicked: composer.filesOpen = !composer.filesOpen
             }
             QQC2.ToolButton {
+                display: Desktop.phone ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
                 text: qsTr("Remove all")
                 icon.name: "edit-delete-remove"
                 onClicked: composer.attachments = []
@@ -392,7 +471,7 @@ QQC2.Control {
             }
         }
         Flow {
-            visible: composer.attachments.length > 0 && !composer.asLink && (composer.documentsTaken || composer.hasMedia)
+            visible: composer.optionsShown && !composer.asLink && (composer.documentsTaken || composer.hasMedia)
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
             QQC2.CheckBox {
@@ -417,7 +496,7 @@ QQC2.Control {
                     model: [qsTr("Standard"), qsTr("HD"), qsTr("Original")]
                     currentIndex: composer.quality
                     onActivated: index => composer.quality = index
-                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.visible: hovered && !popup.visible // (it would cover the list)
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     QQC2.ToolTip.text: qsTr("Standard: photos up to 4 MP, videos 720p. HD: photos up to 12 MP, videos 1080p. Original: files as they are, videos only moved to MP4.")
                 }
@@ -426,7 +505,7 @@ QQC2.Control {
 
         // as a link instead, locked with a password or not
         Flow {
-            visible: composer.attachments.length > 0
+            visible: composer.optionsShown
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
             QQC2.CheckBox {
@@ -447,10 +526,32 @@ QQC2.Control {
                     model: [qsTr("None"), "7z (AES-256)", "ZIP (AES-256)"]
                     currentIndex: Settings.linkLock
                     onActivated: index => Settings.linkLock = index
-                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.visible: hovered && !popup.visible // (it would cover the list)
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     QQC2.ToolTip.text: qsTr("The files in an archive only the password opens. 7z hides their names too; in a ZIP these can be seen. On Windows either needs 7-Zip or WinRAR.")
                 }
+            }
+            RowLayout {
+                visible: composer.asLink
+                QQC2.Label { text: qsTr("Compression:") }
+                QQC2.ComboBox {
+                    model: [qsTr("None"), qsTr("Fast"), qsTr("Normal"), qsTr("Best")]
+                    currentIndex: Settings.linkLevel
+                    onActivated: index => Settings.linkLevel = index
+                    QQC2.ToolTip.visible: hovered && !popup.visible // (it would cover the list)
+                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    QQC2.ToolTip.text: qsTr("Documents, text and programs get smaller, the better the slower. Photos, videos and archives would not: they go as they are. Without a lock the files go in an ordinary ZIP.")
+                }
+            }
+            QQC2.CheckBox {
+                visible: composer.asLink
+                height: Math.max(implicitHeight, lockBox.implicitHeight)
+                text: qsTr("Don't upload the same files again")
+                checked: Settings.linkReuse
+                onToggled: Settings.linkReuse = checked
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.text: qsTr("Files that are on Gofile already, sent from here and locked the same way, are known by what is in them: the link they have goes into the chat, with its password. Deleted in Settings, Storage, they are gone for everyone who got that link.")
             }
             RowLayout {
                 visible: composer.asLink && Settings.linkLock > 0
@@ -459,7 +560,10 @@ QQC2.Control {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 13
                     font.family: "monospace"
                     text: composer.linkPassword
-                    onTextEdited: composer.linkPassword = text
+                    onTextEdited: {
+                        composer.linkPassword = text;
+                        composer.linkPasswordOwn = true;
+                    }
                     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData
                 }
                 QQC2.ToolButton {
@@ -468,7 +572,10 @@ QQC2.Control {
                     text: qsTr("Another password")
                     QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
-                    onClicked: composer.linkPassword = FileLinks.newPassword()
+                    onClicked: {
+                        composer.linkPassword = FileLinks.newPassword();
+                        composer.linkPasswordOwn = false;
+                    }
                 }
             }
             QQC2.CheckBox {
@@ -494,6 +601,8 @@ QQC2.Control {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: !preparingRow.state ? ""
+                    : preparingRow.state.stage === "check" ? qsTr("Checking %1…").arg(preparingRow.state.name)
+                    : preparingRow.state.stage === "pack" ? qsTr("Packing %1…").arg(preparingRow.state.name)
                     : preparingRow.state.stage === "lock" ? qsTr("Locking %1…").arg(preparingRow.state.name)
                     : preparingRow.state.stage === "upload" ? qsTr("Uploading %1 to Gofile…").arg(preparingRow.state.name)
                     : preparingRow.state.count > 1
@@ -551,20 +660,76 @@ QQC2.Control {
         }
 
         RowLayout {
+            spacing: Desktop.phone ? 0 : Kirigami.Units.smallSpacing
             Layout.fillWidth: true
 
             QQC2.ToolButton {
+                id: attachButton
+                // (a phone has no room beside the recording)
+                visible: !(Desktop.phone && recorder.recording)
                 icon.name: "mail-attachment"
                 display: QQC2.AbstractButton.IconOnly
                 text: qsTr("Attach files")
                 enabled: !composer.readOnly && !composer.editing
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
-                onClicked: fileDialog.open()
+                onClicked: {
+                    emojiPicker.close();
+                    stickerPicker.close();
+                    if (Qt.platform.os === "android")
+                        attachMenu.open();
+                    else
+                        fileDialog.open();
+                }
+                OnDemand {
+                    id: attachMenu
+                    what: ScaledMenu {
+                        y: -implicitHeight
+                        QQC2.MenuItem {
+                            text: qsTr("Gallery")
+                            icon.name: "view-list-icons"
+                            onTriggered: composer.ask(() => Desktop.pickMedia())
+                        }
+                        QQC2.MenuItem {
+                            text: qsTr("Files")
+                            icon.name: "folder-open"
+                            onTriggered: fileDialog.open()
+                        }
+                    }
+                }
+            }
+
+            QQC2.ToolButton {
+                visible: Qt.platform.os === "android" && !recorder.recording
+                icon.name: "camera-photo"
+                display: QQC2.AbstractButton.IconOnly
+                text: qsTr("Camera")
+                enabled: !composer.readOnly && !composer.editing
+                onClicked: {
+                    stickerPicker.close();
+                    cameraMenu.open();
+                }
+                OnDemand {
+                    id: cameraMenu
+                    what: ScaledMenu {
+                        y: -implicitHeight
+                        QQC2.MenuItem {
+                            text: qsTr("Take a photo")
+                            icon.name: "camera-photo"
+                            onTriggered: composer.ask(() => Desktop.shoot(false))
+                        }
+                        QQC2.MenuItem {
+                            text: qsTr("Record a video")
+                            icon.name: "camera-video"
+                            onTriggered: composer.ask(() => Desktop.shoot(true))
+                        }
+                    }
+                }
             }
 
             QQC2.ToolButton {
                 id: emojiButton
+                visible: !Desktop.phone
                 icon.name: "face-smile"
                 display: QQC2.AbstractButton.IconOnly
                 text: qsTr("Emoji")
@@ -572,38 +737,46 @@ QQC2.Control {
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
                 onClicked: emojiPicker.opened ? emojiPicker.close() : emojiPicker.open()
-                EmojiPicker {
+                OnDemand {
                     id: emojiPicker
-                    y: -height - Kirigami.Units.smallSpacing
-                    onPicked: e => composer.insertEmoji(e)
-                    onClosed: {
-                        composer.focusInput();
-                        // no hint for what the picker just put in
-                        Qt.callLater(composer.releaseHint);
+                    what: EmojiPicker {
+                        y: -height - Kirigami.Units.smallSpacing
+                        onPicked: e => composer.insertEmoji(e)
+                        onClosed: {
+                            composer.focusInput();
+                            // no hint for what the picker just put in
+                            Qt.callLater(composer.releaseHint);
+                        }
                     }
                 }
             }
 
             QQC2.ToolButton {
                 id: stickerButton
-                icon.name: "image-gif"
+                visible: !(Desktop.phone && recorder.recording)
+                icon.name: Desktop.phone ? "gg-sun" : "image-gif"
                 display: QQC2.AbstractButton.IconOnly
                 text: composer.telegram ? qsTr("Stickers, GIFs and emotes") : qsTr("Emotes")
                 enabled: !composer.readOnly && !composer.editing && !recorder.recording
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
-                onClicked: stickerPicker.opened ? stickerPicker.close() : stickerPicker.open()
-                StickerPicker {
+                onClicked: {
+                    emojiPicker.close();
+                    stickerPicker.opened ? stickerPicker.close() : stickerPicker.open();
+                }
+                OnDemand {
                     id: stickerPicker
-                    y: -height - Kirigami.Units.smallSpacing
-                    telegram: composer.telegram
-                    onPicked: item => composer.sendLibraryItem(item)
-                    onEmotePicked: (set, emote) => {
-                        Emotes.send(composer.chatId, set, emote, composer.replyTo ? composer.replyTo.id : "");
-                        composer.replyTo = null;
-                        composer.focusInput();
+                    what: StickerPicker {
+                        y: -height - Kirigami.Units.smallSpacing
+                        telegram: composer.telegram
+                        onPicked: item => composer.sendLibraryItem(item)
+                        onEmotePicked: (set, emote) => {
+                            Emotes.send(composer.chatId, set, emote, composer.replyTo ? composer.replyTo.id : "");
+                            composer.replyTo = null;
+                            composer.focusInput();
+                        }
+                        onClosed: composer.focusInput()
                     }
-                    onClosed: composer.focusInput()
                 }
             }
 
@@ -625,6 +798,8 @@ QQC2.Control {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideRight
                     text: qsTr("Recording %1").arg(Desktop.formatDuration(recorder.durationMs))
                     font.pixelSize: Settings.chatPixelSize
                 }
@@ -652,6 +827,8 @@ QQC2.Control {
                     persistentSelection: true
                     background: Item {}
                     font.pixelSize: Settings.chatPixelSize
+                    leftPadding: Desktop.phone ? Kirigami.Units.smallSpacing : undefined
+                    rightPadding: Desktop.phone ? Kirigami.Units.smallSpacing : undefined
                     // KDE's spell checking (Sonnet): misspellings underlined,
                     // suggestions and the language in the context menu. The
                     // dictionary is loaded once per language and shared by
@@ -679,7 +856,8 @@ QQC2.Control {
 
                     // The style's context menu asks canPaste and calls
                     // paste(): with a picture in the clipboard (a
-                    // screenshot) Paste is there too, and adds it as a file
+                    // screenshot) Paste is there too, and adds it as a
+                    // file, as it does files copied in a file manager
                     readonly property bool canPaste: !readOnly && (Desktop.clipboardHasImage || clipboardText.length > 0)
                     property string clipboardText: ""
                     Connections {
@@ -688,11 +866,8 @@ QQC2.Control {
                     }
                     Component.onCompleted: clipboardText = Desktop.clipboardText()
                     function paste() {
-                        const img = Desktop.clipboardImageToFile();
-                        if (img) {
-                            composer.addFiles([img]);
+                        if (composer.pasteFiles())
                             return;
-                        }
                         const t = Desktop.clipboardText();
                         if (!t)
                             return;
@@ -709,7 +884,7 @@ QQC2.Control {
                         // (recently used first, type to search)
                         if (event.key === Qt.Key_Up && rightShift && (event.modifiers & Qt.ShiftModifier)) {
                             event.accepted = true;
-                            emojiPicker.openForKeys();
+                            emojiPicker.need().openForKeys();
                             return;
                         }
                         // the emoji hints get the keys they need first; ←/→
@@ -745,11 +920,8 @@ QQC2.Control {
                             event.accepted = true;
                             composer.edited();
                         } else if (event.matches(StandardKey.Paste)) {
-                            const img = Desktop.clipboardImageToFile();
-                            if (img) {
+                            if (composer.pasteFiles())
                                 event.accepted = true;
-                                composer.addFiles([img]);
-                            }
                         }
                     }
                 }
@@ -821,7 +993,7 @@ QQC2.Control {
 
             // a voice message: the microphone starts it, then it sends it
             QQC2.ToolButton {
-                visible: composer.voiceMode || recorder.recording
+                visible: !sendButton.pressed && composer.voiceMode || recorder.recording
                 icon.name: recorder.recording ? "document-send" : "audio-input-microphone"
                 display: QQC2.AbstractButton.IconOnly
                 text: recorder.recording ? qsTr("Send the voice message") : qsTr("Record a voice message")
@@ -831,11 +1003,14 @@ QQC2.Control {
             }
 
             QQC2.ToolButton {
-                visible: !composer.voiceMode && !recorder.recording
+                id: sendButton
+                // (a finger on it holds it there: a phone's keyboard may take
+                // the word it holds back for a moment, and the field is empty)
+                visible: pressed || !composer.voiceMode && !recorder.recording
                 icon.name: composer.editing ? "dialog-ok-apply" : "document-send"
                 display: QQC2.AbstractButton.IconOnly
                 text: composer.editing ? qsTr("Save") : qsTr("Send")
-                enabled: !composer.readOnly && (input.text.trim().length > 0 || composer.attachments.length > 0)
+                enabled: pressed || !composer.readOnly && (input.text.trim().length > 0 || input.preeditText.length > 0 || composer.attachments.length > 0)
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
                 onClicked: composer.submit()

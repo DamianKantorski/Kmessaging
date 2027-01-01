@@ -26,8 +26,10 @@ QQC2.Popup {
 
     signal picked(string emoji)
 
-    width: Kirigami.Units.gridUnit * 30
-    height: Kirigami.Units.gridUnit * 24
+    // (on a phone what there is of it: no wider than the window)
+    readonly property Item room: QQC2.Overlay.overlay
+    width: Math.min(Kirigami.Units.gridUnit * 30, room ? room.width - margins * 2 : Infinity)
+    height: Math.min(Kirigami.Units.gridUnit * 24, room ? room.height - margins * 2 : Infinity)
     padding: 0
     // kept inside the window: opened from a pane at the right edge it used
     // to run off it
@@ -42,7 +44,12 @@ QQC2.Popup {
 
     onOpened: {
         search.text = "";
-        search.forceActiveFocus();
+        // (a phone's keyboard would take the place: there when it is asked for)
+        if (Desktop.phone) {
+            Qt.inputMethod.hide();
+            picker.forceActiveFocus();
+        } else
+            search.forceActiveFocus();
         grid.currentIndex = grid.count > 0 ? 0 : -1;
         grid.positionViewAtBeginning();
     }
@@ -52,6 +59,8 @@ QQC2.Popup {
         picked(e);
         if (closeOnPick || keyboardMode)
             close();
+        else if (Desktop.phone)
+            Qt.callLater(() => { if (picker.opened) picker.forceActiveFocus(); }); // (back closes it, not the chat)
     }
     // the emoji the keys are on (the first when none yet)
     function pickCurrent() {
@@ -96,7 +105,7 @@ QQC2.Popup {
                 display: QQC2.AbstractButton.IconOnly
                 text: modelData.name
                 checkable: true
-                checked: EmojiModel.group === modelData.id && search.text.length === 0
+                checked: EmojiModel.group === modelData.id && search.typed.length === 0
                 onClicked: {
                     search.text = "";
                     EmojiModel.group = modelData.id;
@@ -127,19 +136,19 @@ QQC2.Popup {
                     Layout.fillWidth: true
                     level: 2
                     elide: Text.ElideRight
-                    text: search.text.length > 0 ? qsTr("Search results") : picker.groupName(EmojiModel.group)
+                    text: search.typed.length > 0 ? qsTr("Search results") : picker.groupName(EmojiModel.group)
                 }
                 QuietSearchField {
                     id: search
                     // Ctrl+F is the chat's search (ChatPane)
                     shortcuts: []
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+                    Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 11, picker.width * 0.45)
                     placeholderText: qsTr("Search…")
                     QQC2.ToolTip.text: qsTr("Search emoji (e.g. heart, cat, smile)…")
                     QQC2.ToolTip.visible: hovered && text.length === 0
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    onTextChanged: {
-                        EmojiModel.query = text;
+                    onTypedChanged: {
+                        EmojiModel.query = typed;
                         grid.currentIndex = grid.count > 0 ? 0 : -1;
                     }
                     Keys.onReturnPressed: if (grid.count > 0) picker.pick(EmojiModel.data(EmojiModel.index(0, 0), Qt.UserRole + 1))
@@ -222,17 +231,19 @@ QQC2.Popup {
                         anchors.centerIn: parent
                         width: parent.width - Kirigami.Units.gridUnit * 2
                         visible: grid.count === 0
-                        text: search.text ? qsTr("Nothing found") : qsTr("Recently used emoji will appear here")
+                        text: search.typed ? qsTr("Nothing found") : qsTr("Recently used emoji will appear here")
                     }
                 }
             }
 
             Kirigami.Separator {
+                visible: !Desktop.phone
                 Layout.fillWidth: true
             }
 
             // the emoji under the pointer: its name and shortcode
             QQC2.Label {
+                visible: !Desktop.phone
                 Layout.fillWidth: true
                 Layout.margins: Kirigami.Units.smallSpacing
                 Layout.leftMargin: Kirigami.Units.largeSpacing

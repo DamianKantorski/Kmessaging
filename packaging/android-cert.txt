@@ -1,0 +1,2 @@
+# SHA-256 certyfikatu, którym podpisane są pakiety Androida (packaging/android-key.sh, android/sign.sh).
+b748e9bcb72d8c7e2f89812632bfff39b5ab40910f7d78aa96589eb307c83c1e

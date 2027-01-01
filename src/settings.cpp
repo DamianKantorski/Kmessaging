@@ -3,7 +3,7 @@
 #include "emojifont.h"
 
 #include <QUrl>
-#include "autostart.h"
+#include "platform.h"
 
 #include <QFileInfo>
 #include <QFontInfo>
@@ -119,9 +119,18 @@ Settings::Settings(QObject *parent)
     m_cacheLimitMb = std::max(0, s.value(QStringLiteral("cacheLimitMb"), 0).toInt());
     m_dustSpeed = std::clamp(s.value(QStringLiteral("crumbleSpeed"), 1.0).toDouble(), 0.25, 4.0);
     m_notificationsToLinked = s.value(QStringLiteral("notificationsToLinked"), true).toBool();
+    m_saveToGallery = s.value(QStringLiteral("saveToGallery"), true).toBool();
+    m_galleryFrom = s.value(QStringLiteral("galleryFrom"), 0).toDouble();
+    if (m_galleryFrom <= 0) {
+        m_galleryFrom = double(QDateTime::currentMSecsSinceEpoch());
+        s.setValue(QStringLiteral("galleryFrom"), m_galleryFrom);
+    }
+    m_backgroundExplained = s.value(QStringLiteral("backgroundExplained"), false).toBool();
     m_linksExplained = s.value(QStringLiteral("linksExplained"), false).toBool();
     m_linkLock = std::clamp(s.value(QStringLiteral("linkLock"), 0).toInt(), 0, 2);
     m_linkTellPassword = s.value(QStringLiteral("linkTellPassword"), true).toBool();
+    m_linkLevel = std::clamp(s.value(QStringLiteral("linkLevel"), 0).toInt(), 0, 3);
+    m_linkReuse = s.value(QStringLiteral("linkReuse"), true).toBool();
     m_hideDeleted = s.value(QStringLiteral("hideDeleted"), false).toBool();
     m_groupMedia = s.value(QStringLiteral("groupMedia"), true).toBool();
     m_mediaQuality = std::clamp(s.value(QStringLiteral("mediaQuality"), 0).toInt(), 0, 2);
@@ -196,8 +205,13 @@ void Settings::save() const
     s.setValue(QStringLiteral("crumbleSpeed"), m_dustSpeed);
     s.setValue(QStringLiteral("hideDeleted"), m_hideDeleted);
     s.setValue(QStringLiteral("linksExplained"), m_linksExplained);
+    s.setValue(QStringLiteral("backgroundExplained"), m_backgroundExplained);
+    s.setValue(QStringLiteral("saveToGallery"), m_saveToGallery);
+    s.setValue(QStringLiteral("galleryFrom"), m_galleryFrom);
     s.setValue(QStringLiteral("linkLock"), m_linkLock);
     s.setValue(QStringLiteral("linkTellPassword"), m_linkTellPassword);
+    s.setValue(QStringLiteral("linkLevel"), m_linkLevel);
+    s.setValue(QStringLiteral("linkReuse"), m_linkReuse);
     s.setValue(QStringLiteral("notificationsToLinked"), m_notificationsToLinked);
     s.setValue(QStringLiteral("groupMedia"), m_groupMedia);
     s.setValue(QStringLiteral("linkPreviews"), m_linkPreviews);
@@ -377,6 +391,11 @@ void Settings::setFontScale(double s)
     m_fontScale = s;
     Q_EMIT fontScaleChanged();
     scheduleSave();
+}
+
+double Settings::basePointSize()
+{
+    return QGuiApplication::font().pointSizeF();
 }
 
 int Settings::chatPixelSize() const
@@ -563,18 +582,18 @@ void Settings::setSpellAutoLanguage(bool on)
 
 bool Settings::autostart() const
 {
-    return Autostart::inFlatpak() ? m_autostartAsked : Autostart::enabled();
+    return Platform::get().autostartOnlyAsked() ? m_autostartAsked : Platform::get().autostart();
 }
 
 void Settings::setAutostart(bool on)
 {
-    if (Autostart::setEnabled(on)) {
+    if (Platform::get().setAutostart(on)) {
         m_autostartAsked = on;
         m_autostartError.clear();
         scheduleSave();
     } else {
-        m_autostartError = on ? tr("Could not write %1").arg(Autostart::entryPath())
-                              : tr("Could not remove %1").arg(Autostart::entryPath());
+        m_autostartError = on ? tr("Could not write %1").arg(Platform::get().autostartPlace())
+                              : tr("Could not remove %1").arg(Platform::get().autostartPlace());
     }
     Q_EMIT autostartChanged();
 }
@@ -617,6 +636,24 @@ void Settings::setNotificationsToLinked(bool on)
     scheduleSave();
 }
 
+void Settings::setSaveToGallery(bool on)
+{
+    if (m_saveToGallery == on)
+        return;
+    m_saveToGallery = on;
+    Q_EMIT saveToGalleryChanged();
+    scheduleSave();
+}
+
+void Settings::setBackgroundExplained(bool on)
+{
+    if (m_backgroundExplained == on)
+        return;
+    m_backgroundExplained = on;
+    Q_EMIT backgroundExplainedChanged();
+    scheduleSave();
+}
+
 void Settings::setLinksExplained(bool on)
 {
     if (m_linksExplained == on)
@@ -632,6 +669,25 @@ void Settings::setLinkLock(int lock)
     if (m_linkLock == lock)
         return;
     m_linkLock = lock;
+    Q_EMIT linksChanged();
+    scheduleSave();
+}
+
+void Settings::setLinkLevel(int level)
+{
+    level = std::clamp(level, 0, 3);
+    if (m_linkLevel == level)
+        return;
+    m_linkLevel = level;
+    Q_EMIT linksChanged();
+    scheduleSave();
+}
+
+void Settings::setLinkReuse(bool on)
+{
+    if (m_linkReuse == on)
+        return;
+    m_linkReuse = on;
     Q_EMIT linksChanged();
     scheduleSave();
 }

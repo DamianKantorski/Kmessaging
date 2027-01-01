@@ -1,9 +1,11 @@
 #include "bridge.h"
 
+#include "chatfilter.h"
+
+#include "accountdirs.h"
 #include "cookies.h"
-#include "crashwatch.h"
 #include "media.h"
-#include "olddaemon.h"
+#include "platform.h"
 #include "pbconvert.h"
 #include "settings.h"
 #include "view.h"
@@ -22,7 +24,6 @@
 #include <QLibrary>
 #include <QLoggingCategory>
 #include <QMimeDatabase>
-#include <QProcess>
 #include <QRegularExpression>
 #include <QLocale>
 #include <QStandardPaths>
@@ -114,24 +115,11 @@ BridgedConnection *BridgedConnection::instance()
     return s_connection;
 }
 
-// the library: beside the app (Windows, one's own build), or in the app's
-// folder in lib (the packages, the AppImage)
 bool BridgedConnection::load()
 {
     if (m_start)
         return true;
-#ifdef Q_OS_WIN
-    const QString name = u"" KMESSAGING_EXE "-bridge.dll"_s;
-#else
-    const QString name = u"libkmbridge.so"_s;
-#endif
-    const QString here = QCoreApplication::applicationDirPath();
-    QStringList places{here + u'/' + name, here + u"/../lib/" KMESSAGING_EXE "/"_s + name};
-#ifdef KMESSAGING_IS_DEV
-    // another one, to try something
-    if (const QString own = qEnvironmentVariable("KMESSAGING_BRIDGE"); !own.isEmpty())
-        places = {own};
-#endif
+    const QStringList places = Platform::get().bridgeLibraries();
     QString path = places.constFirst();
     for (const QString &p : std::as_const(places)) {
         if (QFile::exists(p)) {
@@ -159,22 +147,18 @@ void BridgedConnection::start()
 {
     if (m_handle > 0 || !load())
         return;
-    if (!std::exchange(m_lookedForOld, true)) {
-        olddaemon::stop(QStringLiteral(KMESSAGING_BRIDGED));
-        // the other flavour's (stable, dev) has other data, but nobody to
-        // show it to: the two apps never run at once, and its own starts it
-        olddaemon::stop(QStringLiteral(KMESSAGING_OTHER_BRIDGED));
-    }
+    if (!std::exchange(m_lookedForOld, true))
+        Platform::get().beforeBridge();
     const QByteArray config = QJsonDocument(QJsonObject{
-        {"data_dir"_L1, QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/" KMESSAGING_BRIDGED ""_s},
+        {"data_dir"_L1, accountdirs::bridged(QStringLiteral(KMESSAGING_BRIDGED))},
         {"version"_L1, u"" KMESSAGING_VERSION ""_s},
-        {"crash_file"_L1, crashwatch::file()},
+        {"crash_file"_L1, Platform::get().crashFile()},
         {"demo"_L1, qEnvironmentVariableIntValue("KMESSAGING_BRIDGED_DEMO") == 1},
     }).toJson(QJsonDocument::Compact);
     m_handle = m_start(reinterpret_cast<const uint8_t *>(config.constData()), int32_t(config.size()), &BridgedConnection::fromBridge, this);
     if (m_handle > 0) {
         // (Go's runtime is up by now, its handlers in place)
-        crashwatch::withGo(reinterpret_cast<const void *>(m_start));
+        Platform::get().bridgeStarted(reinterpret_cast<const void *>(m_start));
         setError({});
         return;
     }
@@ -221,8 +205,9 @@ void BridgedConnection::request(const QString &method, const QJsonObject &params
     m_send(m_handle, reinterpret_cast<const uint8_t *>(raw.constData()), int32_t(raw.size()));
     // an answer that doesn't come is given up on after 30 s; login_wait waits
     // on purpose (a QR code or an approval on the phone can take minutes) and
-    // ends when the bridge answers or the login is cancelled
-    if (hasCallback && method != "login_wait"_L1) {
+    // ends when the bridge answers or the login is cancelled; older messages
+    // come with their pictures, and the bridge ends that itself
+    if (hasCallback && method != "login_wait"_L1 && method != "older"_L1) {
         QTimer::singleShot(30000, this, [this, id] {
             const Callback timedOut = m_pending.take(id);
             if (timedOut)
@@ -359,6 +344,7 @@ void BridgeClient::onUpConnectionChanged()
 {
     if (!daemonUp()) {
         m_chatsLoaded = false;
+        m_olderAsked.clear();
         // its login processes went with it
         closeWebLogin();
         m_process.clear();
@@ -424,9 +410,12 @@ void BridgeClient::loadChats()
                 m_rooms = rooms;
                 m_chatsLoaded = true;
                 recountUnread();
-                for (Sub &s : m_subs)
+                for (Sub &s : m_subs) {
                     if (s.kind == "chats"_L1)
                         fullChats(s);
+                    else if (s.kind == "chat"_L1)
+                        sendChat(s); // (asked for before there was a list: linked chats)
+                }
             } else {
                 // a reload: only the rows that changed, so the list keeps its place
                 QStringList gone;
@@ -441,15 +430,8 @@ void BridgeClient::loadChats()
                 recountUnread();
                 for (const QString &room : std::as_const(changed))
                     roomChanged(room);
-                for (const QString &room : std::as_const(gone)) {
-                    for (Sub &s : m_subs) {
-                        if (s.kind != "chats"_L1)
-                            continue;
-                        v2::ViewUpdate vu;
-                        vu.add_changes()->mutable_remove()->set_id(sd(chatKey(room)));
-                        emitUpdate(s, vu);
-                    }
-                }
+                for (const QString &room : std::as_const(gone))
+                    roomGone(room);
             }
         }
         if (m_reloadAgain) {
@@ -489,13 +471,7 @@ void BridgeClient::onUpdate(const QJsonObject &u)
         const QString room = str(u, "room"_L1);
         m_rooms.remove(room);
         recountUnread();
-        for (Sub &s : m_subs) {
-            if (s.kind != "chats"_L1)
-                continue;
-            v2::ViewUpdate vu;
-            vu.add_changes()->mutable_remove()->set_id(sd(chatKey(room)));
-            emitUpdate(s, vu);
-        }
+        roomGone(room);
     } else if (kind == "event"_L1) {
         eventChanged(obj(u, "event"_L1), true);
     } else if (kind == "event_removed"_L1) {
@@ -518,9 +494,23 @@ void BridgeClient::onUpdate(const QJsonObject &u)
     } else if (kind == "history"_L1) {
         // older messages arrived (backfill): the windows of that room again
         const QString room = str(u, "room"_L1);
-        for (auto it = m_subs.begin(); it != m_subs.end(); ++it)
-            if (it->kind == "messages"_L1 && it->room == room)
+        const qint64 until = num(u, "until"_L1);
+        for (auto it = m_subs.begin(); it != m_subs.end(); ++it) {
+            if (it->kind != "messages"_L1 || it->room != room)
+                continue;
+            const qint64 oldest = it->events.contains(it->oldest) ? num(it->events.value(it->oldest), "ts"_L1) : 0;
+            if (until > 0 && oldest > 0 && until <= oldest) {
+                // all of it before what the window shows, which stays as it
+                // is (someone is reading there): there is more to scroll to
+                it->exhausted = false;
+                v2::ViewUpdate more;
+                more.mutable_ready()->set_exhausted(false);
+                emitUpdate(*it, more);
+            } else {
                 fetchHistory(it->id, int(std::max<qsizetype>(it->limit, it->events.size())));
+            }
+        }
+        olderEnded(room);
     } else if (kind == "typing"_L1) {
         const QString room = str(u, "room"_L1);
         const QString user = str(u, "user"_L1);
@@ -551,6 +541,10 @@ void BridgeClient::onUpdate(const QJsonObject &u)
             }
         }
     } else if (kind == "state"_L1 || kind == "logins"_L1) {
+        // (another account's chats, perhaps; what the bridge knows it says
+        // again when asked)
+        if (kind == "logins"_L1)
+            m_noOlder.clear();
         BridgedConnection::instance()->request(u"hello"_s, {}, [this](const QJsonObject &r, const QJsonObject &) {
             onHello(r);
         });
@@ -705,14 +699,31 @@ void BridgeClient::stepReply(const QJsonObject &result, const QJsonObject &error
         });
         return;
     }
+    // a passkey works only on the network's own page or app
+    if (const QString type = str(step, "type"_L1); type != "display_and_wait"_L1 && type != "user_input"_L1 && type != "cookies"_L1) {
+        qCWarning(lcBridge) << m_network << "login step not known here:" << type;
+        cancelLogin();
+        setError(type == "webauthn"_L1 ? tr("%1 asks for a passkey, which Kmessaging can't use. Try the other way to log in.").arg(m_display)
+                                       : tr("%1 asks for something Kmessaging doesn't know yet. Try the other way to log in.").arg(m_display));
+        return;
+    }
     setStep(step.toVariantMap());
     if (str(step, "type"_L1) == "display_and_wait"_L1) {
         // the code or link shows; the daemon answers when it was used
         const QString process = m_process;
         BridgedConnection::instance()->request(u"login_wait"_s, {{"process"_L1, process}},
                                                [this, process](const QJsonObject &r, const QJsonObject &e) {
-            if (process == m_process)
+            if (process != m_process)
+                return;
+            if (e.isEmpty()) {
                 stepReply(r, e);
+                return;
+            }
+            // the code on show is of no use any more: back to the ways to log
+            // in, with why
+            const QString why = str(e, "message"_L1);
+            cancelLogin();
+            setError(why);
         });
     }
 }
@@ -728,14 +739,51 @@ void BridgeClient::startLogin(const QString &flow)
                                            [this](const QJsonObject &r, const QJsonObject &e) { stepReply(r, e); });
 }
 
+// a phone number typed without the country code: in Poland nine digits are a
+// Polish number (+48), as the phone's contacts are
+static QString withCountryCode(const QString &query)
+{
+    QString digits = query;
+    digits.remove(QRegularExpression(u"[\\s().-]"_s));
+    static const QRegularExpression nine(u"^\\d{9}$"_s);
+    if (nine.match(digits).hasMatch() && QLocale::system().territory() == QLocale::Poland)
+        return u"+48"_s + digits;
+    return query;
+}
+
+// A number to log in with, its country code in front; empty: it has none.
+// WhatsApp gives a code for any number there may be, and one without the
+// country code is someone else's: the phone then refuses the code.
+static QString loginNumber(const QString &typed)
+{
+    QString n = withCountryCode(typed.trimmed());
+    n.remove(QRegularExpression(u"[^\\d+]"_s));
+    if (n.startsWith("00"_L1))
+        n = u'+' + n.mid(2);
+    // (long enough to have it, only the plus was left out)
+    static const QRegularExpression whole(u"^[1-9]\\d{10,14}$"_s), good(u"^\\+[1-9]\\d{6,14}$"_s);
+    if (whole.match(n).hasMatch())
+        n.prepend(u'+');
+    return good.match(n).hasMatch() ? n : QString();
+}
+
 void BridgeClient::submitLogin(const QVariantMap &input)
 {
     if (m_process.isEmpty())
         return;
+    QVariantMap answers = input;
+    if (m_network == "whatsapp"_L1 && answers.contains(u"phone_number"_s)) {
+        const QString number = loginNumber(answers.value(u"phone_number"_s).toString());
+        if (number.isEmpty()) {
+            setError(tr("Type the whole number with the country code, for example +48 600 100 200."));
+            return;
+        }
+        answers[u"phone_number"_s] = number;
+    }
     setBusy(true);
     // the daemon takes strings only: an option object gives its value
     QJsonObject in;
-    for (auto it = input.cbegin(); it != input.cend(); ++it) {
+    for (auto it = answers.cbegin(); it != answers.cend(); ++it) {
         const QVariant &v = it.value();
         in.insert(it.key(), v.typeId() == QMetaType::QVariantMap ? v.toMap().value(u"value"_s).toString() : v.toString());
     }
@@ -761,13 +809,6 @@ void BridgeClient::submitCookies(const QString &pasted)
 
 // ---- the cookies step in a window of the app's own (src/weblogin/request.h)
 
-static QString webLoginExe()
-{
-    // beside the app, as every package has it
-    return QStandardPaths::findExecutable(QStringLiteral(KMESSAGING_EXE "-weblogin"),
-                                          {QCoreApplication::applicationDirPath()});
-}
-
 bool BridgeClient::webLoginAvailable() const
 {
     const QVariantMap params = m_step.value(u"cookies"_s).toMap();
@@ -787,7 +828,7 @@ bool BridgeClient::webLoginAvailable() const
         else if (field.value(u"required"_s).toBool())
             return false;
     }
-    return any && !webLoginExe().isEmpty();
+    return any && Platform::get().hasWebLogin();
 }
 
 void BridgeClient::openWebLogin()
@@ -827,25 +868,18 @@ void BridgeClient::openWebLogin()
             line({u"script"_s, when, QString::fromLatin1(js.toUtf8().toHex())});
     line({u"end"_s});
 
-    auto *p = new QProcess(this);
-    m_webLogin = p;
-    p->setProcessChannelMode(QProcess::ForwardedErrorChannel);
-    connect(p, &QProcess::finished, this, [this, p] { webLoginEnded(p); });
-    connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
-        if (e == QProcess::FailedToStart)
-            webLoginEnded(p);
-    });
-    p->start(webLoginExe(), {});
-    p->write(request);
-    p->closeWriteChannel();
+    m_webLogin = Platform::get().openWebLogin(request, this);
+    if (!m_webLogin)
+        return;
+    connect(m_webLogin, &WebLogin::finished, this, &BridgeClient::webLoginEnded);
     Q_EMIT webLoginOpenChanged();
 }
 
-void BridgeClient::webLoginEnded(QProcess *p)
+void BridgeClient::webLoginEnded(const QByteArray &answer, const QString &trouble)
 {
-    p->deleteLater();
-    if (p != m_webLogin)
+    if (sender() != m_webLogin)
         return; // closed from here
+    m_webLogin->deleteLater();
     m_webLogin.clear();
     Q_EMIT webLoginOpenChanged();
     // cookie name -> the field it answers (the same with every step so far)
@@ -857,7 +891,7 @@ void BridgeClient::webLoginEnded(QProcess *p)
                    field.value(u"id"_s).toString());
     }
     QVariantMap cookies;
-    const QList<QByteArray> lines = p->readAllStandardOutput().split('\n');
+    const QList<QByteArray> lines = answer.split('\n');
     for (const QByteArray &raw : lines) {
         const QStringList f = QString::fromUtf8(raw).split(u'\t');
         if (f.value(0) == "cookie"_L1 && ids.contains(f.value(1))) {
@@ -876,16 +910,14 @@ void BridgeClient::webLoginEnded(QProcess *p)
             return;
         }
     }
-    setError(tr("The login window did not work (%1). The cookies can be copied by hand.").arg(p->errorString()));
+    setError(tr("The login window did not work (%1). The cookies can be copied by hand.").arg(trouble));
 }
 
 void BridgeClient::closeWebLogin()
 {
     if (!m_webLogin)
         return;
-    QProcess *p = m_webLogin;
-    m_webLogin.clear();
-    p->kill();
+    delete std::exchange(m_webLogin, nullptr);
     Q_EMIT webLoginOpenChanged();
 }
 
@@ -989,7 +1021,8 @@ void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
     row->set_last_ms(hide && num(kept, "ts"_L1) > 0 ? num(kept, "ts"_L1) : num(room, "last_ts"_L1));
     row->set_unread(uint(std::max(0, room.value("unread"_L1).toInt())));
     row->set_marked_unread(room.value("marked_unread"_L1).toBool());
-    row->set_history_exhausted(true);
+    row->set_history_exhausted(m_noOlder.contains(id));
+    row->set_loading_older(m_olderAsked.contains(id));
     const qint64 muted = num(room, "muted_until"_L1);
     row->set_muted(muted > QDateTime::currentMSecsSinceEpoch());
     if (row->muted())
@@ -997,6 +1030,8 @@ void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
     const QStringList tags = str(room, "tags"_L1).split(u',', Qt::SkipEmptyParts);
     row->set_pinned(tags.contains("m.favourite"_L1));
     row->set_archived(tags.contains("m.lowpriority"_L1));
+    row->set_blocked(room.value("blocked"_L1).toBool());
+    row->set_blockable(dm);
 }
 
 std::string BridgeClient::sortKey(const QJsonObject &ev) const
@@ -1255,11 +1290,9 @@ quint64 BridgeClient::subscribe(View *view, const QString &viewName, const QVari
             if (m_chatsLoaded)
                 fullChats(s);
         } else if (s.kind == "chat"_L1) {
-            if (m_rooms.contains(s.room)) {
-                roomChanged(s.room);
-            } else if (s.view) {
-                s.view->subscribeFailed(u"ERROR_CODE_NOT_FOUND"_s, tr("No such chat"));
-            }
+            // (which chats there are is not known at once: then with the list)
+            if (m_chatsLoaded)
+                sendChat(s);
         } else if (s.kind == "messages"_L1) {
             fetchHistory(id, int(s.limit));
         } else if (s.kind == "self"_L1) {
@@ -1327,6 +1360,50 @@ void BridgeClient::extend(quint64 sub, uint count, bool older)
     });
 }
 
+void BridgeClient::requestOlder(const QString &room, const Reply &reply)
+{
+    const auto done = [reply](bool requested) {
+        if (reply)
+            reply({{u"requested"_s, requested}}, {});
+    };
+    if (m_olderAsked.contains(room) || m_noOlder.contains(room) || !m_rooms.contains(room)) {
+        done(false);
+        return;
+    }
+    const int nth = ++m_olderTry;
+    m_olderAsked.insert(room, nth);
+    roomChanged(room);
+    BridgedConnection::instance()->request(u"older"_s, {{"network"_L1, m_network}, {"room"_L1, room}},
+                                           [this, room, nth, reply, done](const QJsonObject &r, const QJsonObject &err) {
+        if (!err.isEmpty()) {
+            olderEnded(room);
+            if (reply)
+                reply({}, errorMap(err));
+            return;
+        }
+        if (r.value("pending"_L1).toBool()) {
+            // the phone was asked, and answers when it can (a "history"
+            // update); not waited for on show for long
+            QTimer::singleShot(20000, this, [this, room, nth] {
+                if (m_olderAsked.value(room) == nth)
+                    olderEnded(room);
+            });
+        } else {
+            if (!r.value("more"_L1).toBool())
+                m_noOlder.insert(room);
+            m_olderAsked.remove(room);
+            roomChanged(room);
+        }
+        done(true);
+    });
+}
+
+void BridgeClient::olderEnded(const QString &room)
+{
+    if (m_olderAsked.remove(room))
+        roomChanged(room);
+}
+
 void BridgeClient::fullChats(Sub &sub)
 {
     const QString filter = sub.params.value(u"filter"_s).toString();
@@ -1336,8 +1413,7 @@ void BridgeClient::fullChats(Sub &sub)
         auto *up = u.add_changes()->mutable_upsert();
         auto *row = up->mutable_chat();
         fillChat(*it, row);
-        if ((filter == "CHAT_FILTER_DIRECT"_L1 && row->type() != v2::CHAT_TYPE_DIRECT)
-            || (filter == "CHAT_FILTER_GROUPS"_L1 && row->type() == v2::CHAT_TYPE_DIRECT)) {
+        if (!chatPasses(filter, *row)) {
             u.mutable_changes()->RemoveLast();
             continue;
         }
@@ -1403,6 +1479,35 @@ void BridgeClient::hideDeletedChanged()
         roomChanged(room);
 }
 
+// one chat's row, for who watches that chat alone
+void BridgeClient::sendChat(Sub &sub)
+{
+    const auto it = m_rooms.constFind(sub.room);
+    if (it == m_rooms.cend()) {
+        // (it may yet come: a login brings its chats one by one)
+        if (sub.view)
+            sub.view->subscribeFailed(u"ERROR_CODE_NOT_FOUND"_s, tr("No such chat"));
+        return;
+    }
+    v2::ViewUpdate u;
+    auto *up = u.add_changes()->mutable_upsert();
+    up->set_id(sd(chatKey(sub.room)));
+    fillChat(*it, up->mutable_chat());
+    u.mutable_ready();
+    emitUpdate(sub, u);
+}
+
+void BridgeClient::roomGone(const QString &room)
+{
+    for (Sub &sub : m_subs) {
+        if (sub.kind != "chats"_L1 && !(sub.kind == "chat"_L1 && sub.room == room))
+            continue;
+        v2::ViewUpdate u;
+        u.add_changes()->mutable_remove()->set_id(sd(chatKey(room)));
+        emitUpdate(sub, u);
+    }
+}
+
 void BridgeClient::roomChanged(const QString &room)
 {
     const auto it = m_rooms.constFind(room);
@@ -1410,22 +1515,22 @@ void BridgeClient::roomChanged(const QString &room)
         return;
     for (Sub &sub : m_subs) {
         if (sub.kind == "chat"_L1 && sub.room == room) {
-            v2::ViewUpdate u;
-            auto *up = u.add_changes()->mutable_upsert();
-            up->set_id(sd(chatKey(room)));
-            fillChat(*it, up->mutable_chat());
-            u.mutable_ready();
-            emitUpdate(sub, u);
+            sendChat(sub);
         } else if (sub.kind == "chats"_L1 && m_chatsLoaded) {
             const QString filter = sub.params.value(u"filter"_s).toString();
             v2::ViewUpdate u;
             auto *up = u.add_changes()->mutable_upsert();
             auto *row = up->mutable_chat();
             fillChat(*it, row);
-            if ((filter == "CHAT_FILTER_DIRECT"_L1 && row->type() != v2::CHAT_TYPE_DIRECT)
-                || (filter == "CHAT_FILTER_GROUPS"_L1 && row->type() == v2::CHAT_TYPE_DIRECT))
-                continue;
             up->set_id(row->id());
+            if (!chatPasses(filter, *row)) {
+                // (one just unblocked leaves the list of the blocked)
+                const std::string gone(row->id());
+                u.clear_changes();
+                u.add_changes()->mutable_remove()->set_id(gone);
+                emitUpdate(sub, u);
+                continue;
+            }
             up->set_sort(be64(~quint64(row->last_ms())));
             emitUpdate(sub, u);
         }
@@ -1598,7 +1703,7 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         });
     } else if (method == "send_media"_L1) {
         const QString path = params.value(u"path"_s).toString();
-        const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
+        QString mime = QMimeDatabase().mimeTypeForFile(path).name();
         QString kind = u"file"_s;
         if (params.value(u"voice"_s).toBool() || params.value(u"kind"_s).toString() == "voice_note"_L1)
             kind = u"voice"_s;
@@ -1612,6 +1717,11 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
             kind = u"video"_s;
         else if (mime.startsWith("audio/"_L1))
             kind = u"audio"_s;
+        // a voice message is Opus in Ogg (VoiceRecorder), which each system's
+        // list of types calls something else (Android's: audio/vorbis), and
+        // WhatsApp sends none but this
+        if (kind == "voice"_L1 && (path.endsWith(".ogg"_L1) || path.endsWith(".opus"_L1)))
+            mime = u"audio/ogg"_s;
         p.insert("path"_L1, path);
         p.insert("mime"_L1, mime);
         p.insert("kind"_L1, kind);
@@ -1735,6 +1845,9 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         p.insert("tag"_L1, pin ? u"m.favourite"_s : u"m.lowpriority"_s);
         p.insert("on"_L1, params.value(pin ? u"pinned"_s : u"archived"_s).toBool());
         conn->request(u"tag"_s, p, done);
+    } else if (method == "chat_block"_L1) {
+        p.insert("block"_L1, params.value(u"blocked"_s).toBool());
+        conn->request(u"block"_s, p, done);
     } else if (method == "chat_mute"_L1) {
         // muted: for duration_ms, or for good (0)
         qint64 until = 0;
@@ -1781,8 +1894,9 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
             }
             reply({{u"messages"_s, rows}, {u"more"_s, false}}, {});
         });
-    } else if (method == "media_download"_L1 || method == "media_stream"_L1
-               || method == "chat_request_older"_L1 || method == "daemon_reconnect"_L1
+    } else if (method == "chat_request_older"_L1) {
+        requestOlder(room, reply);
+    } else if (method == "media_download"_L1 || method == "media_stream"_L1 || method == "daemon_reconnect"_L1
                || method == "message_mark_played"_L1) {
         // the daemon keeps every file local already
         if (reply)
@@ -1832,18 +1946,6 @@ void BridgeClient::findPeople(const QString &query)
         m_peopleTimer.start();
     else
         m_peopleTimer.stop();
-}
-
-// a phone number typed without the country code: in Poland nine digits are a
-// Polish number (+48), as the phone's contacts are
-static QString withCountryCode(const QString &query)
-{
-    QString digits = query;
-    digits.remove(QRegularExpression(u"[\\s().-]"_s));
-    static const QRegularExpression nine(u"^\\d{9}$"_s);
-    if (nine.match(digits).hasMatch() && QLocale::system().territory() == QLocale::Poland)
-        return u"+48"_s + digits;
-    return query;
 }
 
 void BridgeClient::searchPeopleRemote()

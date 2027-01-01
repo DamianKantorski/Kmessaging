@@ -27,6 +27,8 @@ Item {
 
     QQC2.ScrollView {
         anchors.fill: parent
+        leftPadding: Desktop.phone ? Kirigami.Units.largeSpacing * 1.5 : 0
+        rightPadding: leftPadding
         contentWidth: availableWidth
 
         ColumnLayout {

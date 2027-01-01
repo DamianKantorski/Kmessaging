@@ -63,7 +63,8 @@ Item {
     property var searchResults: []
     // the text the shown results are for: while it differs, a search is under way
     property string searchedFor: ""
-    readonly property bool searching: !collapsed && searchField.text.length > 0
+    function endSearch() { searchField.clear(); }
+    readonly property bool searching: !collapsed && searchField.typed.length > 0
 
     View {
         id: filteredView
@@ -106,6 +107,12 @@ Item {
             checkable: true
             checked: page.filter === "CHAT_FILTER_GROUPS"
             onTriggered: page.filter = "CHAT_FILTER_GROUPS"
+        }
+        QQC2.MenuItem {
+            text: qsTr("Blocked")
+            checkable: true
+            checked: page.filter === "CHAT_FILTER_BLOCKED"
+            onTriggered: page.filter = "CHAT_FILTER_BLOCKED"
         }
         QQC2.MenuSeparator {}
         QQC2.MenuItem {
@@ -178,10 +185,12 @@ Item {
                     onClicked: page.accountsDialog().open()
                 }
                 HeaderButton {
+                    id: filterButton
                     visible: !page.collapsed
                     icon.name: "view-filter"
                     text: qsTr("Show")
-                    onClicked: filterMenu.popup()
+                    // (a finger leaves no pointer to open it at)
+                    onClicked: Desktop.phone ? filterMenu.popup(filterButton, 0, filterButton.height) : filterMenu.popup()
                 }
                 HeaderButton {
                     icon.name: "configure"
@@ -190,6 +199,7 @@ Item {
                     onClicked: root.openSettings()
                 }
                 HeaderButton {
+                    visible: !Desktop.phone
                     icon.name: page.collapsed ? "sidebar-expand-left" : "sidebar-collapse-left"
                     text: page.collapsed ? qsTr("Expand the list (Ctrl+B)") : qsTr("Collapse the list to avatars (Ctrl+B)")
                     Layout.alignment: Qt.AlignHCenter
@@ -251,16 +261,17 @@ Item {
                 // a bridged network searches its local list: no need to wait for the typing to stop
                 delaySearch: !page.bridge
                 onAccepted: {
-                    if (!text) {
+                    const q = typed;
+                    if (!q) {
                         page.searchResults = [];
                         page.searchedFor = "";
                         return;
                     }
-                    Messenger.callOn(page.service, "search_chats", {query: text, limit: 100}, (res, err) => {
-                        if (searchField.text !== text)
+                    Messenger.callOn(page.service, "search_chats", {query: q, limit: 100}, (res, err) => {
+                        if (searchField.typed !== q)
                             return;
                         page.searchResults = res ? res.chats : [];
-                        page.searchedFor = text;
+                        page.searchedFor = q;
                     });
                 }
             }
@@ -270,7 +281,7 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.largeSpacing
             Layout.rightMargin: Kirigami.Units.largeSpacing
-            visible: page.searching && page.searchedFor !== searchField.text
+            visible: page.searching && page.searchedFor !== searchField.typed
             text: qsTr("Searching…")
         }
 
@@ -320,10 +331,17 @@ Item {
 
     ListView {
         id: list
-        model: page.searching ? page.searchResults
-                              : (filteredView.enabled ? filteredView : page.chats)
+        readonly property var wanted: page.searching ? page.searchResults
+                                                     : (filteredView.enabled ? filteredView : page.chats)
+        // (a row kept for use again shows the old list's chat in the new one)
+        function take() {
+            reuseItems = false;
+            model = wanted;
+            reuseItems = true;
+        }
+        onWantedChanged: take()
+        Component.onCompleted: take()
         currentIndex: -1
-        reuseItems: true
         clip: true
 
         // the search above knows the chats that are here; for somebody never
@@ -337,7 +355,7 @@ Item {
             text: page.service === "telegram" ? qsTr("Search for people on Telegram…")
                                               : qsTr("Search for people on %1…").arg(page.title)
             onClicked: {
-                const q = searchField.text;
+                const q = searchField.typed;
                 searchField.clear();
                 page.newChatDialog().find(q);
             }
@@ -346,7 +364,7 @@ Item {
         Kirigami.PlaceholderMessage {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.gridUnit * 4
-            visible: list.count === 0 && !page.collapsed && !(page.searching && page.searchedFor !== searchField.text)
+            visible: list.count === 0 && !page.collapsed && !(page.searching && page.searchedFor !== searchField.typed)
             icon.name: page.searching ? "search" : "dialog-messages"
             text: page.searching ? qsTr("Nothing found")
                                  : (page.chats.ready ? qsTr("No chats") : qsTr("Loading…"))
@@ -363,7 +381,7 @@ Item {
             readonly property bool hasUnread: chat.unread > 0 || chat.marked_unread
 
             width: ListView.view.width
-            highlighted: Workspace.currentChats.indexOf(chat.id) >= 0
+            highlighted: !Desktop.phone && Workspace.currentChats.indexOf(chat.id) >= 0
             readonly property Component tint: RowTint {}
             Component.onCompleted: if (Qt.platform.os === "windows") background = tint.createObject(del, {row: del})
             onClicked: {
@@ -374,6 +392,13 @@ Item {
                 if (page.searching)
                     searchField.clear();
             }
+            // (the button's own: the finger lifted after it is no click)
+            onPressAndHold: {
+                if (!Desktop.phone)
+                    return;
+                chatMenu.active = true;
+                chatMenu.item.popup();
+            }
 
             QQC2.ToolTip.text: chat.name + (typingText ? " — " + typingText : "")
             QQC2.ToolTip.visible: page.collapsed && hovered
@@ -381,7 +406,16 @@ Item {
 
             TapHandler {
                 acceptedButtons: Qt.RightButton
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus // (a finger has no buttons: it would do)
                 onTapped: {
+                    chatMenu.active = true;
+                    chatMenu.item.popup();
+                }
+            }
+            TapHandler {
+                enabled: !Desktop.phone
+                acceptedDevices: PointerDevice.TouchScreen
+                onLongPressed: {
                     chatMenu.active = true;
                     chatMenu.item.popup();
                 }
@@ -400,16 +434,23 @@ Item {
                     parent: del
                     QQC2.MenuItem {
                         text: qsTr("Open in a new tab")
+                        visible: !Desktop.phone
+                        height: visible ? implicitHeight : 0
                         icon.name: "tab-new"
                         onTriggered: Workspace.openChat(del.chat.id)
                     }
                     QQC2.MenuItem {
                         text: qsTr("Open beside the current chat")
+                        visible: !Desktop.phone
+                        height: visible ? implicitHeight : 0
                         icon.name: "view-split-left-right"
                         enabled: Workspace.count > 0
                         onTriggered: Workspace.openBeside(del.chat.id)
                     }
-                    QQC2.MenuSeparator {}
+                    QQC2.MenuSeparator {
+                        visible: !Desktop.phone
+                        height: visible ? implicitHeight : 0
+                    }
                     QQC2.MenuItem {
                         text: del.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
                         icon.name: "pin"
@@ -439,6 +480,13 @@ Item {
                         icon.name: "mail-mark-read"
                         enabled: del.hasUnread
                         onTriggered: root.markChatRead(del.chat.id)
+                    }
+                    QQC2.MenuItem {
+                        visible: !!del.chat.blockable
+                        height: visible ? implicitHeight : 0
+                        text: del.chat.blocked ? qsTr("Unblock") : qsTr("Block…")
+                        icon.name: del.chat.blocked ? "dialog-ok-apply" : "dialog-cancel"
+                        onTriggered: root.blockChat(del.chat)
                     }
                 }
             }
@@ -542,6 +590,12 @@ Item {
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
                                 textFormat: Text.PlainText
+                            }
+                            Kirigami.Icon {
+                                visible: !!del.chat.blocked
+                                source: "dialog-cancel"
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.small
                             }
                             Kirigami.Icon {
                                 visible: del.chat.muted

@@ -28,7 +28,12 @@ Item {
         player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play();
     }
 
-    Component.onDestruction: player.stop()
+    readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
+    onPlayingChanged: Desktop.keepLit(playing)
+    Component.onDestruction: {
+        Desktop.keepLit(false);
+        player.stop();
+    }
 
     MediaPlayer {
         id: player
@@ -58,22 +63,35 @@ Item {
         visible: running
     }
 
-    RowLayout {
+    GridLayout {
         id: controls
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: Kirigami.Units.largeSpacing
+        columnSpacing: Kirigami.Units.smallSpacing
+        rowSpacing: 0
+        // one row; on a phone the film's place has one of its own above, and
+        // the loudness is its buttons'
+        columns: Desktop.phone ? 3 : 6
         QQC2.ToolButton {
+            Layout.row: Desktop.phone ? 1 : 0
+            Layout.column: 0
             icon.name: player.playbackState === MediaPlayer.PlayingState ? "media-playback-pause" : "media-playback-start"
             icon.color: "white"
             onClicked: pane.toggle()
         }
         QQC2.Label {
+            Layout.row: Desktop.phone ? 1 : 0
+            Layout.column: 1
+            Layout.fillWidth: Desktop.phone
             color: "white"
             text: Desktop.formatDuration(player.position) + " / " + Desktop.formatDuration(player.duration || pane.fallbackDuration)
         }
         QQC2.Slider {
+            Layout.row: 0
+            Layout.column: Desktop.phone ? 0 : 2
+            Layout.columnSpan: Desktop.phone ? 3 : 1
             Layout.fillWidth: true
             from: 0
             to: Math.max(1, player.duration)
@@ -82,6 +100,9 @@ Item {
             onMoved: player.position = value
         }
         QQC2.ToolButton {
+            Layout.row: 0
+            Layout.column: 3
+            visible: !Desktop.phone
             // (a screen recording often has no sound at all)
             readonly property bool soundless: player.mediaStatus >= MediaPlayer.LoadedMedia && !player.hasAudio
             icon.name: audioOut.muted || soundless ? "audio-volume-muted" : "audio-volume-high"
@@ -92,6 +113,9 @@ Item {
             onClicked: audioOut.muted = !audioOut.muted
         }
         QQC2.Slider {
+            Layout.row: 0
+            Layout.column: 4
+            visible: !Desktop.phone
             Layout.preferredWidth: Kirigami.Units.gridUnit * 5
             from: 0
             to: 1
@@ -99,6 +123,8 @@ Item {
             onMoved: AudioDevices.volume = value
         }
         QQC2.ToolButton {
+            Layout.row: Desktop.phone ? 1 : 0
+            Layout.column: Desktop.phone ? 2 : 5
             icon.name: root.visibility === Window.FullScreen ? "view-restore" : "view-fullscreen"
             icon.color: "white"
             onClicked: root.visibility === Window.FullScreen ? root.showNormal() : root.showFullScreen()

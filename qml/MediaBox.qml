@@ -14,6 +14,11 @@ Item {
     property real maxHeight: Kirigami.Units.gridUnit * 20
 
     readonly property string kind: message.body_case
+    // what came goes to the phone's gallery as well, as soon as it is here
+    property bool keeps: false
+    readonly property string toKeep: keeps && !isEmote ? H.forGallery(message, Settings.galleryFrom) : ""
+    onToKeepChanged: if (toKeep) Desktop.keepInGallery(message.id, toKeep)
+    Component.onCompleted: if (toKeep) Desktop.keepInGallery(message.id, toKeep)
     readonly property var media: H.mediaOf(message) || ({})
     readonly property bool isSticker: kind === "sticker"
     // Telegram's animated emoji: plays once, a click plays it again and an
@@ -51,8 +56,8 @@ Item {
                                                   : (media.path || media.thumbnail_path || "")
     // the frames, once something plays them: the still picture then goes,
     // or it would show through a sticker's transparent parts
-    readonly property bool animating: (lottieLoader.item && lottieLoader.item.playing) || animated.status === Image.Ready
-    // what AnimatedImage plays: the file, or (WebM) its converted copy
+    readonly property bool animating: (lottieLoader.item && lottieLoader.item.playing) || animated.ready
+    // what MovingPicture plays: the file, or (WebM) its converted copy
     readonly property string animUrl: gifFile ? (hasFile && visibleNow ? Desktop.fileUrl(media.path) : "")
                                       : stickerTick >= 0 && playable && !message.sticker.lottie && mayAnimate
                                       ? Stickers.animatedUrl(media.path) : ""
@@ -112,21 +117,14 @@ Item {
             Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         }
 
-        AnimatedImage {
+        MovingPicture {
             id: animated
             anchors.fill: canvas
             visible: source.toString() !== ""
             // WhatsApp's animated WebP as it is; Telegram's WebM converted
             source: box.animUrl
-            fillMode: box.gifFile ? Image.PreserveAspectCrop : Image.PreserveAspectFit
-            // no frame cache: with it every sticker keeps all its frames
-            // decoded at full size (a 512 px, 60-frame one is ~60 MB), and
-            // they are decoded at the size they are drawn at
-            cache: false
-            // (stickers are square; a box would stretch frames to fill it;
-            // a GIF's box has the GIF's own shape)
-            sourceSize.width: Math.ceil((box.gifFile ? width : Math.min(width, height)) * Screen.devicePixelRatio)
-            sourceSize.height: Math.ceil((box.gifFile ? height : Math.min(width, height)) * Screen.devicePixelRatio)
+            crop: box.gifFile
+            sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
             // only animated while somebody can see it
             playing: box.visibleNow
         }

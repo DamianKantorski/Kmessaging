@@ -60,7 +60,7 @@ km_test(tst_updatesig SOURCES update/updatesig.h update/updatesig.cpp LIBS OpenS
 km_test(tst_audiodevices SOURCES audiodevices.h audiodevices.cpp LIBS Qt6::Multimedia Qt6::Qml)
 # (Qt's backend looks for video decoders, and NVIDIA's driver leaks as it does)
 set_property(TEST tst_audiodevices APPEND PROPERTY ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
-km_test(tst_sealed SOURCES links/sealed.h links/sealed.cpp LIBS OpenSSL::Crypto)
+km_test(tst_sealed SOURCES links/sealed.h links/sealed.cpp LIBS OpenSSL::Crypto ZLIB::ZLIB)
 # the public half of the key the test signs with (RFC 8032, 7.1, test 1),
 # not the releases' one
 target_compile_definitions(tst_updatesig PRIVATE

@@ -4,8 +4,40 @@
 <context>
     <name>AppWindow</name>
     <message>
-        <source>Linked chats</source>
-        <translation>Czaty łączone</translation>
+        <source>Could not block %1: %2</source>
+        <translation>Nie udało się zablokować: %1. %2</translation>
+    </message>
+    <message>
+        <source>Could not unblock %1: %2</source>
+        <translation>Nie udało się odblokować: %1. %2</translation>
+    </message>
+    <message>
+        <source>%1 is blocked</source>
+        <translation>Zablokowano: %1</translation>
+    </message>
+    <message>
+        <source>%1 is no longer blocked</source>
+        <translation>Odblokowano: %1</translation>
+    </message>
+    <message>
+        <source>Block %1?</source>
+        <translation>Zablokować: %1?</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Zablokuj</translation>
+    </message>
+    <message>
+        <source>They won&apos;t be able to write to you or call you, on your other devices too. They are not told. Blocked people are in the chat list&apos;s filter menu, where you can unblock them.</source>
+        <translation>Ta osoba nie będzie mogła do Ciebie pisać ani dzwonić, także na Twoich innych urządzeniach. Nie dostanie o tym powiadomienia. Zablokowanych znajdziesz w menu filtra listy czatów i tam ich odblokujesz.</translation>
+    </message>
+    <message>
+        <source>Saved in the gallery, album Kmessaging</source>
+        <translation>Zapisano w galerii, album Kmessaging</translation>
+    </message>
+    <message>
+        <source>Could not save the file</source>
+        <translation>Nie udało się zapisać pliku</translation>
     </message>
     <message numerus="yes">
         <source>A tab holds at most %n chat(s)</source>
@@ -26,6 +58,22 @@
     <message>
         <source>Copy the password</source>
         <translation>Kopiuj hasło</translation>
+    </message>
+    <message>
+        <source>%1 was on Gofile already: its link has been sent</source>
+        <translation>%1 było już na Gofile: wysłano ten sam link</translation>
+    </message>
+    <message>
+        <source>Messages with the screen off</source>
+        <translation>Wiadomości przy wygaszonym ekranie</translation>
+    </message>
+    <message>
+        <source>%1 phones stop apps soon after the screen goes dark, and messages then come late. To get them at once, open the app&apos;s details, tap “Battery usage” and turn on “Allow background activity”. You find this again in Settings, Messages.</source>
+        <translation>Telefony %1 zatrzymują aplikacje wkrótce po wygaszeniu ekranu i wiadomości przychodzą wtedy z opóźnieniem. Żeby dostawać je od razu, otwórz informacje o aplikacji, stuknij „Użycie baterii” i włącz „Zezwól na aktywność w tle”. Znajdziesz to też w Ustawieniach, Wiadomości.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Otwórz</translation>
     </message>
 </context>
 <context>
@@ -163,6 +211,14 @@
 <context>
     <name>BridgeClient</name>
     <message>
+        <source>%1 asks for a passkey, which Kmessaging can&apos;t use. Try the other way to log in.</source>
+        <translation>%1 prosi o klucz dostępu (passkey), którego Kmessaging nie potrafi użyć. Spróbuj drugiego sposobu logowania.</translation>
+    </message>
+    <message>
+        <source>%1 asks for something Kmessaging doesn&apos;t know yet. Try the other way to log in.</source>
+        <translation>%1 prosi o coś, czego Kmessaging jeszcze nie zna. Spróbuj drugiego sposobu logowania.</translation>
+    </message>
+    <message>
         <source>No cookies found in what was pasted</source>
         <translation>Nie znaleziono ciasteczek we wklejonym tekście</translation>
     </message>
@@ -266,9 +322,33 @@
         <source>The login window did not work (%1). The cookies can be copied by hand.</source>
         <translation>Okno logowania nie zadziałało (%1). Ciasteczka można skopiować ręcznie.</translation>
     </message>
+    <message>
+        <source>Type the whole number with the country code, for example +48 600 100 200.</source>
+        <translation>Wpisz cały numer z kodem kraju, na przykład +48 600 100 200.</translation>
+    </message>
 </context>
 <context>
     <name>BridgeLoginPage</name>
+    <message>
+        <source>Code for %1: %2</source>
+        <translation>Kod do %1: %2</translation>
+    </message>
+    <message>
+        <source>In WhatsApp: Linked devices, Link a device, Link with phone number instead.</source>
+        <translation>W WhatsAppie: Połączone urządzenia, Połącz urządzenie, Połącz za pomocą numeru telefonu.</translation>
+    </message>
+    <message>
+        <source>Copy the code and open WhatsApp</source>
+        <translation>Skopiuj kod i otwórz WhatsApp</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>Skopiuj kod</translation>
+    </message>
+    <message>
+        <source>In WhatsApp: Linked devices, Link a device, Link with phone number instead. The code shows there as a notification too; when a newer one comes, type that.</source>
+        <translation>W WhatsAppie: Połączone urządzenia, Połącz urządzenie, Połącz za pomocą numeru telefonu. Kod pokaże się tam też jako powiadomienie. Gdy przyjdzie nowszy, wpisz ten nowszy.</translation>
+    </message>
     <message>
         <source>Log in to see your %1 chats here, beside the others. Choose how:</source>
         <translation>Zaloguj się, żeby widzieć tu czaty %1 obok pozostałych. Wybierz sposób:</translation>
@@ -1300,6 +1380,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>ChatListPane</name>
     <message>
+        <source>Blocked</source>
+        <translation>Zablokowani</translation>
+    </message>
+    <message>
+        <source>Block…</source>
+        <translation>Zablokuj…</translation>
+    </message>
+    <message>
+        <source>Unblock</source>
+        <translation>Odblokuj</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Wszystkie</translation>
     </message>
@@ -1461,7 +1553,38 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>ChatLists</name>
+    <message>
+        <source>Linked chats</source>
+        <translation>Czaty łączone</translation>
+    </message>
+</context>
+<context>
     <name>ChatPane</name>
+    <message>
+        <source>Block…</source>
+        <translation>Zablokuj…</translation>
+    </message>
+    <message>
+        <source>Unblock</source>
+        <translation>Odblokuj</translation>
+    </message>
+    <message>
+        <source>This person is blocked</source>
+        <translation>Ta osoba jest zablokowana</translation>
+    </message>
+    <message>
+        <source>Don&apos;t send</source>
+        <translation>Nie wysyłaj</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ukryj</translation>
+    </message>
+    <message>
+        <source>Save in the gallery</source>
+        <translation>Zapisz w galerii</translation>
+    </message>
     <message>
         <source>Group</source>
         <translation>Grupa</translation>
@@ -1643,6 +1766,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Nie udało się zapisać pliku</translation>
     </message>
     <message>
+        <source>Back to chats</source>
+        <translation>Wróć do czatów</translation>
+    </message>
+    <message>
         <source>Search in this chat</source>
         <translation>Szukaj w tym czacie</translation>
     </message>
@@ -1719,8 +1846,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Starsze wiadomości znajdziesz przez wyszukiwanie</translation>
     </message>
     <message>
-        <source>Load older from the phone</source>
-        <translation>Wczytaj starsze z telefonu</translation>
+        <source>Load older messages</source>
+        <translation>Wczytaj starsze wiadomości</translation>
     </message>
     <message>
         <source>No messages</source>
@@ -1749,6 +1876,38 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Drop to attach</source>
         <translation>Upuść, aby załączyć</translation>
+    </message>
+    <message>
+        <source>Fetching the album…</source>
+        <translation>Pobieranie albumu…</translation>
+    </message>
+    <message>
+        <source>The album could not be saved</source>
+        <translation>Nie udało się zapisać albumu</translation>
+    </message>
+    <message>
+        <source>Saved %1 of %2 files</source>
+        <translation>Zapisano %1 z %2 plików</translation>
+    </message>
+    <message>
+        <source>Save the whole album (%1)</source>
+        <translation>Zapisz cały album (%1)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Saved in the gallery, album Kmessaging: %n file(s)</source>
+        <translation>
+            <numerusform>Zapisano w galerii, album Kmessaging: %n plik</numerusform>
+            <numerusform>Zapisano w galerii, album Kmessaging: %n pliki</numerusform>
+            <numerusform>Zapisano w galerii, album Kmessaging: %n plików</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Saved: %n file(s)</source>
+        <translation>
+            <numerusform>Zapisano: %n plik</numerusform>
+            <numerusform>Zapisano: %n pliki</numerusform>
+            <numerusform>Zapisano: %n plików</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -1780,6 +1939,30 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>Composer</name>
+    <message>
+        <source>Gallery</source>
+        <translation>Galeria</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>Pliki</translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation>Aparat</translation>
+    </message>
+    <message>
+        <source>Take a photo</source>
+        <translation>Zrób zdjęcie</translation>
+    </message>
+    <message>
+        <source>Record a video</source>
+        <translation>Nagraj film</translation>
+    </message>
+    <message>
+        <source>There is no app for that on this phone</source>
+        <translation>Na tym telefonie nie ma do tego aplikacji</translation>
+    </message>
     <message>
         <source>Files as a link</source>
         <translation>Pliki jako link</translation>
@@ -1984,6 +2167,58 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Send</source>
         <translation>Wyślij</translation>
     </message>
+    <message>
+        <source>Compression:</source>
+        <translation>Kompresja:</translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation>Szybka</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Zwykła</translation>
+    </message>
+    <message>
+        <source>Best</source>
+        <translation>Najlepsza</translation>
+    </message>
+    <message>
+        <source>Documents, text and programs get smaller, the better the slower. Photos, videos and archives would not: they go as they are. Without a lock the files go in an ordinary ZIP.</source>
+        <translation>Dokumenty, teksty i programy zmniejszą się, im lepsza kompresja, tym wolniej. Zdjęcia, filmy i archiwa nie: idą tak, jak są. Bez hasła pliki idą w zwykłym archiwum ZIP.</translation>
+    </message>
+    <message>
+        <source>Don&apos;t upload the same files again</source>
+        <translation>Nie wysyłaj ponownie tych samych plików</translation>
+    </message>
+    <message>
+        <source>Files that are on Gofile already, sent from here and locked the same way, are known by what is in them: the link they have goes into the chat, with its password. Deleted in Settings, Storage, they are gone for everyone who got that link.</source>
+        <translation>Pliki, które są już na Gofile, wysłane stąd i tak samo zabezpieczone, są rozpoznawane po zawartości: do czatu trafia link, który już mają, z jego hasłem. Usunięte w Ustawieniach, na stronie Pamięć, znikają dla wszystkich, którzy ten link dostali.</translation>
+    </message>
+    <message>
+        <source>Checking %1…</source>
+        <translation>Sprawdzanie: %1…</translation>
+    </message>
+    <message>
+        <source>Packing %1…</source>
+        <translation>Pakowanie: %1…</translation>
+    </message>
+    <message>
+        <source>As a link (Gofile)</source>
+        <translation>Jako link (Gofile)</translation>
+    </message>
+    <message>
+        <source>As a file</source>
+        <translation>Jako plik</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
+    <message>
+        <source>How they are sent</source>
+        <translation>Sposób wysyłania</translation>
+    </message>
 </context>
 <context>
     <name>CrashWindow</name>
@@ -2057,6 +2292,13 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Messages that came later are fetched again where the network still has them. The newer database is kept as a copy for 30 days.</source>
         <translation>Późniejsze wiadomości zostaną pobrane ponownie, o ile sieć jeszcze je ma. Nowsza baza zostaje jako kopia przez 30 dni.</translation>
+    </message>
+</context>
+<context>
+    <name>DialogLook</name>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
     </message>
 </context>
 <context>
@@ -2288,6 +2530,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Could not delete the file from Gofile: %1</source>
         <translation>Nie udało się usunąć pliku z Gofile: %1</translation>
     </message>
+    <message>
+        <source>Could not pack the files: %1</source>
+        <translation>Nie udało się spakować plików: %1</translation>
+    </message>
 </context>
 <context>
     <name>ForwardDialog</name>
@@ -2436,6 +2682,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>MediaViewer</name>
     <message>
+        <source>Save in the gallery</source>
+        <translation>Zapisz w galerii</translation>
+    </message>
+    <message>
         <source>Could not save the file</source>
         <translation>Nie udało się zapisać pliku</translation>
     </message>
@@ -2532,6 +2782,13 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Could not convert %1, sending the original</source>
         <translation>Nie udało się przekonwertować %1, wysyłam oryginał</translation>
+    </message>
+</context>
+<context>
+    <name>PhoneBar</name>
+    <message>
+        <source>Back</source>
+        <translation>Wstecz</translation>
     </message>
 </context>
 <context>
@@ -2862,6 +3119,22 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>SettingsWindow</name>
+    <message>
+        <source>Checked at start and every few hours, by itself only over Wi-Fi (about 260 MB). When you tap “Install…” the phone may ask you to agree, the first time also to allow installing from this app. The app then closes, and a notification opens the new version. Accounts and messages stay. Each file is checked against its signature first.</source>
+        <translation>Sprawdzane przy starcie i co kilka godzin, samo tylko przez Wi-Fi (ok. 260 MB). Po stuknięciu „Zainstaluj…” telefon może poprosić o zgodę, a za pierwszym razem także o zezwolenie na instalowanie z tej aplikacji. Aplikacja się wtedy zamknie, a nową wersję otworzysz z powiadomienia. Konta i wiadomości zostają. Każdy plik jest najpierw sprawdzany podpisem.</translation>
+    </message>
+    <message>
+        <source>Received photos and videos</source>
+        <translation>Otrzymane zdjęcia i filmy</translation>
+    </message>
+    <message>
+        <source>Save them in the gallery</source>
+        <translation>Zapisuj je w galerii</translation>
+    </message>
+    <message>
+        <source>New ones are kept in the phone&apos;s gallery too, in the album Kmessaging, once they show in a chat. Not those of chats with disappearing messages, nor those to be seen once.</source>
+        <translation>Nowe trafiają też do galerii telefonu, do albumu Kmessaging, gdy tylko pokażą się w czacie. Bez tych z czatów ze znikającymi wiadomościami i tych do jednorazowego obejrzenia.</translation>
+    </message>
     <message>
         <source>Settings</source>
         <translation>Ustawienia</translation>
@@ -3790,6 +4063,34 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>The system&apos;s</source>
         <translation>Systemowe</translation>
     </message>
+    <message>
+        <source>Work in the background</source>
+        <translation>Działanie w tle</translation>
+    </message>
+    <message>
+        <source>The phone lets Kmessaging work in the background: messages come also while it is closed.</source>
+        <translation>Telefon pozwala aplikacji Kmessaging działać w tle: wiadomości przychodzą także wtedy, gdy jest zamknięta.</translation>
+    </message>
+    <message>
+        <source>The phone may put Kmessaging to sleep after a while, and then no messages come until it is opened.</source>
+        <translation>Telefon może po pewnym czasie uśpić Kmessaging i wtedy wiadomości nie przychodzą, dopóki się go nie otworzy.</translation>
+    </message>
+    <message>
+        <source>Allow…</source>
+        <translation>Zezwól…</translation>
+    </message>
+    <message>
+        <source>Kmessaging on GitHub</source>
+        <translation>Kmessaging na GitHubie</translation>
+    </message>
+    <message>
+        <source>%1 phones also have a switch of their own, off at first. Without it the app is stopped soon after the screen goes dark, and messages come late. Open the app&apos;s details, tap “Battery usage” and turn on “Allow background activity”.</source>
+        <translation>Telefony %1 mają jeszcze własny przełącznik, na początku wyłączony. Bez niego aplikacja jest zatrzymywana wkrótce po wygaszeniu ekranu i wiadomości przychodzą z opóźnieniem. Otwórz informacje o aplikacji, stuknij „Użycie baterii” i włącz „Zezwól na aktywność w tle”.</translation>
+    </message>
+    <message>
+        <source>Open the app&apos;s details…</source>
+        <translation>Otwórz informacje o aplikacji…</translation>
+    </message>
 </context>
 <context>
     <name>SkinEditor</name>
@@ -4203,6 +4504,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>TelegramClient</name>
+    <message>
+        <source>Only a person can be blocked</source>
+        <translation>Zablokować można tylko osobę</translation>
+    </message>
     <message>
         <source>to the Telegram app on your other device</source>
         <translation>w aplikacji Telegram na innym urządzeniu</translation>

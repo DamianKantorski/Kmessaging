@@ -12,11 +12,19 @@ QQC2.ApplicationWindow {
     id: win
 
     title: qsTr("Report a problem")
-    width: Kirigami.Units.gridUnit * 38
-    height: Kirigami.Units.gridUnit * 34
-    minimumWidth: Kirigami.Units.gridUnit * 34
+    width: Kirigami.Units.gridUnit * (Desktop.phone ? 22 : 38)
+    height: Kirigami.Units.gridUnit * (Desktop.phone ? 44 : 34)
+    minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 34)
     minimumHeight: Kirigami.Units.gridUnit * 26
-    flags: Qt.Dialog
+    // (Android gives a dialog the size it asks for, a window the whole screen)
+    flags: Qt.platform.os === "android" ? Qt.Window : Qt.Dialog
+    footer: KeyboardSpace {}
+    header: PhoneBar {
+        title: win.title
+        onBack: win.close()
+    }
+    // (a phone's keyboard leaves room for what is written only)
+    readonly property bool writing: Desktop.phone && Qt.inputMethod.visible
     color: Kirigami.Theme.backgroundColor
 
     property bool made: false
@@ -39,7 +47,9 @@ QQC2.ApplicationWindow {
         show();
         raise();
         requestActivate();
-        description.forceActiveFocus();
+        // (on a phone that would bring its keyboard up over the window)
+        if (!Desktop.phone)
+            description.forceActiveFocus();
     }
 
     function report(mail) {
@@ -55,6 +65,8 @@ QQC2.ApplicationWindow {
         else
             BugReport.openIssue(description.text);
     }
+
+    Shortcut { sequence: "Back"; onActivated: win.close() } // (a phone's)
 
     FileDialog {
         id: saveDialog
@@ -122,13 +134,16 @@ QQC2.ApplicationWindow {
             }
         }
         QQC2.Label {
+            visible: !win.writing
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.8
             text: qsTr("Phone numbers, ids, addresses and names are replaced with made-up ones, but something may slip through. This is all that goes in the file:")
         }
+        Item { visible: win.writing; Layout.fillHeight: true }
         QQC2.ScrollView {
+            visible: !win.writing
             Layout.fillWidth: true
             Layout.fillHeight: true
             // a list, not one text: the logs can have tens of thousands of lines
@@ -251,6 +266,7 @@ QQC2.ApplicationWindow {
                 onClicked: BugReport.send(win.everything)
             }
             QQC2.Button {
+                visible: !Desktop.phone
                 text: qsTr("Close")
                 icon.name: "dialog-close"
                 onClicked: win.close()

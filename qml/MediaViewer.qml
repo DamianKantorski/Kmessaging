@@ -123,31 +123,20 @@ QQC2.Popup {
     background: Rectangle { color: Qt.rgba(0, 0, 0, 0.92) }
 
     contentItem: Item {
-        TapHandler {
-            onTapped: ev => {
-                if (!viewer.isVideo)
-                    viewer.close();
-            }
-        }
-
-        AnimatedImage {
+        ZoomPane {
+            id: pane
             anchors.fill: parent
-            anchors.margins: Kirigami.Units.gridUnit * 2
-            visible: viewer.gifFile
+            anchors.margins: Desktop.phone ? 0 : Kirigami.Units.gridUnit * 2
+            visible: !viewer.isVideo
             source: visible ? viewer.source : ""
-            fillMode: Image.PreserveAspectFit
-            cache: false
-            playing: visible
-        }
-
-        Image {
-            anchors.fill: parent
-            anchors.margins: Kirigami.Units.gridUnit * 2
-            visible: !viewer.isVideo && !viewer.gifFile
-            source: visible ? viewer.source : ""
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            autoTransform: true
+            moving: viewer.gifFile
+            swipes: Desktop.phone
+            mostPixels: Desktop.phone ? 4096 : 0
+            canBack: viewer.canBack
+            canForward: viewer.canForward
+            onTapped: viewer.close()
+            onDismissed: viewer.close()
+            onStepped: by => viewer.step(by)
         }
 
         Loader {
@@ -169,6 +158,8 @@ QQC2.Popup {
             model: viewer.gallery.length > 1 ? [-1, 1] : []
             delegate: QQC2.RoundButton {
                 required property int modelData
+                // (a picture made larger is looked at, and dragged, all over)
+                visible: viewer.isVideo || !pane.zoomed
                 anchors.verticalCenter: parent.verticalCenter
                 x: modelData < 0 ? Kirigami.Units.largeSpacing
                                  : parent.width - width - Kirigami.Units.largeSpacing
@@ -227,11 +218,15 @@ QQC2.Popup {
                 icon.name: "document-save-as"
                 icon.color: "white"
                 display: QQC2.AbstractButton.IconOnly
-                text: qsTr("Save as…")
+                text: root.goesToGallery(viewer.media.path) ? qsTr("Save in the gallery") : qsTr("Save as…")
                 enabled: !!viewer.media.path
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
                 onClicked: {
+                    if (root.goesToGallery(viewer.media.path)) {
+                        root.saveInGallery(viewer.media.path);
+                        return;
+                    }
                     saveDialog.currentFile = Desktop.saveTarget(viewer.media.path);
                     saveDialog.open();
                 }

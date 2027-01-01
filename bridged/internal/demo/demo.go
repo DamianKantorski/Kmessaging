@@ -12,6 +12,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -56,11 +57,14 @@ func (c *Connector) GetName() bridgev2.BridgeName {
 }
 
 func (c *Connector) GetLoginFlows() []bridgev2.LoginFlow {
-	return []bridgev2.LoginFlow{{Name: l10n.Unlocalized("Demo account"), Description: l10n.Unlocalized("Log in with any name"), ID: "name"}}
+	return []bridgev2.LoginFlow{{Name: l10n.Unlocalized("Demo account"), Description: l10n.Unlocalized("Log in with any name"), ID: "name"},
+		{Name: l10n.Unlocalized("Demo code"), Description: l10n.Unlocalized("A code that changes after a while, then in"), ID: "code"}}
 }
 
 func (c *Connector) CreateLogin(ctx context.Context, user *bridgev2.User, flowID string) (bridgev2.LoginProcess, error) {
-	if flowID != "name" {
+	if flowID == "code" {
+		return &codeLogin{login: login{c: c, user: user}, gone: make(chan struct{})}, nil
+	} else if flowID != "name" {
 		return nil, bridgev2.ErrInvalidLoginFlowID
 	}
 	return &login{c: c, user: user}, nil
@@ -130,6 +134,47 @@ func (l *login) SubmitUserInput(ctx context.Context, input map[string]string) (*
 			{Type: bridgev2.LoginInputFieldTypePassword, ID: "pin", Name: l10n.Unlocalized("PIN"), Optional: true},
 		}},
 	}, nil
+}
+
+// codeLogin: a code to show, as WhatsApp's for its phone: another after a
+// while, and logged in a while after that
+type codeLogin struct {
+	login
+	shown int
+	once  sync.Once
+	gone  chan struct{}
+}
+
+func (l *codeLogin) Cancel() { l.once.Do(func() { close(l.gone) }) }
+
+func (l *codeLogin) step() *bridgev2.LoginStep {
+	l.shown++
+	return &bridgev2.LoginStep{
+		Type:         bridgev2.LoginStepTypeDisplayAndWait,
+		StepID:       "demo.code",
+		Instructions: l10n.Unlocalized("Type this code nowhere: it is a demo."),
+		DisplayAndWaitParams: &bridgev2.LoginDisplayAndWaitParams{
+			Type: bridgev2.LoginDisplayTypeCode, Data: fmt.Sprintf("DEMO-000%d", l.shown)},
+	}
+}
+
+func (l *codeLogin) Start(ctx context.Context) (*bridgev2.LoginStep, error) { return l.step(), nil }
+
+func (l *codeLogin) Wait(ctx context.Context) (*bridgev2.LoginStep, error) {
+	select {
+	case <-time.After(20 * time.Second):
+	case <-l.gone:
+		return nil, context.Canceled
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	if l.shown < 2 {
+		return l.step(), nil
+	}
+	if _, err := l.login.SubmitUserInput(ctx, map[string]string{"name": "Code"}); err != nil {
+		return nil, err
+	}
+	return l.complete, nil
 }
 
 // ---- the made-up world ----
@@ -210,10 +255,13 @@ type client struct {
 	mu   sync.Mutex
 	sent map[networkid.MessageID]bool
 	seq  int
+	// chats of those who were blocked: nothing comes from them
+	blocked map[networkid.PortalID]bool
 }
 
 var (
 	_ bridgev2.NetworkAPI                    = (*client)(nil)
+	_ bridgev2.UserBlockingNetworkAPI        = (*client)(nil)
 	_ bridgev2.BackfillingNetworkAPI         = (*client)(nil)
 	_ bridgev2.ReactionHandlingNetworkAPI    = (*client)(nil)
 	_ bridgev2.ReadReceiptHandlingNetworkAPI = (*client)(nil)
@@ -418,6 +466,7 @@ func (cl *client) GetCapabilities(ctx context.Context, portal *bridgev2.Portal) 
 		ReadReceipts:        true,
 		TypingNotifications: true,
 		File:                files,
+		BlockUser:           portal != nil && portal.RoomType == database.RoomTypeDM,
 	}
 }
 
@@ -437,8 +486,44 @@ func text(body string) *bridgev2.ConvertedMessage {
 	}}}
 }
 
+// how much Anna's chat has before what is in it at first: more than is
+// fetched unasked
+const OlderMessages = 330
+
+func (cl *client) fetchOlder(p bridgev2.FetchMessagesParams) *bridgev2.FetchMessagesResponse {
+	left := OlderMessages
+	if p.Cursor != "" {
+		left, _ = strconv.Atoi(string(p.Cursor))
+	}
+	from := max(0, left-max(1, p.Count))
+	resp := &bridgev2.FetchMessagesResponse{HasMore: from > 0, Cursor: networkid.PaginationCursor(strconv.Itoa(from)), MarkRead: true}
+	// (the first of them a day before the rest, an hour between two)
+	start := time.Now().Truncate(24 * time.Hour).Add(-time.Duration(OlderMessages+24) * time.Hour)
+	for i := from; i < left; i++ {
+		who := "anna"
+		if i%3 == 0 {
+			who = ""
+		}
+		body := fmt.Sprintf("Earlier message %d", i+1)
+		if i == OlderMessages-1 {
+			// the letters people dress their names up with
+			body += ": 𝘐𝘵𝘢𝘭𝘪𝘤 𝙼𝚘𝚗𝚘 𝕭𝖔𝖑𝖉 𝒮𝒸𝓇𝒾𝓅𝓉 ꜱᴍᴀʟʟ Ⓒⓘⓡⓒⓛⓔ Ｗｉｄｅ"
+		}
+		resp.Messages = append(resp.Messages, &bridgev2.BackfillMessage{
+			ConvertedMessage: text(body),
+			Sender:           cl.sender(who),
+			ID:               networkid.MessageID(fmt.Sprintf("anna-older%d", i)),
+			Timestamp:        start.Add(time.Duration(i) * time.Hour),
+		})
+	}
+	return resp
+}
+
 func (cl *client) FetchMessages(ctx context.Context, p bridgev2.FetchMessagesParams) (*bridgev2.FetchMessagesResponse, error) {
 	ch := chatByID(p.Portal.ID)
+	if ch != nil && ch.id == "anna" && !p.Forward {
+		return cl.fetchOlder(p), nil
+	}
 	if ch == nil || p.AnchorMessage != nil {
 		return &bridgev2.FetchMessagesResponse{HasMore: false, Forward: p.Forward}, nil
 	}
@@ -518,7 +603,23 @@ func (cl *client) nextID() networkid.MessageID {
 	return networkid.MessageID(fmt.Sprintf("m%d-%d", time.Now().UnixNano(), cl.seq))
 }
 
+func (cl *client) HandleMatrixBlockUser(ctx context.Context, msg *bridgev2.MatrixBlockUser) error {
+	cl.mu.Lock()
+	defer cl.mu.Unlock()
+	if cl.blocked == nil {
+		cl.blocked = map[networkid.PortalID]bool{}
+	}
+	cl.blocked[msg.Portal.ID] = msg.Content.Block
+	return nil
+}
+
 func (cl *client) incoming(chatID, from, body string, replyTo networkid.MessageID) {
+	cl.mu.Lock()
+	blocked := cl.blocked[cl.portalKey(chatID).ID]
+	cl.mu.Unlock()
+	if blocked {
+		return
+	}
 	msg := text(body)
 	if replyTo != "" {
 		msg.ReplyTo = &networkid.MessageOptionalPartID{MessageID: replyTo}

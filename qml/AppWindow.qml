@@ -27,12 +27,32 @@ Kirigami.ApplicationWindow {
     readonly property bool isLinked: Settings.currentService === "linked"
     readonly property bool needsLogin: isLinked ? false : isSession ? !SessionNet.ready : bridge ? bridge.needsLogin : !Telegram.ready
 
+    // looked at: what is on show counts as read, and is not told about. (On
+    // Android the window stays active behind other apps)
+    readonly property bool inFront: active && (!Desktop.phone || Qt.application.state === Qt.ApplicationActive)
+
+    // on a phone: the chat in front of the list (which chat: Workspace's)
+    property bool chatWanted: false
+    readonly property bool chatShown: Desktop.phone && chatWanted && Workspace.focusChat !== ""
+    function showList() {
+        chatWanted = false;
+    }
+    // the keyboard goes with the field it was for: it would go on writing into
+    // the list's search behind the chat
+    onChatShownChanged: {
+        if (!Desktop.phone)
+            return;
+        if (activeFocusItem)
+            activeFocusItem.focus = false;
+        Qt.inputMethod.hide();
+    }
+
     title: "Kmessaging"
-    minimumWidth: Kirigami.Units.gridUnit * 20
+    minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 20)
     minimumHeight: Kirigami.Units.gridUnit * 20
     // the size it had before it was last let go (Wayland keeps no
     // position; X11 gets it back too)
-    width: app.windowGeometry.width > 0 ? app.windowGeometry.width : Kirigami.Units.gridUnit * 64
+    width: app.windowGeometry.width > 0 ? app.windowGeometry.width : Kirigami.Units.gridUnit * (Desktop.phone ? 22 : 64)
     height: app.windowGeometry.height > 0 ? app.windowGeometry.height : Kirigami.Units.gridUnit * 44
     visible: true
 
@@ -46,12 +66,26 @@ Kirigami.ApplicationWindow {
         Item {
             id: zoomed
             width: parent.width / Settings.uiScale
-            height: parent.height / Settings.uiScale
+            height: (parent.height - keyboard) / Settings.uiScale
+            // what a phone's keyboard covers of it (Android tells it in the
+            // screen's own pixels, from the window's top)
+            readonly property real keyboard: Qt.platform.os === "android" && Qt.inputMethod.visible && Qt.inputMethod.keyboardRectangle.height > 0
+                                             ? Math.max(0, root.height - Qt.inputMethod.keyboardRectangle.y / Screen.devicePixelRatio) : 0
             scale: Settings.uiScale
             transformOrigin: Item.TopLeft
 
+            Loader {
+                anchors.fill: parent
+                sourceComponent: Desktop.phone ? phoneLayout : desktopLayout
+            }
+        }
+
+    }
+
+    // side by side: the networks, their chats, the tabs with the open ones
+    Component {
+        id: desktopLayout
         RowLayout {
-            anchors.fill: parent
             spacing: 0
 
             // the services, one above the other; each has its own list
@@ -73,11 +107,8 @@ Kirigami.ApplicationWindow {
                     anchors.fill: parent
                     spacing: 0
 
-                    StackLayout {
-                        // Telegram, the bridged networks, Session
-                        currentIndex: root.isLinked ? 2 + Bridges.names.length
-                                      : root.isSession ? 1 + Bridges.names.length
-                                      : root.bridge ? 1 + Bridges.names.indexOf(Settings.currentService) : 0
+                    ChatLists {
+                        folded: root.sidebarFolded
                         Layout.fillHeight: true
                         Layout.fillWidth: false
                         Layout.preferredWidth: root.sidebarFolded
@@ -85,35 +116,6 @@ Kirigami.ApplicationWindow {
                                                : Kirigami.Units.gridUnit * 21
                         Behavior on Layout.preferredWidth {
                             NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.InOutQuad }
-                        }
-                        ChatListPane {
-                            service: "telegram"
-                            title: "Telegram"
-                            chats: app.tgChatsView
-                            collapsed: root.sidebarFolded
-                        }
-                        Repeater {
-                            model: Bridges.names
-                            delegate: ChatListPane {
-                                required property string modelData
-                                required property int index
-                                service: modelData
-                                title: Bridges.client(modelData).display
-                                chats: app.bridgeChats[index] || null
-                                collapsed: root.sidebarFolded
-                            }
-                        }
-                        ChatListPane {
-                            service: "session"
-                            title: "Session"
-                            chats: app.sessionChatsView
-                            collapsed: root.sidebarFolded
-                        }
-                        ChatListPane {
-                            service: "linked"
-                            title: qsTr("Linked chats")
-                            chats: app.linkedChatsView
-                            collapsed: root.sidebarFolded
                         }
                     }
                     Kirigami.Separator {
@@ -134,15 +136,66 @@ Kirigami.ApplicationWindow {
                 }
             }
         }
-        }
+    }
 
+    // a phone (Desktop.phone): one thing at a time over the whole window, the
+    // list with the networks under it, or a chat with an arrow back
+    Component {
+        id: phoneLayout
+        Item {
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 0
+                visible: !root.chatShown
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    ChatLists {
+                        id: phoneLists
+                        Component.onCompleted: root.phoneChats = phoneLists
+                        anchors.fill: parent
+                    }
+                    Loader {
+                        anchors.fill: parent
+                        z: 1000
+                        active: root.needsLogin
+                        sourceComponent: root.isSession ? sessionLogin : root.bridge ? bridgeLogin : telegramLogin
+                    }
+                }
+                Kirigami.Separator {
+                    Layout.fillWidth: true
+                    visible: phoneRail.visible
+                }
+                ServiceRail {
+                    id: phoneRail
+                    // (a search needs the room for what it finds)
+                    visible: !phoneLists.searching && !(Qt.inputMethod.visible && Qt.inputMethod.keyboardRectangle.height > 0)
+                    Layout.fillWidth: true
+                    horizontal: true
+                    telegramUnread: Telegram.unread
+                    telegramReady: Telegram.ready
+                }
+            }
+            // (a pane is one chat's for good, as in the tabs)
+            Repeater {
+                model: root.chatShown ? [Workspace.focusChat] : []
+                delegate: ChatPane {
+                    required property string modelData
+                    anchors.fill: parent
+                    chatId: modelData
+                    focused: true
+                }
+            }
+        }
     }
 
     function openChat(chatId) { app.openChat(chatId) }
     function markChatRead(chatId, upTo) { app.markChatRead(chatId, upTo) }
 
     // keyboard: tabs like a browser
-    Shortcut { sequence: "Ctrl+W"; onActivated: Workspace.closeCurrent() }
+    Shortcut { sequence: "Ctrl+W"; onActivated: Desktop.phone ? root.showList() : Workspace.closeCurrent() }
+    Shortcut { sequences: [StandardKey.Back]; enabled: root.chatShown; onActivated: root.showList() }
+    Shortcut { sequences: [StandardKey.Back]; enabled: !root.chatShown && !!root.phoneChats && root.phoneChats.searching; onActivated: root.phoneChats.endSearch() }
     Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; onActivated: Workspace.nextTab() }
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; onActivated: Workspace.previousTab() }
     Shortcut { sequence: "Ctrl+B"; onActivated: Workspace.sidebarCollapsed = !Workspace.sidebarCollapsed }
@@ -206,6 +259,7 @@ Kirigami.ApplicationWindow {
     Connections {
         target: FileLinks
         function onFailed(chatId, message) { root.showError(message) }
+        function onReused(name) { root.showPassiveNotification(qsTr("%1 was on Gofile already: its link has been sent").arg(name)) }
         function onPasswordToTell(name, password) {
             passwordDialog.name = name;
             passwordDialog.password = password;
@@ -213,7 +267,68 @@ Kirigami.ApplicationWindow {
         }
     }
     // a link has gone without its password (Composer)
-    Kirigami.PromptDialog {
+    // once, when there is an account messages can come to
+    Timer {
+        running: Desktop.phone && !Settings.backgroundExplained && !root.needsLogin && !root.isLinked && root.inFront
+        interval: 3000
+        onTriggered: {
+            if (Desktop.ownBackgroundSwitch() !== "")
+                backgroundDialog.open();
+            Settings.backgroundExplained = true;
+        }
+    }
+    PromptBox {
+        id: backgroundDialog
+        title: qsTr("Messages with the screen off")
+        subtitle: qsTr("%1 phones stop apps soon after the screen goes dark, and messages then come late. To get them at once, open the app's details, tap “Battery usage” and turn on “Allow background activity”. You find this again in Settings, Messages.").arg(Desktop.ownBackgroundSwitch())
+        standardButtons: Kirigami.Dialog.Close
+        customFooterActions: Kirigami.Action {
+            text: qsTr("Open")
+            icon.name: "configure"
+            onTriggered: {
+                backgroundDialog.close();
+                Desktop.openAppDetails();
+            }
+        }
+    }
+
+    // blocked after a question, unblocked at once
+    function blockChat(chat) {
+        if (chat.blocked) {
+            setBlocked(chat.id, chat.name, false);
+            return;
+        }
+        blockDialog.chatId = chat.id;
+        blockDialog.name = chat.name;
+        blockDialog.open();
+    }
+    function setBlocked(chatId, name, on) {
+        Messenger.call("chat_block", {chat_id: chatId, blocked: on}, (res, err) => {
+            if (err)
+                root.showError((on ? qsTr("Could not block %1: %2") : qsTr("Could not unblock %1: %2")).arg(name).arg(err.message));
+            else
+                root.showPassiveNotification((on ? qsTr("%1 is blocked") : qsTr("%1 is no longer blocked")).arg(name));
+        });
+    }
+    PromptBox {
+        id: blockDialog
+        property string chatId: ""
+        property string name: ""
+        maximumWidth: Kirigami.Units.gridUnit * 26
+        title: qsTr("Block %1?").arg(name)
+        subtitle: qsTr("They won't be able to write to you or call you, on your other devices too. They are not told. Blocked people are in the chat list's filter menu, where you can unblock them.")
+        standardButtons: Kirigami.Dialog.Cancel
+        customFooterActions: Kirigami.Action {
+            text: qsTr("Block")
+            icon.name: "dialog-cancel"
+            onTriggered: {
+                blockDialog.close();
+                root.setBlocked(blockDialog.chatId, blockDialog.name, true);
+            }
+        }
+    }
+
+    PromptBox {
         id: passwordDialog
         property string name: ""
         property string password: ""
@@ -236,11 +351,45 @@ Kirigami.ApplicationWindow {
         function onFailed(chatId, message) { root.showError(message) }
     }
 
+    // a picture or a film, on a phone: it has a place for them
+    function goesToGallery(path) {
+        return Qt.platform.os === "android" && !!path && /^(image|video)\//.test(Desktop.mimeOf(path));
+    }
+    property bool savingOne: false
+    // the lists of the phone's layout
+    property var phoneChats: null
+    function saveInGallery(path) {
+        savingOne = true;
+        Desktop.saveAll([path], "");
+    }
+    Connections {
+        target: Desktop
+        enabled: root.savingOne
+        function onSavedAll(saved, failed) {
+            root.savingOne = false;
+            if (saved > 0)
+                root.showPassiveNotification(qsTr("Saved in the gallery, album Kmessaging"));
+            else
+                root.showError(qsTr("Could not save the file"));
+        }
+    }
+
     function showError(text) {
         showPassiveNotification(text, "long");
     }
 
+    // (Android's back is a request to close)
     onClosing: close => {
+        if (root.chatShown) {
+            close.accepted = false;
+            root.showList();
+            return;
+        }
+        if (root.phoneChats && root.phoneChats.searching) {
+            close.accepted = false;
+            root.phoneChats.endSearch();
+            return;
+        }
         if (Desktop.trayAvailable) {
             close.accepted = false;
             root.hide();

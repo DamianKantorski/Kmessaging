@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wysyła pliki BIEŻĄCEJ wersji z dist/ jako wydanie na GitHubie:  ./release.sh v0.5.2
 # Zanim cokolwiek podpisze i wyśle, sprawdza, czy jest komplet (deb, AppImage, Arch, instalator
-# i zip Windows, każdy z sumą .sha256) i czy sumy się zgadzają. Wydanie bez któregoś z pakietów,
+# i zip Windows, pakiet Androida, każdy z sumą .sha256) i czy sumy się zgadzają. Wydanie bez któregoś z pakietów,
 # na przykład próbne z dev:  ./release.sh v0.5.2 --niepelne
 # Bierze tylko pliki z numerem wersji z tagu (starsze buildy leżące w dist/ są pomijane),
 # a tag musi zgadzać się z wersją w CMakeLists.txt i istnieć na GitHubie (git push origin <tag>).
@@ -9,7 +9,7 @@
 # a pliki innych wersji są z niego usuwane. Opis wydania z docs/release-notes/<tag>.md, jeśli istnieje.
 # Gałąź dev (KMESSAGING_DEV ON) wydaje pliki Kmessaging-dev-… jako wydanie próbne (pre-release):
 # z takich aktualizuje się wersja dev, stabilna tylko z pełnych wydań.
-# Aktualizacje (AppImage, instalator i zip Windows, deb, Arch) dostają podpis <plik>.sig kluczem
+# Aktualizacje (AppImage, instalator i zip Windows, deb, Arch, Android) dostają podpis <plik>.sig kluczem
 # z packaging/update-key.sh (${KMESSAGING_SIGN_KEY:-~/.config/kmessaging/update-ed25519.pem});
 # aplikacja bez ważnego podpisu niczego nie zainstaluje.
 # całość w { }: bash wczyta skrypt od razu, więc git pull w trakcie budowania go nie popsuje
@@ -26,11 +26,14 @@ for a in "$@"; do
 done
 [[ -n "$TAG" ]] || { echo "BŁĄD: podaj tag, np. ./release.sh v0.5.2" >&2; exit 1; }
 VER="${TAG#v}"
+# wydanie próbne dev z tym samym numerem co stabilne ma tag z końcówką:  ./release.sh v0.11.0-dev --niepelne
+[[ "$VER" == *-dev ]] && { VER="${VER%-dev}"; DEVTAG=1; } || DEVTAG=0
 CMAKE_VER="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 [[ "$VER" = "$CMAKE_VER" ]] || { echo "BŁĄD: tag $TAG nie zgadza się z wersją w CMakeLists.txt ($CMAKE_VER)" >&2; exit 1; }
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "BŁĄD: brak tagu $TAG (git tag -a $TAG -m ...)" >&2; exit 1; }
 
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
+(( ! DEVTAG )) || [[ "$DEV" == ON ]] || { echo "BŁĄD: tag $TAG jest dla wersji dev, a to gałąź stabilna" >&2; exit 1; }
 if [[ "$DEV" == ON ]]; then B=Kmessaging-dev b=kmessaging-dev; else B=Kmessaging b=kmessaging; fi
 # main i dev mogą mieć ten sam numer: tag stabilnej wydany z dev (albo odwrotnie) zmieniłby jej wydanie w próbne
 TAG_DEV="$(git show "$TAG^{commit}:CMakeLists.txt" | sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p')"
@@ -42,7 +45,8 @@ FILES=(dist/"$b"_"$VER"_*.deb dist/"$b"_"$VER"_*.deb.sha256
        dist/"$b"-"$VER"-*-x86_64.pkg.tar.zst dist/"$b"-"$VER"-*-x86_64.pkg.tar.zst.sha256
        dist/"$b"-"$VER"-*-x86_64_v3.pkg.tar.zst dist/"$b"-"$VER"-*-x86_64_v3.pkg.tar.zst.sha256
        dist/"$B"-"$VER"-windows-x64-setup.exe dist/"$B"-"$VER"-windows-x64-setup.exe.sha256
-       dist/"$B"-"$VER"-windows-x64.zip dist/"$B"-"$VER"-windows-x64.zip.sha256)
+       dist/"$B"-"$VER"-windows-x64.zip dist/"$B"-"$VER"-windows-x64.zip.sha256
+       dist/"$B"-"$VER"-android-arm64-v8a.apk dist/"$B"-"$VER"-android-arm64-v8a.apk.sha256)
 # tylko istniejące (nazwa bez * zostaje na liście także wtedy, gdy pliku nie ma)
 only() { local f; EXIST=(); for f in "$@"; do [[ -f "$f" ]] && EXIST+=("$f"); done; return 0; }
 only "${FILES[@]}"; FILES=("${EXIST[@]}")
@@ -64,6 +68,7 @@ need deb      "dist/${b}_${VER}_*.deb"
 need appimage "dist/$B-$VER-*.AppImage"
 need arch     "dist/$b-$VER-*-x86_64.pkg.tar.zst"
 need windows  "dist/$B-$VER-windows-x64-setup.exe" "dist/$B-$VER-windows-x64.zip"
+need android  "dist/$B-$VER-android-arm64-v8a.apk"
 if [[ ${#MISSING[@]} -gt 0 ]]; then
     if (( PARTIAL )); then echo "UWAGA: wydanie niepełne, w dist/ brakuje:" >&2; else echo "BŁĄD: wydanie nie jest kompletne, w dist/ brakuje:" >&2; fi
     printf '  %s\n' "${MISSING[@]}" >&2
@@ -83,7 +88,8 @@ done
 # (src/update/updatesig.h), base64 w <plik>.sig
 PUB="$(grep -E '^[A-Za-z0-9+/]+=*$' packaging/update-pubkey.txt 2>/dev/null | head -1 || true)"
 only dist/"$B"-"$VER"-*.AppImage dist/"$B"-"$VER"-windows-x64-setup.exe \
-     dist/"$B"-"$VER"-windows-x64.zip dist/"$b"_"$VER"_*.deb dist/"$b"-"$VER"-*-x86_64.pkg.tar.zst; UPDATABLE=("${EXIST[@]}")
+     dist/"$B"-"$VER"-windows-x64.zip dist/"$b"_"$VER"_*.deb dist/"$b"-"$VER"-*-x86_64.pkg.tar.zst \
+     dist/"$B"-"$VER"-android-arm64-v8a.apk; UPDATABLE=("${EXIST[@]}")
 if [[ -z "$PUB" ]]; then
     echo "UWAGA: brak klucza w packaging/update-pubkey.txt — pliki bez podpisów, aplikacja się z nich nie zaktualizuje" >&2
     echo "       (raz: ./packaging/update-key.sh, zatwierdź klucz publiczny, zbuduj pakiety od nowa)" >&2

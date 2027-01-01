@@ -1,0 +1,19 @@
+module Kmessaging.Phone
+import QtQuick.Controls.Material auto
+ApplicationWindow 6.0 ApplicationWindow.qml
+Button 6.0 Button.qml
+CheckBox 6.0 CheckBox.qml
+CheckDelegate 6.0 CheckDelegate.qml
+ComboBox 6.0 ComboBox.qml
+ItemDelegate 6.0 ItemDelegate.qml
+Label 6.0 Label.qml
+Menu 6.0 Menu.qml
+MenuItem 6.0 MenuItem.qml
+RadioButton 6.0 RadioButton.qml
+RoundButton 6.0 RoundButton.qml
+Switch 6.0 Switch.qml
+TabButton 6.0 TabButton.qml
+TextArea 6.0 TextArea.qml
+TextField 6.0 TextField.qml
+ToolBar 6.0 ToolBar.qml
+ToolButton 6.0 ToolButton.qml

@@ -360,6 +360,33 @@ private Q_SLOTS:
         rows.remove(1);
         QCOMPARE(idsOf(g), (QStringList{u"z"_s, u"a"_s}));
     }
+
+    void seams()
+    {
+        using G = MessageGroups;
+        const qint64 noon = QDateTime(QDate(2026, 12, 31), QTime(12, 0)).toMSecsSinceEpoch(), min = 60 * 1000;
+        const auto of = [](const QString &id, qint64 t, const QString &sender = u"ala"_s) {
+            QVariantMap m = text(id, t);
+            m[u"sender"_s] = QVariantMap{{u"id"_s, sender}};
+            return m;
+        };
+        Rows rows;
+        // newest first: a day later; late; another's; two of one run
+        rows.rows = {of(u"e"_s, noon + 24 * 60 * min), of(u"d"_s, noon + 8 * min), of(u"c"_s, noon + 2 * min, u"jan"_s),
+                     of(u"b"_s, noon + min), of(u"a"_s, noon)};
+        MessageGroups g;
+        g.setSource(&rows);
+        QCOMPARE(g.seams(4), int(G::NewDay | G::GoesOn));
+        QCOMPARE(g.seams(3), int(G::Continued));
+        QCOMPARE(g.seams(2), 0);
+        QCOMPARE(g.seams(1), 0);
+        QCOMPARE(g.seams(0), int(G::NewDay));
+        QCOMPARE(g.seams(9), 0);
+        // an older one of the same day and run loads
+        rows.append(of(u"0"_s, noon - min));
+        QCOMPARE(g.seams(4), int(G::Continued | G::GoesOn));
+        QCOMPARE(g.seams(5), int(G::NewDay | G::GoesOn));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestMessageGroups)

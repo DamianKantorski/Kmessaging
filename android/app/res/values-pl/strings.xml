@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connected">Połączenie z Twoimi sieciami</string>
+    <string name="channel_kept">Połączenie w tle</string>
+    <string name="channel_news">Wiadomości</string>
+    <string name="channel_quiet">Wiadomości z dźwiękiem aplikacji</string>
+    <string name="reply">Odpowiedz</string>
+    <string name="me">Ja</string>
+    <string name="updated">Zaktualizowano do wersji %1$s</string>
+    <string name="updated_open">Stuknij, aby otworzyć</string>
+</resources>

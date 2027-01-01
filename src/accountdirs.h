@@ -22,6 +22,9 @@ constexpr bool kDev =
 #endif
 
 QString data(bool dev = kDev);
+// the bridge's: ~/.local/share/<name>; on Android the app's own folder (the
+// common one there is open to other apps)
+QString bridged(const QString &name);
 QString telegram(bool dev = kDev);
 QString session(bool dev = kDev);
 // Session's folders in the app's cache: "session-files" (named by message

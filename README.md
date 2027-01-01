@@ -3,8 +3,8 @@
 **English** | [Polski](README.pl.md)
 
 **WhatsApp, Telegram, Messenger, Instagram, Signal and Session in one native app** for KDE Plasma,
-other Linux desktops and Windows. Qt 6 and Kirigami, not a browser in a window; your accounts
-talk to the networks straight from your computer, with no bridge server in between.
+other Linux desktops, Windows and Android. Qt 6 and Kirigami, not a browser in a window; your accounts
+talk to the networks straight from your device, with no bridge server in between.
 
 ![One person's chats on WhatsApp and Signal linked in one, beside a Messenger group](docs/screenshot.png)
 
@@ -18,7 +18,7 @@ talk to the networks straight from your computer, with no bridge server in betwe
 
 - **Tabs and groups**: chats from every network as tabs, up to 6 side by side in one
 - **Linked chats**: one person's chats on several networks as a single conversation, each message in its network's colour
-- **Messages**: replies, reactions, editing, deleting, forwarding, formatting, search in a chat, drafts; a send can be cancelled, and what didn't go out sent again
+- **Messages**: replies, reactions, editing, deleting, forwarding, formatting, search in a chat, drafts; a send can be cancelled, and what didn't go out sent again; people can be blocked
 - **Media**: photos, videos, files and voice messages; several at once go as an album, in Standard, HD or Original quality
 - **Files as a link** through [Gofile](https://gofile.io), for what a network won't take, locked with a password (7z, ZIP) if you want
 - **Emoji, stickers, GIFs** and animated 7TV emotes; emoji suggestions while typing
@@ -32,7 +32,7 @@ talk to the networks straight from your computer, with no bridge server in betwe
 
 | | login | through |
 |---|---|---|
-| **WhatsApp** | QR code | [mautrix-whatsapp](https://github.com/mautrix/whatsapp) |
+| **WhatsApp** | QR code or phone number | [mautrix-whatsapp](https://github.com/mautrix/whatsapp) |
 | **Telegram** | QR code or phone number | [TDLib](https://github.com/tdlib/td) |
 | **Messenger, Instagram** | password, the network's page or cookies | [mautrix-meta](https://github.com/mautrix/meta) |
 | **Signal** | QR code, beside the phone | [mautrix-signal](https://github.com/mautrix/signal) |
@@ -52,6 +52,7 @@ Packages are on the [releases page](https://github.com/DamianKantorski/Kmessagin
 | other Linux, glibc ≥ 2.43 | `Kmessaging-…-x86_64.AppImage` | by itself |
 | Windows 10/11 x64 | `Kmessaging-…-windows-x64-setup.exe` | by itself |
 | Windows, portable | `Kmessaging-…-windows-x64.zip` | by itself |
+| Android 9 and newer (arm64) | `Kmessaging-…-android-arm64-v8a.apk` | from the app, when you agree |
 
 ## Shortcuts
 

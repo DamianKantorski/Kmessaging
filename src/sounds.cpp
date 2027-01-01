@@ -16,7 +16,7 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <shellapi.h>
-#else
+#elif !defined(Q_OS_ANDROID)
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -261,6 +261,8 @@ void Sounds::play(const QString &service)
     if (SUCCEEDED(SHQueryUserNotificationState(&state)) && state != QUNS_ACCEPTS_NOTIFICATIONS
         && state != QUNS_NOT_PRESENT && state != QUNS_APP)
         return;
+    start(url);
+#elif defined(Q_OS_ANDROID)
     start(url);
 #else
     // "Do not disturb": the notification server says so (Plasma's does; one

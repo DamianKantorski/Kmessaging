@@ -16,7 +16,7 @@
 #include <windows.h>
 
 #include "crashlog.h"
-#else
+#elif !defined(Q_OS_ANDROID)
 #include <cerrno>
 #include <climits>
 #include <csignal>
@@ -143,6 +143,29 @@ void crashwatch::finished()
         TerminateProcess(s_waiting, 0);
         CloseHandle(std::exchange(s_waiting, nullptr));
     }
+}
+
+#elif defined(Q_OS_ANDROID)
+
+// The system shows that an app died, and keeps where; here only what the
+// bridge (Go) says when it does, told at the next start.
+bool crashwatch::start(int, char **)
+{
+    return true;
+}
+
+void crashwatch::watch()
+{
+    QDir().mkpath(QFileInfo(file()).absolutePath());
+    putAside();
+}
+
+void crashwatch::withGo(const void *)
+{
+}
+
+void crashwatch::finished()
+{
 }
 
 #else

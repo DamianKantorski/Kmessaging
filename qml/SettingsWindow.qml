@@ -12,14 +12,27 @@ QQC2.ApplicationWindow {
     id: dialog
 
     title: qsTr("Settings")
-    width: Kirigami.Units.gridUnit * 46
-    height: Kirigami.Units.gridUnit * 36
-    minimumWidth: Kirigami.Units.gridUnit * 30
+    width: Kirigami.Units.gridUnit * (Desktop.phone ? 22 : 46)
+    height: Kirigami.Units.gridUnit * (Desktop.phone ? 44 : 36)
+    minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 30)
     minimumHeight: Kirigami.Units.gridUnit * 22
-    flags: Qt.Dialog
+    // (Android gives a dialog the size it asks for, a window the whole screen)
+    flags: Qt.platform.os === "android" ? Qt.Window : Qt.Dialog
     color: Kirigami.Theme.backgroundColor
     // the category shown
     property int page: 0
+    // a phone: the categories are a list over the whole window, and the one
+    // tapped opens in its place
+    property bool pageOpen: false
+    // a picture or a sound just chosen could not be read
+    property bool badAvatar: false
+    property bool badSound: false
+    function back() {
+        if (Desktop.phone && pageOpen)
+            pageOpen = false;
+        else
+            close();
+    }
 
     readonly property var networks: [{id: "whatsapp", name: "WhatsApp"}, {id: "telegram", name: "Telegram"},
                                      {id: "messenger", name: "Messenger"}, {id: "instagram", name: "Instagram"},
@@ -38,12 +51,16 @@ QQC2.ApplicationWindow {
     // the last category
     function openAbout() {
         page = categories.length - 1;
+        pageOpen = true;
         open();
     }
 
     Shortcut {
-        sequences: [StandardKey.Cancel, StandardKey.Close]
-        onActivated: dialog.close()
+        sequences: [StandardKey.Cancel, StandardKey.Close, "Back"] // (a phone's)
+        // (a window opened from here has the same keys, and this one's count
+        // in it too: asked by two, Qt would tell neither)
+        enabled: !(skinEditor.item && skinEditor.item.visible) && !(reportLoader.item && reportLoader.item.visible)
+        onActivated: dialog.back()
     }
 
     FileDialog {
@@ -57,7 +74,7 @@ QQC2.ApplicationWindow {
         id: selfAvatarDialog
         title: qsTr("Choose my picture")
         nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.avif)")]
-        onAccepted: selfAvatarError.visible = !Settings.setSelfAvatarFrom(Desktop.localPath(selectedFile))
+        onAccepted: dialog.badAvatar = !Settings.setSelfAvatarFrom(Desktop.localPath(selectedFile))
     }
 
     ColorDialog {
@@ -100,12 +117,19 @@ QQC2.ApplicationWindow {
         nameFilters: [qsTr("Sounds (*.wav *.ogg *.oga *.opus *.mp3 *.flac *.m4a)")]
         onAccepted: {
             const id = Sounds.addFile(Desktop.localPath(selectedFile));
-            soundError.visible = id === "";
+            dialog.badSound = id === "";
             if (id !== "") {
                 Sounds.sound = id;
                 Sounds.preview(id);
             }
         }
+    }
+
+    Loader {
+        id: reportLoader
+        active: false
+        visible: false
+        sourceComponent: BugReportWindow { }
     }
 
     // the skin editor, a window of its own beside this one
@@ -158,7 +182,8 @@ QQC2.ApplicationWindow {
         readonly property bool system: skin.id === ""
         padding: Kirigami.Units.smallSpacing
         bottomPadding: 0
-        width: Kirigami.Units.gridUnit * 9
+        // (two beside each other on a phone)
+        width: Desktop.phone && parent ? Math.floor((parent.width - Kirigami.Units.smallSpacing) / 2) : Kirigami.Units.gridUnit * 9
         height: Kirigami.Units.gridUnit * 7.5
         checkable: true
         checked: Skins.active === skin.id
@@ -344,11 +369,14 @@ QQC2.ApplicationWindow {
                     antialiasing: true
                     border.width: 1
                     border.color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
-                    implicitWidth: lbl.implicitWidth + Kirigami.Units.largeSpacing * 2
+                    Layout.maximumWidth: preview.width * 0.85
+                    implicitWidth: Math.ceil(lbl.implicitWidth) + Kirigami.Units.largeSpacing * 2
                     implicitHeight: lbl.implicitHeight + Kirigami.Units.smallSpacing * 3
                     QQC2.Label {
                         id: lbl
                         anchors.centerIn: parent
+                        width: parent.width - Kirigami.Units.largeSpacing * 2
+                        wrapMode: Text.Wrap
                         text: modelData.text
                         font.pixelSize: Settings.chatPixelSize
                         color: parent.custom ? Settings.textOn(parent.bg) : Kirigami.Theme.textColor
@@ -359,19 +387,171 @@ QQC2.ApplicationWindow {
     }
 
     // a category's page: it scrolls by itself, its column as wide as the view
+    // (on a phone their texts are wrapped, not wider than the screen)
+    component LongSwitch: QQC2.Switch {
+        Layout.fillWidth: Desktop.phone
+        Layout.minimumWidth: Desktop.phone ? 0 : -1
+        Component.onCompleted: if (Desktop.phone && contentItem.wrapMode !== undefined) contentItem.wrapMode = Text.Wrap
+    }
+    component LongCheckBox: QQC2.CheckBox {
+        Layout.fillWidth: Desktop.phone
+        Layout.minimumWidth: Desktop.phone ? 0 : -1
+        Component.onCompleted: if (Desktop.phone && contentItem.wrapMode !== undefined) contentItem.wrapMode = Text.Wrap
+    }
+    // a name and what is chosen for it: beside each other, on a phone one
+    // above the other, as wide as the screen
+    component FitRow: GridLayout {
+        columns: Desktop.phone ? 1 : 99
+        Layout.fillWidth: Desktop.phone
+        rowSpacing: Kirigami.Units.smallSpacing
+    }
+    component Filler: Item {
+        visible: !Desktop.phone
+        Layout.fillWidth: true
+    }
+    // On a phone the settings look as the system's own (Samsung's): what belongs
+    // together lies on a card, its title small above it
+    readonly property real cardMargin: Math.round(Kirigami.Units.gridUnit * 0.55)
+    readonly property real cardPadding: Math.round(Kirigami.Units.gridUnit * 0.9)
+    readonly property real cardRadius: Math.round(Kirigami.Units.gridUnit * 1.3)
+    readonly property real sectionGap: Desktop.phone ? Kirigami.Units.gridUnit * 2 : Kirigami.Units.largeSpacing
+    readonly property color cardColor: Kirigami.Theme.backgroundColor.hslLightness < 0.5
+                                       ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.rgba(1, 1, 1, 0.07))
+                                       : Qt.tint(Kirigami.Theme.backgroundColor, Qt.rgba(1, 1, 1, 0.8))
+
     component SettingsPage: QQC2.ScrollView {
         id: sp
-        readonly property real margin: Kirigami.Units.largeSpacing * 1.5
+        readonly property real margin: Desktop.phone ? dialog.cardMargin + dialog.cardPadding : Kirigami.Units.largeSpacing * 1.5
         default property alias items: col.data
+        // (as large as the window lets it: its own wish is asked for by no one)
+        implicitWidth: 0
+        implicitHeight: 0
         contentWidth: availableWidth
         contentHeight: col.implicitHeight + margin * 2
+
+        // the cards: from under each title to the last row before the next
+        Item {
+            id: cards
+            property var places: []
+            Component.onCompleted: if (Desktop.phone) Qt.callLater(lay)
+            function lay() {
+                const out = [];
+                let card = null;
+                const walk = (from, dy) => {
+                    for (const c of from.children) {
+                        if (!c.visible || c.height <= 0)
+                            continue;
+                        if (c.item && c.item.sectionHost === true) {
+                            // (a page's part from a file of its own)
+                            walk(c.item, dy + c.y);
+                        } else if (c.sectionPart === true) {
+                            card = null;
+                        } else if (!card) {
+                            card = {top: dy + c.y, bottom: dy + c.y + c.height};
+                            out.push(card);
+                        } else {
+                            card.bottom = Math.max(card.bottom, dy + c.y + c.height);
+                        }
+                    }
+                };
+                walk(col, 0);
+                if (JSON.stringify(out) !== JSON.stringify(places))
+                    places = out;
+            }
+            Connections {
+                target: Desktop.phone ? col : null
+                function onImplicitHeightChanged() { Qt.callLater(cards.lay) }
+                function onHeightChanged() { Qt.callLater(cards.lay) }
+                function onWidthChanged() { Qt.callLater(cards.lay) }
+                // (nothing in a page is visible before it is)
+                function onVisibleChanged() { Qt.callLater(cards.lay) }
+            }
+            Repeater {
+                model: cards.places
+                delegate: Rectangle {
+                    required property var modelData
+                    x: dialog.cardMargin
+                    y: sp.margin + modelData.top - dialog.cardPadding
+                    width: sp.availableWidth - dialog.cardMargin * 2
+                    height: modelData.bottom - modelData.top + dialog.cardPadding * 2
+                    radius: dialog.cardRadius
+                    color: dialog.cardColor
+                }
+            }
+        }
         ColumnLayout {
             id: col
             x: sp.margin
             y: sp.margin
             width: sp.availableWidth - sp.margin * 2
             spacing: Kirigami.Units.smallSpacing
+            // one row that can't be narrower makes the whole column wider
+            // than a phone's screen, and every text in it is cut
+            function keepIn() {
+                if (!Desktop.phone)
+                    return;
+                for (const c of children)
+                    if (c.Layout.maximumWidth === Number.POSITIVE_INFINITY)
+                        c.Layout.maximumWidth = Qt.binding(() => Math.max(0, col.width));
+            }
+            onChildrenChanged: keepIn()
+            Component.onCompleted: keepIn()
         }
+    }
+
+    component CategoryRow: QQC2.AbstractButton {
+        id: row
+        required property int at
+        property bool first: false
+        property bool last: false
+        width: parent ? parent.width : 0
+        height: Math.max(Math.round(Kirigami.Units.gridUnit * 3), label.implicitHeight + Kirigami.Units.largeSpacing * 2)
+        focusPolicy: Qt.TabFocus
+        text: dialog.categories[at].name
+        onClicked: {
+            dialog.page = at;
+            dialog.pageOpen = true;
+        }
+        background: Rectangle {
+            color: Qt.alpha(Kirigami.Theme.textColor, row.down || row.visualFocus ? 0.1 : 0)
+            topLeftRadius: row.first ? dialog.cardRadius : 0
+            topRightRadius: topLeftRadius
+            bottomLeftRadius: row.last ? dialog.cardRadius : 0
+            bottomRightRadius: bottomLeftRadius
+            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+        }
+        contentItem: Item {
+            Kirigami.Icon {
+                id: mark
+                x: Math.round(Kirigami.Units.gridUnit * 1)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.round(Kirigami.Units.gridUnit * 1.5)
+                height: width
+                source: dialog.categories[row.at].icon
+            }
+            QQC2.Label {
+                id: label
+                anchors { left: mark.right; leftMargin: mark.x; right: parent.right; rightMargin: mark.x; verticalCenter: parent.verticalCenter }
+                text: row.text
+                elide: Text.ElideRight
+            }
+            Rectangle {
+                visible: !row.last
+                anchors { left: label.left; right: label.right; bottom: parent.bottom }
+                height: 1
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+            }
+        }
+    }
+
+    // made when first looked at, all of them together take a second on a phone
+    component PageLoader: Loader {
+        required property int at
+        property bool seen: false
+        readonly property bool looked: dialog.visible && dialog.page === at && (!Desktop.phone || dialog.pageOpen)
+        onLookedChanged: if (looked) seen = true
+        Component.onCompleted: if (looked) seen = true
+        active: seen
     }
 
     readonly property var categories: [
@@ -399,12 +579,61 @@ QQC2.ApplicationWindow {
             categoryFont.advanceWidth(c.name) > categoryFont.advanceWidth(a) ? c.name : a, "")
     }
 
+    footer: KeyboardSpace {}
+    header: PhoneBar {
+        title: dialog.pageOpen ? dialog.categories[dialog.page].name : dialog.title
+        onBack: dialog.back()
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
+        // on a phone as in its own settings: a row each, in groups on cards
+        Flickable {
+            visible: Desktop.phone && !dialog.pageOpen
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentHeight: groups.height + groups.y * 2
+            Column {
+                id: groups
+                x: dialog.cardMargin
+                y: dialog.cardMargin
+                width: parent.width - x * 2
+                spacing: Math.round(Kirigami.Units.gridUnit * 1.1)
+                Repeater {
+                    // (Android starts no app with a session)
+                    model: Desktop.phone ? [[0, 1], [2, 3], Qt.platform.os === "android" ? [6, 7] : [5, 6, 7], [8, 9]] : []
+                    delegate: Rectangle {
+                        id: group
+                        required property var modelData
+                        width: groups.width
+                        height: groupRows.height
+                        radius: dialog.cardRadius
+                        color: dialog.cardColor
+                        Column {
+                            id: groupRows
+                            width: parent.width
+                            Repeater {
+                                model: group.modelData
+                                delegate: CategoryRow {
+                                    required property int modelData
+                                    required property int index
+                                    at: modelData
+                                    first: index === 0
+                                    last: index === group.modelData.length - 1
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // the categories, as in qBittorrent's or Dolphin's settings
         QQC2.ScrollView {
+            visible: !Desktop.phone
             Layout.fillHeight: true
             // as wide as the longest name or the icon, whichever is wider,
             // measured on a delegate like the real ones
@@ -435,9 +664,13 @@ QQC2.ApplicationWindow {
                 }
             }
         }
-        Kirigami.Separator { Layout.fillHeight: true }
+        Kirigami.Separator {
+            visible: !Desktop.phone
+            Layout.fillHeight: true
+        }
 
         ColumnLayout {
+            visible: !Desktop.phone || dialog.pageOpen
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
@@ -447,21 +680,22 @@ QQC2.ApplicationWindow {
                 Layout.fillHeight: true
                 currentIndex: dialog.page
 
-                SettingsPage {
+                PageLoader {
+                at: 0
+                sourceComponent: SettingsPage {
                 QQC2.Label { text: qsTr("Preview:"); Layout.topMargin: Kirigami.Units.smallSpacing }
                 Preview {
                     Layout.fillWidth: true
                 }
 
                 // ---------------------------------------------------- wallpaper
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("Chat background")
-                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    follows: true
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
+                SectionLine {}
 
-                RowLayout {
+                FitRow {
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     QQC2.Label { text: qsTr("Background for:") }
@@ -471,6 +705,7 @@ QQC2.ApplicationWindow {
                     }
                     QQC2.ComboBox {
                         id: wallBox
+                        Layout.fillWidth: Desktop.phone
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 14
                         textRole: "name"
                         valueRole: "id"
@@ -498,7 +733,7 @@ QQC2.ApplicationWindow {
                         icon.name: "edit-undo"
                         onClicked: Settings.clearBackgroundFor(dialog.wallFor)
                     }
-                    Item { Layout.fillWidth: true }
+                    Filler {}
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
@@ -604,7 +839,7 @@ QQC2.ApplicationWindow {
                 }
 
                 // an own picture: a pattern to repeat, or a photo to fill with
-                RowLayout {
+                FitRow {
                     visible: dialog.wall.background === "custom"
                     Layout.fillWidth: true
                     QQC2.Label { text: qsTr("Own picture:") }
@@ -618,7 +853,7 @@ QQC2.ApplicationWindow {
                         checked: !dialog.wall.customTiled
                         onToggled: if (checked) dialog.setWall("customTiled", false)
                     }
-                    Item { Layout.fillWidth: true }
+                    Filler {}
                     QQC2.Button {
                         text: qsTr("Change…")
                         icon.name: "document-open"
@@ -645,14 +880,13 @@ QQC2.ApplicationWindow {
                 }
 
                 // ------------------------------------------------- text and scale
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("Text and scale")
-                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    follows: true
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
+                SectionLine {}
 
-                RowLayout {
+                FitRow {
                     visible: Settings.ownEmojiAvailable
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     QQC2.Label { text: qsTr("Emoji:") }
@@ -666,7 +900,7 @@ QQC2.ApplicationWindow {
                         checked: !Settings.ownEmoji
                         onToggled: if (checked) Settings.ownEmoji = false
                     }
-                    QQC2.Label { text: "😀 😎 🫶 👍 🎉"; font.pixelSize: Settings.chatPixelSize * 1.4 }
+                    QQC2.Label { visible: !Desktop.phone; text: "😀 😎 🫶 👍 🎉"; font.pixelSize: Settings.chatPixelSize * 1.4 }
                 }
 
                 QQC2.Label { text: qsTr("Chat text size:"); Layout.topMargin: Kirigami.Units.smallSpacing }
@@ -783,6 +1017,7 @@ QQC2.ApplicationWindow {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
+                    visible: !Desktop.phone
                     wrapMode: Text.Wrap
                     text: qsTr("In the window: Ctrl + mouse wheel, Ctrl + plus / minus, Ctrl + 0.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
@@ -790,12 +1025,11 @@ QQC2.ApplicationWindow {
                 }
 
                 // --------------------------------------------------- bubble colours
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("Bubble colours")
-                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    follows: true
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
+                SectionLine {}
 
                 QQC2.Label { text: qsTr("My messages:"); Layout.topMargin: Kirigami.Units.smallSpacing }
                 SwatchRow {
@@ -815,18 +1049,20 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
-                RowLayout {
+                FitRow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     QQC2.Label { text: qsTr("Pictures beside bubbles:") }
                     QQC2.ComboBox {
+                        Layout.fillWidth: Desktop.phone
                         model: [qsTr("None"), qsTr("Others'"), qsTr("Others' and mine")]
                         currentIndex: Settings.bubbleAvatars
                         onActivated: index => Settings.bubbleAvatars = index
                     }
                 }
-                RowLayout {
+                GridLayout {
+                    columns: Desktop.phone ? 2 : 9
                     Layout.topMargin: Kirigami.Units.smallSpacing
-                    spacing: Kirigami.Units.largeSpacing
+                    columnSpacing: Kirigami.Units.largeSpacing
                     // only drawn with "Others' and mine" above
                     enabled: Settings.bubbleAvatars === 2
                     QQC2.Label { text: qsTr("My picture:") }
@@ -836,11 +1072,13 @@ QQC2.ApplicationWindow {
                         name: qsTr("You")
                     }
                     QQC2.Button {
+                        Layout.columnSpan: Desktop.phone ? 2 : 1
                         icon.name: "document-open"
                         text: qsTr("Choose…")
                         onClicked: selfAvatarDialog.open()
                     }
                     QQC2.Button {
+                        Layout.columnSpan: Desktop.phone ? 2 : 1
                         icon.name: "edit-clear"
                         text: qsTr("Use the account's")
                         enabled: Settings.selfAvatar !== ""
@@ -848,8 +1086,7 @@ QQC2.ApplicationWindow {
                     }
                 }
                 QQC2.Label {
-                    id: selfAvatarError
-                    visible: false
+                    visible: dialog.badAvatar
                     text: qsTr("That picture can't be read.")
                     color: Kirigami.Theme.negativeTextColor
                 }
@@ -861,10 +1098,11 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
-                RowLayout {
+                FitRow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     QQC2.Label { text: qsTr("Bubble look:") }
                     QQC2.ComboBox {
+                        Layout.fillWidth: Desktop.phone
                         model: [qsTr("Flat"), qsTr("3D")]
                         currentIndex: Settings.bubbleStyle
                         onActivated: index => Settings.bubbleStyle = index
@@ -881,9 +1119,9 @@ QQC2.ApplicationWindow {
                         onMoved: Settings.bubbleRounding = value
                     }
                 }
-                RowLayout {
+                FitRow {
                     Layout.fillWidth: true
-                    QQC2.Switch {
+                    LongSwitch {
                         id: scatter
                         text: qsTr("Scattered bubbles")
                         checked: Settings.bubbleTilt > 0
@@ -911,7 +1149,7 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
-                QQC2.Switch {
+                LongSwitch {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     text: qsTr("Animated stickers and emoji")
                     checked: Settings.animatedStickers
@@ -926,14 +1164,16 @@ QQC2.ApplicationWindow {
                 }
 
                 }
+                }
 
-                SettingsPage {
+                PageLoader {
+                at: 1
+                sourceComponent: SettingsPage {
                 // -------------------------------------------------------- skins
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("Skins")
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
+                SectionLine {}
                 QQC2.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
@@ -961,6 +1201,7 @@ QQC2.ApplicationWindow {
                         readonly property var worn: Skins.skins.find(s => s.id === Skins.active)
                         readonly property bool mine: worn !== undefined && !worn.builtin
                         icon.name: "color-management"
+                        width: Math.min(implicitWidth, parent.width)
                         text: mine ? qsTr("Edit this skin…") : qsTr("Make a skin from this one…")
                         onClicked: dialog.editSkin(Skins.active, mine ? worn.name : "")
                     }
@@ -971,6 +1212,7 @@ QQC2.ApplicationWindow {
                     }
                     QQC2.Button {
                         icon.name: "document-save-as"
+                        width: Math.min(implicitWidth, parent.width)
                         text: qsTr("Save my look as a skin…")
                         onClicked: skinName.open()
                     }
@@ -996,7 +1238,7 @@ QQC2.ApplicationWindow {
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     id: skinRemove
                     parent: dialog.overlay
                     title: qsTr("Remove this skin?")
@@ -1004,7 +1246,7 @@ QQC2.ApplicationWindow {
                     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                     onAccepted: Skins.remove(Skins.active)
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     id: skinName
                     parent: dialog.overlay
                     title: qsTr("Save my look as a skin")
@@ -1028,18 +1270,21 @@ QQC2.ApplicationWindow {
                     }
                 }
                 }
+                }
 
-                SettingsPage {
+                PageLoader {
+                at: 2
+                sourceComponent: SettingsPage {
                 // ------------------------------------------------------- link previews
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("Link previews")
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
-                RowLayout {
+                SectionLine {}
+                FitRow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     QQC2.Label { text: qsTr("Link previews:") }
                     QQC2.ComboBox {
+                        Layout.fillWidth: Desktop.phone
                         model: [qsTr("Only from the sender"), qsTr("Fetched from known sites"), qsTr("Fetched from any site")]
                         currentIndex: Settings.linkPreviews
                         onActivated: index => Settings.linkPreviews = index
@@ -1106,14 +1351,15 @@ QQC2.ApplicationWindow {
                 }
 
                 // ------------------------------------------------------- sending media
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("Sending photos and videos")
-                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    follows: true
                 }
-                RowLayout {
+                SectionLine { visible: Desktop.phone }
+                FitRow {
                     QQC2.Label { text: qsTr("Default quality:") }
                     QQC2.ComboBox {
+                        Layout.fillWidth: Desktop.phone
                         model: [qsTr("Standard"), qsTr("HD"), qsTr("Original")]
                         currentIndex: Settings.mediaQuality
                         onActivated: index => Settings.mediaQuality = index
@@ -1132,7 +1378,7 @@ QQC2.ApplicationWindow {
                     Component.onCompleted: Outbox.probeVideoEncoder()
                     // the encoders that work here, tried in this order
                     readonly property var names: ({
-                        "NVENC": "NVIDIA NVENC", "AMF": "AMD AMF", "QSV": "Intel Quick Sync (QSV)", "VA-API": "VA-API",
+                        "NVENC": "NVIDIA NVENC", "AMF": "AMD AMF", "QSV": "Intel Quick Sync (QSV)", "VA-API": "VA-API", "MediaCodec": "MediaCodec",
                         "x264": qsTr("x264 (software)"), "OpenH264": "OpenH264"
                     })
                     text: !Outbox.videoEncodersProbed ? qsTr("Video encoder: checking…")
@@ -1144,14 +1390,35 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
-                // --------------------------------------------------- linked chats
-                Kirigami.Heading {
-                    level: 4
-                    text: qsTr("Linked chats")
-                    Layout.topMargin: Kirigami.Units.largeSpacing
+                // ---------------------------------------- the phone's gallery
+                SectionTitle {
+                    visible: Qt.platform.os === "android"
+                    text: qsTr("Received photos and videos")
+                    follows: true
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
-                QQC2.Switch {
+                SectionLine { visible: Qt.platform.os === "android" }
+                LongSwitch {
+                    visible: Qt.platform.os === "android"
+                    checked: Settings.saveToGallery
+                    onToggled: Settings.saveToGallery = checked
+                    text: qsTr("Save them in the gallery")
+                }
+                QQC2.Label {
+                    visible: Qt.platform.os === "android"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("New ones are kept in the phone's gallery too, in the album Kmessaging, once they show in a chat. Not those of chats with disappearing messages, nor those to be seen once.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+
+                // --------------------------------------------------- linked chats
+                SectionTitle {
+                    text: qsTr("Linked chats")
+                    follows: true
+                }
+                SectionLine {}
+                LongSwitch {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     text: qsTr("Notifications open the linked chat")
                     checked: Settings.notificationsToLinked
@@ -1165,14 +1432,59 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
-                // ------------------------------------------------- deleted messages
-                Kirigami.Heading {
-                    level: 4
-                    text: qsTr("Deleted messages")
-                    Layout.topMargin: Kirigami.Units.largeSpacing
+                // ---------------------------------------- work in the background
+                QtObject {
+                    id: background
+                    readonly property bool asked: Qt.platform.os === "android"
+                    readonly property string maker: Desktop.ownBackgroundSwitch()
+                    property bool allowed: true
+                    function look() { allowed = Desktop.backgroundAllowed(); }
+                    Component.onCompleted: look()
+                    property Connections told: Connections {
+                        target: Qt.application
+                        function onStateChanged() { background.look() }
+                    }
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
-                QQC2.Switch {
+                SectionTitle {
+                    visible: background.asked
+                    text: qsTr("Work in the background")
+                    follows: true
+                }
+                SectionLine { visible: background.asked }
+                QQC2.Label {
+                    // (where the maker has a switch too, that one decides)
+                    visible: background.asked && !(background.allowed && background.maker !== "")
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    wrapMode: Text.Wrap
+                    text: background.allowed ? qsTr("The phone lets Kmessaging work in the background: messages come also while it is closed.")
+                                             : qsTr("The phone may put Kmessaging to sleep after a while, and then no messages come until it is opened.")
+                }
+                QQC2.Button {
+                    visible: background.asked && !background.allowed
+                    text: qsTr("Allow…")
+                    onClicked: Desktop.askBackground()
+                }
+                QQC2.Label {
+                    visible: background.maker !== ""
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    wrapMode: Text.Wrap
+                    text: qsTr("%1 phones also have a switch of their own, off at first. Without it the app is stopped soon after the screen goes dark, and messages come late. Open the app's details, tap “Battery usage” and turn on “Allow background activity”.").arg(background.maker)
+                }
+                QQC2.Button {
+                    visible: background.maker !== ""
+                    text: qsTr("Open the app's details…")
+                    onClicked: Desktop.openAppDetails()
+                }
+
+                // ------------------------------------------------- deleted messages
+                SectionTitle {
+                    text: qsTr("Deleted messages")
+                    follows: true
+                }
+                SectionLine {}
+                LongSwitch {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     text: qsTr("Hide “This message was deleted”")
                     checked: Settings.hideDeleted
@@ -1185,7 +1497,7 @@ QQC2.ApplicationWindow {
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
-                QQC2.Label { text: qsTr("Speed at which a deleted bubble falls apart:"); Layout.topMargin: Kirigami.Units.smallSpacing }
+                QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Speed at which a deleted bubble falls apart:"); Layout.topMargin: Kirigami.Units.smallSpacing }
                 RowLayout {
                     Layout.fillWidth: true
                     QQC2.Slider {
@@ -1263,21 +1575,23 @@ QQC2.ApplicationWindow {
                     }
                 }
                 }
+                }
 
-                SettingsPage {
+                PageLoader {
+                at: 3
+                sourceComponent: SettingsPage {
                 // -------------------------------------------------------- sound
                 Loader {
                     Layout.fillWidth: true
                     active: dialog.visible && dialog.categories[dialog.page].icon === "preferences-desktop-sound"
                     source: "AudioPage.qml"
                 }
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("New message sound")
-                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    follows: true
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
-                RowLayout {
+                SectionLine {}
+                FitRow {
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     QQC2.Label { text: qsTr("Sound:") }
@@ -1319,20 +1633,18 @@ QQC2.ApplicationWindow {
                     }
                 }
                 QQC2.Label {
-                    id: soundError
-                    visible: false
+                    visible: dialog.badSound
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: qsTr("That file can't be used (sounds may have up to 10 MB).")
                     color: Kirigami.Theme.negativeTextColor
                 }
 
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("For each network")
-                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    follows: true
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
+                SectionLine {}
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.smallSpacing
@@ -1346,7 +1658,7 @@ QQC2.ApplicationWindow {
                             NetworkIcon { service: modelData.id }
                             QQC2.Label {
                                 text: modelData.name + ":"
-                                Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                                Layout.preferredWidth: Math.max(implicitWidth, Kirigami.Units.gridUnit * 6)
                             }
                             SoundBox {
                                 Layout.fillWidth: true
@@ -1359,26 +1671,31 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: qsTr("“The system's sound” is the one set in the desktop's own notification settings. With “Do not disturb” on in Plasma, no sound is played.")
-                    visible: Qt.platform.os !== "windows"
+                    visible: Qt.platform.os !== "windows" && !Desktop.phone
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
                 }
+                }
 
-                SettingsPage {
+                PageLoader {
+                at: 4
+                sourceComponent: SettingsPage {
                 // ------------------------------------------------------- typing
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("Typing")
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
+                SectionLine {}
 
-                QQC2.Switch {
+                // (a phone's keyboard checks the spelling itself)
+                LongSwitch {
+                    visible: !Desktop.phone
                     checked: Settings.spellcheck
                     onToggled: Settings.spellcheck = checked
                     text: qsTr("Spell checking")
                 }
-                QQC2.Switch {
+                LongSwitch {
+                    visible: !Desktop.phone
                     enabled: Settings.spellcheck
                     checked: Settings.spellAutoLanguage
                     onToggled: Settings.spellAutoLanguage = checked
@@ -1387,6 +1704,7 @@ QQC2.ApplicationWindow {
                 QQC2.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
+                    visible: !Desktop.phone
                     text: qsTr("To guess the language, the dictionaries of all installed languages are loaded and stay in memory (with many installed, hundreds of MB). Off: the default language only.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
@@ -1394,11 +1712,12 @@ QQC2.ApplicationWindow {
                 QQC2.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
+                    visible: !Desktop.phone
                     text: qsTr("Suggestions and the language are in the right-click menu of the message field. Set the default language in System Settings → Spell Check. Dictionaries come from hunspell packages (e.g. hunspell-en_gb).")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
-                QQC2.Switch {
+                LongSwitch {
                     checked: Settings.emojiHints
                     onToggled: Settings.emojiHints = checked
                     text: qsTr("Suggest emoji while typing")
@@ -1411,16 +1730,18 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
                 }
+                }
 
-                SettingsPage {
+                PageLoader {
+                at: 5
+                sourceComponent: SettingsPage {
                 // ------------------------------------------------------ startup
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("Autostart")
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
+                SectionLine {}
 
-                QQC2.Switch {
+                LongSwitch {
                     checked: Settings.autostart
                     onToggled: {
                         Settings.autostart = checked;
@@ -1445,18 +1766,21 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
                 }
+                }
 
-                SettingsPage {
+                PageLoader {
+                at: 6
+                sourceComponent: SettingsPage {
                 // ------------------------------------------------------- accounts
                 RowLayout {
+                    readonly property bool sectionPart: true
                     NetworkIcon { service: "telegram" }
-                    Kirigami.Heading {
-                        level: 4
+                    SectionTitle {
                         text: qsTr("Telegram")
                     }
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
-                RowLayout {
+                SectionLine {}
+                FitRow {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
@@ -1470,7 +1794,7 @@ QQC2.ApplicationWindow {
                         onClicked: logoutConfirm.open()
                     }
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     // in this window, not the main one Kirigami would pick
                     parent: dialog.overlay
                     id: logoutConfirm
@@ -1482,15 +1806,15 @@ QQC2.ApplicationWindow {
 
                 // ------------------------------------------------- Session
                 RowLayout {
+                    readonly property bool sectionPart: true
                     visible: SessionNet.available
-                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    Layout.topMargin: dialog.sectionGap
                     NetworkIcon { service: "session" }
-                    Kirigami.Heading {
-                        level: 4
+                    SectionTitle {
                         text: "Session"
                     }
                 }
-                Kirigami.Separator { Layout.fillWidth: true; visible: SessionNet.available }
+                SectionLine { visible: SessionNet.available }
                 QQC2.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
@@ -1500,7 +1824,7 @@ QQC2.ApplicationWindow {
                 GridLayout {
                     Layout.fillWidth: true
                     visible: SessionNet.ready
-                    columns: 2
+                    columns: Desktop.phone ? 1 : 2
                     columnSpacing: Kirigami.Units.largeSpacing
                     QQC2.Label { text: qsTr("Name:") }
                     RowLayout {
@@ -1537,7 +1861,7 @@ QQC2.ApplicationWindow {
                         }
                     }
                 }
-                RowLayout {
+                FitRow {
                     visible: SessionNet.ready
                     QQC2.Button {
                         text: qsTr("Show recovery password")
@@ -1547,14 +1871,14 @@ QQC2.ApplicationWindow {
                             recoveryDialog.open();
                         }
                     }
-                    Item { Layout.fillWidth: true }
+                    Filler {}
                     QQC2.Button {
                         text: qsTr("Log out")
                         icon.name: "system-log-out"
                         onClicked: sessionLogoutConfirm.open()
                     }
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     // in this window, not the main one Kirigami would pick
                     parent: dialog.overlay
                     id: recoveryDialog
@@ -1574,7 +1898,7 @@ QQC2.ApplicationWindow {
                     ]
                     onClosed: words = ""
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     // in this window, not the main one Kirigami would pick
                     parent: dialog.overlay
                     id: sessionLogoutConfirm
@@ -1584,34 +1908,36 @@ QQC2.ApplicationWindow {
                     onAccepted: SessionNet.logout()
                 }
                 }
+                }
 
                 // ---------------------------------------------------- storage
-                SettingsPage {
+                PageLoader {
+                at: 7
+                sourceComponent: SettingsPage {
                     id: storagePage
                     // counted again each time the page is shown
                     onVisibleChanged: if (visible) { Storage.refresh(); Migrations.refresh(); }
 
-                    Kirigami.Heading {
-                        level: 4
+                    SectionTitle {
                         text: qsTr("Disk space")
                     }
-                    Kirigami.Separator { Layout.fillWidth: true }
+                    SectionLine {}
                     GridLayout {
                         Layout.fillWidth: true
                         Layout.topMargin: Kirigami.Units.smallSpacing
                         columns: 2
                         columnSpacing: Kirigami.Units.largeSpacing
-                        QQC2.Label { text: qsTr("App cache:") }
+                        QQC2.Label { Layout.fillWidth: Desktop.phone; wrapMode: Text.Wrap; text: qsTr("App cache:") }
                         QQC2.Label {
                             text: Desktop.formatSize(Storage.cacheBytes)
                             font.weight: Font.DemiBold
                         }
-                        QQC2.Label { text: qsTr("Telegram's files:") }
+                        QQC2.Label { Layout.fillWidth: Desktop.phone; wrapMode: Text.Wrap; text: qsTr("Telegram's files:") }
                         QQC2.Label {
                             text: Storage.telegramBytes >= 0 ? Desktop.formatSize(Storage.telegramBytes) : qsTr("not logged in")
                             font.weight: Font.DemiBold
                         }
-                        QQC2.Label { text: qsTr("Accounts' data:") }
+                        QQC2.Label { Layout.fillWidth: Desktop.phone; wrapMode: Text.Wrap; text: qsTr("Accounts' data:") }
                         QQC2.Label {
                             text: Desktop.formatSize(Storage.keptBytes)
                             font.weight: Font.DemiBold
@@ -1625,15 +1951,17 @@ QQC2.ApplicationWindow {
                         font: Kirigami.Theme.smallFont
                     }
 
-                    Kirigami.Heading {
-                        level: 4
+                    SectionTitle {
                         text: qsTr("Limit")
-                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        follows: true
                     }
-                    Kirigami.Separator { Layout.fillWidth: true }
-                    RowLayout {
+                    SectionLine {}
+                    GridLayout {
+                        columns: Desktop.phone ? 2 : 3
+                        Layout.fillWidth: Desktop.phone
                         Layout.topMargin: Kirigami.Units.smallSpacing
-                        QQC2.CheckBox {
+                        LongCheckBox {
+                            Layout.columnSpan: Desktop.phone ? 2 : 1
                             id: limitOn
                             text: qsTr("Keep the cache and Telegram's files under")
                             checked: Settings.cacheLimitMb > 0
@@ -1648,7 +1976,7 @@ QQC2.ApplicationWindow {
                             value: Settings.cacheLimitMb > 0 ? Math.max(1, Math.round(Settings.cacheLimitMb / 1024)) : 5
                             onValueModified: if (limitOn.checked) Settings.cacheLimitMb = value * 1024
                         }
-                        QQC2.Label { text: qsTr("GB") }
+                        QQC2.Label { Layout.fillWidth: Desktop.phone; text: qsTr("GB") }
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
@@ -1661,6 +1989,9 @@ QQC2.ApplicationWindow {
                     RowLayout {
                         Layout.topMargin: Kirigami.Units.largeSpacing
                         QQC2.Button {
+                            // (shortened where there is no room)
+                            Layout.fillWidth: Desktop.phone
+                            Layout.maximumWidth: implicitWidth
                             text: qsTr("Clear cache")
                             icon.name: "edit-clear-all"
                             enabled: !Storage.busy
@@ -1673,13 +2004,12 @@ QQC2.ApplicationWindow {
                         }
                     }
                     // --------------------------------- a newer library's form
-                    Kirigami.Heading {
-                        level: 4
+                    SectionTitle {
                         text: qsTr("Database migration")
-                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        follows: true
                     }
-                    Kirigami.Separator { Layout.fillWidth: true }
-                    QQC2.Switch {
+                    SectionLine {}
+                    LongSwitch {
                         text: qsTr("Ask before changing the databases of Telegram and Session")
                         checked: Migrations.ask
                         onToggled: Migrations.ask = checked
@@ -1700,7 +2030,7 @@ QQC2.ApplicationWindow {
                             onClicked: removeCopiesConfirm.open()
                         }
                     }
-                    Kirigami.PromptDialog {
+                    PromptBox {
                         id: removeCopiesConfirm
                         // in this window, not the main one Kirigami would pick
                         parent: dialog.overlay
@@ -1711,18 +2041,17 @@ QQC2.ApplicationWindow {
                     }
 
                     // --------------------------------- the databases' keys
-                    Kirigami.Heading {
-                        level: 4
+                    SectionTitle {
                         text: qsTr("Protection")
                         visible: KeyWallet.available || KeyWallet.enabled
-                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        follows: true
                     }
-                    Kirigami.Separator { Layout.fillWidth: true; visible: KeyWallet.available || KeyWallet.enabled }
+                    SectionLine { visible: KeyWallet.available || KeyWallet.enabled }
                     ColumnLayout {
                         Layout.fillWidth: true
                         visible: KeyWallet.available || KeyWallet.enabled
                         spacing: Kirigami.Units.smallSpacing
-                        QQC2.Switch {
+                        LongSwitch {
                             text: qsTr("Keep the keys of Telegram's and Session's databases in the system wallet")
                             checked: KeyWallet.enabled
                             onToggled: {
@@ -1758,7 +2087,7 @@ QQC2.ApplicationWindow {
                             font: Kirigami.Theme.smallFont
                         }
                     }
-                    Kirigami.PromptDialog {
+                    PromptBox {
                         id: walletConfirm
                         // in this window, not the main one Kirigami would pick
                         parent: dialog.overlay
@@ -1767,7 +2096,7 @@ QQC2.ApplicationWindow {
                         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                         onAccepted: KeyWallet.enabled = true
                     }
-                    Kirigami.PromptDialog {
+                    PromptBox {
                         id: clearCacheConfirm
                         // in this window, not the main one Kirigami would pick
                         parent: dialog.overlay
@@ -1778,13 +2107,12 @@ QQC2.ApplicationWindow {
                     }
 
                     // ------------------------------------ files sent as a link
-                    Kirigami.Heading {
+                    SectionTitle {
                         visible: FileLinks.sent.length > 0
-                        level: 4
                         text: qsTr("Files on Gofile")
-                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        follows: true
                     }
-                    Kirigami.Separator { visible: FileLinks.sent.length > 0; Layout.fillWidth: true }
+                    SectionLine { visible: FileLinks.sent.length > 0 }
                     QQC2.Label {
                         visible: FileLinks.sent.length > 0
                         Layout.fillWidth: true
@@ -1818,6 +2146,7 @@ QQC2.ApplicationWindow {
                             }
                             QQC2.ToolButton {
                                 icon.name: "edit-copy"
+                                display: Desktop.phone ? QQC2.AbstractButton.TextOnly : QQC2.AbstractButton.TextBesideIcon
                                 text: qsTr("Link")
                                 onClicked: Desktop.copyText(sentLink.modelData.link)
                                 QQC2.ToolTip.text: qsTr("Copy the link")
@@ -1826,6 +2155,7 @@ QQC2.ApplicationWindow {
                             QQC2.ToolButton {
                                 visible: sentLink.modelData.password !== ""
                                 icon.name: "edit-copy"
+                                display: Desktop.phone ? QQC2.AbstractButton.TextOnly : QQC2.AbstractButton.TextBesideIcon
                                 text: qsTr("Password")
                                 onClicked: Desktop.copyText(sentLink.modelData.password)
                                 QQC2.ToolTip.text: qsTr("Copy the password")
@@ -1844,7 +2174,7 @@ QQC2.ApplicationWindow {
                             }
                         }
                     }
-                    Kirigami.PromptDialog {
+                    PromptBox {
                         id: deleteLinkDialog
                         property var what: ({})
                         title: qsTr("Delete from Gofile?")
@@ -1853,14 +2183,16 @@ QQC2.ApplicationWindow {
                         onAccepted: FileLinks.remove(what.id)
                     }
                 }
+                }
 
-                SettingsPage {
+                PageLoader {
+                at: 8
+                sourceComponent: SettingsPage {
                 // -------------------------------------------------------- updates
-                Kirigami.Heading {
-                    level: 4
+                SectionTitle {
                     text: qsTr("Updates")
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
+                SectionLine {}
 
                 QQC2.Label {
                     Layout.fillWidth: true
@@ -1875,14 +2207,14 @@ QQC2.ApplicationWindow {
                     text: Updater.unsupportedReason
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                 }
-                QQC2.Switch {
+                LongSwitch {
                     visible: Updater.supported
                     checked: Updater.automatic
                     onToggled: Updater.automatic = checked
                     text: Updater.asksPassword ? qsTr("Look for updates and download them automatically")
                                                : qsTr("Download and install updates automatically")
                 }
-                QQC2.Switch {
+                LongSwitch {
                     visible: Updater.supported && !Updater.asksPassword
                     checked: Updater.devChannel
                     onToggled: Updater.devChannel = checked
@@ -1906,14 +2238,16 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true
                     visible: Updater.supported
                     wrapMode: Text.Wrap
-                    text: Updater.asksPassword
+                    text: Updater.onPhone
+                          ? qsTr("Checked at start and every few hours, by itself only over Wi-Fi (about 260 MB). When you tap “Install…” the phone may ask you to agree, the first time also to allow installing from this app. The app then closes, and a notification opens the new version. Accounts and messages stay. Each file is checked against its signature first.")
+                          : Updater.asksPassword
                           ? qsTr("Checked at start and every few hours. A new version is downloaded in the background to the app's own folder; it is installed when you click “Install…” and give the administrator's password. The bridge daemon and the app then start again. Each file is checked against its signature first.")
                           : qsTr("Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
 
-                RowLayout {
+                FitRow {
                     visible: Updater.supported
                     Layout.topMargin: Kirigami.Units.largeSpacing
                     QQC2.Button {
@@ -1980,13 +2314,15 @@ QQC2.ApplicationWindow {
                 }
 
                 // ------------------------------- the other flavour's accounts
-                Kirigami.Heading {
-                    level: 4
+                // (Android keeps each app's data from the other)
+                SectionTitle {
+                    visible: !Updater.onPhone
                     text: qsTr("Accounts from %1").arg(Updater.otherName)
-                    Layout.topMargin: Kirigami.Units.largeSpacing * 2
+                    follows: true
                 }
-                Kirigami.Separator { Layout.fillWidth: true }
+                SectionLine { visible: !Updater.onPhone }
                 QQC2.Label {
+                    visible: !Updater.onPhone
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     wrapMode: Text.Wrap
@@ -2006,7 +2342,7 @@ QQC2.ApplicationWindow {
                     icon.name: "document-import"
                     onClicked: importConfirm.open()
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     id: importConfirm
                     parent: dialog.overlay
                     title: qsTr("Move the accounts from %1?").arg(Updater.otherName)
@@ -2015,11 +2351,15 @@ QQC2.ApplicationWindow {
                     onAccepted: Updater.importOtherAccounts()
                 }
                 // looked at again each time the page is shown
+                Component.onCompleted: Updater.refreshAccounts()
                 onVisibleChanged: if (visible) Updater.refreshAccounts()
+                }
                 }
 
                 // ------------------------------------------------------- about
-                SettingsPage {
+                PageLoader {
+                at: 9
+                sourceComponent: SettingsPage {
                     id: aboutPage
                     readonly property string project: "https://github.com/DamianKantorski/Kmessaging"
 
@@ -2027,8 +2367,8 @@ QQC2.ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.largeSpacing * 2
                         Image {
-                            Layout.preferredWidth: Kirigami.Units.iconSizes.enormous
-                            Layout.preferredHeight: Kirigami.Units.iconSizes.enormous
+                            Layout.preferredWidth: Desktop.phone ? Kirigami.Units.iconSizes.huge : Kirigami.Units.iconSizes.enormous
+                            Layout.preferredHeight: Layout.preferredWidth
                             source: "qrc:/appicons/io.github.damiankantorski.kmessaging" + (Updater.dev ? "-dev" : "") + ".svg"
                             sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio * Settings.uiScale),
                                                 Math.ceil(height * Screen.devicePixelRatio * Settings.uiScale))
@@ -2037,6 +2377,8 @@ QQC2.ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
                             Kirigami.Heading {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
                                 level: 1
                                 text: Updater.dev ? "Kmessaging dev" : "Kmessaging"
                             }
@@ -2066,19 +2408,22 @@ QQC2.ApplicationWindow {
                         font: Kirigami.Theme.smallFont
                     }
 
-                    Kirigami.Heading {
-                        level: 4
+                    SectionTitle {
                         text: qsTr("Project")
-                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        follows: true
                     }
-                    Kirigami.Separator { Layout.fillWidth: true }
+                    SectionLine {}
                     QQC2.Label {
                         Layout.fillWidth: true
                         Layout.topMargin: Kirigami.Units.smallSpacing
                         wrapMode: Text.Wrap
                         text: qsTr("Source code, new versions and bug reports are on GitHub:")
                     }
-                    Kirigami.UrlButton { url: aboutPage.project }
+                    Kirigami.UrlButton {
+                        url: aboutPage.project
+                        // (too long for a phone)
+                        text: Desktop.phone ? qsTr("Kmessaging on GitHub") : url
+                    }
                     QQC2.Button {
                         text: qsTr("Report a problem…")
                         icon.name: "tools-report-bug"
@@ -2087,19 +2432,12 @@ QQC2.ApplicationWindow {
                             reportLoader.item.start();
                         }
                     }
-                    Loader {
-                        id: reportLoader
-                        active: false
-                        visible: false
-                        sourceComponent: BugReportWindow { }
-                    }
 
-                    Kirigami.Heading {
-                        level: 4
+                    SectionTitle {
                         text: qsTr("License")
-                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        follows: true
                     }
-                    Kirigami.Separator { Layout.fillWidth: true }
+                    SectionLine {}
                     QQC2.Label {
                         Layout.fillWidth: true
                         Layout.topMargin: Kirigami.Units.smallSpacing
@@ -2118,10 +2456,12 @@ QQC2.ApplicationWindow {
                         font: Kirigami.Theme.smallFont
                     }
                 }
+                }
             }
 
-            Kirigami.Separator { Layout.fillWidth: true }
+            Kirigami.Separator { visible: !Desktop.phone; Layout.fillWidth: true }
             QQC2.DialogButtonBox {
+                visible: !Desktop.phone // (the arrow above)
                 Layout.fillWidth: true
                 standardButtons: QQC2.DialogButtonBox.Close
                 onRejected: dialog.close()

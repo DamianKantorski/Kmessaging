@@ -24,7 +24,7 @@ QtObject {
     }
     Component.onCompleted: syncWindow()
     property Component windowComponent: Component { AppWindow {} }
-    readonly property bool focused: window !== null && window.active && window.visible
+    readonly property bool focused: window !== null && window.inFront && window.visible
     readonly property bool shown: window !== null && window.visible
     // kept across windows
     property rect windowGeometry: Qt.rect(0, 0, 0, 0)
@@ -103,6 +103,8 @@ QtObject {
             return;
         Desktop.raise();
         Workspace.openChat(chatId);
+        if (window)
+            window.chatWanted = true;
     }
     function showError(text) {
         if (window)
@@ -113,6 +115,9 @@ QtObject {
 
     // a chat in the current tab, by itself or in a linked one
     function isShown(chatId) {
+        // (on a phone the list may be in front of it)
+        if (Desktop.phone && !(window && window.chatShown))
+            return false;
         return Workspace.isShown(chatId)
             || LinkedChats.groups.some(g => Workspace.isShown(g.id) && g.members.some(m => m.chat === chatId));
     }
@@ -128,7 +133,7 @@ QtObject {
     function sendSession() {
         if (bridgeUp)
             Messenger.callOn(Bridges.names[0], "session_update",
-                             {focused: app.focused, active_chat_id: app.focused ? shownChat(Workspace.focusChat) : ""});
+                             {focused: app.focused, active_chat_id: app.focused && (!Desktop.phone || window.chatShown) ? shownChat(Workspace.focusChat) : ""});
     }
     onFocusedChanged: sendSession()
     onBridgeUpChanged: sendSession()
@@ -148,6 +153,32 @@ QtObject {
         newestLookup.createObject(app, {chatId: chatId});
     }
 
+    // answers from notifications: on a phone the app may have been started by
+    // one, and its network is not ready yet
+    property var replies: []
+    function serviceReady(name) {
+        return name === "telegram" ? Telegram.ready : name === "session" ? SessionNet.ready
+             : Bridges.names.indexOf(name) >= 0 && Bridges.client(name).ready;
+    }
+    function sendReplies() {
+        const wait = [];
+        for (const r of replies) {
+            if (serviceReady(Messenger.serviceOf(r.chat)))
+                // then read up to the chat's newest message as it is stored
+                Messenger.call("send_text", {chat_id: r.chat, text: r.text, key: Messenger.newKey()},
+                               () => app.markChatRead(r.chat, r.message));
+            else if (Date.now() < r.until)
+                wait.push(r);
+        }
+        replies = wait;
+    }
+    property Timer repliesWait: Timer {
+        interval: 1000
+        repeat: true
+        running: app.replies.length > 0
+        onTriggered: app.sendReplies()
+    }
+
     // QtObject has no default property: everything below hangs off this list
     property list<QtObject> parts: [
         Connections {
@@ -164,9 +195,8 @@ QtObject {
             function onWindowLoadedChanged() { app.syncWindow() }
             function onNotificationActivated(chatId) { app.openChat(app.behindNotification(chatId)) }
             function onNotificationReplied(chatId, messageId, text) {
-                // then read up to the chat's newest message as it is stored
-                Messenger.call("send_text", {chat_id: chatId, text: text, key: Messenger.newKey()},
-                            () => app.markChatRead(chatId, messageId));
+                app.replies.push({chat: chatId, message: messageId, text: text, until: Date.now() + 10 * 60000});
+                app.sendReplies();
             }
             function onQuitRequested() { Qt.quit() }
         },

@@ -1,12 +1,17 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 import Kmessaging
+import "Helpers.js" as H
 
 // photos and videos sent together, as WhatsApp draws them: two columns, at
 // most four tiles, the fourth saying how many more there are. A click opens
 // that one in the viewer, which steps through the rest
 Item {
     id: grid
+    property bool keeps: false
+    // (the boxes see to theirs; those past the fourth have none)
+    readonly property var beyond: keeps ? items.slice(shown).map(i => ({id: i.id, path: H.forGallery(i, Settings.galleryFrom)})).filter(f => f.path) : []
+    onBeyondChanged: beyond.forEach(f => Desktop.keepInGallery(f.id, f.path))
 
     required property var message      // the album row (MessageGroups)
     property real maxWidth: Kirigami.Units.gridUnit * 18
@@ -42,6 +47,7 @@ Item {
             required property int index
             readonly property bool wide: grid.wideLast && index === 2
             message: grid.items[index]
+            keeps: grid.keeps
             x: wide ? 0 : (index % 2) * (grid.tile + grid.gap)
             y: Math.floor(index / 2) * (grid.tile + grid.gap)
             width: wide ? grid.tile * 2 + grid.gap : grid.tile

@@ -137,6 +137,8 @@ void SessionClient::fillChat(const sc::AnyConversation &c, v2::ChatRow *row) con
         row->set_name(sd(c.display_name().empty() ? shortId(id) : qs(c.display_name())));
     if (c.dm()) {
         row->set_type(v2::CHAT_TYPE_DIRECT);
+        row->set_blockable(!c.dm()->note_to_self);
+        row->set_blocked(c.dm()->blocked);
     } else {
         row->set_type(c.group() ? v2::CHAT_TYPE_GROUP : v2::CHAT_TYPE_COMMUNITY);
         // groups and communities come later: shown, not written to
@@ -290,8 +292,12 @@ void SessionClient::fillAttachment(const sc::Message &m, size_t index, v2::Messa
         media->set_width(*a.width);
     if (a.height)
         media->set_height(*a.height);
-    if (copied && (!a.width || !a.height) && QFileInfo::exists(shown)) {
-        const QSize size = QImageReader(shown).size();
+    if ((copied || shownAsPicture(mime)) && (!a.width || !a.height) && QFileInfo::exists(shown)) {
+        // (once a file: the row is made again with every change to it)
+        static QHash<QString, QSize> sizes;
+        QSize &size = sizes[shown];
+        if (!size.isValid())
+            size = QImageReader(shown).size();
         media->set_width(size.width());
         media->set_height(size.height());
     }

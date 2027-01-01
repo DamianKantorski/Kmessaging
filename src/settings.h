@@ -10,8 +10,7 @@
 #include <QTimer>
 #include <QUrl>
 #include <QVariantMap>
-
-class QWindow;
+#include <QWindow>
 
 class Settings : public QObject
 {
@@ -44,6 +43,8 @@ class Settings : public QObject
     // chat text, as a factor of the system font; and the pixel sizes it gives
     Q_PROPERTY(double fontScale READ fontScale WRITE setFontScale NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatPixelSize READ chatPixelSize NOTIFY fontScaleChanged)
+    // the app font's size, in points
+    Q_PROPERTY(double basePointSize READ basePointSize NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatSmallPixelSize READ chatSmallPixelSize NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatJumboPixelSize READ chatJumboPixelSize NOTIFY fontScaleChanged)
     // the chat list's text, the same way
@@ -86,8 +87,18 @@ class Settings : public QObject
     Q_PROPERTY(bool notificationsToLinked READ notificationsToLinked WRITE setNotificationsToLinked NOTIFY notificationsToLinkedChanged)
     // files as a link (FileLinks): how it works has been read; locked with
     // FileLinks.Lock, and the password in the message, as the last time
+    // Android: received pictures and films go to the phone's gallery too, those
+    // from galleryFrom on (ms; the day the app came, not all the history)
+    Q_PROPERTY(bool saveToGallery MEMBER m_saveToGallery WRITE setSaveToGallery NOTIFY saveToGalleryChanged)
+    Q_PROPERTY(double galleryFrom MEMBER m_galleryFrom CONSTANT)
+    // Android: the phone's own switch for work in the background was told of
+    Q_PROPERTY(bool backgroundExplained MEMBER m_backgroundExplained WRITE setBackgroundExplained NOTIFY backgroundExplainedChanged)
     Q_PROPERTY(bool linksExplained READ linksExplained WRITE setLinksExplained NOTIFY linksChanged)
     Q_PROPERTY(int linkLock READ linkLock WRITE setLinkLock NOTIFY linksChanged)
+    // how small they are packed (sealed::Level); and what was sent before is
+    // not sent again
+    Q_PROPERTY(int linkLevel READ linkLevel WRITE setLinkLevel NOTIFY linksChanged)
+    Q_PROPERTY(bool linkReuse READ linkReuse WRITE setLinkReuse NOTIFY linksChanged)
     Q_PROPERTY(bool linkTellPassword READ linkTellPassword WRITE setLinkTellPassword NOTIFY linksChanged)
     Q_PROPERTY(bool hideDeleted READ hideDeleted WRITE setHideDeleted NOTIFY hideDeletedChanged)
     Q_PROPERTY(bool groupMedia READ groupMedia WRITE setGroupMedia NOTIFY groupMediaChanged)
@@ -152,6 +163,7 @@ public:
     double fontScale() const { return m_fontScale; }
     void setFontScale(double s);
     int chatPixelSize() const;
+    static double basePointSize();
     int chatSmallPixelSize() const;
     int chatJumboPixelSize() const;
     // the app's own emoji (emojifont.h) or the system's
@@ -192,10 +204,16 @@ public:
     bool notificationsToLinked() const { return m_notificationsToLinked; }
     void setNotificationsToLinked(bool on);
     bool linksExplained() const { return m_linksExplained; }
+    void setBackgroundExplained(bool on);
+    void setSaveToGallery(bool on);
     void setLinksExplained(bool on);
     int linkLock() const { return m_linkLock; }
     void setLinkLock(int lock);
     bool linkTellPassword() const { return m_linkTellPassword; }
+    int linkLevel() const { return m_linkLevel; }
+    void setLinkLevel(int level);
+    bool linkReuse() const { return m_linkReuse; }
+    void setLinkReuse(bool on);
     void setLinkTellPassword(bool on);
     bool hideDeleted() const { return m_hideDeleted; }
     void setHideDeleted(bool on);
@@ -266,6 +284,8 @@ Q_SIGNALS:
     void mediaQualityChanged();
     void dustSpeedChanged();
     void hideDeletedChanged();
+    void backgroundExplainedChanged();
+    void saveToGalleryChanged();
     void linksChanged();
     void notificationsToLinkedChanged();
     void groupMediaChanged();
@@ -308,8 +328,13 @@ private:
     double m_dustSpeed = 1.0;
     bool m_hideDeleted = false;
     bool m_linksExplained = false;
+    bool m_backgroundExplained = false;
+    bool m_saveToGallery = true;
+    double m_galleryFrom = 0;
     int m_linkLock = 0;
     bool m_linkTellPassword = true;
+    int m_linkLevel = 0;
+    bool m_linkReuse = true;
     bool m_notificationsToLinked = true;
     bool m_groupMedia = true;
     int m_linkPreviews = 1;

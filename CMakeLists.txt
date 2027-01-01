@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.10.5 LANGUAGES CXX)
+project(kmessaging VERSION 0.11.0 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -49,6 +49,11 @@ include(KDECMakeSettings)
 if(WIN32)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Multimedia LinguistTools)
     find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami Sonnet Config Prison)
+elseif(ANDROID)
+    # (android/build.sh) no Widgets, no D-Bus; the system's side is Java's
+    # (android/app/java)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Network Multimedia Svg LinguistTools CorePrivate QuickPrivate)
+    find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami Prison)
 else()
     find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
     find_package(KF6 6.0 REQUIRED COMPONENTS Kirigami IconThemes Notifications StatusNotifierItem WindowSystem DBusAddons)
@@ -58,6 +63,10 @@ find_package(Protobuf CONFIG REQUIRED)
 # made by the build machine's protoc, given here (the same version, or older)
 set(KMESSAGING_HOST_PROTOC "" CACHE FILEPATH "protoc of the build machine, when cross-building")
 if(CMAKE_CROSSCOMPILING AND KMESSAGING_HOST_PROTOC)
+    if(NOT TARGET protobuf::protoc)
+        # (the target's protobuf was built without one)
+        add_executable(protobuf::protoc IMPORTED)
+    endif()
     set_target_properties(protobuf::protoc PROPERTIES
         IMPORTED_LOCATION "${KMESSAGING_HOST_PROTOC}"
         IMPORTED_LOCATION_RELEASE "${KMESSAGING_HOST_PROTOC}"
@@ -236,6 +245,22 @@ if(KMESSAGING_SESSION)
         set(STATIC_LINK ON CACHE BOOL "" FORCE)
         set(STATIC_LIBSTD ON CACHE BOOL "" FORCE)
     endif()
+    if(ANDROID)
+        # Android has none of them, and no glib but this one (Qt has its own
+        # event loop there): libsession builds all of it. Not LTO's halfway
+        # code, which the app's own link would have to finish each time
+        set(BUILD_STATIC_DEPS ON CACHE BOOL "" FORCE)
+        set(SESSIONDEPS_LTO OFF CACHE BOOL "" FORCE)
+        # it compiles them for Android 6 whatever the app is for, which has no
+        # iconv yet; its own check looks at the app's Android, which does
+        set(_sdep_libc_has_iconv OFF CACHE INTERNAL "")
+        # its makers' copies of the sources first: the authors' own servers
+        # drop a version once there is a newer one (each is checked by its sum)
+        set(LOCAL_MIRROR https://builds.session.codes/deps CACHE STRING "" FORCE)
+        # for those built with CMake: the NDK's toolchain, not Qt's around it
+        set(_km_toolchain "${CMAKE_TOOLCHAIN_FILE}")
+        set(CMAKE_TOOLCHAIN_FILE "${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake")
+    endif()
     # fmt and spdlog: always libsession's own (the system's, where it had
     # them, were linked as shared libraries no package named)
     set(DEPS_FORCE_liboxen-logging_SUBMODULE ON CACHE BOOL "" FORCE)
@@ -255,6 +280,9 @@ if(KMESSAGING_SESSION)
     add_subdirectory("${_ls}" libsession EXCLUDE_FROM_ALL SYSTEM)
     if(_km_arch_set)
         unset(CMAKE_LIBRARY_ARCHITECTURE)
+    endif()
+    if(ANDROID)
+        set(CMAKE_TOOLCHAIN_FILE "${_km_toolchain}")
     endif()
     unset(BUILD_SHARED_LIBS)
     set(CMAKE_AUTOMOC ON)
@@ -315,7 +343,7 @@ if(WIN32)
     endif()
     target_link_options(kmupdateservice PRIVATE -municode)
     target_link_libraries(kmupdateservice PRIVATE kmupdatesig wtsapi32 userenv advapi32 version gdi32 dwmapi)
-elseif(KM_UPDATE_PUBKEY)
+elseif(KM_UPDATE_PUBKEY AND NOT ANDROID)
     # what installs an update of the .deb and Arch packages, as root
     # (src/update/packageupdate.cpp), and the password question before it
     set(KM_PACKAGE_UPDATE "${CMAKE_INSTALL_PREFIX}/lib/${KM_EXE}/package-update")
@@ -330,8 +358,9 @@ endif()
 
 # --- the login window of the Messenger and Instagram bridges
 # (src/weblogin/request.h): a program of its own beside the app, on
-# QtWebEngine; on Windows on WebView2
-if(WIN32)
+# QtWebEngine; on Windows on WebView2 (Android: LoginActivity.java)
+if(ANDROID)
+elseif(WIN32)
     add_executable(kmweblogin WIN32 src/weblogin/request.h src/weblogin/weblogin_win.cpp)
     target_compile_definitions(kmweblogin PRIVATE UNICODE _UNICODE)
     set(KMESSAGING_WEBVIEW2_DIR /opt/webview2 CACHE PATH "WebView2.h (docker/Dockerfile.windows)")
@@ -345,29 +374,35 @@ else()
     target_link_libraries(kmweblogin PRIVATE Qt6::Widgets Qt6::Network Qt6::WebEngineWidgets)
     install(TARGETS kmweblogin ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 endif()
-set_target_properties(kmweblogin PROPERTIES OUTPUT_NAME ${KM_EXE}-weblogin AUTOMOC OFF)
+if(TARGET kmweblogin)
+    set_target_properties(kmweblogin PROPERTIES OUTPUT_NAME ${KM_EXE}-weblogin AUTOMOC OFF)
+endif()
 
-# --- the app
-qt_add_executable(kmessaging src/main.cpp)
-set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
-target_compile_definitions(kmessaging PRIVATE KMESSAGING_VERSION="${PROJECT_VERSION}"
+# --- the core: the networks, their data, what is sent and shown, apart from any
+# desktop. It has no Qt Widgets, no D-Bus and nothing of KDE's: what it needs of
+# the system it asks through src/platform.h. The app's QML module takes its
+# types in (IMPORTS), so the QML knows only "Kmessaging".
+qt_add_library(kmcore STATIC)
+target_compile_definitions(kmcore PUBLIC KMESSAGING_VERSION="${PROJECT_VERSION}"
     KMESSAGING_EXE="${KM_EXE}" KMESSAGING_BRIDGED="${KM_BRIDGED}" KMESSAGING_OTHER_BRIDGED="${KM_OTHER_BRIDGED}" KMESSAGING_APPID="${KM_APPID}" KMESSAGING_DISPLAY="${KM_DISPLAY}"
     KMESSAGING_PACKAGE_BASE="${KM_PACKAGE_BASE}" KMESSAGING_UPDATE_SERVICE="${KM_UPDATE_SERVICE}"
     KMESSAGING_PACKAGE_UPDATE="${KM_PACKAGE_UPDATE}")
 if(KMESSAGING_DEV)
-    target_compile_definitions(kmessaging PRIVATE KMESSAGING_IS_DEV)
+    target_compile_definitions(kmcore PUBLIC KMESSAGING_IS_DEV)
 endif()
 # the app's own code in src/, each protocol's in a folder of its own:
 # src/telegram (TDLib), src/bridge (the library from bridged/), src/session (libsession)
-target_include_directories(kmessaging PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+target_include_directories(kmcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/telegram ${CMAKE_CURRENT_SOURCE_DIR}/src/bridge
     ${CMAKE_CURRENT_SOURCE_DIR}/src/session ${CMAKE_CURRENT_SOURCE_DIR}/src/linked ${CMAKE_CURRENT_SOURCE_DIR}/src/links
     ${CMAKE_CURRENT_SOURCE_DIR}/bridged/cmd/libkmbridge)
 
-qt_add_qml_module(kmessaging
-    URI Kmessaging
+qt_add_qml_module(kmcore
+    URI Kmessaging.Core
     VERSION 1.0
+    NO_PLUGIN
     SOURCES
+        src/platform.h src/platform.cpp
         src/view.h src/view.cpp
         src/messagegroups.h src/messagegroups.cpp
         src/workspace.h src/workspace.cpp
@@ -379,27 +414,18 @@ qt_add_qml_module(kmessaging
         src/links/filelinks.h src/links/filelinks.cpp
         src/media.h src/media.cpp
         src/linkpreviews.h src/linkpreviews.cpp
-        src/desktop.h src/desktop.cpp
-        src/applog.h src/applog.cpp
-        src/memorylog.h src/memorylog.cpp
-        src/bugreport.h src/bugreport.cpp
-        src/crashwatch.h src/crashwatch.cpp
-        src/crashreport.h src/crashreport.cpp
-        src/report/redact.h src/report/redact.cpp
-        src/report/seal.h src/report/seal.cpp
         src/privatefiles.h src/privatefiles.cpp
         src/keywallet.h src/keywallet.cpp
         src/dbcopies.h src/dbcopies.cpp
         src/accountdirs.h src/accountdirs.cpp
         src/migrations.h src/migrations.cpp
         src/bridge/cookies.h src/bridge/cookies.cpp
-        src/bridge/olddaemon.h src/bridge/olddaemon.cpp
         src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
-        src/autostart.h src/autostart.cpp
         src/voicerecorder.h src/voicerecorder.cpp
         src/thumbnails.h src/thumbnails.cpp
+        src/movingpicture.h src/movingpicture.cpp
         src/pbconvert.h src/pbconvert.cpp
-        src/service.h src/service.cpp
+        src/service.h src/service.cpp src/chatfilter.h
         src/storage.h src/storage.cpp
         src/session/session.h src/session/session.cpp
         src/linked/linkedchats.h src/linked/linkedchats.cpp
@@ -412,17 +438,64 @@ qt_add_qml_module(kmessaging
         src/emotes.h src/emotes.cpp
         src/waveforms.h src/waveforms.cpp
         src/videoposters.h src/videoposters.cpp
+        src/zip.h src/zip.cpp
+        src/audiodevices.h src/audiodevices.cpp
+)
+target_link_libraries(kmcore PUBLIC
+    whatevr_proto
+    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Network Qt6::Multimedia
+    ZLIB::ZLIB
+    OpenSSL::Crypto
+    ${KM_FFMPEG}
+)
+
+# --- the app
+qt_add_executable(kmessaging src/main.cpp)
+set_target_properties(kmessaging PROPERTIES OUTPUT_NAME ${KM_EXE})
+
+if(ANDROID)
+    # the parts of the app that are a system's own
+    set(KM_APP_SYSTEM src/desktop_android.cpp src/androidplatform.h src/androidplatform.cpp
+        src/androidheif.cpp)
+    # a plugin of Qt's, built in (Q_IMPORT_PLUGIN in androidplatform.cpp)
+    set_source_files_properties(src/androidheif.cpp PROPERTIES COMPILE_DEFINITIONS QT_STATICPLUGIN)
+    target_link_libraries(kmessaging PRIVATE jnigraphics)
+else()
+    set(KM_APP_SYSTEM src/autostart.h src/autostart.cpp src/desktop_tray.cpp src/desktopplatform.h src/desktopplatform.cpp
+        src/bridge/olddaemon.h src/bridge/olddaemon.cpp)
+endif()
+qt_add_qml_module(kmessaging
+    URI Kmessaging
+    VERSION 1.0
+    IMPORTS Kmessaging.Core
+    SOURCES
+        src/desktop.h src/desktop.cpp
+        ${KM_APP_SYSTEM}
+        src/applog.h src/applog.cpp
+        src/memorylog.h src/memorylog.cpp
+        src/bugreport.h src/bugreport.cpp
+        src/crashwatch.h src/crashwatch.cpp
+        src/crashreport.h src/crashreport.cpp
+        src/report/redact.h src/report/redact.cpp
+        src/report/seal.h src/report/seal.cpp
         src/updater.h src/updater.cpp
         src/update/folderupdate.h src/update/folderupdate.cpp
-        src/zip.h src/zip.cpp
         src/sounds.h src/sounds.cpp
-        src/audiodevices.h src/audiodevices.cpp
         src/skins.h src/skins.cpp
         src/windowsstyle.h
         src/skinscheme.h src/skinscheme.cpp
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
+        qml/KeyboardSpace.qml
+        qml/PhoneBar.qml
+        qml/OnDemand.qml
+        qml/DialogLook.qml
+        qml/DialogBox.qml
+        qml/PromptBox.qml
+        qml/ZoomPane.qml
+        qml/SectionTitle.qml
+        qml/SectionLine.qml
         qml/ChatListPane.qml
         qml/ChatPane.qml
         qml/WorkspaceView.qml
@@ -440,6 +513,7 @@ qt_add_qml_module(kmessaging
         qml/AlbumGrid.qml
         qml/LottieSticker.qml
         qml/ScaledMenu.qml
+        qml/ChatLists.qml
         qml/RowTint.qml
         qml/ProgressLine.qml
         qml/DustEffect.qml
@@ -495,7 +569,12 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
     )
     file(SHA256 ${CMAKE_CURRENT_SOURCE_DIR}/assets/emoji-font/FluentEmoji.ttf KM_EMOJI_HASH)
     string(SUBSTRING "${KM_EMOJI_HASH}" 0 16 KM_EMOJI_HASH)
-    target_compile_definitions(kmessaging PRIVATE KMESSAGING_OWN_EMOJI KMESSAGING_EMOJI_HASH="${KM_EMOJI_HASH}")
+    target_compile_definitions(kmcore PUBLIC KMESSAGING_OWN_EMOJI KMESSAGING_EMOJI_HASH="${KM_EMOJI_HASH}")
+endif()
+if(ANDROID)
+    # (tools/make-letters-font.sh)
+    qt_add_resources(kmessaging "letters-font" PREFIX "/letters-font" BASE assets/letters-font
+        FILES assets/letters-font/KmessagingLetters.ttf)
 endif()
 # baked by tools/bake-shaders.sh
 qt_add_resources(kmessaging "shaders"
@@ -544,14 +623,13 @@ qt_add_resources(kmessaging "emoji"
 )
 
 target_link_libraries(kmessaging PRIVATE
-    whatevr_proto
-    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
-    Qt6::Network Qt6::Multimedia
-    ZLIB::ZLIB
-    OpenSSL::Crypto
+    kmcore
+    Qt6::QuickControls2
     kmupdatesig
-    ${KM_FFMPEG}
 )
+if(NOT ANDROID)
+    target_link_libraries(kmessaging PRIVATE Qt6::Widgets)
+endif()
 if(WIN32)
     if(KMESSAGING_DEV)
         set(KM_WIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/kmessaging-dev.ico")
@@ -607,11 +685,59 @@ if(WIN32)
     endforeach()
     qt_import_qml_plugins(kmessaging PATH_TO_SCAN ${CMAKE_CURRENT_SOURCE_DIR}/qml)
     target_compile_definitions(kmessaging PRIVATE KMESSAGING_WINDOWS_STATIC)
-    file(GLOB _qt_qm "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_*.qm")
-    list(FILTER _qt_qm INCLUDE REGEX "qtbase_(pl|en)\\.qm$")
-    if(_qt_qm)
-        qt_add_resources(kmessaging qt_translations PREFIX /i18n BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}" FILES ${_qt_qm})
+elseif(ANDROID)
+    # the package: the Java half, the manifest. The bridge and
+    # the OpenSSL Qt loads (android/build.sh gives them) go beside the app's own
+    # library
+    set(KMESSAGING_ANDROID_LIBS "" CACHE STRING "Libraries to put into the package")
+    set(KM_ANDROID_ID io.github.damiankantorski.kmessaging)
+    if(KMESSAGING_DEV)
+        string(APPEND KM_ANDROID_ID .dev)
     endif()
+    set(_km_pkg ${CMAKE_CURRENT_BINARY_DIR}/android-package)
+    file(REMOVE_RECURSE ${_km_pkg})
+    file(GLOB_RECURSE _km_java CONFIGURE_DEPENDS android/app/*)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_km_java} ${KMESSAGING_ANDROID_LIBS})
+    file(COPY android/app/java android/app/res DESTINATION ${_km_pkg})
+    file(COPY ${KMESSAGING_ANDROID_LIBS} DESTINATION ${_km_pkg}/libs/${ANDROID_ABI})
+    set(_km_icon ${CMAKE_CURRENT_SOURCE_DIR}/packaging/io.github.damiankantorski.kmessaging.svg)
+    if(KMESSAGING_DEV)
+        set(_km_icon ${CMAKE_CURRENT_SOURCE_DIR}/packaging/dev/${KM_APPID}.svg)
+    endif()
+    find_program(KM_RSVG rsvg-convert REQUIRED)
+    foreach(_d "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192")
+        separate_arguments(_d)
+        list(GET _d 0 _dpi)
+        list(GET _d 1 _px)
+        file(MAKE_DIRECTORY ${_km_pkg}/res/mipmap-${_dpi})
+        execute_process(COMMAND ${KM_RSVG} -w ${_px} -h ${_px} -o ${_km_pkg}/res/mipmap-${_dpi}/ic_launcher.png ${_km_icon}
+            COMMAND_ERROR_IS_FATAL ANY)
+    endforeach()
+    configure_file(android/app/AndroidManifest.xml.in ${_km_pkg}/AndroidManifest.xml @ONLY)
+    configure_file(android/app/build.gradle.in ${_km_pkg}/build.gradle @ONLY)
+    set_target_properties(kmessaging PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${_km_pkg}"
+        QT_ANDROID_MIN_SDK_VERSION 28
+        QT_ANDROID_TARGET_SDK_VERSION 36
+        QT_ANDROID_PACKAGE_NAME ${KM_ANDROID_ID}
+        QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}")
+    # (where Kirigami's and Prison's QML modules are)
+    set_property(TARGET kmessaging APPEND PROPERTY QT_QML_IMPORT_PATH "${KF6Kirigami_DIR}/../../qml")
+    math(EXPR _km_code "${PROJECT_VERSION_MAJOR} * 10000 + ${PROJECT_VERSION_MINOR} * 100 + ${PROJECT_VERSION_PATCH}")
+    # (KDE's settings take the "lib" off, by which it is loaded)
+    set_target_properties(kmessaging PROPERTIES PREFIX lib QT_ANDROID_VERSION_CODE ${_km_code})
+    # (FFmpeg's assembly calls within the library; what is built in stays its
+    # own: Qt loads an OpenSSL of its own beside it)
+    target_link_options(kmessaging PRIVATE LINKER:-Bsymbolic LINKER:--exclude-libs,ALL)
+    # the phone's look: a style of ours, and Kirigami's colours for it
+    file(GLOB _km_phone CONFIGURE_DEPENDS android/qml/Phone/*)
+    list(FILTER _km_phone EXCLUDE REGEX "/Theme\\.qml$")
+    qt_add_resources(kmessaging "phone_style" PREFIX "/qt/qml/Kmessaging/Phone"
+        BASE android/qml/Phone FILES ${_km_phone})
+    qt_add_resources(kmessaging "kirigami_colours" PREFIX "/qt/qml/org/kde/kirigami/styles/Kmessaging.Phone"
+        BASE android/qml/Phone FILES android/qml/Phone/Theme.qml)
+    # (looked for by androiddeployqt: the icons are SVG)
+    target_link_libraries(kmessaging PRIVATE Qt6::Svg KF6::Kirigami Qt6::CorePrivate Qt6::QuickPrivate)
 else()
     target_sources(kmessaging PRIVATE src/secretservice.h src/secretservice_p.h src/secretservice.cpp)
     target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons
@@ -619,27 +745,41 @@ else()
 endif()
 if(KMESSAGING_SESSION)
     # Session's work: only with libsession (session_off.cpp stands in without it)
-    target_sources(kmessaging PRIVATE
+    target_sources(kmcore PRIVATE
         src/session/session_p.h src/session/session_account.cpp src/session/session_callbacks.cpp
         src/session/session_rows.cpp src/session/session_views.cpp src/session/session_methods.cpp
         src/session/session_media.cpp src/session/session_jpeg.cpp)
-    target_link_libraries(kmessaging PRIVATE libsession::client libsession::image)
+    target_link_libraries(kmcore PRIVATE libsession::client libsession::image)
     if(WIN32)
         # what session-router's networking calls (if_nametoindex) and does
         # not name itself
         # (after the libevent it builds, which calls it: given with that one)
-        target_link_libraries(kmessaging PRIVATE iphlpapi ws2_32)
+        target_link_libraries(kmcore PRIVATE iphlpapi ws2_32)
         if(TARGET sessiondep_ext_libevent_core)
             set_property(TARGET sessiondep_ext_libevent_core APPEND PROPERTY INTERFACE_LINK_LIBRARIES iphlpapi ws2_32)
         endif()
     endif()
-    # the libvips libsession uses (the system's): HEIC pictures made JPEG for Qt
-    find_package(PkgConfig REQUIRED)
-    pkg_check_modules(KMESSAGING_VIPS REQUIRED IMPORTED_TARGET vips)
-    target_link_libraries(kmessaging PRIVATE PkgConfig::KMESSAGING_VIPS)
-    target_compile_definitions(kmessaging PRIVATE KMESSAGING_SESSION)
+    # the libvips libsession uses (the system's; on Android the one it
+    # built): HEIC pictures made JPEG for Qt
+    if(ANDROID)
+        target_link_libraries(kmcore PRIVATE sessiondep::vips)
+        # its GnuTLS beside the OpenSSL of TDLib and ours
+        get_target_property(_km_gnutls sessiondep_ext_gnutls IMPORTED_LOCATION)
+        add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/gnutls-own-names"
+            COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/android/own-names.sh" "${CMAKE_NM}" "${CMAKE_OBJCOPY}"
+                "${_km_gnutls}" "${OPENSSL_CRYPTO_LIBRARY}" km_gnutls_
+            COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_BINARY_DIR}/gnutls-own-names"
+            DEPENDS sessiondep_gnutls_external "${CMAKE_CURRENT_SOURCE_DIR}/android/own-names.sh" VERBATIM)
+        add_custom_target(km_gnutls_names DEPENDS "${CMAKE_BINARY_DIR}/gnutls-own-names")
+        add_dependencies(kmcore km_gnutls_names)
+    else()
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(KMESSAGING_VIPS REQUIRED IMPORTED_TARGET vips)
+        target_link_libraries(kmcore PRIVATE PkgConfig::KMESSAGING_VIPS)
+    endif()
+    target_compile_definitions(kmcore PUBLIC KMESSAGING_SESSION)
 else()
-    target_sources(kmessaging PRIVATE src/session/session_off.cpp)
+    target_sources(kmcore PRIVATE src/session/session_off.cpp)
 endif()
 if(KMESSAGING_STATIC_DEPS)
     # the built-in libraries' functions stay the app's own: the plugins it
@@ -647,12 +787,12 @@ if(KMESSAGING_STATIC_DEPS)
     target_link_options(kmessaging PRIVATE "LINKER:--exclude-libs,ALL")
 endif()
 if(KMESSAGING_TDLIB_STATIC)
-    target_link_libraries(kmessaging PRIVATE Td::TdJsonStatic)
+    target_link_libraries(kmcore PRIVATE Td::TdJsonStatic)
 else()
-    target_link_libraries(kmessaging PRIVATE Td::TdJson)
+    target_link_libraries(kmcore PRIVATE Td::TdJson)
 endif()
 if(_tg_id AND _tg_hash)
-    target_compile_definitions(kmessaging PRIVATE
+    target_compile_definitions(kmcore PRIVATE
         KMESSAGING_TG_API_ID=${_tg_id}
         KMESSAGING_TG_API_HASH="${_tg_hash}")
 endif()
@@ -680,13 +820,24 @@ target_compile_definitions(kmessaging PRIVATE KMESSAGING_REPORT_SERVER="${KM_REP
 # into the binary under :/i18n. `cmake --build build --target update_translations`
 # refreshes the .ts files from the sources (lupdate).
 qt_add_translations(TARGETS kmessaging
+    SOURCE_TARGETS kmessaging kmcore
     TS_FILES translations/kmessaging_pl.ts
     PLURALS_TS_FILE translations/kmessaging_en.ts
     RESOURCE_PREFIX /i18n
     LUPDATE_OPTIONS -no-obsolete -locations none)
 
+# Qt's own (OK, Cancel): in the program too, as an AppImage, a phone, Windows
+# and a system without that package have none
+file(GLOB _qt_qm "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_*.qm")
+list(FILTER _qt_qm INCLUDE REGEX "qtbase_(pl|en)\\.qm$")
+if(_qt_qm)
+    qt_add_resources(kmessaging qt_translations PREFIX /i18n BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}" FILES ${_qt_qm})
+else()
+    message(WARNING "Qt's translations not found: its buttons will be in English")
+endif()
+
 install(TARGETS kmessaging ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
-if(WIN32)
+if(WIN32 OR ANDROID)
     # the rest of a Windows install is packaging/windows/build-windows.sh's
 elseif(KMESSAGING_DEV)
     install(FILES packaging/dev/${KM_APPID}.desktop DESTINATION ${KDE_INSTALL_APPDIR})

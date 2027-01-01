@@ -1,5 +1,7 @@
 #include "linkedchats.h"
 
+#include "chatfilter.h"
+
 #include "accountdirs.h"
 #include "pbconvert.h"
 #include "view.h"
@@ -48,6 +50,9 @@ class MemberView : public View
 {
 public:
     using View::View;
+
+    // it had nothing older, when last told
+    bool ended = false;
 
     void open(const QString &viewName, const QString &chat, int limit)
     {
@@ -374,6 +379,8 @@ void LinkedChats::fillChat(const Group &g, v2::ChatRow *row) const
     row->set_type(v2::CHAT_TYPE_DIRECT);
     row->set_pinned(g.pinned);
     bool muted = true, exhausted = true;
+    // blocked: on every network that can (they are one person)
+    bool blocked = true, blockable = false;
     uint unread = 0;
     QString firstName;
     for (const Member &m : g.members) {
@@ -400,12 +407,18 @@ void LinkedChats::fillChat(const Group &g, v2::ChatRow *row) const
             row->set_marked_unread(true);
         if (c.value(u"loading_older"_s).toBool())
             row->set_loading_older(true);
+        if (c.value(u"blockable"_s).toBool()) {
+            blockable = true;
+            blocked = blocked && c.value(u"blocked"_s).toBool();
+        }
         muted = muted && c.value(u"muted"_s).toBool();
         exhausted = exhausted && c.value(u"history_exhausted"_s).toBool();
     }
     row->set_name((g.name.isEmpty() ? firstName : g.name).toStdString());
     row->set_unread(unread);
     row->set_muted(muted);
+    row->set_blockable(blockable);
+    row->set_blocked(blockable && blocked);
     row->set_history_exhausted(exhausted);
 }
 
@@ -413,8 +426,7 @@ bool LinkedChats::wanted(const v2::ChatRow &row, const QVariantMap &params)
 {
     const QString filter = params.value(u"filter"_s).toString();
     return !params.value(u"archived"_s).toBool()
-        && !(filter == "CHAT_FILTER_DIRECT"_L1 && row.type() != v2::CHAT_TYPE_DIRECT)
-        && !(filter == "CHAT_FILTER_GROUPS"_L1 && row.type() == v2::CHAT_TYPE_DIRECT);
+        && chatPasses(filter, row);
 }
 
 void LinkedChats::sendChats(Sub &sub)
@@ -521,6 +533,17 @@ void LinkedChats::openMessages(Sub &sub)
         const auto state = [this, s, view, i] {
             // one that can't be read now holds nobody back
             const bool more = view->up() && !(view->ready() && view->exhausted());
+            if (view->ready() && view->exhausted()) {
+                view->ended = true;
+            } else if (view->ready() && more && view->ended) {
+                // its network was asked for older ones and gave them: a page
+                // of them at once, or the others' old rows would wait for it
+                view->ended = false;
+                s->wanted = std::max(s->wanted, int(s->sent.size()) + 50);
+                s->empties = 0;
+                s->before = -1;
+                s->asked = true;
+            }
             s->merge.setState(i, view->ready() || (!s->patient && !view->extending()), more && (view->ready() || s->patient));
             pumpLater(*s);
         };
@@ -606,6 +629,9 @@ void LinkedChats::pump(quint64 id)
             if (s.empties < 4) {
                 v.extendOlder(std::clamp(s.wanted - int(now.size()), 50, 200));
                 more = v.extending();
+                // what is on show stays until that page is here
+                if (more && now.size() < s.sent.size())
+                    return;
             }
         }
     }
@@ -749,6 +775,16 @@ void LinkedChats::call(const QString &method, const QVariantMap &params, Reply r
         store();
         chatChanged();
         done();
+    } else if (method == "chat_block"_L1) {
+        Group people = *g;
+        people.members.removeIf([this](const Member &m) {
+            const MemberView *v = m_chats.value(m.chat);
+            return !v || !v->object().value(u"blockable"_s).toBool();
+        });
+        if (people.members.isEmpty())
+            failed(tr("A linked chat can't do that"), u"ERROR_CODE_UNIMPLEMENTED"_s);
+        else
+            passToAll(people, method, params, reply);
     } else if (method == "chat_mute"_L1 || method == "chat_request_older"_L1) {
         passToAll(*g, method, params, reply);
     } else if (method == "send_text"_L1 || method == "send_media"_L1 || method == "send_album"_L1 || method == "chat_typing"_L1) {

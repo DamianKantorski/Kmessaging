@@ -383,6 +383,9 @@ void TelegramClient::handleUpdate(const QJsonObject &u)
             if (f.key() != "@type"_L1 && f.key() != "chat_id"_L1)
                 it->insert(f.key(), f.value());
         }
+        // (none: TDLib leaves the field out)
+        if (t == "updateChatBlockList"_L1 && !u.contains("block_list"_L1))
+            it->remove("block_list"_L1);
         if (t == "updateChatReadInbox"_L1 && num(u, "unread_count"_L1) == 0)
             dropNotification(id);
         chatChanged(id);

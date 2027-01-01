@@ -8,7 +8,7 @@ import Kmessaging
 // state, logging out, and logging in again (the same account again goes
 // through the steps once more, e.g. Messenger's PIN for the encrypted
 // history), or another account.
-Kirigami.Dialog {
+DialogBox {
     id: dialog
 
     property var client: null

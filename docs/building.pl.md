@@ -128,6 +128,11 @@ administratora.
   się ponownie. Pakiety stabilny i dev instalują
   się obok siebie, więc każdy trzyma się swojej odmiany. Pierwszą wersję, która to umie
   (0.8.0), trzeba zainstalować ręcznie.
+- **Android**: paczka pobiera się do prywatnego folderu aplikacji (sama tylko przez Wi-Fi),
+  a „Zainstaluj…” oddaje ją systemowi. System przyjmuje ją tylko z tym samym podpisem i za
+  pierwszym razem pyta o zgodę. Stabilna i dev instalują się obok siebie, więc każda trzyma się
+  swojej odmiany. Sklep Google Play nie pozwala aplikacjom aktualizować się samym: paczka dla
+  niego musiałaby nie mieć tej funkcji i uprawnienia `REQUEST_INSTALL_PACKAGES`.
 
 Każdy plik aktualizacji ma podpis Ed25519 (`<plik>.sig`; dla pakietu Arch `<plik>.ed25519`, bo pacman bierze `.sig` za podpis PGP), sprawdzany kluczem publicznym
 wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
@@ -137,7 +142,18 @@ wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
 git add packaging/update-pubkey.txt   # publiczny w repozytorium, wbudowywany przy budowaniu
 ```
 
-Potem `./release.sh` podpisuje AppImage, instalator, zip, .deb i pakiet Arch sam. Aktualizacja przychodzi tylko
+Paczka Androida ma jeszcze podpis samego Androida, zawsze tym samym kluczem. Raz:
+
+```fish
+./packaging/android-key.sh       # klucz w ~/.config/kmessaging/android (zrób kopię całego folderu!),
+git add packaging/android-cert.txt    # skrót certyfikatu w repozytorium
+```
+
+Bez tego klucza nikt nie dostanie już aktualizacji: trzeba by odinstalować aplikację i zalogować
+się od nowa. `./build-local.sh android` buduje paczkę i podpisuje ją (`android/sign.sh`).
+Plik `lineage` pozwala telefonom z paczkami sprzed 0.11 przejść na ten klucz bez odinstalowania.
+
+Potem `./release.sh` podpisuje AppImage, instalator, zip, .deb, pakiet Arch i paczkę Androida sam. Aktualizacja przychodzi tylko
 z wyższym numerem wersji, także dla wydań próbnych dev.
 
 ## Wersja rozwojowa (gałąź `dev`)
@@ -243,7 +259,7 @@ rejestrujesz sam; skrypt mówi jak. Nie do CI.
 | `src/emojimodel.*` | emotki: kategorie, wyszukiwanie, podpowiedzi, ostatnio używane |
 | `src/outbox.*` | wysyłanie plików: zmniejszanie zdjęć, przeliczanie filmów (`media.*`), kolejka, postęp |
 | `src/media.*` | biblioteki FFmpeg: badanie plików, przepakowanie i przeliczanie (kodery sprzętowe), naklejki WebM na WebP, fale wiadomości głosowych |
-| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) oraz ikony (`assets/icons`, z zestawu [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki, GPL-3.0, przygotowane przez `tools/make-icons.py`; ikona aplikacji, `assets/app`, narysowana do kompletu, we wszystkich postaciach z `tools/make-app-icon.py`) i emoji (`assets/emoji-font`, [Fluent UI Emoji](https://github.com/microsoft/fluentui-emoji) Microsoftu jako [czcionka](https://github.com/tetunori/fluent-emoji-webfont), MIT, `assets/LICENSE.fluentemoji`, przygotowane przez `tools/make-emoji-font.py`; od Qt 6.9) wkompilowane w program |
+| `assets/` | tła czatu i dane emotek (`emoji.json` z [emojibase](https://emojibase.dev), MIT, `assets/LICENSE.emojibase`) oraz ikony (`assets/icons`, z zestawu [Nordic-Slot](https://github.com/L4ki/Slot-Plasma-Themes) autorstwa L4ki, GPL-3.0, przygotowane przez `tools/make-icons.py`; ikona aplikacji, `assets/app`, narysowana do kompletu, we wszystkich postaciach z `tools/make-app-icon.py`) i emoji (`assets/emoji-font`, [Fluent UI Emoji](https://github.com/microsoft/fluentui-emoji) Microsoftu jako [czcionka](https://github.com/tetunori/fluent-emoji-webfont), MIT, `assets/LICENSE.fluentemoji`, przygotowane przez `tools/make-emoji-font.py`; od Qt 6.9), a dla Androida ozdobne litery (`assets/letters-font`, z [Noto](https://notofonts.github.io), OFL 1.1, `assets/LICENSE.noto`, przygotowane przez `tools/make-letters-font.sh`) wkompilowane w program |
 | `src/links/` | pliki wysyłane jako link: Gofile jako gość (`filelinks`) i zabezpieczone archiwa .7z i .zip (`sealed`); `KMESSAGING_GOFILE_TEST=http://127.0.0.1:<port>`: zamiast niego własny serwer |
 | `shaders/` | pył, w który rozsypuje się usuwany dymek (`qml/DustEffect.qml`); po zmianie `tools/bake-shaders.sh` (wymaga Qt Shader Tools), a plik `.qsb` trafia do repozytorium |
 | `src/view.*` | widok demona jako `QAbstractListModel` (subskrypcja, upsert/remove, sortowanie po kluczu demona, `extend`) |

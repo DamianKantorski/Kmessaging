@@ -1,13 +1,24 @@
+#include <QtGlobal>
+#ifdef Q_OS_ANDROID
+#include <QGuiApplication>
+using Application = QGuiApplication;
+#else
 #include <QApplication>
+using Application = QApplication;
+#endif
 #include <QPalette>
 #include <QStyleHints>
 #include <QCommandLineParser>
+#include <QFontDatabase>
 #include <QIcon>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QLibraryInfo>
 #include <QLocale>
 #include <QQmlApplicationEngine>
+#ifdef Q_OS_ANDROID
+#include <Kirigami/Platform/Units>
+#endif
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -16,6 +27,7 @@
 #include <clocale>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 
 #if defined(__GLIBC__)
@@ -50,7 +62,7 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #define NOMINMAX
 #endif
 #include <windows.h>
-#else
+#elif !defined(Q_OS_ANDROID)
 #include <KDBusService>
 #include <cerrno>
 #include <csignal>
@@ -62,6 +74,12 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 
 #include "applog.h"
 #include "crashwatch.h"
+#ifdef Q_OS_ANDROID
+#include "androidplatform.h"
+#else
+#include "autostart.h"
+#include "desktopplatform.h"
+#endif
 #include "desktop.h"
 #include "memorylog.h"
 #include "settings.h"
@@ -75,10 +93,9 @@ Q_IMPORT_QML_PLUGIN(org_kde_prisonPlugin)
 #include "privatefiles.h"
 #include "storage.h"
 #include "updater.h"
-#include "autostart.h"
 #include "thumbnails.h"
 
-#ifndef Q_OS_WIN
+#if !defined(Q_OS_WIN) && !defined(Q_OS_ANDROID)
 // a logout, `kill`, Ctrl+C: a quit like any other, so that the bridge and the
 // databases are closed (a second one ends it at once)
 static int s_quitPipe[2];
@@ -101,6 +118,9 @@ static void quitOnSignals()
         ::sigaction(s, &sa, nullptr);
 }
 #endif
+
+// kmcore's QML types: its registration is linked in only when asked for
+extern void qml_register_types_Kmessaging_Core();
 
 static int run(int argc, char *argv[])
 {
@@ -134,8 +154,12 @@ static int run(int argc, char *argv[])
         qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", "");
 
     applog::start();
-    // Kirigami's desktop style needs QApplication (QStyle)
-    QApplication app(argc, argv);
+#ifdef Q_OS_ANDROID
+    if (argc > 1 && std::strcmp(argv[argc - 1], "--hidden") == 0)
+        AndroidPlatform::inService();
+#endif
+    // Kirigami's desktop style needs QApplication (QStyle); a phone has another
+    Application app(argc, argv);
     // Qt has just taken the system's locale; FFmpeg reads numbers with
     // strtod(), and where the comma is the decimal separator it takes the one
     // in "min(1920,iw)" for part of the number. What the user sees goes
@@ -144,20 +168,23 @@ static int run(int argc, char *argv[])
     // domain + name make the D-Bus name KDBusService registers: exactly the
     // app id (io.github.damiankantorski.kmessaging), the one name a Flatpak
     // sandbox lets an app own unasked
-    QApplication::setApplicationName(QStringLiteral("kmessaging"));
-    QApplication::setOrganizationDomain(QStringLiteral("damiankantorski.github.io"));
-    QApplication::setApplicationDisplayName(QStringLiteral(KMESSAGING_DISPLAY));
-    QApplication::setApplicationVersion(QStringLiteral(KMESSAGING_VERSION));
+    Application::setApplicationName(QStringLiteral("kmessaging"));
+    Application::setOrganizationDomain(QStringLiteral("damiankantorski.github.io"));
+    Application::setApplicationDisplayName(QStringLiteral(KMESSAGING_DISPLAY));
+    Application::setApplicationVersion(QStringLiteral(KMESSAGING_VERSION));
     // the flavour's own entry and icon (kmessaging-dev beside kmessaging); the
     // name above stays, so both share the settings and the D-Bus name
-    QApplication::setDesktopFileName(QStringLiteral(KMESSAGING_APPID));
+    Application::setDesktopFileName(QStringLiteral(KMESSAGING_APPID));
 #ifdef Q_OS_WIN
     // (the settings and other dialogs don't take the program's)
-    QApplication::setWindowIcon(QIcon(QStringLiteral(":/appicons/" KMESSAGING_APPID ".svg")));
+    Application::setWindowIcon(QIcon(QStringLiteral(":/appicons/" KMESSAGING_APPID ".svg")));
 #else
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral(KMESSAGING_APPID)));
+    Application::setWindowIcon(QIcon::fromTheme(QStringLiteral(KMESSAGING_APPID)));
 #endif
-    QApplication::setQuitOnLastWindowClosed(false);
+    Application::setQuitOnLastWindowClosed(false);
+#ifdef Q_OS_ANDROID
+    AndroidPlatform::followTextSize();
+#endif
 #ifdef Q_OS_WIN
     // Windows' text size on top of the display scale; before anything takes
     // its sizes from the app font
@@ -174,14 +201,21 @@ static int run(int argc, char *argv[])
         if (t->load(QLocale(), QStringLiteral("kmessaging"), QStringLiteral("_"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(t);
         auto *qt = new QTranslator(&app);
-        // (the Windows .exe carries Qt's own under :/i18n)
+        // (the program carries Qt's own under :/i18n: CMakeLists.txt)
         if (qt->load(QLocale(), QStringLiteral("qt"), QStringLiteral("_"), QLibraryInfo::path(QLibraryInfo::TranslationsPath))
             || qt->load(QLocale(), QStringLiteral("qtbase"), QStringLiteral("_"), QStringLiteral(":/i18n")))
             QCoreApplication::installTranslator(qt);
     }
 
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
+#ifdef Q_OS_ANDROID
+        // (android/qml/Phone: Material's controls in the palette's colours)
+        QQuickStyle::setStyle(QStringLiteral("Kmessaging.Phone"));
+        QQuickStyle::setFallbackStyle(QStringLiteral("Material"));
+#else
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+#endif
+    }
 
     // The icons are the app's own, the same on every system: built in
     // (assets/icons, from the Nordic-Slot theme), light or dark after the
@@ -189,6 +223,17 @@ static int run(int argc, char *argv[])
     // them; for anything else on Linux there is the system's Breeze, when it
     // has one. Windows and the AppImage have only them.
     QIcon::setFallbackThemeName(QStringLiteral("breeze"));
+#ifdef Q_OS_ANDROID
+    // the letters people dress their names up with (mathematical bold,
+    // script...): Android has them in one of two fonts of the same name, and Qt
+    // finds the other. They count as of the script before them
+    if (const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/letters-font/KmessagingLetters.ttf")); id >= 0) {
+        for (const QString &family : QFontDatabase::applicationFontFamilies(id)) {
+            QFontDatabase::addApplicationFallbackFontFamily(QChar::Script_Common, family);
+            QFontDatabase::addApplicationFallbackFontFamily(QChar::Script_Latin, family);
+        }
+    }
+#endif
     // before anything is written there
     privatefiles::protect(privatefiles::folders());
     // before the first window: its colours, and the sound that goes with them
@@ -196,7 +241,7 @@ static int run(int argc, char *argv[])
     new Skins(&app);
 
     if (crashwatch::isWindow()) {
-        QApplication::setQuitOnLastWindowClosed(true);
+        Application::setQuitOnLastWindowClosed(true);
         QQmlApplicationEngine engine;
         engine.loadFromModule("Kmessaging", "CrashWindow");
         return engine.rootObjects().isEmpty() ? 1 : app.exec();
@@ -207,6 +252,8 @@ static int run(int argc, char *argv[])
     parser.addVersionOption();
     QCommandLineOption hidden(QStringLiteral("hidden"), QStringLiteral("Start in the tray without a window."));
     parser.addOption(hidden);
+    QCommandLineOption mobile(QStringLiteral("mobile"), QStringLiteral("Laid out as on a phone."));
+    parser.addOption(mobile);
     // started again by itself (an update, accounts imported): first the old
     // one has to be gone, it holds the one-instance name
     QCommandLineOption after(QStringLiteral("after"), QStringLiteral("Wait for this process to end first."),
@@ -214,6 +261,9 @@ static int run(int argc, char *argv[])
     after.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(after);
     parser.process(app);
+    if (parser.isSet(mobile))
+        Desktop::setPhone(true);
+#ifndef Q_OS_ANDROID
     if (const qint64 pid = parser.value(after).toLongLong(); pid > 0) {
 #ifdef Q_OS_WIN
         if (HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, DWORD(pid))) {
@@ -225,6 +275,7 @@ static int run(int argc, char *argv[])
             QThread::msleep(100);
 #endif
     }
+#endif
 
     // one instance; a second start raises the first. kmessaging and
     // kmessaging-dev register the same name, so the other one is raised too
@@ -232,13 +283,13 @@ static int run(int argc, char *argv[])
     SingleInstance service(QStringLiteral("io.github.damiankantorski.kmessaging"));
     if (!service.isPrimary())
         return 0;
-#else
+#elif !defined(Q_OS_ANDROID)
     KDBusService service(KDBusService::Unique);
     quitOnSignals();
 #endif
     crashwatch::watch();
 
-#ifndef Q_OS_WIN
+#if !defined(Q_OS_WIN) && !defined(Q_OS_ANDROID)
     // Qt Quick draws with OpenGL here; where there is none (a virtual
     // machine without 3D, a Wayland compositor without EGL for this Qt) it
     // would abort: drawn in software instead, plainer but working
@@ -254,8 +305,20 @@ static int run(int argc, char *argv[])
         }
     }
 #endif
+    qml_register_types_Kmessaging_Core();
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
+#ifdef Q_OS_ANDROID
+    // as round as Android's own (Kirigami's are a desktop's 5 px)
+    if (auto *units = engine.singletonInstance<Kirigami::Platform::Units *>("org.kde.kirigami.platform", "Units"))
+        units->setcornerRadius(12);
+#endif
+#ifdef Q_OS_ANDROID
+    AndroidPlatform platform;
+#else
+    DesktopPlatform platform;
+#endif
+    Platform::set(&platform);
     // the databases' keys, when the wallet has them: before the services
     new KeyWallet(&app);
     // what the other flavour (dev/stable) left when it went over to this one
@@ -319,12 +382,15 @@ static int run(int argc, char *argv[])
     });
 #ifdef Q_OS_WIN
     QObject::connect(&service, &SingleInstance::activateRequested, &app, [desktop] { desktop->raise(); });
-#else
+#elif !defined(Q_OS_ANDROID)
     QObject::connect(&service, &KDBusService::activateRequested, &app, [desktop](const QStringList &, const QString &) {
         desktop->raise();
     });
 #endif
 
+#ifdef Q_OS_ANDROID
+    AndroidPlatform::ready();
+#endif
     const int rc = app.exec();
     crashwatch::finished();
     // The services keep QML callbacks (QJSValue) of requests still under way;
@@ -346,7 +412,13 @@ int main(int argc, char *argv[])
     const int rc = run(argc, argv);
     // Everything of ours is gone and saved by now. With TDLib's threads still
     // at work the rest of an exit would end in its abort(): without it, then
-    if (TelegramClient::leftRunning()) {
+#ifdef Q_OS_ANDROID
+    // (the process stays for the service otherwise, without its core)
+    const bool atOnce = true;
+#else
+    const bool atOnce = TelegramClient::leftRunning();
+#endif
+    if (atOnce) {
         std::fflush(nullptr);
         std::_Exit(rc);
     }

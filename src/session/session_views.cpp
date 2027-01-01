@@ -2,6 +2,8 @@
 // libsession's database), the account, and the notifications.
 #include "session_p.h"
 
+#include "chatfilter.h"
+
 #include <QFileInfo>
 
 using namespace Qt::StringLiterals;
@@ -17,11 +19,13 @@ void SessionClient::fullChats(Sub &sub)
     for (const auto &[id, c] : d->convos) {
         if (archived)
             break;
-        if ((filter == "CHAT_FILTER_DIRECT"_L1 && !c.dm()) || (filter == "CHAT_FILTER_GROUPS"_L1 && c.dm()))
-            continue;
         auto *up = u.add_changes()->mutable_upsert();
         auto *row = up->mutable_chat();
         fillChat(c, row);
+        if (!chatPasses(filter, *row)) {
+            u.mutable_changes()->RemoveLast();
+            continue;
+        }
         up->set_id(row->id());
         // newest first
         up->set_sort(be64(~quint64(row->last_ms())));

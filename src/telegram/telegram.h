@@ -295,6 +295,7 @@ private:
     void callChatPin(const Call &call);
     void callChatMute(const Call &call);
     void callChatArchive(const Call &call);
+    void callChatBlock(const Call &call);
     void callContactsSearch(const Call &call);
     void callChatEnsureDirect(const Call &call);
     void callSearchChats(const Call &call);

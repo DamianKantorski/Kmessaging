@@ -38,8 +38,9 @@ QQC2.Popup {
         function onSetAdded(set) { picker.emoteSet = set; picker.adding = false }
     }
 
-    width: Kirigami.Units.gridUnit * 24
-    height: Kirigami.Units.gridUnit * 22
+    readonly property Item room: QQC2.Overlay.overlay
+    width: Math.min(Kirigami.Units.gridUnit * 24, room ? room.width - margins * 2 : Infinity)
+    height: Math.min(Kirigami.Units.gridUnit * 22, room ? room.height - margins * 2 : Infinity)
     padding: Kirigami.Units.smallSpacing
     margins: Kirigami.Units.smallSpacing
     modal: false
@@ -228,7 +229,7 @@ QQC2.Popup {
                     cellWidth: Math.floor(width / 5)
                     cellHeight: Math.round(cellWidth * 0.75)
                     // (sets named so that a change of them asks again)
-                    model: { Emotes.sets; return picker.emoteSet === "" ? [] : Emotes.emotes(picker.emoteSet, search.text) }
+                    model: { Emotes.sets; return picker.emoteSet === "" ? [] : Emotes.emotes(picker.emoteSet, search.text + search.preeditText) }
                     delegate: QQC2.ItemDelegate {
                         id: emoteCell
                         required property var modelData
@@ -236,7 +237,7 @@ QQC2.Popup {
                         height: emoteGrid.cellHeight
                         padding: Kirigami.Units.smallSpacing
                         contentItem: Item {
-                            AnimatedImage {
+                            MovingPicture {
                                 anchors.centerIn: parent
                                 // the files are four times the size they were
                                 // drawn at: that by half as much again, or what
@@ -247,9 +248,7 @@ QQC2.Popup {
                                 height: emoteCell.modelData.height * zoom
                                 source: emoteCell.modelData.source
                                 playing: Settings.animatedStickers && picker.opened
-                                cache: false
-                                asynchronous: true
-                                fillMode: Image.PreserveAspectFit
+                                sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
                             }
                         }
                         onClicked: {
@@ -282,6 +281,9 @@ QQC2.Popup {
                     text: qsTr("Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this computer.")
                 }
                 QQC2.Button {
+                    // (shortened where there is no room: a phone)
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     visible: !Emotes.hasGaduGadu
                     enabled: !Emotes.busy
                     icon.name: "download"

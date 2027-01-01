@@ -13,11 +13,19 @@ QQC2.ApplicationWindow {
     required property var app
 
     title: qsTr("Linked chats")
-    width: Kirigami.Units.gridUnit * 46
-    height: Kirigami.Units.gridUnit * 36
-    minimumWidth: Kirigami.Units.gridUnit * 34
+    width: Kirigami.Units.gridUnit * (Desktop.phone ? 22 : 46)
+    height: Kirigami.Units.gridUnit * (Desktop.phone ? 44 : 36)
+    minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 34)
     minimumHeight: Kirigami.Units.gridUnit * 24
-    flags: Qt.Dialog
+    // (Android gives a dialog the size it asks for, a window the whole screen)
+    flags: Qt.platform.os === "android" ? Qt.Window : Qt.Dialog
+    footer: KeyboardSpace {}
+    header: PhoneBar {
+        title: win.title
+        onBack: win.close()
+    }
+    // (a phone's keyboard leaves room for the search and what it finds)
+    readonly property bool writing: Desktop.phone && Qt.inputMethod.visible
     color: Kirigami.Theme.backgroundColor
 
     // the group being changed; "" for a new one
@@ -44,7 +52,8 @@ QQC2.ApplicationWindow {
         show();
         raise();
         requestActivate();
-        (id ? nameField : search).forceActiveFocus();
+        if (!Desktop.phone) // (its keyboard would cover half of it)
+            (id ? nameField : search).forceActiveFocus();
     }
     function toggle(row) {
         chosen = chosen.some(c => c.chat === row.chat)
@@ -58,7 +67,7 @@ QQC2.ApplicationWindow {
     function refill() {
         const words = s => (s || "").toLowerCase().split(/[\s,.()+-]+/).filter(w => w.length > 2);
         const like = new Set([].concat(...chosen.map(c => words(c.name))));
-        const q = search.text.trim().toLowerCase();
+        const q = search.typed.trim().toLowerCase();
         const list = [];
         for (const service of services) {
             const chats = win.app.chatsFor(service);
@@ -79,11 +88,11 @@ QQC2.ApplicationWindow {
     }
 
     Shortcut {
-        sequences: [StandardKey.Cancel, StandardKey.Close]
+        sequences: [StandardKey.Cancel, StandardKey.Close, "Back"] // (a phone's)
         onActivated: win.close()
     }
 
-    Kirigami.PromptDialog {
+    PromptBox {
         id: removeDialog
         title: qsTr("Unlink these chats?")
         subtitle: qsTr("The group goes; the chats and their messages stay in their own networks.")
@@ -96,12 +105,18 @@ QQC2.ApplicationWindow {
         }
     }
 
-    RowLayout {
+    GridLayout {
         anchors.fill: parent
-        spacing: 0
+        columnSpacing: 0
+        rowSpacing: 0
+        // (on a phone the groups are above the one being changed)
+        columns: Desktop.phone ? 1 : 3
 
         QQC2.ScrollView {
-            Layout.fillHeight: true
+            visible: !win.writing
+            Layout.fillHeight: !Desktop.phone
+            Layout.fillWidth: Desktop.phone
+            Layout.preferredHeight: Desktop.phone ? Math.min(contentHeight + Kirigami.Units.smallSpacing * 2, Kirigami.Units.gridUnit * 9) : -1
             Layout.preferredWidth: Kirigami.Units.gridUnit * 12
             QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
             ListView {
@@ -154,7 +169,10 @@ QQC2.ApplicationWindow {
                 }
             }
         }
-        Kirigami.Separator { Layout.fillHeight: true }
+        Kirigami.Separator {
+            Layout.fillHeight: !Desktop.phone
+            Layout.fillWidth: Desktop.phone
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -163,6 +181,7 @@ QQC2.ApplicationWindow {
             spacing: Kirigami.Units.largeSpacing
 
             QQC2.Label {
+                visible: !win.writing
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: qsTr("Pick the chats of the same person on different networks. Their messages show together, in the order they were sent; each chat also stays where it was.")
@@ -219,7 +238,7 @@ QQC2.ApplicationWindow {
                 id: search
                 Layout.fillWidth: true
                 placeholderText: qsTr("Search chats of all networks…")
-                onTextChanged: win.refill()
+                onTypedChanged: win.refill()
             }
             QQC2.ScrollView {
                 Layout.fillWidth: true
@@ -267,14 +286,15 @@ QQC2.ApplicationWindow {
                             NetworkIcon {
                                 service: row.service
                                 label: win.displayOf(row.service)
-                                Layout.rightMargin: Kirigami.Units.largeSpacing
+                                // (Material's check mark lies over the row's end)
+                                Layout.rightMargin: Desktop.phone && row.indicator ? row.indicator.width + Kirigami.Units.largeSpacing * 2 : Kirigami.Units.largeSpacing
                             }
                         }
                     }
                     Kirigami.PlaceholderMessage {
                         anchors.centerIn: parent
                         visible: rows.count === 0
-                        text: search.text ? qsTr("Nothing found") : qsTr("No chats")
+                        text: search.typed ? qsTr("Nothing found") : qsTr("No chats")
                     }
                 }
             }
@@ -307,6 +327,7 @@ QQC2.ApplicationWindow {
                     }
                 }
                 QQC2.Button {
+                    visible: !Desktop.phone
                     text: qsTr("Close")
                     icon.name: "dialog-close"
                     onClicked: win.close()

@@ -6,7 +6,7 @@ import Kmessaging
 
 // a new Telegram chat: pick a contact, or find somebody by @username or
 // phone number; opens the chat (nothing is sent until you write)
-Kirigami.Dialog {
+DialogBox {
     id: dialog
 
     property bool busy: false
@@ -73,7 +73,7 @@ Kirigami.Dialog {
         error = "";
         field.text = startWith;
         startWith = "";
-        search(field.text);
+        search(field.typed);
         field.forceActiveFocus();
     }
 
@@ -95,7 +95,7 @@ Kirigami.Dialog {
             Layout.fillWidth: true
             placeholderText: qsTr("Name, @username or phone number")
             delaySearch: true
-            onAccepted: dialog.search(text)
+            onAccepted: dialog.search(typed)
             Keys.onDownPressed: list.forceActiveFocus()
         }
 
@@ -122,7 +122,7 @@ Kirigami.Dialog {
                     width: parent.width - Kirigami.Units.gridUnit * 2
                     visible: list.count === 0 && !dialog.busy
                     icon.name: "search"
-                    text: field.text.trim() ? qsTr("Nobody found") : qsTr("No contacts")
+                    text: field.typed.trim() ? qsTr("Nobody found") : qsTr("No contacts")
                     explanation: qsTr("Somebody who isn't in your contacts: their @username, or their phone number with the country code.")
                 }
 

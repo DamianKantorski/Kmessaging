@@ -3,7 +3,7 @@
 # for the Signal connector (go.mau.fi/mautrix-signal): the commit below, which
 # must be the version that connector is written for.
 #
-#   packaging/libsignal.sh <cache folder> [linux|windows]
+#   packaging/libsignal.sh <cache folder> [linux|windows|android-<target>]
 #
 # Builds libsignal_ffi.a once per version and system, with a Rust of its own
 # in the cache (rustup's, checked by its hash; the machine's is left alone),
@@ -30,6 +30,8 @@ fail() { echo "BŁĄD [libsignal]: $*" >&2; exit 1; }
 case "$SYSTEM" in
     linux)   TARGET=x86_64-unknown-linux-gnu ;;
     windows) TARGET=x86_64-pc-windows-gnu ;;
+    # (with the NDK of android/deps.sh: ANDROID_CLANG, ANDROID_TRIPLE, ANDROID_API)
+    android-*) TARGET="${SYSTEM#android-}" ;;
     *) fail "nieznany system $SYSTEM (linux, windows)" ;;
 esac
 
@@ -78,6 +80,13 @@ if [[ ! -f "$OUT/.done" ]]; then
     if [[ "$SYSTEM" == windows ]]; then
         export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
         export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-w64-mingw32 --sysroot=/usr/x86_64-w64-mingw32 -I/usr/x86_64-w64-mingw32/include"
+    fi
+    if [[ "$SYSTEM" == android-* ]]; then
+        cc="$ANDROID_CLANG/$ANDROID_TRIPLE$ANDROID_API-clang"
+        name="${TARGET//-/_}"
+        export "CARGO_TARGET_${name^^}_LINKER=$cc" "CC_$name=$cc" "CXX_$name=$cc++" "AR_$name=$ANDROID_CLANG/llvm-ar"
+        export "BINDGEN_EXTRA_CLANG_ARGS_$name=--target=$ANDROID_TRIPLE$ANDROID_API --sysroot=${ANDROID_CLANG%/bin}/sysroot"
+        export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
     fi
     # (its own flags: a makepkg.conf's -march or LTO is not for BoringSSL)
     (cd "$src" && env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS CARGO_TARGET_DIR="$work" \
