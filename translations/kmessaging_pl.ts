@@ -3120,6 +3120,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>SettingsWindow</name>
     <message>
+        <source>Checked at start and every few hours, by itself only over Wi-Fi (about 260 MB). When you tap “Install…” the phone may ask you to agree, the first time also to allow installing from this app. The app then closes, and a notification opens the new version. Accounts and messages stay. Each file is checked against its signature first.</source>
+        <translation>Sprawdzane przy starcie i co kilka godzin, samo tylko przez Wi-Fi (ok. 260 MB). Po stuknięciu „Zainstaluj…” telefon może poprosić o zgodę, a za pierwszym razem także o zezwolenie na instalowanie z tej aplikacji. Aplikacja się wtedy zamknie, a nową wersję otworzysz z powiadomienia. Konta i wiadomości zostają. Każdy plik jest najpierw sprawdzany podpisem.</translation>
+    </message>
+    <message>
         <source>Received photos and videos</source>
         <translation>Otrzymane zdjęcia i filmy</translation>
     </message>
@@ -4813,10 +4817,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>Updater</name>
-    <message>
-        <source>On a phone a new version comes as a new package.</source>
-        <translation>Na telefonie nowa wersja to nowy pakiet do zainstalowania.</translation>
-    </message>
     <message>
         <source>This build has no key to check updates with; updates come with a new download.</source>
         <translation>Ta wersja nie ma klucza do sprawdzania aktualizacji; nowe wersje trzeba pobrać samemu.</translation>

@@ -70,6 +70,18 @@ public final class Native {
     /** Ends the app's core, the databases closed, and with it the process. */
     static native void quit();
 
+    /** From UpdateReceiver: what the system says of an update. */
+    static native void updateSaid(int what, String why);
+
+    static void installUpdate(Context c, String path) {
+        UpdateReceiver.install(c, path);
+    }
+
+    /** Over a connection that is paid for by what is used, or may be (a phone's own). */
+    static boolean isMetered(Context c) {
+        return c.getSystemService(android.net.ConnectivityManager.class).isActiveNetworkMetered();
+    }
+
     /** From Camera: paths, a line each; `shot`: just taken. */
     static native void filesPicked(String paths, boolean shot);
 

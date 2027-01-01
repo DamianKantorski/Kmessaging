@@ -9,10 +9,12 @@
 #   dist/kmessaging-<wersja>-1-x86_64_v3.pkg.tar.zst  to samo jako architektura x86_64_v3 (repozytoria v3 CachyOS; cel arch-v3, nie w „wszystko”)
 #   dist/Kmessaging-<wersja>-windows-x64-setup.exe  Windows 10+ x64: instalator; aplikacja to jeden statyczny .exe (Docker: Arch + MinGW
 #   dist/Kmessaging-<wersja>-windows-x64.zip        + MSYS2 + własne statyczne FFmpeg/KF6); wersja przenośna; z gałęzi dev: Kmessaging-dev-…; cel windows)
+#   dist/Kmessaging-<wersja>-android-arm64-v8a.apk  telefony z Androidem 9+ (Docker: android/README.md; podpis: packaging/android-key.sh;
+#                                                  z gałęzi dev: Kmessaging-dev-…; cel android)
 # każdy z sumą .sha256. Cache (Go, źródła) zostaje w build-dist/, więc kolejne budowania są szybsze.
 #
-# Użycie:  ./build-local.sh                  # wszystko do wydania: deb, appimage, arch, windows (z gałęzi dev: arch)
-#          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch, arch-v3, windows
+# Użycie:  ./build-local.sh                  # wszystko do wydania: deb, appimage, arch, windows, android (z gałęzi dev: arch)
+#          ./build-local.sh deb appimage     # wybrane: deb, appimage, arch, arch-v3, windows, android
 #
 # Arch na hoście z pacmanem buduje się bez kontenera, z pakietami systemowymi
 # (packaging/arch/build-native.sh); ARCH_DOCKER=1 wymusza kontener.
@@ -26,9 +28,9 @@ VERSION="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.
 # wersja rozwojowa (gałąź dev, KMESSAGING_DEV domyślnie ON): pakiet Arch
 # kmessaging-dev, a na żądanie .deb kmessaging-dev i AppImage Kmessaging-dev
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
-if [[ "$DEV" == ON ]]; then TARGETS="${*:-arch}"; else TARGETS="${*:-deb appimage arch windows}"; fi
+if [[ "$DEV" == ON ]]; then TARGETS="${*:-arch}"; else TARGETS="${*:-deb appimage arch windows android}"; fi
 for t in $TARGETS; do
-    [[ "$t" =~ ^(deb|appimage|arch|arch-v3|windows)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, arch-v3, windows)" >&2; exit 1; }
+    [[ "$t" =~ ^(deb|appimage|arch|arch-v3|windows|android)$ ]] || { echo "BŁĄD: nieznany cel '$t' (deb, appimage, arch, arch-v3, windows, android)" >&2; exit 1; }
 done
 has() { [[ " $TARGETS " == *" $1 "* ]]; }
 
@@ -115,6 +117,11 @@ if has windows; then
     [[ -t 1 ]] && win_opts+=(-t)
     "$ENGINE" run --rm --network "$NET" --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
         -v "$PWD:/src" "${win_opts[@]}" "$WIMAGE" bash packaging/windows/build-windows.sh
+fi
+
+if has android; then
+    android/in.sh android/build.sh arm64-v8a
+    android/sign.sh arm64-v8a --dist
 fi
 
 echo

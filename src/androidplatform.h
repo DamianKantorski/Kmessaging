@@ -31,6 +31,10 @@ public:
     // from the gallery, or with the camera (a picture or a film): picked()
     // follows, unless the user thinks better of it. false: no app for it
     static bool pickMedia();
+    // a new version of the app, given to the system; updateSaid() follows
+    enum UpdateSaid { Asked = 1, Refused, NotInstalled };
+    static void installUpdate(const QString &path);
+    static bool metered();
     static void keepLit(bool on);
     static bool shoot(bool film);
     // a picture, video or sound among the phone's own, in an album
@@ -67,6 +71,7 @@ public:
 Q_SIGNALS:
     // a notification tapped, or answered
     void picked(const QStringList &paths, bool shot);
+    void updateSaid(int what, const QString &why);
     void chatAsked(const QString &chat);
     void answered(const QString &chat, const QString &text);
 

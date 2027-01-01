@@ -151,6 +151,15 @@ void onPicked(JNIEnv *env, jclass, jstring paths, jboolean shot)
     }, Qt::QueuedConnection);
 }
 
+void onUpdateSaid(JNIEnv *env, jclass, jint what, jstring why)
+{
+    const QString text = fromJava(env, why);
+    QMetaObject::invokeMethod(qApp, [what, text] {
+        if (auto *p = AndroidPlatform::instance())
+            Q_EMIT p->updateSaid(what, text);
+    }, Qt::QueuedConnection);
+}
+
 void onTextSize(JNIEnv *, jclass)
 {
     QMetaObject::invokeMethod(qApp, &AndroidPlatform::followTextSize, Qt::QueuedConnection);
@@ -173,6 +182,7 @@ AndroidPlatform::AndroidPlatform()
     env.registerNativeMethods(kClass, {{"loginDone", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onLogin)},
                                        {"chatFromNotification", "(Ljava/lang/String;Ljava/lang/String;)V", reinterpret_cast<void *>(onChat)},
                                        {"filesPicked", "(Ljava/lang/String;Z)V", reinterpret_cast<void *>(onPicked)},
+                                       {"updateSaid", "(ILjava/lang/String;)V", reinterpret_cast<void *>(onUpdateSaid)},
                                        {"textSize", "()V", reinterpret_cast<void *>(onTextSize)},
                                        {"quit", "()V", reinterpret_cast<void *>(onQuit)}});
 }
@@ -319,6 +329,18 @@ void AndroidPlatform::keepLit(bool on)
 {
     QJniObject::callStaticMethod<void>(kClass, "keepLit", "(Landroid/content/Context;Z)V", context().object(), jboolean(on));
     QJniEnvironment().checkAndClearExceptions();
+}
+
+void AndroidPlatform::installUpdate(const QString &path)
+{
+    QJniObject::callStaticMethod<void>(kClass, "installUpdate", "(Landroid/content/Context;Ljava/lang/String;)V", context().object(), jstr(path).object<jstring>());
+    QJniEnvironment().checkAndClearExceptions();
+}
+
+bool AndroidPlatform::metered()
+{
+    const bool yes = QJniObject::callStaticMethod<jboolean>(kClass, "isMetered", "(Landroid/content/Context;)Z", context().object());
+    return QJniEnvironment().checkAndClearExceptions() || yes;
 }
 
 bool AndroidPlatform::pickMedia()

@@ -2,7 +2,9 @@
 
 #include "accountdirs.h"
 
-#ifndef Q_OS_ANDROID
+#ifdef Q_OS_ANDROID
+#include "androidplatform.h"
+#else
 #include "autostart.h"
 #endif
 #ifndef Q_OS_ANDROID
@@ -82,6 +84,13 @@ QString movedMarker(QLatin1StringView fromExe)
 
 constexpr int kFirstCheckMs = 60 * 1000;
 constexpr int kEveryMs = 6 * 60 * 60 * 1000;
+#ifdef Q_OS_ANDROID
+constexpr int kMeteredMs = 30 * 60 * 1000;
+// the processor in the package's name
+const QString kAbi = QSysInfo::buildCpuArchitecture() == "arm64"_L1 ? u"arm64-v8a"_s : QSysInfo::buildCpuArchitecture();
+#else
+const QString kAbi;
+#endif
 
 QSettings store()
 {
@@ -160,11 +169,6 @@ Updater::Updater(QObject *parent)
     // the stable one only when told to; both read the one setting)
     m_devChannel = store().value(u"updates/devChannel"_s, kDev).toBool();
 
-#ifdef Q_OS_ANDROID
-    // (an .apk is put in by the system, with the user's word each time)
-    m_reason = tr("On a phone a new version comes as a new package.");
-    return;
-#endif
     if (kmupdate::publicKey().empty()) {
         m_reason = tr("This build has no key to check updates with; updates come with a new download.");
     } else {
@@ -180,6 +184,17 @@ Updater::Updater(QObject *parent)
             m_reason = tr("The app's folder is not writable (%1): it can't update itself there.").arg(QDir::toNativeSeparators(here));
         else
             m_kind = Portable;
+#elif defined(Q_OS_ANDROID)
+        m_kind = Apk;
+        connect(AndroidPlatform::instance(), &AndroidPlatform::updateSaid, this, [this](int what, const QString &why) {
+            if (m_state != Installing || what == AndroidPlatform::Asked)
+                return;
+            // (the user thought better of it: still there to be installed)
+            if (what == AndroidPlatform::Refused)
+                setState(Ready);
+            else
+                setState(Failed, tr("The system could not install the update: %1").arg(why));
+        });
 #else
         const QString appImage = qEnvironmentVariable("APPIMAGE");
         if (appImage.isEmpty() || !QFileInfo(appImage).isFile()) {
@@ -211,7 +226,8 @@ Updater::Updater(QObject *parent)
 
     // a package already put in, or a version since passed: gone
     if (asksPassword()) {
-        const QRegularExpression re(u"^" KMESSAGING_EXE "[_-](\\d+(?:\\.\\d+){1,3})[_-].*(?:deb|zst)(?:\\.sig|\\.part)?$"_s);
+        const QRegularExpression re(m_kind == Apk ? u"^"_s + packageBase() + u"-(\\d+(?:\\.\\d+){1,3})-android-.*\\.apk(?:\\.sig|\\.part)?$"_s
+                                                  : u"^" KMESSAGING_EXE "[_-](\\d+(?:\\.\\d+){1,3})[_-].*(?:deb|zst)(?:\\.sig|\\.part)?$"_s);
         QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/updates"_s);
         const QStringList files = dir.entryList(QDir::Files);
         for (const QString &f : files) {
@@ -241,6 +257,13 @@ Updater::Updater(QObject *parent)
     m_timer = new QTimer(this);
     m_timer->setSingleShot(true);
     connect(m_timer, &QTimer::timeout, this, [this] {
+#ifdef Q_OS_ANDROID
+        // (some 260 MB: not by itself out of what the user pays for)
+        if (AndroidPlatform::metered()) {
+            m_timer->start(kMeteredMs);
+            return;
+        }
+#endif
         if (m_automatic && m_state != Ready)
             check();
         m_timer->start(kEveryMs);
@@ -349,6 +372,7 @@ void Updater::onReleases(QNetworkReply *reply)
     const QJsonArray releases = QJsonDocument::fromJson(reply->readAll()).array();
     // what follows the version in the file's name
     const QString suffix = m_kind == AppImage ? u"-x86_64\\.AppImage"_s
+        : m_kind == Apk                       ? u"-android-"_s + QRegularExpression::escape(kAbi) + u"\\.apk"_s
         : m_kind == Deb                       ? u"_amd64\\.deb"_s
         : m_kind == Pacman                    ? u"-\\d+-x86_64\\.pkg\\.tar\\.zst"_s
         : m_kind == Portable                  ? u"-windows-x64\\.zip"_s
@@ -367,7 +391,7 @@ void Updater::onReleases(QNetworkReply *reply)
         channels.append({QString(kDevFlavour.base), true, false});
     // the packages are named for the program, and keep to their flavour
     if (asksPassword())
-        channels = {{QStringLiteral(KMESSAGING_EXE), kDev, !kDev}};
+        channels = {{m_kind == Apk ? packageBase() : QStringLiteral(KMESSAGING_EXE), kDev, !kDev}};
     QString bestVersion = currentVersion();
     QJsonObject bestAsset, bestRelease;
     QUrl bestSig;
@@ -577,7 +601,10 @@ void Updater::restartAndUpdate()
 // the password asked, the package put in, then all of it started again
 void Updater::installPackage()
 {
-#ifndef Q_OS_WIN
+#ifdef Q_OS_ANDROID
+    setState(Installing);
+    AndroidPlatform::installUpdate(downloadPath());
+#elif !defined(Q_OS_WIN)
     setState(Installing);
     auto *p = new QProcess(this);
     p->setProcessChannelMode(QProcess::MergedChannels);

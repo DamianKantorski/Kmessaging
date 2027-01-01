@@ -80,6 +80,20 @@ final class Notes {
         c.getSystemService(NotificationManager.class).notify(chat, 2, b.build());
     }
 
+    /** The new version is in: the system ended the old one and opens nothing by itself. */
+    static void updated(Context c) {
+        channels(c);
+        String version = "";
+        try {
+            version = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            android.util.Log.w("kmessaging", e);
+        }
+        c.getSystemService(NotificationManager.class).notify("updated", 4, new Notification.Builder(c, NEWS).setSmallIcon(R.drawable.ic_message)
+                .setContentTitle(c.getString(R.string.updated, version)).setContentText(c.getString(R.string.updated_open)).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(c, 4, new Intent(c, KmActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());
+    }
+
     /** A code to type in another app on this phone: seen there too, and a new one in place of the old. */
     static void code(Context c, String title, String body) {
         final NotificationManager m = c.getSystemService(NotificationManager.class);

@@ -9,6 +9,7 @@ public final class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
         final String what = i.getAction();
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(what) && UpdateReceiver.wasAsked(c)) Notes.updated(c);
         if (Intent.ACTION_BOOT_COMPLETED.equals(what) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(what)) KmService.begin(c);
     }
 }

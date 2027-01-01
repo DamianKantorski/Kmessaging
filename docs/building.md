@@ -129,6 +129,11 @@ administrator's password.
   package where only root writes, checks the name, the version and the signature of that copy
   itself, and hands it to `apt-get install` or `pacman -U`. Then the app restarts itself. Stable and dev packages install side by side, so each follows
   its own kind only. The first version that can do this (0.8.0) has to be installed by hand.
+- **Android**: the package is downloaded to the app's own folder (by itself only over Wi-Fi), and
+  “Install…” gives it to the system, which takes it only with the same signature and asks the first
+  time. Stable and dev install side by side, so each follows its own kind only. Google Play does not
+  let apps update themselves: a package for it would have to go without this and without
+  `REQUEST_INSTALL_PACKAGES`.
 
 Every update file has an Ed25519 signature (`<file>.sig`; for the Arch package `<file>.ed25519`, as pacman takes a `.sig` for a PGP one), checked with the public key built
 into the app; nothing without a good one is installed. Once:
@@ -138,7 +143,18 @@ into the app; nothing without a good one is installed. Once:
 git add packaging/update-pubkey.txt   # the public one in the repository, built in
 ```
 
-From then on `./release.sh` signs the AppImage, the installer, the zip, the .deb and the Arch package itself. An update needs a
+The Android package has Android's own signature too, always by the same key. Once:
+
+```fish
+./packaging/android-key.sh       # the key in ~/.config/kmessaging/android (back the whole folder up!),
+git add packaging/android-cert.txt    # its certificate's digest in the repository
+```
+
+Without that key nobody gets an update any more: the app would have to be uninstalled and logged in
+anew. `./build-local.sh android` builds the package and signs it (`android/sign.sh`). The `lineage`
+file lets phones with packages from before 0.11 go over to this key without uninstalling.
+
+From then on `./release.sh` signs the AppImage, the installer, the zip, the .deb, the Arch package and the Android one itself. An update needs a
 higher version number, dev pre-releases included.
 
 ## Development version (branch `dev`)

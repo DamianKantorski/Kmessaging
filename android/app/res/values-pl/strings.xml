@@ -6,4 +6,6 @@
     <string name="channel_quiet">Wiadomości z dźwiękiem aplikacji</string>
     <string name="reply">Odpowiedz</string>
     <string name="me">Ja</string>
+    <string name="updated">Zaktualizowano do wersji %1$s</string>
+    <string name="updated_open">Stuknij, aby otworzyć</string>
 </resources>

@@ -2238,7 +2238,9 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true
                     visible: Updater.supported
                     wrapMode: Text.Wrap
-                    text: Updater.asksPassword
+                    text: Updater.onPhone
+                          ? qsTr("Checked at start and every few hours, by itself only over Wi-Fi (about 260 MB). When you tap “Install…” the phone may ask you to agree, the first time also to allow installing from this app. The app then closes, and a notification opens the new version. Accounts and messages stay. Each file is checked against its signature first.")
+                          : Updater.asksPassword
                           ? qsTr("Checked at start and every few hours. A new version is downloaded in the background to the app's own folder; it is installed when you click “Install…” and give the administrator's password. The bridge daemon and the app then start again. Each file is checked against its signature first.")
                           : qsTr("Checked at start and every few hours. A new version is downloaded in the background and goes in when the app quits, or at once with “Restart and update”. Each file is checked against its signature first.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
@@ -2312,12 +2314,15 @@ QQC2.ApplicationWindow {
                 }
 
                 // ------------------------------- the other flavour's accounts
+                // (Android keeps each app's data from the other)
                 SectionTitle {
+                    visible: !Updater.onPhone
                     text: qsTr("Accounts from %1").arg(Updater.otherName)
                     follows: true
                 }
-                SectionLine {}
+                SectionLine { visible: !Updater.onPhone }
                 QQC2.Label {
+                    visible: !Updater.onPhone
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     wrapMode: Text.Wrap

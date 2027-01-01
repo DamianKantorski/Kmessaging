@@ -6,4 +6,6 @@
     <string name="channel_quiet">Messages, with the app\'s own sound</string>
     <string name="reply">Reply</string>
     <string name="me">Me</string>
+    <string name="updated">Updated to version %1$s</string>
+    <string name="updated_open">Tap to open it</string>
 </resources>

@@ -128,6 +128,11 @@ administratora.
   się ponownie. Pakiety stabilny i dev instalują
   się obok siebie, więc każdy trzyma się swojej odmiany. Pierwszą wersję, która to umie
   (0.8.0), trzeba zainstalować ręcznie.
+- **Android**: paczka pobiera się do prywatnego folderu aplikacji (sama tylko przez Wi-Fi),
+  a „Zainstaluj…” oddaje ją systemowi. System przyjmuje ją tylko z tym samym podpisem i za
+  pierwszym razem pyta o zgodę. Stabilna i dev instalują się obok siebie, więc każda trzyma się
+  swojej odmiany. Sklep Google Play nie pozwala aplikacjom aktualizować się samym: paczka dla
+  niego musiałaby nie mieć tej funkcji i uprawnienia `REQUEST_INSTALL_PACKAGES`.
 
 Każdy plik aktualizacji ma podpis Ed25519 (`<plik>.sig`; dla pakietu Arch `<plik>.ed25519`, bo pacman bierze `.sig` za podpis PGP), sprawdzany kluczem publicznym
 wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
@@ -137,7 +142,18 @@ wbudowanym w aplikację; bez ważnego podpisu nic się nie instaluje. Raz:
 git add packaging/update-pubkey.txt   # publiczny w repozytorium, wbudowywany przy budowaniu
 ```
 
-Potem `./release.sh` podpisuje AppImage, instalator, zip, .deb i pakiet Arch sam. Aktualizacja przychodzi tylko
+Paczka Androida ma jeszcze podpis samego Androida, zawsze tym samym kluczem. Raz:
+
+```fish
+./packaging/android-key.sh       # klucz w ~/.config/kmessaging/android (zrób kopię całego folderu!),
+git add packaging/android-cert.txt    # skrót certyfikatu w repozytorium
+```
+
+Bez tego klucza nikt nie dostanie już aktualizacji: trzeba by odinstalować aplikację i zalogować
+się od nowa. `./build-local.sh android` buduje paczkę i podpisuje ją (`android/sign.sh`).
+Plik `lineage` pozwala telefonom z paczkami sprzed 0.11 przejść na ten klucz bez odinstalowania.
+
+Potem `./release.sh` podpisuje AppImage, instalator, zip, .deb, pakiet Arch i paczkę Androida sam. Aktualizacja przychodzi tylko
 z wyższym numerem wersji, także dla wydań próbnych dev.
 
 ## Wersja rozwojowa (gałąź `dev`)

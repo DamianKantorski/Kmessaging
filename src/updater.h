@@ -33,6 +33,11 @@ class QTimer;
 // change places with the old ones as the app quits (update/folderupdate.h);
 // the folder has to be writable.
 //
+// Android: the package is downloaded to the app's own folder, by itself only
+// over a connection that costs nothing, and given to the system when asked
+// (android: UpdateReceiver.java), which takes it only from the key this one is
+// signed with (android/sign.sh) and ends the app for it.
+//
 // Builds without a public key do not update themselves: supported is false,
 // with the reason.
 class Updater : public QObject
@@ -61,7 +66,9 @@ class Updater : public QObject
     Q_PROPERTY(bool availableDev READ availableDev NOTIFY stateChanged)
     Q_PROPERTY(bool switching READ switching NOTIFY stateChanged)
     // installing asks for the administrator's password, and waits for a click
+    // (an Android package: for the user's word alone)
     Q_PROPERTY(bool asksPassword READ asksPassword CONSTANT)
+    Q_PROPERTY(bool onPhone READ onPhone CONSTANT)
     // the other flavour's bridge daemon accounts (WhatsApp, Messenger,
     // Instagram) on this computer, to import by hand (Settings > Updates)
     Q_PROPERTY(QString otherName READ otherName CONSTANT)
@@ -94,7 +101,8 @@ public:
     void setDevChannel(bool on);
     bool availableDev() const { return m_availableDev; }
     bool switching() const { return m_switching; }
-    bool asksPassword() const { return m_kind == Deb || m_kind == Pacman; }
+    bool asksPassword() const { return m_kind == Deb || m_kind == Pacman || m_kind == Apk; }
+    bool onPhone() const { return m_kind == Apk; }
 
     // once, at start: what the other flavour left when it went over to this
     // one (its bridge daemon's accounts, its autostart entry)
@@ -124,7 +132,7 @@ Q_SIGNALS:
     void progressChanged();
 
 private:
-    enum Kind { None, AppImage, WindowsService, Portable, Deb, Pacman };
+    enum Kind { None, AppImage, WindowsService, Portable, Deb, Pacman, Apk };
 
     void setState(State s, const QString &error = {});
     void onReleases(QNetworkReply *reply);

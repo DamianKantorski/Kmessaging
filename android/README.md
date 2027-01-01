@@ -12,6 +12,8 @@ android/in.sh android/build.sh x86_64               # dla emulatora; arm64-v8a: 
 ```
 
 Wynik: `build-dist/android/kmessaging-<procesor>.apk`, podpisany kluczem tego komputera, do prób, nie do rozdawania.
+Paczka do wydania: `./build-local.sh android` (`build.sh` i `sign.sh --dist`), podpisana stałym kluczem z `packaging/android-key.sh`.
+Telefon, który ma już paczkę z tym kluczem, przyjmie tylko takie: próbną też trzeba podpisać (`android/sign.sh arm64-v8a`).
 
 ## Emulator
 
@@ -36,6 +38,7 @@ android/emulator.sh stop
 | `app/java/…/KmService.java` | usługa w tle; gdy aplikacji nie ma, uruchamia jej rdzeń bez okna |
 | `app/java/…/CoreService.java` | ten rdzeń (`--hidden`): wszystkie sieci i powiadomienia |
 | `app/java/…/Parts.java`, `HandoverActivity.java` | otwarcie aplikacji, gdy rdzeń bez okna działa: kończy go i zaczyna od nowa |
+| `app/java/…/UpdateReceiver.java` | aktualizacja pobrana przez aplikację, oddana systemowi |
 | `app/java/…/BootReceiver.java` | start po włączeniu telefonu i po aktualizacji |
 | `app/java/…/Native.java` | to, o co prosi C++ (`src/androidplatform.cpp`): klucze w Keystore, pliki, powiadomienia |
 | `app/java/…/LoginActivity.java` | strona logowania sieci w systemowym WebView |
