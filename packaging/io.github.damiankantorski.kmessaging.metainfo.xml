@@ -123,6 +123,13 @@
   </categories>
 
   <releases>
+    <release version="0.11.0" date="2027-01-01">
+      <description>
+        <p>Kmessaging for Android phones, with every network, messages while it is closed, the camera and the gallery, and updates from the app.</p>
+        <p>People can be blocked. WhatsApp can be logged in to with a code. Older messages come as a chat is scrolled up, a whole album can be saved, and pictures can be made larger in the viewer.</p>
+        <p>Linked chats no longer lose their networks after a start, and the chat's scroll bar no longer jumps.</p>
+      </description>
+    </release>
     <release version="0.10.5" date="2026-12-31">
       <description>
         <p>WhatsApp, Messenger, Instagram and Signal: messages are no longer lost when the app is closed while they are still coming in. A download that hangs no longer holds up the messages behind it.</p>

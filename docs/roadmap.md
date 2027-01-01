@@ -1,5 +1,14 @@
 # Plan
 
+## 0.11: Android
+
+Wersja na telefon z aktualizacjami z aplikacji i stałym kluczem podpisu, blokowanie osób, logowanie do WhatsAppa kodem,
+starsze wiadomości przy przewijaniu. Wersja mobilna: [mobile.md](mobile.md).
+Do sprawdzenia: cała noc w tle, blokowanie na prawdziwych kontach, kod na jednym telefonie z WhatsAppem.
+
+0.11.1: animacje na telefonie. Interfejs nie ma być widocznie przerysowywany ani „skakać” (otwieranie czatu, klawiatura,
+listy, przełączanie sieci). Próby też na czystym Galaxy A35.
+
 ## 0.10: czaty łączone
 
 Czaty tej samej osoby z różnych sieci jako jedna rozmowa (`src/linked/`), dłuższe przewijanie,

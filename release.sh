@@ -26,11 +26,14 @@ for a in "$@"; do
 done
 [[ -n "$TAG" ]] || { echo "BŁĄD: podaj tag, np. ./release.sh v0.5.2" >&2; exit 1; }
 VER="${TAG#v}"
+# wydanie próbne dev z tym samym numerem co stabilne ma tag z końcówką:  ./release.sh v0.11.0-dev --niepelne
+[[ "$VER" == *-dev ]] && { VER="${VER%-dev}"; DEVTAG=1; } || DEVTAG=0
 CMAKE_VER="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 [[ "$VER" = "$CMAKE_VER" ]] || { echo "BŁĄD: tag $TAG nie zgadza się z wersją w CMakeLists.txt ($CMAKE_VER)" >&2; exit 1; }
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "BŁĄD: brak tagu $TAG (git tag -a $TAG -m ...)" >&2; exit 1; }
 
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
+(( ! DEVTAG )) || [[ "$DEV" == ON ]] || { echo "BŁĄD: tag $TAG jest dla wersji dev, a to gałąź stabilna" >&2; exit 1; }
 if [[ "$DEV" == ON ]]; then B=Kmessaging-dev b=kmessaging-dev; else B=Kmessaging b=kmessaging; fi
 # main i dev mogą mieć ten sam numer: tag stabilnej wydany z dev (albo odwrotnie) zmieniłby jej wydanie w próbne
 TAG_DEV="$(git show "$TAG^{commit}:CMakeLists.txt" | sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p')"

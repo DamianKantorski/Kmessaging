@@ -1,6 +1,6 @@
 # Wersja mobilna: Android i Ubuntu Touch
 
-Stan na 31.12.2026: etapy 1–4 zrobione, sprawdzone tylko w emulatorze. Zostaje prawdziwy telefon i snap.
+Stan na 1.01.2027: etapy 1–4 zrobione, sprawdzone na prawdziwych telefonach (Samsung, Oppo); Android wychodzi z 0.11.0. Zostaje snap.
 
 ## Co się przenosi
 
