@@ -6,7 +6,8 @@ Wersja na telefon z aktualizacjami z aplikacji i stałym kluczem podpisu, blokow
 starsze wiadomości przy przewijaniu. Wersja mobilna: [mobile.md](mobile.md).
 Do sprawdzenia: cała noc w tle, blokowanie na prawdziwych kontach, kod na jednym telefonie z WhatsAppem.
 
-0.11.1: animacje na telefonie. Interfejs nie ma być widocznie przerysowywany ani „skakać” (otwieranie czatu, klawiatura,
+0.11.1: awaria przy miniaturach zdjęć (`src/thumbnails.cpp`), całe obrazy w dymkach.
+0.11.2: animacje na telefonie. Interfejs nie ma być widocznie przerysowywany ani „skakać” (otwieranie czatu, klawiatura,
 listy, przełączanie sieci). Próby też na czystym Galaxy A35.
 
 ## 0.10: czaty łączone

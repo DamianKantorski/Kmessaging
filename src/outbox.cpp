@@ -278,7 +278,7 @@ void Outbox::sendAlbum(const Item &last)
     const Album album = m_albums.take(last.album);
     QVariantList files;
     for (const Prepared &p : album.files)
-        files << QVariantMap{{u"path"_s, p.path}};
+        files << QVariantMap{{u"path"_s, p.path}, {u"width"_s, p.size.width()}, {u"height"_s, p.size.height()}};
     const auto clean = [album] {
         for (const Prepared &p : album.files)
             if (p.temp)
@@ -322,6 +322,23 @@ void Outbox::setProgress(const QString &chatId, const QVariantMap &state)
     Q_EMIT preparingChanged();
 }
 
+// of a picture or a video as it is seen (turned as the camera was held); 0x0
+// for anything else
+static QSize shownSize(const QString &path)
+{
+    const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
+    if (mime.startsWith(u"image/")) {
+        const QImageReader reader(path);
+        const QSize size = reader.size();
+        if (size.isValid())
+            return reader.transformation() & QImageIOHandler::TransformationRotate90 ? size.transposed() : size;
+    } else if (mime.startsWith(u"video/")) {
+        if (const media::Info p = media::probe(path); p.ok && p.width > 0 && p.height > 0)
+            return {p.width, p.height};
+    }
+    return {0, 0};
+}
+
 void Outbox::next()
 {
     if (m_busy || m_queue.isEmpty())
@@ -355,7 +372,11 @@ void Outbox::next()
                 }
             });
         };
-        const Prepared prepared = prepare(item, tempDir, *cancelled, progress);
+        Prepared prepared = prepare(item, tempDir, *cancelled, progress);
+        // how large it is, for the bubble here and at the other end: without
+        // it they guess, and a picture is cut to what they guessed
+        if (!item.asDocument && !*cancelled)
+            prepared.size = shownSize(prepared.path);
         QMetaObject::invokeMethod(qApp, [self, item, prepared] {
             if (self)
                 self->finished(item, prepared);
@@ -407,6 +428,8 @@ void Outbox::finished(const Item &item, const Prepared &prepared)
                              {u"caption"_s, item.caption},
                              {u"reply_to"_s, item.replyTo},
                              {u"as_document"_s, item.asDocument},
+                             {u"width"_s, prepared.size.width()},
+                             {u"height"_s, prepared.size.height()},
                              {u"key"_s, Messenger::makeKey()}};
     // kmessaging-bridged copies the file before it answers, Telegram answers
     // once the upload is done: ours can go then

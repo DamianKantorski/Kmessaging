@@ -1765,6 +1765,7 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
             const QString path = v.toMap().value(u"path"_s).toString();
             const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
             files.append(QJsonObject{{"path"_L1, path}, {"mime"_L1, mime},
+                                     {"width"_L1, v.toMap().value(u"width"_s).toInt()}, {"height"_L1, v.toMap().value(u"height"_s).toInt()},
                                      {"kind"_L1, mime.startsWith("video/"_L1) ? u"video"_s : u"image"_s}});
         }
         p.insert("files"_L1, files);

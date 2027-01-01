@@ -14,6 +14,7 @@
 #include <QUrl>
 
 #include <cmath>
+#include <memory>
 
 namespace {
 // decoded thumbnails in memory, cost in KiB. Small: what is on screen is in
@@ -62,15 +63,32 @@ QSize targetSize(const QSize &shown, const QSize &requested)
     return QSize(std::max(1, int(std::ceil(shown.width() * k))), std::max(1, int(std::ceil(shown.height() * k))));
 }
 
-class Response : public QQuickImageResponse, public QRunnable
+// What is asked for, and the way back to whoever asked. Qt's picture thread
+// deletes its answer as soon as it hears that it is finished: said from the
+// thread that decodes, by an answer that was the work too, that could be
+// before the saying was over, and the app ended (until 0.11.0). So the work is
+// an object of its own, and the answer says it in its own thread.
+class Response : public QQuickImageResponse
 {
 public:
-    Response(const QString &path, const QSize &requested)
-        : m_path(path)
-        , m_requested(requested)
+    struct Asked
     {
-        setAutoDelete(false);
+        QMutex lock;
+        Response *who = nullptr;
+    };
+
+    Response()
+        : m_asked(std::make_shared<Asked>())
+    {
+        m_asked->who = this;
     }
+    ~Response() override
+    {
+        QMutexLocker l(&m_asked->lock);
+        m_asked->who = nullptr;
+    }
+
+    std::shared_ptr<Asked> asked() const { return m_asked; }
 
     QQuickTextureFactory *textureFactory() const override
     {
@@ -78,10 +96,44 @@ public:
     }
     QString errorString() const override { return m_error; }
 
+    // from the thread that decodes; nobody may be there any more
+    static void tell(const std::shared_ptr<Asked> &asked, const QImage &image, const QString &error)
+    {
+        QMutexLocker l(&asked->lock);
+        if (Response *r = asked->who)
+            QMetaObject::invokeMethod(r, [r, image, error] {
+                r->m_image = image;
+                r->m_error = error;
+                Q_EMIT r->finished();
+            }, Qt::QueuedConnection);
+    }
+
+private:
+    std::shared_ptr<Asked> m_asked;
+    QImage m_image;
+    QString m_error;
+};
+
+class Work : public QRunnable
+{
+public:
+    Work(const QString &path, const QSize &requested, std::shared_ptr<Response::Asked> asked)
+        : m_path(path)
+        , m_requested(requested)
+        , m_asked(std::move(asked))
+    {
+    }
+
     void run() override
     {
+        {
+            // (scrolled past before its turn came)
+            QMutexLocker l(&m_asked->lock);
+            if (!m_asked->who)
+                return;
+        }
         load();
-        Q_EMIT finished();
+        Response::tell(m_asked, m_image, m_error);
     }
 
 private:
@@ -142,6 +194,7 @@ private:
 
     QString m_path;
     QSize m_requested;
+    std::shared_ptr<Response::Asked> m_asked;
     QImage m_image;
     QString m_error;
 };
@@ -165,8 +218,8 @@ ThumbnailProvider::ThumbnailProvider()
 
 QQuickImageResponse *ThumbnailProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
 {
-    auto *r = new Response(QUrl::fromPercentEncoding(id.toUtf8()), requestedSize);
-    m_pool.start(r);
+    auto *r = new Response;
+    m_pool.start(new Work(QUrl::fromPercentEncoding(id.toUtf8()), requestedSize, r->asked()));
     return r;
 }
 

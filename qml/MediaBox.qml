@@ -78,13 +78,18 @@ Item {
 
     signal openRequested(var message)
 
-    readonly property real naturalW: media.width > 0 ? media.width : still.width > 0 ? still.width : Kirigami.Units.gridUnit * 16
-    readonly property real naturalH: media.height > 0 ? media.height : still.height > 0 ? still.height : Kirigami.Units.gridUnit * 12
+    // one of an album: the grid gives the size, and the picture is cut to it
+    property bool tile: false
+    // (not every network says how large a picture is: then from its file)
+    readonly property size sized: !tile && hasFile && !stillOnly && !(media.width > 0 && media.height > 0) ? Desktop.pictureSize(media.path) : Qt.size(0, 0)
+    readonly property bool told: media.width > 0 && media.height > 0
+    readonly property real naturalW: told ? media.width : still.width > 0 ? still.width : sized.width > 0 ? sized.width : Kirigami.Units.gridUnit * 16
+    readonly property real naturalH: told ? media.height : still.height > 0 ? still.height : sized.height > 0 ? sized.height : Kirigami.Units.gridUnit * 12
     readonly property real scale_: isSticker ? Math.min(1, Kirigami.Units.gridUnit * (isEmoji ? 6 : 8) / Math.max(naturalW, naturalH))
                                              : Math.min(1, maxWidth / naturalW, maxHeight / naturalH)
 
     implicitWidth: isEmote ? emote.width * emoteScale : Math.max(Kirigami.Units.gridUnit * 6, naturalW * scale_)
-    implicitHeight: isEmote ? emote.height * emoteScale : Math.max(Kirigami.Units.gridUnit * (isSticker ? 4 : 5), naturalH * scale_)
+    implicitHeight: isEmote ? emote.height * emoteScale : Math.max(Kirigami.Units.gridUnit * (isSticker ? 4 : kind === "image" ? 2.5 : 5), naturalH * scale_)
 
     Rectangle {
         id: picture
@@ -107,7 +112,8 @@ Item {
             anchors.fill: canvas
             source: Desktop.thumbUrl(box.shownPath)
             visible: !box.animating
-            fillMode: box.isSticker ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+            // whole, whatever its shape (a screenshot, a panorama)
+            fillMode: box.tile || box.kind === "video_note" ? Image.PreserveAspectCrop : Image.PreserveAspectFit
             asynchronous: true
             smooth: true
             sourceSize.width: Math.ceil(canvas.width * Screen.devicePixelRatio)
@@ -123,7 +129,7 @@ Item {
             visible: source.toString() !== ""
             // WhatsApp's animated WebP as it is; Telegram's WebM converted
             source: box.animUrl
-            crop: box.gifFile
+            crop: box.gifFile && box.tile
             sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
             // only animated while somebody can see it
             playing: box.visibleNow

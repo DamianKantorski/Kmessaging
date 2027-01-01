@@ -48,6 +48,7 @@ Item {
             readonly property bool wide: grid.wideLast && index === 2
             message: grid.items[index]
             keeps: grid.keeps
+            tile: true
             x: wide ? 0 : (index % 2) * (grid.tile + grid.gap)
             y: Math.floor(index / 2) * (grid.tile + grid.gap)
             width: wide ? grid.tile * 2 + grid.gap : grid.tile

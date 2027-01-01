@@ -80,6 +80,8 @@ public:
     // a local picture scaled once and cached (thumbnails.h); give the Image
     // a sourceSize
     Q_INVOKABLE QUrl thumbUrl(const QString &path) const;
+    // how large a picture is as it is seen, from the head of its file; 0x0: none
+    Q_INVOKABLE QSize pictureSize(const QString &path) const;
     // two message times on the same local day (the day separators)
     Q_INVOKABLE bool sameDay(double a, double b) const;
     // a message of one to three emoji and nothing else (shown large, no
