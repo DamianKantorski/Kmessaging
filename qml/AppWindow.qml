@@ -73,6 +73,11 @@ Kirigami.ApplicationWindow {
                                              ? Math.max(0, root.height - Qt.inputMethod.keyboardRectangle.y / Screen.devicePixelRatio) : 0
             scale: Settings.uiScale
             transformOrigin: Item.TopLeft
+            // a phone's settings are a window of their own: this one's page
+            // goes first, and comes back after
+            opacity: root.away ? 0 : 1
+            layer.enabled: Desktop.phone && opacity > 0 && opacity < 1
+            Behavior on opacity { enabled: Desktop.phone; NumberAnimation { duration: root.away ? 90 : 200 } }
 
             Loader {
                 anchors.fill: parent
@@ -138,54 +143,12 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // a phone (Desktop.phone): one thing at a time over the whole window, the
-    // list with the networks under it, or a chat with an arrow back
+    // a phone (Desktop.phone): one thing at a time over the whole window
     Component {
         id: phoneLayout
-        Item {
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 0
-                visible: !root.chatShown
-                Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    ChatLists {
-                        id: phoneLists
-                        Component.onCompleted: root.phoneChats = phoneLists
-                        anchors.fill: parent
-                    }
-                    Loader {
-                        anchors.fill: parent
-                        z: 1000
-                        active: root.needsLogin
-                        sourceComponent: root.isSession ? sessionLogin : root.bridge ? bridgeLogin : telegramLogin
-                    }
-                }
-                Kirigami.Separator {
-                    Layout.fillWidth: true
-                    visible: phoneRail.visible
-                }
-                ServiceRail {
-                    id: phoneRail
-                    // (a search needs the room for what it finds)
-                    visible: !phoneLists.searching && !(Qt.inputMethod.visible && Qt.inputMethod.keyboardRectangle.height > 0)
-                    Layout.fillWidth: true
-                    horizontal: true
-                    telegramUnread: Telegram.unread
-                    telegramReady: Telegram.ready
-                }
-            }
-            // (a pane is one chat's for good, as in the tabs)
-            Repeater {
-                model: root.chatShown ? [Workspace.focusChat] : []
-                delegate: ChatPane {
-                    required property string modelData
-                    anchors.fill: parent
-                    chatId: modelData
-                    focused: true
-                }
-            }
+        PhoneLayout {
+            id: pages
+            Component.onCompleted: root.phoneChats = pages
         }
     }
 
@@ -204,13 +167,28 @@ Kirigami.ApplicationWindow {
     Shortcut { sequence: "Ctrl+0"; onActivated: Settings.zoomReset() }
     Shortcut { sequences: [StandardKey.Preferences, "Ctrl+,"]; onActivated: root.openSettings() }
 
+    property bool away: false
     function openSettings() {
         settingsLoader.active = true;
-        settingsLoader.item.open();
+        if (Desktop.phone && Kirigami.Units.longDuration > 1) {
+            away = true;
+            leaving.start();
+        } else {
+            settingsLoader.item.open();
+        }
     }
     function openAbout() {
         settingsLoader.active = true;
         settingsLoader.item.openAbout();
+    }
+    Timer {
+        id: leaving
+        interval: 90
+        onTriggered: settingsLoader.item.open()
+    }
+    Connections {
+        target: settingsLoader.item
+        function onVisibleChanged() { if (!settingsLoader.item.visible) root.away = false }
     }
     // the window of the linked chats: a new group, or that one
     function openLinked(id) {

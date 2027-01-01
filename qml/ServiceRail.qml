@@ -16,14 +16,19 @@ Rectangle {
     // Session (libsession, in the app), at the end
     // the order down the rail: WhatsApp, Telegram, then the other networks
     // of kmessaging-bridged (Messenger, Instagram, ...)
-    readonly property var services: {
+    // (the same list stays the same one: a new one would have all that is made
+    // of it made again)
+    readonly property string order: {
         const b = Bridges.names;
         const first = b.indexOf("whatsapp") >= 0 ? ["whatsapp"] : [];
         const rest = first.concat(["telegram"], b.filter(n => n !== "whatsapp"));
         const all = SessionNet.available ? rest.concat(["session"]) : rest;
         // chats linked across them, once there are any
-        return LinkedChats.groups.length > 0 ? all.concat(["linked"]) : all;
+        return (LinkedChats.groups.length > 0 ? all.concat(["linked"]) : all).join();
     }
+    readonly property var services: order.split(",")
+    // where a phone's pages are, between two networks while they move
+    property real place: 0
 
     Kirigami.Theme.colorSet: Kirigami.Theme.Header
     Kirigami.Theme.inherit: false
@@ -43,22 +48,22 @@ Rectangle {
 
         Layout.fillWidth: true
         implicitHeight: Kirigami.Units.gridUnit * 3.5
-        hoverEnabled: true
+        // (a finger that stays is no mouse over it: its tip stayed too)
+        hoverEnabled: !Desktop.phone
         onClicked: Settings.currentService = service
         QQC2.ToolTip.text: label + (loggedOut ? " — " + qsTr("logged out, log in again") : ready ? "" : " — " + qsTr("not logged in"))
         QQC2.ToolTip.visible: hovered
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 
         background: Rectangle {
-            color: button.current ? Qt.alpha(Kirigami.Theme.highlightColor, 0.18)
+            color: button.current && !rail.horizontal ? Qt.alpha(Kirigami.Theme.highlightColor, 0.18)
                                   : button.hovered ? Qt.alpha(Kirigami.Theme.textColor, 0.07) : "transparent"
             // the current one's mark, against the edge
             Rectangle {
-                visible: button.current
-                width: rail.horizontal ? parent.width * 0.6 : 3
-                height: rail.horizontal ? 3 : parent.height * 0.6
-                x: rail.horizontal ? (parent.width - width) / 2 : 0
-                y: rail.horizontal ? 0 : (parent.height - height) / 2
+                visible: button.current && !rail.horizontal
+                width: 3
+                height: parent.height * 0.6
+                y: (parent.height - height) / 2
                 radius: 1.5
                 color: Kirigami.Theme.highlightColor
             }
@@ -146,7 +151,7 @@ Rectangle {
         readonly property real cell: over ? width / (Math.max(1, Math.floor(width / least - 0.5)) + 0.5) : width / Math.max(1, count)
 
         function showCurrent() {
-            const at = rail.services.indexOf(Settings.currentService);
+            const at = rail.horizontal ? rail.place : rail.services.indexOf(Settings.currentService);
             if (over && at >= 0)
                 contentX = Math.max(0, Math.min(contentWidth - width, Math.max(Math.min(contentX, at * cell), (at + 1) * cell - width)));
         }
@@ -166,6 +171,27 @@ Rectangle {
         Connections {
             target: Settings
             function onCurrentServiceChanged() { strip.showCurrent() }
+        }
+        Connections {
+            target: rail
+            enabled: rail.horizontal
+            function onPlaceChanged() { strip.showCurrent() }
+        }
+
+        // the current one's mark, along with the pages
+        Rectangle {
+            visible: rail.horizontal
+            x: rail.place * strip.cell
+            width: strip.cell
+            height: strip.height
+            color: Qt.alpha(Kirigami.Theme.highlightColor, 0.18)
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width * 0.6
+                height: 3
+                radius: 1.5
+                color: Kirigami.Theme.highlightColor
+            }
         }
 
         GridLayout {

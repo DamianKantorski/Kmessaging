@@ -64,6 +64,7 @@ Item {
     // the text the shown results are for: while it differs, a search is under way
     property string searchedFor: ""
     function endSearch() { searchField.clear(); }
+    readonly property bool typing: searchField.activeFocus
     readonly property bool searching: !collapsed && searchField.typed.length > 0
 
     View {

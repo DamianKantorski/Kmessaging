@@ -164,7 +164,7 @@ Item {
     }
     Timer {
         id: settling
-        interval: 1550 * del.tempo
+        interval: 950 * del.tempo
         onTriggered: {
             del.vanishing = del.groups.fate(del.crumblingId) !== "revoked";
             del.folding = 0;
@@ -181,7 +181,7 @@ Item {
         property: "folding"
         from: 0
         to: 1
-        duration: 1050 * del.tempo
+        duration: 640 * del.tempo
         easing.type: Easing.InOutCubic
         onFinished: del.closed()
     }
@@ -222,7 +222,7 @@ Item {
             source: bubbleColumn
             area: Qt.rect(0, 0, 0, 0)
             direction: del.mine ? -1 : 1
-            duration: 3125 * del.tempo
+            duration: 1900 * del.tempo
             Component.onCompleted: {
                 area = Qt.rect(-edge, -edge, bubbleColumn.width + edge * 2, bubbleColumn.height + edge * 2);
                 dustLoader.at = bubbleColumn.mapToItem(del, -edge, -edge);

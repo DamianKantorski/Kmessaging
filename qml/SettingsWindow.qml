@@ -30,6 +30,8 @@ QQC2.ApplicationWindow {
     function back() {
         if (Desktop.phone && pageOpen)
             pageOpen = false;
+        else if (moves)
+            depart.restart();
         else
             close();
     }
@@ -43,7 +45,132 @@ QQC2.ApplicationWindow {
     readonly property var wall: Settings.backgroundFor(wallFor, Settings.serviceBackgrounds)
     function setWall(key, value) { Settings.setBackgroundFor(wallFor, key, value); }
 
+    // ---- on a phone nothing comes or goes at once
+    readonly property bool moves: Desktop.phone && Kirigami.Units.longDuration > 1
+    // the window's content: 0 not there .. 1
+    property real there: 1
+    // a page just opened (or the list of them, gone back to) on its way in
+    property real turned: 1
+    property int turnedFrom: 1
+    onPageOpenChanged: {
+        if (!moves || !visible)
+            return;
+        turnedFrom = pageOpen ? 1 : -1;
+        turned = 0;
+        turning.frames = 0;
+        turning.start();
+    }
+    // (once it is made and has been drawn: the long frames are not of the move)
+    FrameAnimation {
+        id: turning
+        property int frames: 0
+        onTriggered: {
+            if (++frames < 3)
+                return;
+            stop();
+            turn.restart();
+        }
+    }
+    FrameAnimation {
+        id: arriving
+        property int frames: 0
+        onTriggered: {
+            if (++frames < 3)
+                return;
+            stop();
+            arrive.restart();
+        }
+    }
+    NumberAnimation { id: turn; target: dialog; property: "turned"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
+    NumberAnimation { id: arrive; target: dialog; property: "there"; to: 1; duration: 210; easing.type: Easing.OutCubic }
+    NumberAnimation { id: depart; target: dialog; property: "there"; to: 0; duration: 90; onFinished: { dialog.close(); dialog.there = 1; } }
+
+    // another skin: the old look fades off the new one
+    function wear(id) {
+        if (!moves || Skins.active === id || !oldLook.take(() => { Skins.active = id; }))
+            Skins.active = id;
+    }
+    Rectangle {
+        id: oldLook
+        // (all of the window, under the system's bars too: the content stops
+        // short of them)
+        parent: {
+            let top = dialog.contentItem;
+            while (top.parent)
+                top = top.parent;
+            return top;
+        }
+        anchors.fill: parent
+        z: 9999
+        visible: false
+        property var then: null
+        function take(next): bool {
+            if (then)
+                return false;
+            color = dialog.color;
+            then = next;
+            return parent.grabToImage(got => {
+                picture.source = got.url;
+                picture.held = got;
+                opacity = 1;
+                visible = true;
+                // (drawn once before the colours change under it)
+                changing.restart();
+            });
+        }
+        Image {
+            id: picture
+            property var held: null
+            anchors.fill: parent
+            cache: false
+        }
+        Timer {
+            id: changing
+            interval: 34
+            onTriggered: {
+                const next = oldLook.then;
+                oldLook.then = null;
+                next();
+                fading.frames = 0;
+                fading.start();
+            }
+        }
+        // (the new colours are the work of the first frames after)
+        FrameAnimation {
+            id: fading
+            property int frames: 0
+            onTriggered: {
+                if (++frames < 3)
+                    return;
+                stop();
+                fade.restart();
+            }
+        }
+        NumberAnimation {
+            id: fade
+            target: oldLook
+            property: "opacity"
+            from: 1
+            to: 0
+            duration: 300
+            easing.type: Easing.InOutQuad
+            onFinished: {
+                oldLook.visible = false;
+                picture.source = "";
+                picture.held = null;
+            }
+        }
+        // nothing is touched through it
+        MouseArea { anchors.fill: parent }
+    }
+
     function open() {
+        if (moves && !visible) {
+            depart.stop();
+            there = 0;
+            arriving.frames = 0;
+            arriving.start();
+        }
         show();
         raise();
         requestActivate();
@@ -189,7 +316,7 @@ QQC2.ApplicationWindow {
         checked: Skins.active === skin.id
         // (a click must not break the binding: the C++ side decides)
         onClicked: {
-            Skins.active = skin.id;
+            dialog.wear(skin.id);
             checked = Qt.binding(() => Skins.active === card.skin.id);
         }
         Accessible.name: skin.name
@@ -583,11 +710,18 @@ QQC2.ApplicationWindow {
     header: PhoneBar {
         title: dialog.pageOpen ? dialog.categories[dialog.page].name : dialog.title
         onBack: dialog.back()
+        opacity: dialog.there
     }
 
     RowLayout {
         anchors.fill: parent
         spacing: 0
+        opacity: dialog.there * dialog.turned
+        layer.enabled: Desktop.phone && opacity > 0 && opacity < 1
+        transform: Translate {
+            x: (1 - dialog.turned) * dialog.turnedFrom * Kirigami.Units.gridUnit * 3
+            y: (1 - dialog.there) * Kirigami.Units.gridUnit * 1.5
+        }
 
         // on a phone as in its own settings: a row each, in groups on cards
         Flickable {
@@ -1569,7 +1703,7 @@ QQC2.ApplicationWindow {
                             source: sampleBubble
                             area: Qt.rect(-4, -4, sampleBubble.width + 8, sampleBubble.height + 8)
                             direction: -1
-                            duration: 3125 * Math.max(0.4, Math.min(2, Kirigami.Units.longDuration / 200)) / Settings.dustSpeed
+                            duration: 1900 * Math.max(0.4, Math.min(2, Kirigami.Units.longDuration / 200)) / Settings.dustSpeed
                             onFinished: { sampleBubble.opacity = 0; sampleDust.active = false; back.start(); }
                         }
                     }

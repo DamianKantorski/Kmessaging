@@ -30,6 +30,8 @@ FocusScope {
     }
     required property bool focused
     property bool inGroup: false
+    // it has its messages
+    readonly property bool ready: rows.ready
     readonly property var chat: chatView.object
     readonly property bool isGroup: chat.type === "CHAT_TYPE_GROUP" || chat.type === "CHAT_TYPE_COMMUNITY"
     readonly property string typingText: H.typingLine(root.typing[chatId], isGroup)

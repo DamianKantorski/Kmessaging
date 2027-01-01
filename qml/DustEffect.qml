@@ -13,7 +13,7 @@ Item {
     required property rect area
     // which way it blows: 1 right, -1 left
     property int direction: 1
-    property int duration: 3125
+    property int duration: 1900
     property bool showSource: false
     readonly property alias time: fall.time
     signal finished()
@@ -54,11 +54,26 @@ Item {
         property vector4d shot: Qt.vector4d(dust.direction > 0 ? dust.around : dust.ahead, dust.above, dust.area.width, dust.area.height)
         fragmentShader: "qrc:/shaders/dust.frag.qsb"
         Component.onCompleted: seed = Math.floor(Math.random() * 90)
-        NumberAnimation on time {
-            from: 0
-            to: 1
-            duration: dust.duration
-            onFinished: dust.finished()
+        // by the clock: Qt counts an animation's time in frames of the screen,
+        // and where they are late (a phone, for which this is much to draw) or
+        // more than it thinks, the dust fell slower or faster
+        FrameAnimation {
+            property real since: 0
+            running: true
+            onTriggered: {
+                const now = Date.now();
+                if (since === 0)
+                    since = now;
+                fall.time = Math.min(1, (now - since) / dust.duration);
+                if (fall.time >= 1) {
+                    running = false;
+                    dust.finished();
+                }
+            }
         }
+        // (on a phone's dense screen each pixel would be worked out nine times)
+        layer.enabled: Desktop.phone && Screen.devicePixelRatio > 1.5
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.ceil(width * 1.5), Math.ceil(height * 1.5))
     }
 }

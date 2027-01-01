@@ -153,6 +153,13 @@ static int run(int argc, char *argv[])
     if (!qEnvironmentVariableIsSet("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"))
         qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", "");
 
+#ifdef Q_OS_ANDROID
+    // animations by the clock, not by counted frames: a phone's are late now
+    // and then, and what moves was late with them
+    if (!qEnvironmentVariableIsSet("QSG_USE_SIMPLE_ANIMATION_DRIVER"))
+        qputenv("QSG_USE_SIMPLE_ANIMATION_DRIVER", "1");
+#endif
+
     applog::start();
 #ifdef Q_OS_ANDROID
     if (argc > 1 && std::strcmp(argv[argc - 1], "--hidden") == 0)
