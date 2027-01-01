@@ -120,7 +120,7 @@ func (r *rig) pictures(n int) []map[string]any {
 		if err := os.WriteFile(p, []byte{0x89, 'P', 'N', 'G', byte(i)}, 0o600); err != nil {
 			r.t.Fatal(err)
 		}
-		out = append(out, map[string]any{"path": p, "mime": "image/png", "kind": "image"})
+		out = append(out, map[string]any{"path": p, "mime": "image/png", "kind": "image", "width": 100 + i, "height": 50})
 	}
 	return out
 }
@@ -207,6 +207,13 @@ func TestAlbumOneByOne(t *testing.T) {
 		r.status(evt, "sent")
 		if k, part := albumOf(t, r.event(evt)); k == "" || k != key || part != float64(i) {
 			t.Errorf("picture %d: album %q part %v", i, k, part)
+		}
+		// how large it is goes along, or the other end guesses
+		var c struct {
+			Info struct{ W, H int }
+		}
+		if err := json.Unmarshal([]byte(r.event(evt).Content), &c); err != nil || c.Info.W != 100+i || c.Info.H != 50 {
+			t.Errorf("picture %d: %dx%d %v", i, c.Info.W, c.Info.H, err)
 		}
 	}
 }

@@ -13,6 +13,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QSize>
 #include <QQmlEngine>
 #include <QStringList>
 #include <QVariantMap>
@@ -76,6 +77,7 @@ private:
         QString path;     // what to send
         bool temp = false; // ours to delete once sent
         QString error;
+        QSize size{0, 0}; // as it is seen, 0x0: not known
     };
 
     void next();

@@ -99,6 +99,25 @@ QUrl Desktop::thumbUrl(const QString &path) const
     return ThumbnailProvider::urlFor(path);
 }
 
+QSize Desktop::pictureSize(const QString &path) const
+{
+    static QHash<QString, QSize> known;
+    if (path.isEmpty())
+        return {0, 0};
+    if (const auto it = known.constFind(path); it != known.cend())
+        return *it;
+    const QImageReader reader(path);
+    QSize size = reader.size();
+    if (!size.isValid())
+        size = {0, 0};
+    else if (reader.transformation() & QImageIOHandler::TransformationRotate90)
+        size.transpose();
+    if (known.size() > 2000)
+        known.clear();
+    known.insert(path, size);
+    return size;
+}
+
 QString Desktop::localPath(const QUrl &url) const
 {
 #ifdef Q_OS_ANDROID

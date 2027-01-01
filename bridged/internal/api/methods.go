@@ -673,9 +673,11 @@ func (s *Server) sendAlbum(ctx context.Context, raw json.RawMessage) (any, error
 		Caption string `json:"caption"`
 		ReplyTo string `json:"reply_to"`
 		Files   []struct {
-			Path string `json:"path"`
-			Mime string `json:"mime"`
-			Kind string `json:"kind"`
+			Path   string `json:"path"`
+			Mime   string `json:"mime"`
+			Kind   string `json:"kind"`
+			Width  int    `json:"width"`
+			Height int    `json:"height"`
 		} `json:"files"`
 	}](raw)
 	if err != nil {
@@ -687,7 +689,7 @@ func (s *Server) sendAlbum(ctx context.Context, raw json.RawMessage) (any, error
 	}
 	files := make([]mx.MediaInfo, len(p.Files))
 	for i, f := range p.Files {
-		files[i] = mx.MediaInfo{Path: f.Path, Mime: f.Mime, Kind: f.Kind}
+		files[i] = mx.MediaInfo{Path: f.Path, Mime: f.Mime, Kind: f.Kind, Width: f.Width, Height: f.Height}
 	}
 	if len(files) == 0 {
 		return nil, errf("bad_params", "no files")

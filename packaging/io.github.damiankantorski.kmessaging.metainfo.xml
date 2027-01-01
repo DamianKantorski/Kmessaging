@@ -123,6 +123,12 @@
   </categories>
 
   <releases>
+    <release version="0.11.1" date="2027-01-01">
+      <description>
+        <p>The app no longer closes now and then while a chat with photos is scrolled.</p>
+        <p>Pictures show whole in their bubbles, screenshots and panoramas too, and those sent say how large they are.</p>
+      </description>
+    </release>
     <release version="0.11.0" date="2027-01-01">
       <description>
         <p>Kmessaging for Android phones, with every network, messages while it is closed, the camera and the gallery, and updates from the app.</p>
