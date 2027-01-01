@@ -57,11 +57,14 @@ func (c *Connector) GetName() bridgev2.BridgeName {
 }
 
 func (c *Connector) GetLoginFlows() []bridgev2.LoginFlow {
-	return []bridgev2.LoginFlow{{Name: l10n.Unlocalized("Demo account"), Description: l10n.Unlocalized("Log in with any name"), ID: "name"}}
+	return []bridgev2.LoginFlow{{Name: l10n.Unlocalized("Demo account"), Description: l10n.Unlocalized("Log in with any name"), ID: "name"},
+		{Name: l10n.Unlocalized("Demo code"), Description: l10n.Unlocalized("A code that changes after a while, then in"), ID: "code"}}
 }
 
 func (c *Connector) CreateLogin(ctx context.Context, user *bridgev2.User, flowID string) (bridgev2.LoginProcess, error) {
-	if flowID != "name" {
+	if flowID == "code" {
+		return &codeLogin{login: login{c: c, user: user}, gone: make(chan struct{})}, nil
+	} else if flowID != "name" {
 		return nil, bridgev2.ErrInvalidLoginFlowID
 	}
 	return &login{c: c, user: user}, nil
@@ -131,6 +134,47 @@ func (l *login) SubmitUserInput(ctx context.Context, input map[string]string) (*
 			{Type: bridgev2.LoginInputFieldTypePassword, ID: "pin", Name: l10n.Unlocalized("PIN"), Optional: true},
 		}},
 	}, nil
+}
+
+// codeLogin: a code to show, as WhatsApp's for its phone: another after a
+// while, and logged in a while after that
+type codeLogin struct {
+	login
+	shown int
+	once  sync.Once
+	gone  chan struct{}
+}
+
+func (l *codeLogin) Cancel() { l.once.Do(func() { close(l.gone) }) }
+
+func (l *codeLogin) step() *bridgev2.LoginStep {
+	l.shown++
+	return &bridgev2.LoginStep{
+		Type:         bridgev2.LoginStepTypeDisplayAndWait,
+		StepID:       "demo.code",
+		Instructions: l10n.Unlocalized("Type this code nowhere: it is a demo."),
+		DisplayAndWaitParams: &bridgev2.LoginDisplayAndWaitParams{
+			Type: bridgev2.LoginDisplayTypeCode, Data: fmt.Sprintf("DEMO-000%d", l.shown)},
+	}
+}
+
+func (l *codeLogin) Start(ctx context.Context) (*bridgev2.LoginStep, error) { return l.step(), nil }
+
+func (l *codeLogin) Wait(ctx context.Context) (*bridgev2.LoginStep, error) {
+	select {
+	case <-time.After(20 * time.Second):
+	case <-l.gone:
+		return nil, context.Canceled
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	if l.shown < 2 {
+		return l.step(), nil
+	}
+	if _, err := l.login.SubmitUserInput(ctx, map[string]string{"name": "Code"}); err != nil {
+		return nil, err
+	}
+	return l.complete, nil
 }
 
 // ---- the made-up world ----
@@ -211,10 +255,13 @@ type client struct {
 	mu   sync.Mutex
 	sent map[networkid.MessageID]bool
 	seq  int
+	// chats of those who were blocked: nothing comes from them
+	blocked map[networkid.PortalID]bool
 }
 
 var (
 	_ bridgev2.NetworkAPI                    = (*client)(nil)
+	_ bridgev2.UserBlockingNetworkAPI        = (*client)(nil)
 	_ bridgev2.BackfillingNetworkAPI         = (*client)(nil)
 	_ bridgev2.ReactionHandlingNetworkAPI    = (*client)(nil)
 	_ bridgev2.ReadReceiptHandlingNetworkAPI = (*client)(nil)
@@ -419,6 +466,7 @@ func (cl *client) GetCapabilities(ctx context.Context, portal *bridgev2.Portal) 
 		ReadReceipts:        true,
 		TypingNotifications: true,
 		File:                files,
+		BlockUser:           portal != nil && portal.RoomType == database.RoomTypeDM,
 	}
 }
 
@@ -555,7 +603,23 @@ func (cl *client) nextID() networkid.MessageID {
 	return networkid.MessageID(fmt.Sprintf("m%d-%d", time.Now().UnixNano(), cl.seq))
 }
 
+func (cl *client) HandleMatrixBlockUser(ctx context.Context, msg *bridgev2.MatrixBlockUser) error {
+	cl.mu.Lock()
+	defer cl.mu.Unlock()
+	if cl.blocked == nil {
+		cl.blocked = map[networkid.PortalID]bool{}
+	}
+	cl.blocked[msg.Portal.ID] = msg.Content.Block
+	return nil
+}
+
 func (cl *client) incoming(chatID, from, body string, replyTo networkid.MessageID) {
+	cl.mu.Lock()
+	blocked := cl.blocked[cl.portalKey(chatID).ID]
+	cl.mu.Unlock()
+	if blocked {
+		return
+	}
 	msg := text(body)
 	if replyTo != "" {
 		msg.ReplyTo = &networkid.MessageOptionalPartID{MessageID: replyTo}

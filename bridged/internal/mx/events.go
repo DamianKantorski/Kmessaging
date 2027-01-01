@@ -184,6 +184,11 @@ func (c *Connector) applyState(ctx context.Context, roomID string, evtType event
 		var v event.RoomAvatarEventContent
 		_ = json.Unmarshal(raw, &v)
 		_ = c.Store.SetRoomField(ctx, roomID, "avatar", string(v.URL))
+	case event.StateBridge:
+		// (the connectors say here that someone was blocked, on whichever device)
+		var v event.BridgeEventContent
+		_ = json.Unmarshal(raw, &v)
+		_ = c.Store.SetRoomField(ctx, roomID, "blocked", b2i(v.Channel.UserBlocked))
 	case event.StateMember:
 		var v event.MemberEventContent
 		_ = json.Unmarshal(raw, &v)

@@ -130,3 +130,32 @@ func TestLastingLogin(t *testing.T) {
 		t.Error("a login with a QR code is not the connector's own")
 	}
 }
+
+// a code that got old while the user looked for the place to type it is
+// replaced, but not for ever
+func TestPhoneLoginKeepsCodeFresh(t *testing.T) {
+	p := waitingLogin(nil)
+	p.shown = &bridgev2.LoginStep{
+		Type: bridgev2.LoginStepTypeDisplayAndWait, StepID: waconnector.LoginStepIDCode,
+		DisplayAndWaitParams: &bridgev2.LoginDisplayAndWaitParams{Type: bridgev2.LoginDisplayTypeCode, Data: "OLD1-OLD1"},
+	}
+	var asked atomic.Int32
+	p.another = func(context.Context) (string, error) { asked.Add(1); return "NEW2-NEW2", nil }
+	p.lasts, p.until = 40*time.Millisecond, time.Now().Add(400*time.Millisecond)
+	p.coded()
+	go p.keepFresh()
+	time.Sleep(120 * time.Millisecond)
+	if asked.Load() != 0 {
+		t.Fatal("asked for a code while not connected")
+	}
+	p.handle(&events.QR{Codes: []string{"new"}})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	step, err := p.Wait(ctx)
+	if err != nil || step.DisplayAndWaitParams.Data != "NEW2-NEW2" {
+		t.Fatal("the new code is not shown:", step, err)
+	}
+	if !comes(p.LoginComplete) || !errors.Is(p.LoginError, waconnector.ErrLoginTimeout) {
+		t.Fatal("waits for ever:", p.LoginError)
+	}
+}

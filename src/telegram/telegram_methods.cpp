@@ -252,6 +252,7 @@ void TelegramClient::runMethod(const QString &method, const QVariantMap &params,
         {u"chat_pin"_s, &TelegramClient::callChatPin},
         {u"chat_mute"_s, &TelegramClient::callChatMute},
         {u"chat_archive"_s, &TelegramClient::callChatArchive},
+        {u"chat_block"_s, &TelegramClient::callChatBlock},
         {u"contacts_search"_s, &TelegramClient::callContactsSearch},
         {u"chat_ensure_direct"_s, &TelegramClient::callChatEnsureDirect},
         {u"search_chats"_s, &TelegramClient::callSearchChats},
@@ -496,6 +497,22 @@ void TelegramClient::callChatMute(const Call &call)
     send(QJsonObject{{"@type"_L1, u"setChatNotificationSettings"_s}, {"chat_id"_L1, chat},
                      {"notification_settings"_L1, ns}},
          done);
+}
+
+void TelegramClient::callChatBlock(const Call &call)
+{
+    const auto &[method, params, chat, mchat, mid, reply, done] = call;
+    const qint64 person = num(obj(m_chats.value(chat), "type"_L1), "user_id"_L1);
+    if (person == 0) {
+        reply({}, errorMap(tr("Only a person can be blocked")));
+        return;
+    }
+    QJsonObject req{{"@type"_L1, u"setMessageSenderBlockList"_s},
+                    {"sender_id"_L1, QJsonObject{{"@type"_L1, u"messageSenderUser"_s}, {"user_id"_L1, person}}}};
+    // (no list: unblocked)
+    if (params.value(u"blocked"_s).toBool())
+        req.insert("block_list"_L1, QJsonObject{{"@type"_L1, u"blockListMain"_s}});
+    send(req, done);
 }
 
 void TelegramClient::callChatArchive(const Call &call)

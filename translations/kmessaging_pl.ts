@@ -4,6 +4,34 @@
 <context>
     <name>AppWindow</name>
     <message>
+        <source>Could not block %1: %2</source>
+        <translation>Nie udało się zablokować: %1. %2</translation>
+    </message>
+    <message>
+        <source>Could not unblock %1: %2</source>
+        <translation>Nie udało się odblokować: %1. %2</translation>
+    </message>
+    <message>
+        <source>%1 is blocked</source>
+        <translation>Zablokowano: %1</translation>
+    </message>
+    <message>
+        <source>%1 is no longer blocked</source>
+        <translation>Odblokowano: %1</translation>
+    </message>
+    <message>
+        <source>Block %1?</source>
+        <translation>Zablokować: %1?</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Zablokuj</translation>
+    </message>
+    <message>
+        <source>They won&apos;t be able to write to you or call you, on your other devices too. They are not told. Blocked people are in the chat list&apos;s filter menu, where you can unblock them.</source>
+        <translation>Ta osoba nie będzie mogła do Ciebie pisać ani dzwonić, także na Twoich innych urządzeniach. Nie dostanie o tym powiadomienia. Zablokowanych znajdziesz w menu filtra listy czatów i tam ich odblokujesz.</translation>
+    </message>
+    <message>
         <source>Saved in the gallery, album Kmessaging</source>
         <translation>Zapisano w galerii, album Kmessaging</translation>
     </message>
@@ -183,6 +211,14 @@
 <context>
     <name>BridgeClient</name>
     <message>
+        <source>%1 asks for a passkey, which Kmessaging can&apos;t use. Try the other way to log in.</source>
+        <translation>%1 prosi o klucz dostępu (passkey), którego Kmessaging nie potrafi użyć. Spróbuj drugiego sposobu logowania.</translation>
+    </message>
+    <message>
+        <source>%1 asks for something Kmessaging doesn&apos;t know yet. Try the other way to log in.</source>
+        <translation>%1 prosi o coś, czego Kmessaging jeszcze nie zna. Spróbuj drugiego sposobu logowania.</translation>
+    </message>
+    <message>
         <source>No cookies found in what was pasted</source>
         <translation>Nie znaleziono ciasteczek we wklejonym tekście</translation>
     </message>
@@ -293,6 +329,26 @@
 </context>
 <context>
     <name>BridgeLoginPage</name>
+    <message>
+        <source>Code for %1: %2</source>
+        <translation>Kod do %1: %2</translation>
+    </message>
+    <message>
+        <source>In WhatsApp: Linked devices, Link a device, Link with phone number instead.</source>
+        <translation>W WhatsAppie: Połączone urządzenia, Połącz urządzenie, Połącz za pomocą numeru telefonu.</translation>
+    </message>
+    <message>
+        <source>Copy the code and open WhatsApp</source>
+        <translation>Skopiuj kod i otwórz WhatsApp</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>Skopiuj kod</translation>
+    </message>
+    <message>
+        <source>In WhatsApp: Linked devices, Link a device, Link with phone number instead. The code shows there as a notification too; when a newer one comes, type that.</source>
+        <translation>W WhatsAppie: Połączone urządzenia, Połącz urządzenie, Połącz za pomocą numeru telefonu. Kod pokaże się tam też jako powiadomienie. Gdy przyjdzie nowszy, wpisz ten nowszy.</translation>
+    </message>
     <message>
         <source>Log in to see your %1 chats here, beside the others. Choose how:</source>
         <translation>Zaloguj się, żeby widzieć tu czaty %1 obok pozostałych. Wybierz sposób:</translation>
@@ -1324,6 +1380,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>ChatListPane</name>
     <message>
+        <source>Blocked</source>
+        <translation>Zablokowani</translation>
+    </message>
+    <message>
+        <source>Block…</source>
+        <translation>Zablokuj…</translation>
+    </message>
+    <message>
+        <source>Unblock</source>
+        <translation>Odblokuj</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Wszystkie</translation>
     </message>
@@ -1493,6 +1561,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>ChatPane</name>
+    <message>
+        <source>Block…</source>
+        <translation>Zablokuj…</translation>
+    </message>
+    <message>
+        <source>Unblock</source>
+        <translation>Odblokuj</translation>
+    </message>
+    <message>
+        <source>This person is blocked</source>
+        <translation>Ta osoba jest zablokowana</translation>
+    </message>
     <message>
         <source>Don&apos;t send</source>
         <translation>Nie wysyłaj</translation>
@@ -4420,6 +4500,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>TelegramClient</name>
+    <message>
+        <source>Only a person can be blocked</source>
+        <translation>Zablokować można tylko osobę</translation>
+    </message>
     <message>
         <source>to the Telegram app on your other device</source>
         <translation>w aplikacji Telegram na innym urządzeniu</translation>

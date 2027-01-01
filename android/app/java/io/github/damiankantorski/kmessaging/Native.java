@@ -184,6 +184,17 @@ public final class Native {
                 Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
+    /** The screen stays lit, while a film plays. */
+    static void keepLit(Context c, boolean on) {
+        if (!(c instanceof android.app.Activity)) return;
+        final android.app.Activity a = (android.app.Activity) c;
+        a.runOnUiThread(() -> {
+            final int flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+            if (on) a.getWindow().addFlags(flag);
+            else a.getWindow().clearFlags(flag);
+        });
+    }
+
     static boolean pickMedia(Context c) {
         return Camera.pick(c);
     }
@@ -195,6 +206,21 @@ public final class Native {
     // --- notifications
     static void notify(Context c, String chat, String title, String body, String avatar, boolean sound) {
         Notes.show(c, chat, title, body, avatar, sound);
+    }
+
+    static void loginCode(Context c, String title, String body) {
+        Notes.code(c, title, body);
+    }
+
+    /** The app of a network on this phone (the first of these that is there); open: shown. */
+    static boolean otherApp(Context c, String packages, boolean open) {
+        for (String p : packages.split(" ")) {
+            final Intent i = c.getPackageManager().getLaunchIntentForPackage(p);
+            if (i == null) continue;
+            if (open) c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        }
+        return false;
     }
 
     static void closeNotification(Context c, String chat) {

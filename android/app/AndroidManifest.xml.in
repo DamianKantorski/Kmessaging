@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- whether WhatsApp is on this phone too, to open it for the code to log in -->
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Qt Multimedia asks for these: pictures are taken by the camera app, and files go through the system's own pickers -->
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />

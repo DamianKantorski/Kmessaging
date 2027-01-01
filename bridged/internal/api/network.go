@@ -201,6 +201,9 @@ func (n *Network) start(ctx context.Context, dataDir string, notifier mx.Notifie
 	} else if marked > 0 {
 		n.Log.Info().Int("messages", marked).Msg("stored messages noted as parts of albums")
 	}
+	if err := n.readBlocked(ctx); err != nil {
+		n.Log.Warn().Err(err).Msg("could not read who is blocked")
+	}
 	users, err := n.Bridge.GetUsersToStart(bctx)
 	if err != nil {
 		return fmt.Errorf("bridge: %w", err)

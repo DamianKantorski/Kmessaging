@@ -31,6 +31,7 @@ public:
     // from the gallery, or with the camera (a picture or a film): picked()
     // follows, unless the user thinks better of it. false: no app for it
     static bool pickMedia();
+    static void keepLit(bool on);
     static bool shoot(bool film);
     // a picture, video or sound among the phone's own, in an album
     // "Kmessaging"; any other file among the downloads. On any thread
@@ -40,6 +41,9 @@ public:
 
     static void notify(const QString &chat, const QString &title, const QString &body, const QString &avatar, bool sound);
     static void closeNotification(const QString &chat);
+    // a code to type in another app, "" when it is over; that app, there or opened
+    static void loginCode(const QString &title, const QString &body);
+    static bool otherApp(const QString &packages, bool open);
 
     // the chat a notification asked for before anyone listened (the app was
     // started by it); from now on they are told by the signals

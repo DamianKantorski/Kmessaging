@@ -108,6 +108,12 @@ Item {
             checked: page.filter === "CHAT_FILTER_GROUPS"
             onTriggered: page.filter = "CHAT_FILTER_GROUPS"
         }
+        QQC2.MenuItem {
+            text: qsTr("Blocked")
+            checkable: true
+            checked: page.filter === "CHAT_FILTER_BLOCKED"
+            onTriggered: page.filter = "CHAT_FILTER_BLOCKED"
+        }
         QQC2.MenuSeparator {}
         QQC2.MenuItem {
             text: qsTr("Archived")
@@ -325,10 +331,17 @@ Item {
 
     ListView {
         id: list
-        model: page.searching ? page.searchResults
-                              : (filteredView.enabled ? filteredView : page.chats)
+        readonly property var wanted: page.searching ? page.searchResults
+                                                     : (filteredView.enabled ? filteredView : page.chats)
+        // (a row kept for use again shows the old list's chat in the new one)
+        function take() {
+            reuseItems = false;
+            model = wanted;
+            reuseItems = true;
+        }
+        onWantedChanged: take()
+        Component.onCompleted: take()
         currentIndex: -1
-        reuseItems: true
         clip: true
 
         // the search above knows the chats that are here; for somebody never
@@ -468,6 +481,13 @@ Item {
                         enabled: del.hasUnread
                         onTriggered: root.markChatRead(del.chat.id)
                     }
+                    QQC2.MenuItem {
+                        visible: !!del.chat.blockable
+                        height: visible ? implicitHeight : 0
+                        text: del.chat.blocked ? qsTr("Unblock") : qsTr("Block…")
+                        icon.name: del.chat.blocked ? "dialog-ok-apply" : "dialog-cancel"
+                        onTriggered: root.blockChat(del.chat)
+                    }
                 }
             }
 
@@ -570,6 +590,12 @@ Item {
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
                                 textFormat: Text.PlainText
+                            }
+                            Kirigami.Icon {
+                                visible: !!del.chat.blocked
+                                source: "dialog-cancel"
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.small
                             }
                             Kirigami.Icon {
                                 visible: del.chat.muted

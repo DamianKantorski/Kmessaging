@@ -93,8 +93,14 @@ public:
     Q_INVOKABLE void openFile(const QString &path) const;
     Q_INVOKABLE void showInFolder(const QString &path) const;
     Q_INVOKABLE bool saveCopy(const QString &path, const QUrl &target) const;
+    // a phone with WhatsApp on it too: its app there, or opened; the code to
+    // log in with as a notification, seen in that app ("": taken away)
+    Q_INVOKABLE bool whatsAppHere(bool open = false) const;
+    Q_INVOKABLE void showLoginCode(const QString &title, const QString &body) const;
     // a phone's gallery and camera; filesPicked() follows
     Q_INVOKABLE bool pickMedia() const;
+    // a phone's screen stays lit, while a film plays
+    Q_INVOKABLE void keepLit(bool on) const;
     Q_INVOKABLE bool shoot(bool film) const;
     // a received picture or film among the phone's own, once for each message
     Q_INVOKABLE void keepInGallery(const QString &message, const QString &path);

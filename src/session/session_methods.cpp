@@ -20,6 +20,7 @@ const QHash<QString, SessionClient::Method> &SessionClient::methods()
         {u"chat_pin"_s,           &SessionClient::pinChat},
         {u"chat_archive"_s,       &SessionClient::archiveChat},
         {u"chat_mute"_s,          &SessionClient::muteChat},
+        {u"chat_block"_s,         &SessionClient::blockChat},
         {u"message_delete"_s,     &SessionClient::deleteMessage},
         {u"message_revoke"_s,     &SessionClient::revokeMessage},
         {u"message_react"_s,      &SessionClient::reactMessage},
@@ -251,6 +252,14 @@ void SessionClient::muteChat(const QVariantMap &params, const Reply &reply)
     } else {
         c->set_notifications(session::config::notify_mode::disabled, answer(reply));
     }
+}
+
+void SessionClient::blockChat(const QVariantMap &params, const Reply &reply)
+{
+    sc::AnyConversation *c = d->convo(paramConvo(params));
+    if (!c || !c->dm())
+        return noSuchChat(reply);
+    c->dm()->set_blocked(params.value(u"blocked"_s).toBool(), answer(reply));
 }
 
 void SessionClient::startChat(const QVariantMap &params, const Reply &reply)

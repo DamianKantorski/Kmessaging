@@ -425,7 +425,7 @@ qt_add_qml_module(kmcore
         src/thumbnails.h src/thumbnails.cpp
         src/movingpicture.h src/movingpicture.cpp
         src/pbconvert.h src/pbconvert.cpp
-        src/service.h src/service.cpp
+        src/service.h src/service.cpp src/chatfilter.h
         src/storage.h src/storage.cpp
         src/session/session.h src/session/session.cpp
         src/linked/linkedchats.h src/linked/linkedchats.cpp

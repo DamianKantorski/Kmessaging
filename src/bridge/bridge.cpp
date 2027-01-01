@@ -1,5 +1,7 @@
 #include "bridge.h"
 
+#include "chatfilter.h"
+
 #include "accountdirs.h"
 #include "cookies.h"
 #include "media.h"
@@ -697,6 +699,14 @@ void BridgeClient::stepReply(const QJsonObject &result, const QJsonObject &error
         });
         return;
     }
+    // a passkey works only on the network's own page or app
+    if (const QString type = str(step, "type"_L1); type != "display_and_wait"_L1 && type != "user_input"_L1 && type != "cookies"_L1) {
+        qCWarning(lcBridge) << m_network << "login step not known here:" << type;
+        cancelLogin();
+        setError(type == "webauthn"_L1 ? tr("%1 asks for a passkey, which Kmessaging can't use. Try the other way to log in.").arg(m_display)
+                                       : tr("%1 asks for something Kmessaging doesn't know yet. Try the other way to log in.").arg(m_display));
+        return;
+    }
     setStep(step.toVariantMap());
     if (str(step, "type"_L1) == "display_and_wait"_L1) {
         // the code or link shows; the daemon answers when it was used
@@ -1020,6 +1030,8 @@ void BridgeClient::fillChat(const QJsonObject &room, v2::ChatRow *row) const
     const QStringList tags = str(room, "tags"_L1).split(u',', Qt::SkipEmptyParts);
     row->set_pinned(tags.contains("m.favourite"_L1));
     row->set_archived(tags.contains("m.lowpriority"_L1));
+    row->set_blocked(room.value("blocked"_L1).toBool());
+    row->set_blockable(dm);
 }
 
 std::string BridgeClient::sortKey(const QJsonObject &ev) const
@@ -1401,8 +1413,7 @@ void BridgeClient::fullChats(Sub &sub)
         auto *up = u.add_changes()->mutable_upsert();
         auto *row = up->mutable_chat();
         fillChat(*it, row);
-        if ((filter == "CHAT_FILTER_DIRECT"_L1 && row->type() != v2::CHAT_TYPE_DIRECT)
-            || (filter == "CHAT_FILTER_GROUPS"_L1 && row->type() == v2::CHAT_TYPE_DIRECT)) {
+        if (!chatPasses(filter, *row)) {
             u.mutable_changes()->RemoveLast();
             continue;
         }
@@ -1511,10 +1522,15 @@ void BridgeClient::roomChanged(const QString &room)
             auto *up = u.add_changes()->mutable_upsert();
             auto *row = up->mutable_chat();
             fillChat(*it, row);
-            if ((filter == "CHAT_FILTER_DIRECT"_L1 && row->type() != v2::CHAT_TYPE_DIRECT)
-                || (filter == "CHAT_FILTER_GROUPS"_L1 && row->type() == v2::CHAT_TYPE_DIRECT))
-                continue;
             up->set_id(row->id());
+            if (!chatPasses(filter, *row)) {
+                // (one just unblocked leaves the list of the blocked)
+                const std::string gone(row->id());
+                u.clear_changes();
+                u.add_changes()->mutable_remove()->set_id(gone);
+                emitUpdate(sub, u);
+                continue;
+            }
             up->set_sort(be64(~quint64(row->last_ms())));
             emitUpdate(sub, u);
         }
@@ -1829,6 +1845,9 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         p.insert("tag"_L1, pin ? u"m.favourite"_s : u"m.lowpriority"_s);
         p.insert("on"_L1, params.value(pin ? u"pinned"_s : u"archived"_s).toBool());
         conn->request(u"tag"_s, p, done);
+    } else if (method == "chat_block"_L1) {
+        p.insert("block"_L1, params.value(u"blocked"_s).toBool());
+        conn->request(u"block"_s, p, done);
     } else if (method == "chat_mute"_L1) {
         // muted: for duration_ms, or for good (0)
         qint64 until = 0;

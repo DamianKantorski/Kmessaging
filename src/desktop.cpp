@@ -135,6 +135,35 @@ QUrl Desktop::saveFolder() const
     return QUrl::fromLocalFile(m_saveFolder);
 }
 
+bool Desktop::whatsAppHere(bool open) const
+{
+#ifdef Q_OS_ANDROID
+    return AndroidPlatform::otherApp(QStringLiteral("com.whatsapp com.whatsapp.w4b"), open);
+#else
+    Q_UNUSED(open)
+    return false;
+#endif
+}
+
+void Desktop::showLoginCode(const QString &title, const QString &body) const
+{
+#ifdef Q_OS_ANDROID
+    AndroidPlatform::loginCode(title, body);
+#else
+    Q_UNUSED(title)
+    Q_UNUSED(body)
+#endif
+}
+
+void Desktop::keepLit(bool on) const
+{
+#ifdef Q_OS_ANDROID
+    AndroidPlatform::keepLit(on);
+#else
+    Q_UNUSED(on)
+#endif
+}
+
 bool Desktop::pickMedia() const
 {
 #ifdef Q_OS_ANDROID

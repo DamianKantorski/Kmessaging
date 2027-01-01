@@ -137,6 +137,8 @@ void SessionClient::fillChat(const sc::AnyConversation &c, v2::ChatRow *row) con
         row->set_name(sd(c.display_name().empty() ? shortId(id) : qs(c.display_name())));
     if (c.dm()) {
         row->set_type(v2::CHAT_TYPE_DIRECT);
+        row->set_blockable(!c.dm()->note_to_self);
+        row->set_blocked(c.dm()->blocked);
     } else {
         row->set_type(c.group() ? v2::CHAT_TYPE_GROUP : v2::CHAT_TYPE_COMMUNITY);
         // groups and communities come later: shown, not written to

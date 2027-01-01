@@ -231,6 +231,7 @@ private:
     void pinChat(const QVariantMap &params, const Reply &reply);
     void archiveChat(const QVariantMap &params, const Reply &reply);
     void muteChat(const QVariantMap &params, const Reply &reply);
+    void blockChat(const QVariantMap &params, const Reply &reply);
     void deleteMessage(const QVariantMap &params, const Reply &reply);
     void revokeMessage(const QVariantMap &params, const Reply &reply);
     void reactMessage(const QVariantMap &params, const Reply &reply);

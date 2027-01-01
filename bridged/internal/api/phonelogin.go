@@ -26,8 +26,14 @@ import (
 type phoneLogin struct {
 	*waconnector.WALogin
 	connect func() error
-	// no more tries after: WhatsApp takes a code for a few minutes
-	until        time.Time
+	// no more tries and codes after
+	until time.Time
+	// WhatsApp takes a code for a few minutes, and a new one is shown then:
+	// with the app on that very phone, finding the place to type it takes a while
+	lasts     time.Duration
+	codeUntil atomic.Int64
+	// connected, and told so by WhatsApp: a code can be asked for
+	ready        atomic.Bool
 	reconnecting atomic.Bool
 	// another code for the same number, and the step it is shown in: the
 	// phone may ask for one, and the first is then refused
@@ -38,7 +44,8 @@ type phoneLogin struct {
 }
 
 const (
-	phoneCodeFor   = 3 * time.Minute
+	phoneCodeFor   = 150 * time.Second
+	phoneLoginFor  = 12 * time.Minute
 	reconnectPause = 2 * time.Second
 	anotherCodeIn  = 30 * time.Second
 )
@@ -91,7 +98,10 @@ func (p *phoneLogin) SubmitUserInput(ctx context.Context, input map[string]strin
 		return p.Client.PairPhone(ctx, input["phone_number"], false, whatsmeow.PairClientChrome, "Chrome (Linux)")
 	}
 	p.connect = p.Client.Connect
-	p.until = time.Now().Add(phoneCodeFor)
+	p.until = time.Now().Add(phoneLoginFor)
+	p.lasts = phoneCodeFor
+	p.ready.Store(true)
+	p.coded()
 	// from here on what happens is heard here, not by the connector
 	p.Client.RemoveEventHandler(p.EventHandlerID)
 	if p.LoginComplete.IsSet() && errors.Is(p.LoginError, waconnector.ErrLoginDisconnected) {
@@ -99,6 +109,7 @@ func (p *phoneLogin) SubmitUserInput(ctx context.Context, input map[string]strin
 		p.LoginComplete.Clear()
 	}
 	p.EventHandlerID = p.Client.AddEventHandler(p.handle)
+	go p.keepFresh()
 	if !p.Client.IsConnected() {
 		go p.reconnect()
 	}
@@ -122,6 +133,23 @@ func (p *phoneLogin) Wait(ctx context.Context) (*bridgev2.LoginStep, error) {
 	return p.WALogin.Wait(ctx)
 }
 
+func (p *phoneLogin) coded() { p.codeUntil.Store(time.Now().Add(p.lasts).UnixNano()) }
+
+// keepFresh shows a new code each time the last one gets old
+func (p *phoneLogin) keepFresh() {
+	for !p.Closed.Load() && !p.LoginComplete.IsSet() && !p.PasskeyRequest.IsSet() {
+		if time.Now().After(p.until) {
+			p.fail(waconnector.ErrLoginTimeout)
+			return
+		}
+		if p.ready.Load() && time.Now().UnixNano() > p.codeUntil.Load() {
+			p.Log.Info().Msg("The code is old, asking for another")
+			p.refresh()
+		}
+		time.Sleep(min(p.lasts/4, time.Second))
+	}
+}
+
 // refresh gets another code in place of the one shown
 func (p *phoneLogin) refresh() {
 	if !p.asking.CompareAndSwap(false, true) {
@@ -139,6 +167,8 @@ func (p *phoneLogin) refresh() {
 		p.fail(waconnector.ErrLoginTimeout)
 		return
 	}
+	p.coded()
+	p.Log.Info().Msg("Another code shown")
 	// (one not shown yet is old)
 	select {
 	case <-p.codes:
@@ -158,9 +188,12 @@ func (p *phoneLogin) handle(raw any) {
 		return
 	}
 	switch evt := raw.(type) {
-	case *events.QR, *events.RotateADVSecret, *events.KeepAliveRestored:
+	case *events.QR:
 		// (a new connection brings new QR codes; nobody looks at them)
+		p.ready.Store(true)
+	case *events.RotateADVSecret, *events.KeepAliveRestored:
 	case *events.Disconnected:
+		p.ready.Store(false)
 		if p.LoginSuccess != nil {
 			// paired: it was to be closed now, and opened as the account's
 			p.Received515.Set()
@@ -170,6 +203,7 @@ func (p *phoneLogin) handle(raw any) {
 		go p.reconnect()
 	case *events.KeepAliveTimeout:
 		if p.LoginSuccess == nil {
+			p.ready.Store(false)
 			p.Log.Info().Msg("No answer while waiting for the code, connecting again")
 			go func() {
 				p.Client.Disconnect()

@@ -99,6 +99,16 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
+	// (came in 0.11)
+	var has int
+	err = db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('room') WHERE name = 'blocked'`).Scan(&has)
+	if err == nil && has == 0 {
+		_, err = db.Exec(`ALTER TABLE room ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0`)
+	}
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("schema: %w", err)
+	}
 	return &Store{db: db}, nil
 }
 
@@ -121,15 +131,17 @@ type Room struct {
 	MarkedUnread bool   `json:"marked_unread"`
 	MutedUntil   int64  `json:"muted_until"`
 	Tags         string `json:"tags,omitempty"`
+	// the person of this direct chat is blocked on the network
+	Blocked bool `json:"blocked,omitempty"`
 }
 
-const roomCols = `id, portal_id, receiver, name, topic, avatar, is_dm, dm_user, last_ts, read_upto, unread, marked_unread, muted_until, tags`
+const roomCols = `id, portal_id, receiver, name, topic, avatar, is_dm, dm_user, last_ts, read_upto, unread, marked_unread, muted_until, tags, blocked`
 
 func scanRoom(row interface{ Scan(...any) error }) (*Room, error) {
 	var r Room
-	var dm, mu int
-	err := row.Scan(&r.ID, &r.PortalID, &r.Receiver, &r.Name, &r.Topic, &r.Avatar, &dm, &r.DMUser, &r.LastTS, &r.ReadUpto, &r.Unread, &mu, &r.MutedUntil, &r.Tags)
-	r.IsDM, r.MarkedUnread = dm != 0, mu != 0
+	var dm, mu, blocked int
+	err := row.Scan(&r.ID, &r.PortalID, &r.Receiver, &r.Name, &r.Topic, &r.Avatar, &dm, &r.DMUser, &r.LastTS, &r.ReadUpto, &r.Unread, &mu, &r.MutedUntil, &r.Tags, &blocked)
+	r.IsDM, r.MarkedUnread, r.Blocked = dm != 0, mu != 0, blocked != 0
 	return &r, err
 }
 
@@ -171,7 +183,7 @@ func (s *Store) Rooms(ctx context.Context) ([]*Room, error) {
 // SetRoomField sets one plain column (name, topic, avatar, dm_user, tags...)
 func (s *Store) SetRoomField(ctx context.Context, id, field string, value any) error {
 	switch field {
-	case "name", "topic", "avatar", "dm_user", "tags", "is_dm", "muted_until", "marked_unread", "portal_id", "receiver":
+	case "name", "topic", "avatar", "dm_user", "tags", "is_dm", "muted_until", "marked_unread", "portal_id", "receiver", "blocked":
 	default:
 		return fmt.Errorf("no room field %q", field)
 	}
@@ -179,6 +191,26 @@ func (s *Store) SetRoomField(ctx context.Context, id, field string, value any) e
 	defer s.mu.Unlock()
 	_, err := s.db.ExecContext(ctx, `UPDATE room SET `+field+` = ? WHERE id = ?`, value, id)
 	return err
+}
+
+// SetBlocked: these rooms' people are blocked, and nobody else
+func (s *Store) SetBlocked(ctx context.Context, rooms []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `UPDATE room SET blocked = 0 WHERE blocked != 0`); err != nil {
+		return err
+	}
+	for _, id := range rooms {
+		if _, err = tx.ExecContext(ctx, `UPDATE room SET blocked = 1 WHERE id = ?`, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) DeleteRoom(ctx context.Context, id string) error {

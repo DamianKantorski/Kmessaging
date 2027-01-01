@@ -1,5 +1,7 @@
 #include "telegram_p.h"
 
+#include "chatfilter.h"
+
 void TelegramClient::loadChats(const QString &list)
 {
     send(QJsonObject{{"@type"_L1, u"loadChats"_s}, {"chat_list"_L1, listObject(list)}, {"limit"_L1, 200}},
@@ -197,6 +199,9 @@ void TelegramClient::fillChat(const QJsonObject &chat, v2::ChatRow *row)
     inList(chat, u"chatListMain"_s, nullptr, &pinned);
     row->set_pinned(pinned);
     row->set_archived(inList(chat, u"chatListArchive"_s) && !inList(chat, u"chatListMain"_s));
+    const qint64 person = num(ct, "user_id"_L1);
+    row->set_blockable(person != 0 && person != m_myId);
+    row->set_blocked(row->blockable() && type(obj(chat, "block_list"_L1)) == "blockListMain"_L1);
     const int muteFor = obj(chat, "notification_settings"_L1).value("mute_for"_L1).toInt();
     row->set_muted(muteFor > 0);
     if (muteFor > 0 && muteFor < 366 * 24 * 3600)
@@ -220,8 +225,7 @@ void TelegramClient::fullChats(Sub &sub)
         auto *up = u.add_changes()->mutable_upsert();
         auto *row = up->mutable_chat();
         fillChat(*it, row);
-        if ((filter == "CHAT_FILTER_DIRECT"_L1 && row->type() != v2::CHAT_TYPE_DIRECT)
-            || (filter == "CHAT_FILTER_GROUPS"_L1 && row->type() == v2::CHAT_TYPE_DIRECT)) {
+        if (!chatPasses(filter, *row)) {
             u.mutable_changes()->RemoveLast();
             continue;
         }
@@ -258,8 +262,7 @@ void TelegramClient::refreshChats(qint64 chatId)
                 auto *up = u.add_changes()->mutable_upsert();
                 auto *row = up->mutable_chat();
                 fillChat(chat, row);
-                if ((filter == "CHAT_FILTER_DIRECT"_L1 && row->type() != v2::CHAT_TYPE_DIRECT)
-                    || (filter == "CHAT_FILTER_GROUPS"_L1 && row->type() == v2::CHAT_TYPE_DIRECT)) {
+                if (!chatPasses(filter, *row)) {
                     u.mutable_changes()->RemoveLast();
                     in = false;
                 } else {

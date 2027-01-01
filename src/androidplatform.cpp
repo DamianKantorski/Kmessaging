@@ -301,6 +301,26 @@ QString AndroidPlatform::copyOf(const QUrl &document)
     return QJniEnvironment().checkAndClearExceptions() || !r.isValid() ? QString() : r.toString();
 }
 
+void AndroidPlatform::loginCode(const QString &title, const QString &body)
+{
+    QJniObject::callStaticMethod<void>(kClass, "loginCode", "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V", context().object(),
+                                       jstr(title).object<jstring>(), jstr(body).object<jstring>());
+    QJniEnvironment().checkAndClearExceptions();
+}
+
+bool AndroidPlatform::otherApp(const QString &packages, bool open)
+{
+    const bool there = QJniObject::callStaticMethod<jboolean>(kClass, "otherApp", "(Landroid/content/Context;Ljava/lang/String;Z)Z", context().object(),
+                                                              jstr(packages).object<jstring>(), jboolean(open));
+    return !QJniEnvironment().checkAndClearExceptions() && there;
+}
+
+void AndroidPlatform::keepLit(bool on)
+{
+    QJniObject::callStaticMethod<void>(kClass, "keepLit", "(Landroid/content/Context;Z)V", context().object(), jboolean(on));
+    QJniEnvironment().checkAndClearExceptions();
+}
+
 bool AndroidPlatform::pickMedia()
 {
     const bool ok = QJniObject::callStaticMethod<jboolean>(kClass, "pickMedia", "(Landroid/content/Context;)Z", context().object());

@@ -21,7 +21,8 @@ FocusScope {
     readonly property var linkedGroup: linked && LinkedChats.groups.find(g => g.id === chatId) || ({})
     readonly property string sendTo: !linked ? chatId
         : composer.replyTo && composer.replyTo.chat_id ? composer.replyTo.chat_id : (linkedGroup.target || "")
-    readonly property bool readOnly: linked ? sendTo === "" : !!chat.read_only
+    readonly property bool blocked: !!chat.blocked
+    readonly property bool readOnly: blocked || (linked ? sendTo === "" : !!chat.read_only)
     // what the network of this chat (of the message the menu is for) can do
     // beyond the common things ("star", ...)
     function canDo(feature) {
@@ -903,6 +904,13 @@ FocusScope {
                                 icon.name: "archive-insert"
                                 onTriggered: Messenger.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
                             }
+                            QQC2.MenuItem {
+                                visible: !!page.chat.blockable
+                                height: visible ? implicitHeight : 0
+                                text: page.blocked ? qsTr("Unblock") : qsTr("Block…")
+                                icon.name: page.blocked ? "dialog-ok-apply" : "dialog-cancel"
+                                onTriggered: root.blockChat(page.chat)
+                            }
                             QQC2.MenuSeparator {}
                             QQC2.MenuItem {
                                 visible: page.inGroup
@@ -1065,6 +1073,25 @@ FocusScope {
                     clip: true
                     property bool wantOlder: false
                     property bool wasAtNewest: true
+                    // lower or higher (a phone's keyboard, a composer of more
+                    // lines): what stood at the bottom stays there, or the
+                    // keyboard would cover the newest
+                    property real heldHeight: 0
+                    property real heldBottom: 0
+                    onContentYChanged: if (height === heldHeight) heldBottom = contentY + height
+                    onHeightChanged: {
+                        const first = heldHeight <= 0;
+                        heldHeight = height;
+                        if (first || height <= 0 || count === 0)
+                            return;
+                        const end = originY + contentHeight + bottomMargin;
+                        if (end - heldBottom < Kirigami.Units.smallSpacing * 2) {
+                            positionViewAtBeginning();
+                            Qt.callLater(positionViewAtBeginning);
+                        } else {
+                            contentY = Math.max(originY - topMargin, Math.min(end, heldBottom) - height);
+                        }
+                    }
                     // scrolled all the way down (the newest at the bottom, give
                     // or take a few pixels)? Only then does an update keep the
                     // view at the bottom: with the newest merely still in sight,
@@ -1315,6 +1342,22 @@ FocusScope {
             ]
         }
 
+        Kirigami.InlineMessage {
+            id: blockedBar
+            Layout.fillWidth: true
+            visible: page.blocked
+            type: Kirigami.MessageType.Information
+            position: Kirigami.InlineMessage.Position.Footer
+            text: qsTr("This person is blocked")
+            actions: [
+                Kirigami.Action {
+                    text: qsTr("Unblock")
+                    icon.name: "dialog-ok-apply"
+                    onTriggered: root.blockChat(page.chat)
+                }
+            ]
+        }
+
         // what did not go out in this chat (its loaded part), all at once
         Kirigami.InlineMessage {
             Layout.fillWidth: true
@@ -1374,7 +1417,7 @@ FocusScope {
         anchors.bottom: parent.bottom
         anchors.margins: Kirigami.Units.gridUnit
         anchors.bottomMargin: composer.height + Kirigami.Units.gridUnit
-                              + (sendingBar.visible ? sendingBar.height : 0) + (failedBar.visible ? failedBar.height : 0)
+                              + (sendingBar.visible ? sendingBar.height : 0) + (failedBar.visible ? failedBar.height : 0) + (blockedBar.visible ? blockedBar.height : 0)
         visible: list.contentHeight > list.height && list.indexAt(list.width / 2, list.contentY + list.height - Kirigami.Units.gridUnit) > 3
         icon.name: "go-down"
         onClicked: list.positionViewAtBeginning()

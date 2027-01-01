@@ -25,6 +25,16 @@ Item {
         Qt.callLater(() => { if (fieldRepeater.count > 0 && fieldRepeater.itemAt(0)) fieldRepeater.itemAt(0).takeFocus(); });
     }
 
+    // the code to type on the phone, "" for none. With WhatsApp on this very
+    // phone one has to leave for it, so the code (and the next one) goes along
+    readonly property string code: stepType === "display_and_wait" && step.display_and_wait && step.display_and_wait.type === "code"
+                                   ? step.display_and_wait.data : ""
+    readonly property bool sameDevice: code !== "" && !!client && client.network === "whatsapp" && Desktop.whatsAppHere()
+    readonly property string codeAway: Qt.platform.os === "android" && Qt.application.state !== Qt.ApplicationActive ? code : ""
+    onCodeAwayChanged: Desktop.showLoginCode(codeAway === "" ? "" : qsTr("Code for %1: %2").arg(client.display).arg(codeAway),
+                                             client && client.network === "whatsapp" ? qsTr("In WhatsApp: Linked devices, Link a device, Link with phone number instead.") : "")
+    Component.onDestruction: if (codeAway !== "") Desktop.showLoginCode("", "")
+
     function submitForm() {
         const input = {};
         for (const f of page.fields)
@@ -318,6 +328,27 @@ Item {
                     text: parent.shown.data || ""
                     font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.4
                     font.bold: true
+                }
+                QQC2.Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: page.code !== ""
+                    highlighted: page.sameDevice
+                    icon.name: "edit-copy"
+                    text: page.sameDevice ? qsTr("Copy the code and open WhatsApp") : qsTr("Copy the code")
+                    onClicked: {
+                        Desktop.copyText(page.code);
+                        if (page.sameDevice)
+                            Desktop.whatsAppHere(true);
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.sameDevice
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    opacity: 0.75
+                    font: Kirigami.Theme.smallFont
+                    text: qsTr("In WhatsApp: Linked devices, Link a device, Link with phone number instead. The code shows there as a notification too; when a newer one comes, type that.")
                 }
                 QQC2.BusyIndicator {
                     Layout.alignment: Qt.AlignHCenter

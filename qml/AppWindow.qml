@@ -292,6 +292,42 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // blocked after a question, unblocked at once
+    function blockChat(chat) {
+        if (chat.blocked) {
+            setBlocked(chat.id, chat.name, false);
+            return;
+        }
+        blockDialog.chatId = chat.id;
+        blockDialog.name = chat.name;
+        blockDialog.open();
+    }
+    function setBlocked(chatId, name, on) {
+        Messenger.call("chat_block", {chat_id: chatId, blocked: on}, (res, err) => {
+            if (err)
+                root.showError((on ? qsTr("Could not block %1: %2") : qsTr("Could not unblock %1: %2")).arg(name).arg(err.message));
+            else
+                root.showPassiveNotification((on ? qsTr("%1 is blocked") : qsTr("%1 is no longer blocked")).arg(name));
+        });
+    }
+    PromptBox {
+        id: blockDialog
+        property string chatId: ""
+        property string name: ""
+        maximumWidth: Kirigami.Units.gridUnit * 26
+        title: qsTr("Block %1?").arg(name)
+        subtitle: qsTr("They won't be able to write to you or call you, on your other devices too. They are not told. Blocked people are in the chat list's filter menu, where you can unblock them.")
+        standardButtons: Kirigami.Dialog.Cancel
+        customFooterActions: Kirigami.Action {
+            text: qsTr("Block")
+            icon.name: "dialog-cancel"
+            onTriggered: {
+                blockDialog.close();
+                root.setBlocked(blockDialog.chatId, blockDialog.name, true);
+            }
+        }
+    }
+
     PromptBox {
         id: passwordDialog
         property string name: ""

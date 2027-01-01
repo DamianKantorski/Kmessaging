@@ -80,6 +80,19 @@ final class Notes {
         c.getSystemService(NotificationManager.class).notify(chat, 2, b.build());
     }
 
+    /** A code to type in another app on this phone: seen there too, and a new one in place of the old. */
+    static void code(Context c, String title, String body) {
+        final NotificationManager m = c.getSystemService(NotificationManager.class);
+        if (title.isEmpty()) {
+            m.cancel("login-code", 3);
+            return;
+        }
+        channels(c);
+        m.notify("login-code", 3, new Notification.Builder(c, NEWS).setSmallIcon(R.drawable.ic_message).setContentTitle(title).setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body)).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setContentIntent(PendingIntent.getActivity(c, 3, new Intent(c, KmActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());
+    }
+
     static void close(Context c, String chat) {
         said.remove(chat);
         c.getSystemService(NotificationManager.class).cancel(chat, 2);

@@ -117,6 +117,8 @@ func (s *Server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.createGroup(ctx, raw)
 	case "forward":
 		return s.forward(ctx, raw)
+	case "block":
+		return s.block(ctx, raw)
 	case "mute":
 		return s.mute(ctx, raw)
 	case "tag":
