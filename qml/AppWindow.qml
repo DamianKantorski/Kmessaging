@@ -233,6 +233,38 @@ Kirigami.ApplicationWindow {
     Connections {
         target: Outbox
         function onFailed(chatId, message) { root.showError(message) }
+        // (what the composer could not tell before it was sent)
+        function onTooLarge(chatId, path, caption, replyTo, maxSize) {
+            const more = largeDialog.visible && largeDialog.chatId === chatId;
+            largeDialog.paths = more ? largeDialog.paths.concat([path]) : [path];
+            largeDialog.caption = (more && largeDialog.caption) || caption;
+            largeDialog.replyTo = (more && largeDialog.replyTo) || replyTo;
+            largeDialog.chatId = chatId;
+            largeDialog.open();
+        }
+    }
+    PromptBox {
+        id: largeDialog
+        property string chatId: ""
+        property var paths: []
+        property string caption: ""
+        property string replyTo: ""
+        maximumWidth: Kirigami.Units.gridUnit * 28
+        title: qsTr("Too large for this network")
+        subtitle: qsTr("Not sent: %1. It does not fit in what the network takes, a video not even in SD. It can go as a link instead.").arg(paths.map(p => p.split("/").pop()).join(", "))
+                  + (Settings.linksExplained ? "" : "\n\n" + qsTr("The files go to Gofile (gofile.io), a service of its own, without an account; the chat gets a link to them. Whoever has the link can download them, and Gofile can read them, also when the chat itself is encrypted: lock them with a password to keep it out. It sees your IP address. It deletes the files after ten days without a download; you can delete them earlier in Settings, Storage."))
+        standardButtons: Kirigami.Dialog.Cancel
+        customFooterActions: Kirigami.Action {
+            text: qsTr("Send as a link (Gofile)")
+            icon.name: "link"
+            onTriggered: {
+                largeDialog.close();
+                Settings.linksExplained = true;
+                FileLinks.send(largeDialog.chatId, largeDialog.paths, largeDialog.caption, largeDialog.replyTo, Settings.linkLock,
+                               FileLinks.newPassword(), Settings.linkLevel,
+                               {tellPassword: Settings.linkTellPassword, reuse: Settings.linkReuse, ownPassword: false});
+            }
+        }
     }
     Connections {
         target: FileLinks

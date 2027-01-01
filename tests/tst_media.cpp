@@ -115,6 +115,29 @@ private Q_SLOTS:
         QVERIFY(last <= 1);
     }
 
+    // a file the network takes: the rate its length leaves, and a picture that
+    // still looks well at it
+    void fitInto()
+    {
+        // 33 s into Instagram's 25 MB: full size
+        const media::Fit some = media::fitInto(25'000'000, 33.1, 192000);
+        QVERIFY(some.bitrate > 5'000'000 && some.bitrate < 6'000'000);
+        QCOMPARE(some.shortSide, 1080);
+        // whatever its length, all of it is less than the limit
+        for (const double seconds : {1.0, 60.0, 120.0, 200.0, 280.0}) {
+            const media::Fit f = media::fitInto(25'000'000, seconds, 192000);
+            QVERIFY(f.bitrate > 0);
+            QVERIFY((f.bitrate + 192000.0) * seconds / 8 < 25'000'000);
+        }
+        QCOMPARE(media::fitInto(25'000'000, 120, 192000).shortSide, 720);
+        QCOMPARE(media::fitInto(25'000'000, 300, 128000).shortSide, 480);
+        // SD is the least: ten minutes do not fit, nor does an hour, and what is not known is no limit to go by
+        QCOMPARE(media::fitInto(25'000'000, 600, 128000).bitrate, 0);
+        QCOMPARE(media::fitInto(25'000'000, 3600, 128000).bitrate, 0);
+        QCOMPARE(media::fitInto(0, 10, 0).bitrate, 0);
+        QCOMPARE(media::fitInto(25'000'000, 0, 0).bitrate, 0);
+    }
+
     void cancelled()
     {
         media::Job job;

@@ -358,6 +358,10 @@ func TestTakes(t *testing.T) {
 	if video, _ := group["video"].([]any); len(video) != 1 || video[0] != "video/mp4" {
 		t.Errorf("the group: %v", group)
 	}
+	sizes := r.must("takes", map[string]any{"room": r.room})["sizes"].(map[string]any)
+	if sizes["video"] != float64(25000000) || sizes["image"] != nil {
+		t.Errorf("the group's limits: %v", sizes)
+	}
 	person := kinds(other)
 	if file, _ := person["file"].([]any); len(file) != 1 || file[0] != "*/*" {
 		t.Errorf("a person: %v", person)

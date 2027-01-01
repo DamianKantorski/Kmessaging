@@ -337,6 +337,10 @@ FocusScope {
             // (it would only fail; they stay, to be sent as a link or taken out)
             root.showError(qsTr("%1 does not take files of this kind").arg(composer.displayOf(Messenger.serviceOf(sendTo))));
             return;
+        } else if (composer.tooLarge.length > 0) {
+            // (the same: the line over the field says what can be done)
+            root.showError(composer.largeSaid());
+            return;
         } else if (composer.attachments.length > 0) {
             // prepared to the chosen quality, then sent in order (Outbox, C++)
             Outbox.send(sendTo, composer.attachments, text, replyTo, composer.asDocument, composer.quality, Settings.groupMedia);

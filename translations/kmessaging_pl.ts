@@ -48,6 +48,22 @@
         </translation>
     </message>
     <message>
+        <source>Too large for this network</source>
+        <translation>Za duże dla tej sieci</translation>
+    </message>
+    <message>
+        <source>Not sent: %1. It does not fit in what the network takes, a video not even in SD. It can go as a link instead.</source>
+        <translation>Nie wysłano: %1. Plik nie mieści się w limicie sieci, a film nawet w jakości SD. Można go wysłać jako link.</translation>
+    </message>
+    <message>
+        <source>The files go to Gofile (gofile.io), a service of its own, without an account; the chat gets a link to them. Whoever has the link can download them, and Gofile can read them, also when the chat itself is encrypted: lock them with a password to keep it out. It sees your IP address. It deletes the files after ten days without a download; you can delete them earlier in Settings, Storage.</source>
+        <translation>Pliki trafiają do Gofile (gofile.io), osobnego serwisu, bez zakładania konta, a na czat idzie link do nich. Pobrać może je każdy, kto ma link, a Gofile może je odczytać, nawet gdy sam czat jest szyfrowany. Żeby temu zapobiec, zabezpiecz je hasłem. Gofile widzi Twój adres IP. Usuwa pliki po dziesięciu dniach bez pobierania, a wcześniej usuniesz je w Ustawienia → Pamięć.</translation>
+    </message>
+    <message>
+        <source>Send as a link (Gofile)</source>
+        <translation>Wyślij jako link (Gofile)</translation>
+    </message>
+    <message>
         <source>The link has been sent</source>
         <translation>Link został wysłany</translation>
     </message>
@@ -2056,6 +2072,34 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wyślij jako link (Gofile)</translation>
     </message>
     <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. The video (%3) will be made smaller, down to SD if need be.</source>
+        <translation>%1 przyjmuje pliki do %2. Film (%3) zostanie zmniejszony, w razie potrzeby aż do SD.</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. The photo (%3) will be made smaller.</source>
+        <translation>%1 przyjmuje pliki do %2. Zdjęcie (%3) zostanie zmniejszone.</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. %3 has %4 and will not go as it is.</source>
+        <translation>%1 przyjmuje pliki do %2. %3 ma %4 i bez zmniejszenia nie przejdzie.</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. %3 (%4) is too long to fit, even in SD.</source>
+        <translation>%1 przyjmuje pliki do %2. %3 (%4) jest za długi i nie zmieści się nawet w SD.</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. %3 (%4) is too large.</source>
+        <translation>%1 przyjmuje pliki do %2. %3 (%4) jest za duży.</translation>
+    </message>
+    <message>
+        <source>Make it smaller</source>
+        <translation>Zmniejsz</translation>
+    </message>
+    <message>
         <source>Lock:</source>
         <translation>Zabezpieczenie:</translation>
     </message>
@@ -2295,13 +2339,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
-    <name>DialogLook</name>
-    <message>
-        <source>Close</source>
-        <translation>Zamknij</translation>
-    </message>
-</context>
-<context>
     <name>Desktop</name>
     <message>
         <source>Open Kmessaging</source>
@@ -2346,6 +2383,13 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Yesterday</source>
         <translation>Wczoraj</translation>
+    </message>
+</context>
+<context>
+    <name>DialogLook</name>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
     </message>
 </context>
 <context>
@@ -2789,6 +2833,13 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Back</source>
         <translation>Wstecz</translation>
+    </message>
+</context>
+<context>
+    <name>PhoneLayout</name>
+    <message>
+        <source>Linked chats</source>
+        <translation>Czaty łączone</translation>
     </message>
 </context>
 <context>

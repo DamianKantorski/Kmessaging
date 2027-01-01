@@ -10,7 +10,8 @@ import (
 
 // takes: what kinds of files a chat's network takes ("image", "video",
 // "audio", "file"), each with its types ("image/png", "audio/*", "*/*"); one that isn't there is refused. The network's connector
-// checks a message against the same before it sends it.
+// checks a message against the same before it sends it. sizes: how many bytes
+// a file of a kind may have, where the network says.
 func (s *Server) takes(ctx context.Context, raw json.RawMessage) (any, error) {
 	p, err := decode[struct {
 		Network string `json:"network"`
@@ -39,7 +40,7 @@ func (s *Server) takes(ctx context.Context, raw json.RawMessage) (any, error) {
 	} else if login == nil || login.Client == nil {
 		return nil, errf("logged_out", "not logged in")
 	}
-	kinds := map[string][]string{}
+	kinds, sizes := map[string][]string{}, map[string]int64{}
 	caps := login.Client.GetCapabilities(ctx, portal)
 	for name, msgType := range map[string]event.MessageType{
 		"image": event.MsgImage, "video": event.MsgVideo, "audio": event.MsgAudio, "file": event.MsgFile} {
@@ -54,6 +55,9 @@ func (s *Server) takes(ctx context.Context, raw json.RawMessage) (any, error) {
 			}
 		}
 		kinds[name] = mimes
+		if f.MaxSize > 0 {
+			sizes[name] = f.MaxSize
+		}
 	}
-	return map[string]any{"kinds": kinds}, nil
+	return map[string]any{"kinds": kinds, "sizes": sizes}, nil
 }

@@ -891,6 +891,27 @@ QImage stillOf(const QString &path, int side, QString *error)
     return best;
 }
 
+Fit fitInto(qint64 bytes, double seconds, int audioBitrate)
+{
+    if (bytes <= 0 || seconds <= 0)
+        return {};
+    // (a part for the container, and for an encoder that misses its rate a little)
+    const double rate = double(bytes) * 8 * 0.92 / seconds - audioBitrate;
+    // (less than this is not worth looking at in SD either)
+    if (rate < 450'000)
+        return {};
+    return fitRate(int(std::min(rate, 50e6)));
+}
+
+Fit fitRate(int bitrate)
+{
+    if (bitrate >= 2'500'000)
+        return {bitrate, 1920, 1080};
+    if (bitrate >= 1'000'000)
+        return {bitrate, 1280, 720};
+    return {bitrate, 854, 480};
+}
+
 QString scaleIntoBox(int longSide, int shortSide)
 {
     return u"scale='if(gte(iw,ih),min(%1,iw),min(%2,iw))':'if(gte(iw,ih),min(%2,ih),min(%1,ih))'"
