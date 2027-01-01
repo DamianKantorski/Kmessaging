@@ -151,6 +151,8 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     ChatLists {
+                        id: phoneLists
+                        Component.onCompleted: root.phoneChats = phoneLists
                         anchors.fill: parent
                     }
                     Loader {
@@ -162,8 +164,12 @@ Kirigami.ApplicationWindow {
                 }
                 Kirigami.Separator {
                     Layout.fillWidth: true
+                    visible: phoneRail.visible
                 }
                 ServiceRail {
+                    id: phoneRail
+                    // (a search needs the room for what it finds)
+                    visible: !phoneLists.searching && !(Qt.inputMethod.visible && Qt.inputMethod.keyboardRectangle.height > 0)
                     Layout.fillWidth: true
                     horizontal: true
                     telegramUnread: Telegram.unread
@@ -189,6 +195,7 @@ Kirigami.ApplicationWindow {
     // keyboard: tabs like a browser
     Shortcut { sequence: "Ctrl+W"; onActivated: Desktop.phone ? root.showList() : Workspace.closeCurrent() }
     Shortcut { sequences: [StandardKey.Back]; enabled: root.chatShown; onActivated: root.showList() }
+    Shortcut { sequences: [StandardKey.Back]; enabled: !root.chatShown && !!root.phoneChats && root.phoneChats.searching; onActivated: root.phoneChats.endSearch() }
     Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; onActivated: Workspace.nextTab() }
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; onActivated: Workspace.previousTab() }
     Shortcut { sequence: "Ctrl+B"; onActivated: Workspace.sidebarCollapsed = !Workspace.sidebarCollapsed }
@@ -270,7 +277,7 @@ Kirigami.ApplicationWindow {
             Settings.backgroundExplained = true;
         }
     }
-    Kirigami.PromptDialog {
+    PromptBox {
         id: backgroundDialog
         title: qsTr("Messages with the screen off")
         subtitle: qsTr("%1 phones stop apps soon after the screen goes dark, and messages then come late. To get them at once, open the app's details, tap “Battery usage” and turn on “Allow background activity”. You find this again in Settings, Messages.").arg(Desktop.ownBackgroundSwitch())
@@ -285,7 +292,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    Kirigami.PromptDialog {
+    PromptBox {
         id: passwordDialog
         property string name: ""
         property string password: ""
@@ -308,6 +315,29 @@ Kirigami.ApplicationWindow {
         function onFailed(chatId, message) { root.showError(message) }
     }
 
+    // a picture or a film, on a phone: it has a place for them
+    function goesToGallery(path) {
+        return Qt.platform.os === "android" && !!path && /^(image|video)\//.test(Desktop.mimeOf(path));
+    }
+    property bool savingOne: false
+    // the lists of the phone's layout
+    property var phoneChats: null
+    function saveInGallery(path) {
+        savingOne = true;
+        Desktop.saveAll([path], "");
+    }
+    Connections {
+        target: Desktop
+        enabled: root.savingOne
+        function onSavedAll(saved, failed) {
+            root.savingOne = false;
+            if (saved > 0)
+                root.showPassiveNotification(qsTr("Saved in the gallery, album Kmessaging"));
+            else
+                root.showError(qsTr("Could not save the file"));
+        }
+    }
+
     function showError(text) {
         showPassiveNotification(text, "long");
     }
@@ -317,6 +347,11 @@ Kirigami.ApplicationWindow {
         if (root.chatShown) {
             close.accepted = false;
             root.showList();
+            return;
+        }
+        if (root.phoneChats && root.phoneChats.searching) {
+            close.accepted = false;
+            root.phoneChats.endSearch();
             return;
         }
         if (Desktop.trayAvailable) {

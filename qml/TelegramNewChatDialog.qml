@@ -6,7 +6,7 @@ import Kmessaging
 
 // a new Telegram chat: pick a contact, or find somebody by @username or
 // phone number; opens the chat (nothing is sent until you write)
-Kirigami.Dialog {
+DialogBox {
     id: dialog
 
     property bool busy: false

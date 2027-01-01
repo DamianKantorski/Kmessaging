@@ -28,6 +28,10 @@ public:
 
     // a chosen document copied into the cache under its name; its path, or ""
     static QString copyOf(const QUrl &document);
+    // from the gallery, or with the camera (a picture or a film): picked()
+    // follows, unless the user thinks better of it. false: no app for it
+    static bool pickMedia();
+    static bool shoot(bool film);
     // a picture, video or sound among the phone's own, in an album
     // "Kmessaging"; any other file among the downloads. On any thread
     static bool toGallery(const QString &path, const QString &mime);
@@ -58,6 +62,7 @@ public:
 
 Q_SIGNALS:
     // a notification tapped, or answered
+    void picked(const QStringList &paths, bool shot);
     void chatAsked(const QString &chat);
     void answered(const QString &chat, const QString &text);
 

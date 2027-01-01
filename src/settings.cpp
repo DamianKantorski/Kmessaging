@@ -119,6 +119,12 @@ Settings::Settings(QObject *parent)
     m_cacheLimitMb = std::max(0, s.value(QStringLiteral("cacheLimitMb"), 0).toInt());
     m_dustSpeed = std::clamp(s.value(QStringLiteral("crumbleSpeed"), 1.0).toDouble(), 0.25, 4.0);
     m_notificationsToLinked = s.value(QStringLiteral("notificationsToLinked"), true).toBool();
+    m_saveToGallery = s.value(QStringLiteral("saveToGallery"), true).toBool();
+    m_galleryFrom = s.value(QStringLiteral("galleryFrom"), 0).toDouble();
+    if (m_galleryFrom <= 0) {
+        m_galleryFrom = double(QDateTime::currentMSecsSinceEpoch());
+        s.setValue(QStringLiteral("galleryFrom"), m_galleryFrom);
+    }
     m_backgroundExplained = s.value(QStringLiteral("backgroundExplained"), false).toBool();
     m_linksExplained = s.value(QStringLiteral("linksExplained"), false).toBool();
     m_linkLock = std::clamp(s.value(QStringLiteral("linkLock"), 0).toInt(), 0, 2);
@@ -200,6 +206,8 @@ void Settings::save() const
     s.setValue(QStringLiteral("hideDeleted"), m_hideDeleted);
     s.setValue(QStringLiteral("linksExplained"), m_linksExplained);
     s.setValue(QStringLiteral("backgroundExplained"), m_backgroundExplained);
+    s.setValue(QStringLiteral("saveToGallery"), m_saveToGallery);
+    s.setValue(QStringLiteral("galleryFrom"), m_galleryFrom);
     s.setValue(QStringLiteral("linkLock"), m_linkLock);
     s.setValue(QStringLiteral("linkTellPassword"), m_linkTellPassword);
     s.setValue(QStringLiteral("linkLevel"), m_linkLevel);
@@ -625,6 +633,15 @@ void Settings::setNotificationsToLinked(bool on)
         return;
     m_notificationsToLinked = on;
     Q_EMIT notificationsToLinkedChanged();
+    scheduleSave();
+}
+
+void Settings::setSaveToGallery(bool on)
+{
+    if (m_saveToGallery == on)
+        return;
+    m_saveToGallery = on;
+    Q_EMIT saveToGalleryChanged();
     scheduleSave();
 }
 

@@ -6,7 +6,7 @@ import Kmessaging
 
 // a new Session chat: by the other person's Session ID (66 characters,
 // starting with 05), the one way Session finds anyone
-Kirigami.Dialog {
+DialogBox {
     id: dialog
 
     property bool starting: false

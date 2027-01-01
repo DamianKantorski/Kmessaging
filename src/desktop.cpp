@@ -135,6 +135,51 @@ QUrl Desktop::saveFolder() const
     return QUrl::fromLocalFile(m_saveFolder);
 }
 
+bool Desktop::pickMedia() const
+{
+#ifdef Q_OS_ANDROID
+    return AndroidPlatform::pickMedia();
+#else
+    return false;
+#endif
+}
+
+bool Desktop::shoot(bool film) const
+{
+#ifdef Q_OS_ANDROID
+    return AndroidPlatform::shoot(film);
+#else
+    Q_UNUSED(film)
+    return false;
+#endif
+}
+
+void Desktop::keepInGallery(const QString &message, const QString &path)
+{
+#ifdef Q_OS_ANDROID
+    // (which were: one the user deletes from the gallery stays deleted)
+    const QString list = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/gallery-kept");
+    if (!m_keptRead) {
+        m_keptRead = true;
+        if (QFile f(list); f.open(QIODevice::ReadOnly))
+            for (const QByteArray &line : f.readAll().split('\n'))
+                m_kept.insert(QString::fromUtf8(line));
+    }
+    if (message.isEmpty() || path.isEmpty() || m_kept.contains(message))
+        return;
+    m_kept.insert(message);
+    QThreadPool::globalInstance()->start([message, path, mime = mimeOf(path), list] {
+        if (!AndroidPlatform::toGallery(path, mime))
+            return;
+        if (QFile f(list); f.open(QIODevice::Append))
+            f.write(message.toUtf8() + '\n');
+    });
+#else
+    Q_UNUSED(message)
+    Q_UNUSED(path)
+#endif
+}
+
 void Desktop::saveAll(const QStringList &paths, const QUrl &folder)
 {
     const QString dir = folder.toLocalFile();

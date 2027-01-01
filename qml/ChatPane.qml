@@ -684,11 +684,16 @@ FocusScope {
                 onTriggered: H.mediaIdsOf(messageMenu.m).forEach(id => Messenger.call("media_download", {message_id: id}))
             }
             MessageMenuItem {
-                text: qsTr("Save as…")
+                readonly property bool toGallery: root.goesToGallery(messageMenu.media.path)
+                text: toGallery ? qsTr("Save in the gallery") : qsTr("Save as…")
                 icon.name: "document-save-as"
                 visible: !!messageMenu.media.path
                 height: visible ? implicitHeight : 0
                 onTriggered: {
+                    if (toGallery) {
+                        root.saveInGallery(messageMenu.media.path);
+                        return;
+                    }
                     saveDialog.path = messageMenu.media.path;
                     saveDialog.currentFile = Desktop.saveTarget(messageMenu.media.path);
                     saveDialog.open();
@@ -767,7 +772,7 @@ FocusScope {
 
     OnDemand {
         id: deleteDialog
-        what: Kirigami.PromptDialog {
+        what: PromptBox {
             title: qsTr("Delete for everyone?")
             readonly property int howMany: H.idsOf(page.menuMessage || {id: ""}).length
             subtitle: howMany > 1 ? qsTr("%n message(s), every photo and video of this bubble, will disappear for everyone in the chat.", "", howMany)
@@ -779,7 +784,7 @@ FocusScope {
 
     OnDemand {
         id: deleteMineDialog
-        what: Kirigami.PromptDialog {
+        what: PromptBox {
             readonly property int howMany: H.idsOf(page.menuMessage || {id: ""}).length
             title: qsTr("Delete for me?")
             subtitle: qsTr("%n message(s), every photo and video of this bubble, will be deleted here. For one of them, right-click it.", "", howMany)
@@ -1091,7 +1096,8 @@ FocusScope {
                     bottomMargin: Kirigami.Units.largeSpacing
                     // half a screen ready on each side: every live bubble is walked on
                     // each scrolled frame, so more of them costs at 165 Hz
-                    cacheBuffer: height / 2
+                    // (a finger's flick runs through more than a wheel does: a whole one)
+                    cacheBuffer: Desktop.phone ? height : height / 2
                     // bubbles scrolled out are kept and handed the next row
                     // instead of being destroyed and built again: building and
                     // tearing down was most of the GUI thread while scrolling
@@ -1104,6 +1110,8 @@ FocusScope {
                         groups: messages
                         isGroup: page.isGroup
                         linked: page.linked
+                        // (not what is meant to disappear)
+                        keepsMedia: Qt.platform.os === "android" && Settings.saveToGallery && !(page.chat.ephemeral_secs > 0)
                         peerAvatar: page.isGroup ? "" : (page.chat.avatar_path || "")
                         selfAvatar: page.selfRow.avatar_path || ""
                         selfName: page.selfRow.push_name || ""
@@ -1122,7 +1130,7 @@ FocusScope {
                             composer.focusInput();
                         }
                         function nearOldest() {
-                            if (index >= messages.count - 5) {
+                            if (index >= messages.count - (Desktop.phone ? 25 : 5)) {
                                 list.wantOlder = true;
                                 page.loadOlder();
                             }
@@ -1199,9 +1207,9 @@ FocusScope {
             // are built only near the screen, so the list's content height
             // is a guess that changes with every bubble built, and a bar
             // following it grew, shrank and jumped under the mouse. Here
-            // the bar follows the list's pixels only while left alone;
-            // dragged, it keeps its size and picks a message by its place
-            // among all of them
+            // its handle has one length whatever the chat's, and stands
+            // where the messages in sight are among all that are loaded;
+            // dragged, it picks a message the same way
             ThinScrollBar {
                 id: chatBar
                 z: 1
@@ -1211,12 +1219,44 @@ FocusScope {
                 height: transcript.availableHeight
                 // set from the list, not by a hand on the bar
                 property bool syncing: false
+                size: Math.min(0.5, Kirigami.Units.gridUnit * 3 / Math.max(1, height))
+                visible: list.contentHeight > list.height
+                // a phone shows it while the chat moves
+                interactive: opacity > 0
+                opacity: !Desktop.phone || pressed || list.moving || lingers.running ? 1 : 0
+                Behavior on opacity { enabled: Desktop.phone; NumberAnimation { duration: 200 } }
+                Timer { id: lingers; interval: 1000 }
+                property int counted: 0
+                property real shift: 0
+                onShiftChanged: follow()
+                NumberAnimation { id: glide; target: chatBar; property: "shift"; to: 0; duration: 400; easing.type: Easing.OutCubic }
+                // how many messages lie below this height of the list, the
+                // one there by its part
+                function below(y) {
+                    const item = list.itemAt(list.width / 2, y);
+                    return item ? item.index + Math.max(0, Math.min(1, (item.y + item.height - y) / Math.max(1, item.height))) : -1;
+                }
                 function follow() {
-                    if (pressed)
+                    if (pressed || list.count === 0)
                         return;
+                    // (none there: the room past the oldest or the newest)
+                    let under = below(list.contentY + list.height - 1), over = below(list.contentY + 1);
+                    if (under < 0 && over < 0)
+                        return;
+                    under = Math.max(0, under);
+                    over = over < 0 ? 0 : list.count - over;
+                    const at = (1 - size) * (over + under > 0 ? over / (over + under) : 1);
+                    // (older ones have come in, and all stand elsewhere: it
+                    // glides there)
+                    if (list.count !== counted) {
+                        const from = position;
+                        counted = list.count;
+                        glide.stop();
+                        shift = visible ? from - at : 0;
+                        glide.start();
+                    }
                     syncing = true;
-                    size = list.visibleArea.heightRatio;
-                    position = list.visibleArea.yPosition;
+                    position = Math.max(0, Math.min(1 - size, at + shift));
                     syncing = false;
                 }
                 onPositionChanged: {
@@ -1232,11 +1272,18 @@ FocusScope {
                     else
                         list.positionViewAtIndex(Math.round((1 - f) * (list.count - 1)), ListView.Center);
                 }
-                onPressedChanged: if (!pressed) Qt.callLater(follow)
+                onPressedChanged: {
+                    if (!pressed) {
+                        lingers.restart();
+                        Qt.callLater(follow);
+                    }
+                }
+                onSizeChanged: follow()
                 Connections {
                     target: list
                     function onContentYChanged() { chatBar.follow() }
-                    function onContentHeightChanged() { chatBar.follow() }
+                    function onMovingChanged() { if (!list.moving) lingers.restart() }
+                    function onCountChanged() { Qt.callLater(chatBar.follow) }
                     function onHeightChanged() { chatBar.follow() }
                 }
             }
@@ -1271,7 +1318,10 @@ FocusScope {
         // what did not go out in this chat (its loaded part), all at once
         Kirigami.InlineMessage {
             Layout.fillWidth: true
-            visible: messages.failedIds.length > 0
+            // (those the user has seen and wants out of the way)
+            property string hidden: ""
+            id: failedBar
+            visible: messages.failedIds.length > 0 && messages.failedIds.join() !== hidden
             type: Kirigami.MessageType.Warning
             position: Kirigami.InlineMessage.Position.Footer
             text: qsTr("%n message(s) not sent", "", messages.failedIds.length)
@@ -1280,6 +1330,16 @@ FocusScope {
                     text: messages.failedIds.length > 1 ? qsTr("Send all again") : qsTr("Send again")
                     icon.name: "view-refresh"
                     onTriggered: page.sendAgain(messages.failedIds)
+                },
+                Kirigami.Action {
+                    text: qsTr("Don't send")
+                    icon.name: "edit-delete"
+                    onTriggered: page.takeBack(messages.failedIds)
+                },
+                Kirigami.Action {
+                    text: qsTr("Hide")
+                    icon.name: "dialog-cancel"
+                    onTriggered: failedBar.hidden = messages.failedIds.join()
                 }
             ]
         }
@@ -1314,6 +1374,7 @@ FocusScope {
         anchors.bottom: parent.bottom
         anchors.margins: Kirigami.Units.gridUnit
         anchors.bottomMargin: composer.height + Kirigami.Units.gridUnit
+                              + (sendingBar.visible ? sendingBar.height : 0) + (failedBar.visible ? failedBar.height : 0)
         visible: list.contentHeight > list.height && list.indexAt(list.width / 2, list.contentY + list.height - Kirigami.Units.gridUnit) > 3
         icon.name: "go-down"
         onClicked: list.positionViewAtBeginning()

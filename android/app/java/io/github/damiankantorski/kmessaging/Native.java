@@ -70,6 +70,9 @@ public final class Native {
     /** Ends the app's core, the databases closed, and with it the process. */
     static native void quit();
 
+    /** From Camera: paths, a line each; `shot`: just taken. */
+    static native void filesPicked(String paths, boolean shot);
+
     /** the system's text size may have changed */
     static native void textSize();
 
@@ -179,6 +182,14 @@ public final class Native {
     static void openAppDetails(Context c) {
         c.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    static boolean pickMedia(Context c) {
+        return Camera.pick(c);
+    }
+
+    static boolean shoot(Context c, boolean film) {
+        return Camera.shoot(c, film);
     }
 
     // --- notifications

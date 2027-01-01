@@ -1687,7 +1687,7 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
         });
     } else if (method == "send_media"_L1) {
         const QString path = params.value(u"path"_s).toString();
-        const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
+        QString mime = QMimeDatabase().mimeTypeForFile(path).name();
         QString kind = u"file"_s;
         if (params.value(u"voice"_s).toBool() || params.value(u"kind"_s).toString() == "voice_note"_L1)
             kind = u"voice"_s;
@@ -1701,6 +1701,11 @@ void BridgeClient::runMethod(const QString &method, const QVariantMap &params, R
             kind = u"video"_s;
         else if (mime.startsWith("audio/"_L1))
             kind = u"audio"_s;
+        // a voice message is Opus in Ogg (VoiceRecorder), which each system's
+        // list of types calls something else (Android's: audio/vorbis), and
+        // WhatsApp sends none but this
+        if (kind == "voice"_L1 && (path.endsWith(".ogg"_L1) || path.endsWith(".opus"_L1)))
+            mime = u"audio/ogg"_s;
         p.insert("path"_L1, path);
         p.insert("mime"_L1, mime);
         p.insert("kind"_L1, kind);

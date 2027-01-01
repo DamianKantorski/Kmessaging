@@ -5,4 +5,5 @@
     <string name="channel_news">Wiadomości</string>
     <string name="channel_quiet">Wiadomości z dźwiękiem aplikacji</string>
     <string name="reply">Odpowiedz</string>
+    <string name="me">Ja</string>
 </resources>

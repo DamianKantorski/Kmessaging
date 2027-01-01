@@ -55,6 +55,14 @@ function isRead(status) {
     return status === "MESSAGE_STATUS_READ" || status === "MESSAGE_STATUS_PLAYED";
 }
 
+// the file of a picture or a film to keep in a phone's gallery, "" for none:
+// one that came, from that time on, and may be seen again
+function forGallery(item, from) {
+    const media = mediaOf(item) || {};
+    return media.path && (item.body_case === "image" || item.body_case === "video") && !isGifFile(item)
+        && !item.from_me && !item.view_once && item.t_ms >= from ? media.path : "";
+}
+
 function mediaOf(item) {
     switch (item.body_case) {
     case "image": return item.image.media;

@@ -8,7 +8,7 @@ import Kmessaging
 // whoever the network's own search finds (Messenger: Facebook's search, which
 // puts friends first). In group mode people are ticked instead, and the group
 // gets made with an optional name.
-Kirigami.Dialog {
+DialogBox {
     id: dialog
 
     required property var client

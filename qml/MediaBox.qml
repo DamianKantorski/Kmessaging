@@ -14,6 +14,11 @@ Item {
     property real maxHeight: Kirigami.Units.gridUnit * 20
 
     readonly property string kind: message.body_case
+    // what came goes to the phone's gallery as well, as soon as it is here
+    property bool keeps: false
+    readonly property string toKeep: keeps && !isEmote ? H.forGallery(message, Settings.galleryFrom) : ""
+    onToKeepChanged: if (toKeep) Desktop.keepInGallery(message.id, toKeep)
+    Component.onCompleted: if (toKeep) Desktop.keepInGallery(message.id, toKeep)
     readonly property var media: H.mediaOf(message) || ({})
     readonly property bool isSticker: kind === "sticker"
     // Telegram's animated emoji: plays once, a click plays it again and an

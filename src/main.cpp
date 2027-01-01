@@ -16,6 +16,9 @@ using Application = QApplication;
 #include <QLibraryInfo>
 #include <QLocale>
 #include <QQmlApplicationEngine>
+#ifdef Q_OS_ANDROID
+#include <Kirigami/Platform/Units>
+#endif
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -305,6 +308,11 @@ static int run(int argc, char *argv[])
     qml_register_types_Kmessaging_Core();
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
+#ifdef Q_OS_ANDROID
+    // as round as Android's own (Kirigami's are a desktop's 5 px)
+    if (auto *units = engine.singletonInstance<Kirigami::Platform::Units *>("org.kde.kirigami.platform", "Units"))
+        units->setcornerRadius(12);
+#endif
 #ifdef Q_OS_ANDROID
     AndroidPlatform platform;
 #else

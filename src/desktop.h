@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QHash>
+#include <QSet>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -92,6 +93,11 @@ public:
     Q_INVOKABLE void openFile(const QString &path) const;
     Q_INVOKABLE void showInFolder(const QString &path) const;
     Q_INVOKABLE bool saveCopy(const QString &path, const QUrl &target) const;
+    // a phone's gallery and camera; filesPicked() follows
+    Q_INVOKABLE bool pickMedia() const;
+    Q_INVOKABLE bool shoot(bool film) const;
+    // a received picture or film among the phone's own, once for each message
+    Q_INVOKABLE void keepInGallery(const QString &message, const QString &path);
     // files under their own names into a folder, or, on Android, into the
     // phone's gallery (`folder` is not asked then); on a thread of its own,
     // told by savedAll(). Nothing there is written over
@@ -128,6 +134,8 @@ public:
 Q_SIGNALS:
     void clipboardChanged();
     void savedAll(int saved, int failed);
+    // `shot`: taken just now
+    void filesPicked(const QStringList &paths, bool shot);
     void windowChanged();
     void windowLoadedChanged();
     // the window has just been let go: a moment to give memory back
@@ -140,6 +148,8 @@ Q_SIGNALS:
 
 private:
     mutable QString m_saveFolder;
+    QSet<QString> m_kept;
+    bool m_keptRead = false;
     void updateTray();
     void setTrayToolTip(const QString &subTitle);
     void setWindowLoaded(bool on);

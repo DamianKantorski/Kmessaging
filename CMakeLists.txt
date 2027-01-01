@@ -490,6 +490,9 @@ qt_add_qml_module(kmessaging
         qml/KeyboardSpace.qml
         qml/PhoneBar.qml
         qml/OnDemand.qml
+        qml/DialogLook.qml
+        qml/DialogBox.qml
+        qml/PromptBox.qml
         qml/ZoomPane.qml
         qml/SectionTitle.qml
         qml/SectionLine.qml

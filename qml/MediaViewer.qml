@@ -218,11 +218,15 @@ QQC2.Popup {
                 icon.name: "document-save-as"
                 icon.color: "white"
                 display: QQC2.AbstractButton.IconOnly
-                text: qsTr("Save as…")
+                text: root.goesToGallery(viewer.media.path) ? qsTr("Save in the gallery") : qsTr("Save as…")
                 enabled: !!viewer.media.path
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
                 onClicked: {
+                    if (root.goesToGallery(viewer.media.path)) {
+                        root.saveInGallery(viewer.media.path);
+                        return;
+                    }
                     saveDialog.currentFile = Desktop.saveTarget(viewer.media.path);
                     saveDialog.open();
                 }

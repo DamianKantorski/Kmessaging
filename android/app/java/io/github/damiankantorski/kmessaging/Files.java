@@ -11,18 +11,27 @@ import android.webkit.MimeTypeMap;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** One file at a time to another app: only those given out, under an address that can't be guessed, to read. */
 public final class Files extends ContentProvider {
     private static final Map<String, File> given = new ConcurrentHashMap<>();
+    private static final Set<String> writable = ConcurrentHashMap.newKeySet();
     private static String authority;
 
     static Uri uriOf(File f) {
         final String id = UUID.randomUUID().toString();
         given.put(id, f);
         return new Uri.Builder().scheme("content").authority(authority).appendPath(id).appendPath(f.getName()).build();
+    }
+
+    /** One for another app to write, the camera. */
+    static Uri uriToWrite(File f) {
+        final Uri u = uriOf(f);
+        writable.add(u.getPathSegments().get(0));
+        return u;
     }
 
     private static File of(Uri u) {
@@ -38,8 +47,8 @@ public final class Files extends ContentProvider {
     @Override
     public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException {
         final File f = of(u);
-        if (f == null || !mode.equals("r")) throw new FileNotFoundException();
-        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+        if (f == null || !mode.equals("r") && !writable.contains(u.getPathSegments().get(0))) throw new FileNotFoundException();
+        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.parseMode(mode));
     }
 
     @Override

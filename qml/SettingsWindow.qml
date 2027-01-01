@@ -604,7 +604,7 @@ QQC2.ApplicationWindow {
                 spacing: Math.round(Kirigami.Units.gridUnit * 1.1)
                 Repeater {
                     // (Android starts no app with a session)
-                    model: Desktop.phone ? [[0, 1], [2, 3, 4], Qt.platform.os === "android" ? [6, 7] : [5, 6, 7], [8, 9]] : []
+                    model: Desktop.phone ? [[0, 1], [2, 3], Qt.platform.os === "android" ? [6, 7] : [5, 6, 7], [8, 9]] : []
                     delegate: Rectangle {
                         id: group
                         required property var modelData
@@ -1238,7 +1238,7 @@ QQC2.ApplicationWindow {
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     id: skinRemove
                     parent: dialog.overlay
                     title: qsTr("Remove this skin?")
@@ -1246,7 +1246,7 @@ QQC2.ApplicationWindow {
                     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                     onAccepted: Skins.remove(Skins.active)
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     id: skinName
                     parent: dialog.overlay
                     title: qsTr("Save my look as a skin")
@@ -1386,6 +1386,28 @@ QQC2.ApplicationWindow {
                         : Outbox.videoEncoders.length === 1 ? qsTr("Video encoder: %1").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
                         : qsTr("Video encoder: %1, then %2").arg(names[Outbox.videoEncoders[0]] || Outbox.videoEncoders[0])
                               .arg(Outbox.videoEncoders.slice(1).map(e => names[e] || e).join(", "))
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+
+                // ---------------------------------------- the phone's gallery
+                SectionTitle {
+                    visible: Qt.platform.os === "android"
+                    text: qsTr("Received photos and videos")
+                    follows: true
+                }
+                SectionLine { visible: Qt.platform.os === "android" }
+                LongSwitch {
+                    visible: Qt.platform.os === "android"
+                    checked: Settings.saveToGallery
+                    onToggled: Settings.saveToGallery = checked
+                    text: qsTr("Save them in the gallery")
+                }
+                QQC2.Label {
+                    visible: Qt.platform.os === "android"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("New ones are kept in the phone's gallery too, in the album Kmessaging, once they show in a chat. Not those of chats with disappearing messages, nor those to be seen once.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
@@ -1772,7 +1794,7 @@ QQC2.ApplicationWindow {
                         onClicked: logoutConfirm.open()
                     }
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     // in this window, not the main one Kirigami would pick
                     parent: dialog.overlay
                     id: logoutConfirm
@@ -1856,7 +1878,7 @@ QQC2.ApplicationWindow {
                         onClicked: sessionLogoutConfirm.open()
                     }
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     // in this window, not the main one Kirigami would pick
                     parent: dialog.overlay
                     id: recoveryDialog
@@ -1876,7 +1898,7 @@ QQC2.ApplicationWindow {
                     ]
                     onClosed: words = ""
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     // in this window, not the main one Kirigami would pick
                     parent: dialog.overlay
                     id: sessionLogoutConfirm
@@ -2008,7 +2030,7 @@ QQC2.ApplicationWindow {
                             onClicked: removeCopiesConfirm.open()
                         }
                     }
-                    Kirigami.PromptDialog {
+                    PromptBox {
                         id: removeCopiesConfirm
                         // in this window, not the main one Kirigami would pick
                         parent: dialog.overlay
@@ -2065,7 +2087,7 @@ QQC2.ApplicationWindow {
                             font: Kirigami.Theme.smallFont
                         }
                     }
-                    Kirigami.PromptDialog {
+                    PromptBox {
                         id: walletConfirm
                         // in this window, not the main one Kirigami would pick
                         parent: dialog.overlay
@@ -2074,7 +2096,7 @@ QQC2.ApplicationWindow {
                         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                         onAccepted: KeyWallet.enabled = true
                     }
-                    Kirigami.PromptDialog {
+                    PromptBox {
                         id: clearCacheConfirm
                         // in this window, not the main one Kirigami would pick
                         parent: dialog.overlay
@@ -2152,7 +2174,7 @@ QQC2.ApplicationWindow {
                             }
                         }
                     }
-                    Kirigami.PromptDialog {
+                    PromptBox {
                         id: deleteLinkDialog
                         property var what: ({})
                         title: qsTr("Delete from Gofile?")
@@ -2315,7 +2337,7 @@ QQC2.ApplicationWindow {
                     icon.name: "document-import"
                     onClicked: importConfirm.open()
                 }
-                Kirigami.PromptDialog {
+                PromptBox {
                     id: importConfirm
                     parent: dialog.overlay
                     title: qsTr("Move the accounts from %1?").arg(Updater.otherName)

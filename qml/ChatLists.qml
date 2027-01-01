@@ -6,6 +6,9 @@ import Kmessaging
 StackLayout {
     id: lists
     property bool folded: false
+    function endSearch() { itemAt(currentIndex).endSearch(); }
+    // the list shown is being searched
+    readonly property bool searching: count > 0 && !!(itemAt(currentIndex) || {}).searching
 
     // Telegram, the bridged networks, Session
     currentIndex: root.isLinked ? 2 + Bridges.names.length

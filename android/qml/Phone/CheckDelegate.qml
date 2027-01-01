@@ -6,4 +6,5 @@ M.CheckDelegate {
     focusPolicy: Qt.TabFocus
     // (the icons come light or dark, some in colours: not painted over)
     icon.color: "transparent"
+    M.Material.foreground: palette.windowText
 }

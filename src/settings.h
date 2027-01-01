@@ -87,6 +87,10 @@ class Settings : public QObject
     Q_PROPERTY(bool notificationsToLinked READ notificationsToLinked WRITE setNotificationsToLinked NOTIFY notificationsToLinkedChanged)
     // files as a link (FileLinks): how it works has been read; locked with
     // FileLinks.Lock, and the password in the message, as the last time
+    // Android: received pictures and films go to the phone's gallery too, those
+    // from galleryFrom on (ms; the day the app came, not all the history)
+    Q_PROPERTY(bool saveToGallery MEMBER m_saveToGallery WRITE setSaveToGallery NOTIFY saveToGalleryChanged)
+    Q_PROPERTY(double galleryFrom MEMBER m_galleryFrom CONSTANT)
     // Android: the phone's own switch for work in the background was told of
     Q_PROPERTY(bool backgroundExplained MEMBER m_backgroundExplained WRITE setBackgroundExplained NOTIFY backgroundExplainedChanged)
     Q_PROPERTY(bool linksExplained READ linksExplained WRITE setLinksExplained NOTIFY linksChanged)
@@ -201,6 +205,7 @@ public:
     void setNotificationsToLinked(bool on);
     bool linksExplained() const { return m_linksExplained; }
     void setBackgroundExplained(bool on);
+    void setSaveToGallery(bool on);
     void setLinksExplained(bool on);
     int linkLock() const { return m_linkLock; }
     void setLinkLock(int lock);
@@ -280,6 +285,7 @@ Q_SIGNALS:
     void dustSpeedChanged();
     void hideDeletedChanged();
     void backgroundExplainedChanged();
+    void saveToGalleryChanged();
     void linksChanged();
     void notificationsToLinkedChanged();
     void groupMediaChanged();
@@ -323,6 +329,8 @@ private:
     bool m_hideDeleted = false;
     bool m_linksExplained = false;
     bool m_backgroundExplained = false;
+    bool m_saveToGallery = true;
+    double m_galleryFrom = 0;
     int m_linkLock = 0;
     bool m_linkTellPassword = true;
     int m_linkLevel = 0;

@@ -92,7 +92,7 @@ QQC2.ApplicationWindow {
         onActivated: win.close()
     }
 
-    Kirigami.PromptDialog {
+    PromptBox {
         id: removeDialog
         title: qsTr("Unlink these chats?")
         subtitle: qsTr("The group goes; the chats and their messages stay in their own networks.")

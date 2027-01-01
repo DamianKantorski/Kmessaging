@@ -3,6 +3,14 @@
 <TS version="2.1" language="pl_PL" sourcelanguage="en_US">
 <context>
     <name>AppWindow</name>
+    <message>
+        <source>Saved in the gallery, album Kmessaging</source>
+        <translation>Zapisano w galerii, album Kmessaging</translation>
+    </message>
+    <message>
+        <source>Could not save the file</source>
+        <translation>Nie udało się zapisać pliku</translation>
+    </message>
     <message numerus="yes">
         <source>A tab holds at most %n chat(s)</source>
         <translation>
@@ -1486,6 +1494,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>ChatPane</name>
     <message>
+        <source>Don&apos;t send</source>
+        <translation>Nie wysyłaj</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ukryj</translation>
+    </message>
+    <message>
+        <source>Save in the gallery</source>
+        <translation>Zapisz w galerii</translation>
+    </message>
+    <message>
         <source>Group</source>
         <translation>Grupa</translation>
     </message>
@@ -1840,6 +1860,30 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 <context>
     <name>Composer</name>
     <message>
+        <source>Gallery</source>
+        <translation>Galeria</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>Pliki</translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation>Aparat</translation>
+    </message>
+    <message>
+        <source>Take a photo</source>
+        <translation>Zrób zdjęcie</translation>
+    </message>
+    <message>
+        <source>Record a video</source>
+        <translation>Nagraj film</translation>
+    </message>
+    <message>
+        <source>There is no app for that on this phone</source>
+        <translation>Na tym telefonie nie ma do tego aplikacji</translation>
+    </message>
+    <message>
         <source>Files as a link</source>
         <translation>Pliki jako link</translation>
     </message>
@@ -2168,6 +2212,13 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Messages that came later are fetched again where the network still has them. The newer database is kept as a copy for 30 days.</source>
         <translation>Późniejsze wiadomości zostaną pobrane ponownie, o ile sieć jeszcze je ma. Nowsza baza zostaje jako kopia przez 30 dni.</translation>
+    </message>
+</context>
+<context>
+    <name>DialogLook</name>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
     </message>
 </context>
 <context>
@@ -2550,6 +2601,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>MediaViewer</name>
+    <message>
+        <source>Save in the gallery</source>
+        <translation>Zapisz w galerii</translation>
+    </message>
     <message>
         <source>Could not save the file</source>
         <translation>Nie udało się zapisać pliku</translation>
@@ -2984,6 +3039,18 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
 </context>
 <context>
     <name>SettingsWindow</name>
+    <message>
+        <source>Received photos and videos</source>
+        <translation>Otrzymane zdjęcia i filmy</translation>
+    </message>
+    <message>
+        <source>Save them in the gallery</source>
+        <translation>Zapisuj je w galerii</translation>
+    </message>
+    <message>
+        <source>New ones are kept in the phone&apos;s gallery too, in the album Kmessaging, once they show in a chat. Not those of chats with disappearing messages, nor those to be seen once.</source>
+        <translation>Nowe trafiają też do galerii telefonu, do albumu Kmessaging, gdy tylko pokażą się w czacie. Bez tych z czatów ze znikającymi wiadomościami i tych do jednorazowego obejrzenia.</translation>
+    </message>
     <message>
         <source>Settings</source>
         <translation>Ustawienia</translation>

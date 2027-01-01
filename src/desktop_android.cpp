@@ -8,6 +8,7 @@
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QThreadPool>
 #include <QTimer>
 
 Desktop::Desktop(QObject *parent)
@@ -20,6 +21,13 @@ Desktop::Desktop(QObject *parent)
         connect(p, &AndroidPlatform::chatAsked, this, [this](const QString &chat) {
             raise();
             Q_EMIT notificationActivated(chat);
+        });
+        connect(p, &AndroidPlatform::picked, this, [this](const QStringList &paths, bool shot) {
+            // (the camera app leaves a picture taken for another only to it)
+            if (shot)
+                for (const QString &path : paths)
+                    QThreadPool::globalInstance()->start([path, mime = mimeOf(path)] { AndroidPlatform::toGallery(path, mime); });
+            Q_EMIT filesPicked(paths, shot);
         });
         connect(p, &AndroidPlatform::answered, this, [this](const QString &chat, const QString &text) {
             Q_EMIT notificationReplied(chat, QString(), text);

@@ -48,6 +48,12 @@ public final class KmActivity extends QtActivity {
     }
 
     @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        Camera.done(this, request, result, data);
+    }
+
+    @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         open(i);

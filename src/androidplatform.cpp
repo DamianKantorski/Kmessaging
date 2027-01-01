@@ -2,6 +2,9 @@
 
 #include "crashwatch.h"
 
+#include <QFileInfo>
+#include <QDateTime>
+#include <QThreadPool>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFont>
@@ -139,6 +142,15 @@ void onChat(JNIEnv *env, jclass, jstring chat, jstring text)
     QMetaObject::invokeMethod(qApp, [c, t] { tellChat(c, t); }, Qt::QueuedConnection);
 }
 
+void onPicked(JNIEnv *env, jclass, jstring paths, jboolean shot)
+{
+    const QStringList files = fromJava(env, paths).split(u'\n', Qt::SkipEmptyParts);
+    QMetaObject::invokeMethod(qApp, [files, shot] {
+        if (auto *p = AndroidPlatform::instance(); p && !files.isEmpty())
+            Q_EMIT p->picked(files, shot);
+    }, Qt::QueuedConnection);
+}
+
 void onTextSize(JNIEnv *, jclass)
 {
     QMetaObject::invokeMethod(qApp, &AndroidPlatform::followTextSize, Qt::QueuedConnection);
@@ -160,6 +172,7 @@ AndroidPlatform::AndroidPlatform()
     QJniEnvironment env;
     env.registerNativeMethods(kClass, {{"loginDone", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onLogin)},
                                        {"chatFromNotification", "(Ljava/lang/String;Ljava/lang/String;)V", reinterpret_cast<void *>(onChat)},
+                                       {"filesPicked", "(Ljava/lang/String;Z)V", reinterpret_cast<void *>(onPicked)},
                                        {"textSize", "()V", reinterpret_cast<void *>(onTextSize)},
                                        {"quit", "()V", reinterpret_cast<void *>(onQuit)}});
 }
@@ -253,8 +266,21 @@ void AndroidPlatform::inService()
     QtAndroidPrivate::setOnBindListener(&nothing);
 }
 
+// what was picked or taken to be sent, two days after
+static void sweepPicked()
+{
+    const QDateTime old = QDateTime::currentDateTime().addDays(-2);
+    for (const QString &name : {u"/picked"_s, u"/camera"_s}) {
+        const QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + name);
+        for (const QFileInfo &f : dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot))
+            if (f.lastModified() < old)
+                f.isDir() ? QDir(f.filePath()).removeRecursively() : QFile::remove(f.filePath());
+    }
+}
+
 void AndroidPlatform::ready()
 {
+    QThreadPool::globalInstance()->start(&sweepPicked);
     QJniObject::callStaticMethod<void>(kClass, "coreIsUp", "(Landroid/content/Context;)V", context().object());
     QJniEnvironment().checkAndClearExceptions();
 }
@@ -273,6 +299,18 @@ QString AndroidPlatform::copyOf(const QUrl &document)
                                                             context().object(), jstr(document.toString(QUrl::FullyEncoded)).object<jstring>(),
                                                             jstr(dir).object<jstring>());
     return QJniEnvironment().checkAndClearExceptions() || !r.isValid() ? QString() : r.toString();
+}
+
+bool AndroidPlatform::pickMedia()
+{
+    const bool ok = QJniObject::callStaticMethod<jboolean>(kClass, "pickMedia", "(Landroid/content/Context;)Z", context().object());
+    return !QJniEnvironment().checkAndClearExceptions() && ok;
+}
+
+bool AndroidPlatform::shoot(bool film)
+{
+    const bool ok = QJniObject::callStaticMethod<jboolean>(kClass, "shoot", "(Landroid/content/Context;Z)Z", context().object(), jboolean(film));
+    return !QJniEnvironment().checkAndClearExceptions() && ok;
 }
 
 bool AndroidPlatform::toGallery(const QString &path, const QString &mime)

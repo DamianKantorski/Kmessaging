@@ -32,6 +32,8 @@ Item {
 
     // of a linked chat: the bubble has its network's colour, the time its mark
     property bool linked: false
+    // pictures and films that come go to the phone\'s gallery
+    property bool keepsMedia: false
     readonly property color netColor: Messenger.colorForId(m.chat_id || "")
 
     signal contextMenuRequested(var message, Item at)
@@ -562,6 +564,7 @@ Item {
                             visible: active
                             sourceComponent: MediaBox {
                                 message: del.m
+                                keeps: del.keepsMedia
                                 maxWidth: Math.min(del.maxBubble - bubble.padX * 2, Kirigami.Units.gridUnit * 18)
                                 onOpenRequested: msg => del.openMedia(msg)
                                 // an animated emoji's effect spills over the
@@ -575,6 +578,7 @@ Item {
                             active: !del.m.revoked && del.kind === "album"
                             visible: active
                             sourceComponent: AlbumGrid {
+                                keeps: del.keepsMedia
                                 message: del.m
                                 maxWidth: del.maxBubble - bubble.padX * 2
                                 onOpenRequested: msg => del.openAlbumMedia(msg, del.m.album.items)

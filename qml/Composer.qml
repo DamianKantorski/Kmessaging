@@ -56,7 +56,7 @@ QQC2.Control {
     }
     OnDemand {
         id: linkExplained
-        what: Kirigami.PromptDialog {
+        what: PromptBox {
             maximumWidth: Kirigami.Units.gridUnit * 28
             title: qsTr("Files as a link")
             subtitle: qsTr("The files go to Gofile (gofile.io), a service of its own, without an account; the chat gets a link to them. Whoever has the link can download them, and Gofile can read them, also when the chat itself is encrypted: lock them with a password to keep it out. It sees your IP address. It deletes the files after ten days without a download; you can delete them earlier in Settings, Storage.")
@@ -157,7 +157,7 @@ QQC2.Control {
             const p = composer.telegram
                 ? {chat_id: composer.chatId, kind: "voice_note", path: path,
                    duration: Math.round(ms / 1000), waveform: wave, key: Messenger.newKey()}
-                : {chat_id: composer.chatId, path: path, voice: true, key: Messenger.newKey()};
+                : {chat_id: composer.chatId, path: path, voice: true, duration: Math.max(1, Math.round(ms / 1000)), key: Messenger.newKey()};
             if (composer.replyTo)
                 p.reply_to = composer.replyTo.id;
             Messenger.call("send_media", p);
@@ -177,7 +177,7 @@ QQC2.Control {
     // taking the arrows; ↓ lets go of the word being typed too
     property int hintCursor: -1
     readonly property string hintWord: {
-        if (!Settings.emojiHints || composer.readOnly || !input.activeFocus
+        if (Desktop.phone || !Settings.emojiHints || composer.readOnly || !input.activeFocus
                 || input.cursorPosition !== hintCursor)
             return "";
         const w = EmojiModel.hintWord(input.text.substring(0, input.cursorPosition));
@@ -267,11 +267,30 @@ QQC2.Control {
         onAccepted: composer.addFiles(selectedFiles.map(u => Desktop.localPath(u)))
     }
 
+    // pictures and films from the phone's gallery or camera
+    property bool asked: false
+    function ask(open) {
+        asked = true;
+        if (!open()) {
+            asked = false;
+            root.showError(qsTr("There is no app for that on this phone"));
+        }
+    }
+    Connections {
+        target: Desktop
+        enabled: composer.asked
+        function onFilesPicked(paths, shot) {
+            composer.asked = false;
+            composer.addFiles(paths);
+        }
+    }
+
     // the emoji hints float just above the composer, over the empty strip the
     // transcript keeps under its newest bubble (hintRoom)
     // the strip's own height (a button plus its 2 px paddings), the gap
     // between it and the composer, and a gap above it
-    readonly property real hintRoom: hintProbe.implicitHeight + 4 + Kirigami.Units.smallSpacing * 3
+    // (on a phone the keyboard has the emoji and offers them itself)
+    readonly property real hintRoom: Desktop.phone ? 0 : hintProbe.implicitHeight + 4 + Kirigami.Units.smallSpacing * 3
     QQC2.ToolButton {
         id: hintProbe
         visible: false
@@ -645,6 +664,9 @@ QQC2.Control {
             Layout.fillWidth: true
 
             QQC2.ToolButton {
+                id: attachButton
+                // (a phone has no room beside the recording)
+                visible: !(Desktop.phone && recorder.recording)
                 icon.name: "mail-attachment"
                 display: QQC2.AbstractButton.IconOnly
                 text: qsTr("Attach files")
@@ -654,12 +676,60 @@ QQC2.Control {
                 onClicked: {
                     emojiPicker.close();
                     stickerPicker.close();
-                    fileDialog.open();
+                    if (Qt.platform.os === "android")
+                        attachMenu.open();
+                    else
+                        fileDialog.open();
+                }
+                OnDemand {
+                    id: attachMenu
+                    what: ScaledMenu {
+                        y: -implicitHeight
+                        QQC2.MenuItem {
+                            text: qsTr("Gallery")
+                            icon.name: "view-list-icons"
+                            onTriggered: composer.ask(() => Desktop.pickMedia())
+                        }
+                        QQC2.MenuItem {
+                            text: qsTr("Files")
+                            icon.name: "folder-open"
+                            onTriggered: fileDialog.open()
+                        }
+                    }
+                }
+            }
+
+            QQC2.ToolButton {
+                visible: Qt.platform.os === "android" && !recorder.recording
+                icon.name: "camera-photo"
+                display: QQC2.AbstractButton.IconOnly
+                text: qsTr("Camera")
+                enabled: !composer.readOnly && !composer.editing
+                onClicked: {
+                    stickerPicker.close();
+                    cameraMenu.open();
+                }
+                OnDemand {
+                    id: cameraMenu
+                    what: ScaledMenu {
+                        y: -implicitHeight
+                        QQC2.MenuItem {
+                            text: qsTr("Take a photo")
+                            icon.name: "camera-photo"
+                            onTriggered: composer.ask(() => Desktop.shoot(false))
+                        }
+                        QQC2.MenuItem {
+                            text: qsTr("Record a video")
+                            icon.name: "camera-video"
+                            onTriggered: composer.ask(() => Desktop.shoot(true))
+                        }
+                    }
                 }
             }
 
             QQC2.ToolButton {
                 id: emojiButton
+                visible: !Desktop.phone
                 icon.name: "face-smile"
                 display: QQC2.AbstractButton.IconOnly
                 text: qsTr("Emoji")
@@ -683,7 +753,8 @@ QQC2.Control {
 
             QQC2.ToolButton {
                 id: stickerButton
-                icon.name: "image-gif"
+                visible: !(Desktop.phone && recorder.recording)
+                icon.name: Desktop.phone ? "gg-sun" : "image-gif"
                 display: QQC2.AbstractButton.IconOnly
                 text: composer.telegram ? qsTr("Stickers, GIFs and emotes") : qsTr("Emotes")
                 enabled: !composer.readOnly && !composer.editing && !recorder.recording
@@ -727,6 +798,8 @@ QQC2.Control {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideRight
                     text: qsTr("Recording %1").arg(Desktop.formatDuration(recorder.durationMs))
                     font.pixelSize: Settings.chatPixelSize
                 }

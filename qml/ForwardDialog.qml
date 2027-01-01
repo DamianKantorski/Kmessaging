@@ -6,7 +6,7 @@ import Kmessaging
 
 // Forward one message into chats of the same service: tick one or more,
 // search by name. The chats come from the window's chat list.
-Kirigami.Dialog {
+DialogBox {
     id: dialog
 
     // the chat list View of the message's service
