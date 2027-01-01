@@ -33,13 +33,15 @@ libs="$B/lib/libkmbridge.so;$P/extra/libcrypto_3.so;$P/extra/libssl_3.so"
 
 # --- the app
 LIBSESSION="$(bash packaging/libsession.sh "$A/libsession-src")"
+# (said each time: the folder built in remembers the other branch's)
+FLAVOUR="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
 export PKG_CONFIG_LIBDIR="$P/lib/pkgconfig" QT_HOST_PATH="$QT_HOST"
 cmake -S . -B "$B/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$QT/lib/cmake/Qt6/qt.toolchain.cmake" \
     -DQT_HOST_PATH="$QT_HOST" -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" -DANDROID_ABI="$ABI" \
     -DANDROID_PLATFORM=android-$API -DCMAKE_FIND_ROOT_PATH="$P;$QT;$A/host" -DCMAKE_PREFIX_PATH="$P;$A/host" \
     -DECM_DIR="$A/host/share/ECM/cmake" -DKMESSAGING_HOST_PROTOC="$A/host/bin/protoc" -DOPENSSL_ROOT_DIR="$P" -DOPENSSL_USE_STATIC_LIBS=ON \
     -DKMESSAGING_TDLIB_STATIC=ON -DKMESSAGING_FFMPEG_STATIC=ON -DKMESSAGING_SESSION=ON -DKMESSAGING_LIBSESSION_SOURCE="$LIBSESSION" -DKMESSAGING_ANDROID_LIBS="$libs" \
-    -DCMAKE_INSTALL_PREFIX="$B/install" > "$B/cmake.log" 2>&1 || { tail -40 "$B/cmake.log" >&2; exit 1; }
+    -DKMESSAGING_DEV="$FLAVOUR" -DCMAKE_INSTALL_PREFIX="$B/install" > "$B/cmake.log" 2>&1 || { tail -40 "$B/cmake.log" >&2; exit 1; }
 cmake --build "$B/build" -j "${JOBS:-$(nproc)}" --target apk > "$B/build.log" 2>&1 || { grep -m12 -A6 'error:\|FAILED\|went wrong' "$B/build.log" || tail -40 "$B/build.log"; exit 1; } >&2
 
 apk="$(find "$B/build/android-build" -name '*release*.apk' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
