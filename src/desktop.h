@@ -65,6 +65,15 @@ public:
     // it (elsewhere always allowed); askBackground() is the system's question
     Q_INVOKABLE bool backgroundAllowed() const;
     Q_INVOKABLE void askBackground() const;
+    // the maker's name where the phone has a switch of its own for that, off
+    // at first and not to be read: without it such a phone stops the app half
+    // a minute after the screen goes dark (Oppo's ColorOS and its kin); else ""
+    Q_INVOKABLE QString ownBackgroundSwitch() const;
+    // the system's page about the app, the way there
+    Q_INVOKABLE void openAppDetails() const;
+    // the word a phone's keyboard still holds goes into the field it is typed
+    // in, the cursor after it as it was
+    Q_INVOKABLE void finishWord() const;
 
     Q_INVOKABLE QUrl fileUrl(const QString &path) const;
     // a local picture scaled once and cached (thumbnails.h); give the Image

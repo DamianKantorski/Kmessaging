@@ -143,7 +143,7 @@ Kirigami.Dialog {
             placeholderText: qsTr("Name")
             // the client waits for a pause in the typing before the network's search
             delaySearch: false
-            onTextChanged: dialog.client.findPeople(text)
+            onTypedChanged: dialog.client.findPeople(typed)
             Keys.onDownPressed: list.forceActiveFocus()
         }
 
@@ -177,7 +177,7 @@ Kirigami.Dialog {
                     width: parent.width - Kirigami.Units.gridUnit * 2
                     visible: list.count === 0 && !!dialog.client && !dialog.client.peopleSearching
                     icon.name: "search"
-                    text: field.text.trim() ? qsTr("Nobody found") : qsTr("Type a name")
+                    text: field.typed.trim() ? qsTr("Nobody found") : qsTr("Type a name")
                     explanation: dialog.client && dialog.client.network === "signal"
                                  ? qsTr("People from your chats and your phone's contacts show up. Someone else is found by the whole phone number with the country code (+48…) or username (name.01).")
                                  : qsTr("People from your chats show up at once; others after a moment, from the network's search.")

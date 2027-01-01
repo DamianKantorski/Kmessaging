@@ -8,6 +8,14 @@ import org.kde.kirigami as Kirigami
 Kirigami.SearchField {
     id: field
     property var shortcuts: []
+    // what is in it with the word a phone's keyboard still holds, which `text`
+    // does not have until the word is finished: this is what to search for
+    readonly property string typed: preeditText === "" ? text : text.slice(0, cursorPosition) + preeditText + text.slice(cursorPosition)
+    onTypedChanged: if (autoAccept && preeditText !== "") soon.restart()
+    property Timer soon: Timer {
+        interval: 300
+        onTriggered: field.accepted()
+    }
 
     function applyShortcuts() {
         if ("focusSequences" in field)

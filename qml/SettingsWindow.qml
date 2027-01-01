@@ -1414,6 +1414,7 @@ QQC2.ApplicationWindow {
                 QtObject {
                     id: background
                     readonly property bool asked: Qt.platform.os === "android"
+                    readonly property string maker: Desktop.ownBackgroundSwitch()
                     property bool allowed: true
                     function look() { allowed = Desktop.backgroundAllowed(); }
                     Component.onCompleted: look()
@@ -1429,7 +1430,8 @@ QQC2.ApplicationWindow {
                 }
                 SectionLine { visible: background.asked }
                 QQC2.Label {
-                    visible: background.asked
+                    // (where the maker has a switch too, that one decides)
+                    visible: background.asked && !(background.allowed && background.maker !== "")
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     wrapMode: Text.Wrap
@@ -1440,6 +1442,18 @@ QQC2.ApplicationWindow {
                     visible: background.asked && !background.allowed
                     text: qsTr("Allow…")
                     onClicked: Desktop.askBackground()
+                }
+                QQC2.Label {
+                    visible: background.maker !== ""
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    wrapMode: Text.Wrap
+                    text: qsTr("%1 phones also have a switch of their own, off at first. Without it the app is stopped soon after the screen goes dark, and messages come late. Open the app's details, tap “Battery usage” and turn on “Allow background activity”.").arg(background.maker)
+                }
+                QQC2.Button {
+                    visible: background.maker !== ""
+                    text: qsTr("Open the app's details…")
+                    onClicked: Desktop.openAppDetails()
                 }
 
                 // ------------------------------------------------- deleted messages

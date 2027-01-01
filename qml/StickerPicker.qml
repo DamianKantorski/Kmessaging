@@ -229,7 +229,7 @@ QQC2.Popup {
                     cellWidth: Math.floor(width / 5)
                     cellHeight: Math.round(cellWidth * 0.75)
                     // (sets named so that a change of them asks again)
-                    model: { Emotes.sets; return picker.emoteSet === "" ? [] : Emotes.emotes(picker.emoteSet, search.text) }
+                    model: { Emotes.sets; return picker.emoteSet === "" ? [] : Emotes.emotes(picker.emoteSet, search.text + search.preeditText) }
                     delegate: QQC2.ItemDelegate {
                         id: emoteCell
                         required property var modelData

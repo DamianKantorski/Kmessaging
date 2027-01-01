@@ -37,7 +37,7 @@ Kirigami.Dialog {
         rows.clear();
         if (!chats)
             return;
-        const q = search.text.trim().toLowerCase();
+        const q = search.typed.trim().toLowerCase();
         for (let i = 0; i < chats.count; ++i) {
             const c = chats.get(i);
             if (c.read_only || (q && (c.name || "").toLowerCase().indexOf(q) < 0))
@@ -73,7 +73,7 @@ Kirigami.Dialog {
             id: search
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
-            onTextChanged: dialog.refill()
+            onTypedChanged: dialog.refill()
         }
         QQC2.ScrollView {
             Layout.fillWidth: true

@@ -119,6 +119,7 @@ Settings::Settings(QObject *parent)
     m_cacheLimitMb = std::max(0, s.value(QStringLiteral("cacheLimitMb"), 0).toInt());
     m_dustSpeed = std::clamp(s.value(QStringLiteral("crumbleSpeed"), 1.0).toDouble(), 0.25, 4.0);
     m_notificationsToLinked = s.value(QStringLiteral("notificationsToLinked"), true).toBool();
+    m_backgroundExplained = s.value(QStringLiteral("backgroundExplained"), false).toBool();
     m_linksExplained = s.value(QStringLiteral("linksExplained"), false).toBool();
     m_linkLock = std::clamp(s.value(QStringLiteral("linkLock"), 0).toInt(), 0, 2);
     m_linkTellPassword = s.value(QStringLiteral("linkTellPassword"), true).toBool();
@@ -198,6 +199,7 @@ void Settings::save() const
     s.setValue(QStringLiteral("crumbleSpeed"), m_dustSpeed);
     s.setValue(QStringLiteral("hideDeleted"), m_hideDeleted);
     s.setValue(QStringLiteral("linksExplained"), m_linksExplained);
+    s.setValue(QStringLiteral("backgroundExplained"), m_backgroundExplained);
     s.setValue(QStringLiteral("linkLock"), m_linkLock);
     s.setValue(QStringLiteral("linkTellPassword"), m_linkTellPassword);
     s.setValue(QStringLiteral("linkLevel"), m_linkLevel);
@@ -623,6 +625,15 @@ void Settings::setNotificationsToLinked(bool on)
         return;
     m_notificationsToLinked = on;
     Q_EMIT notificationsToLinkedChanged();
+    scheduleSave();
+}
+
+void Settings::setBackgroundExplained(bool on)
+{
+    if (m_backgroundExplained == on)
+        return;
+    m_backgroundExplained = on;
+    Q_EMIT backgroundExplainedChanged();
     scheduleSave();
 }
 

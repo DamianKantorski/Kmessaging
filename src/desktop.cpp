@@ -5,6 +5,7 @@
 #endif
 
 #include <QTimeZone>
+#include <QInputMethod>
 #include <QPointer>
 #include <QThreadPool>
 
@@ -48,6 +49,34 @@ void Desktop::askBackground() const
 #ifdef Q_OS_ANDROID
     AndroidPlatform::askToBeLeftAlone();
 #endif
+}
+
+QString Desktop::ownBackgroundSwitch() const
+{
+#ifdef Q_OS_ANDROID
+    return AndroidPlatform::ownBackgroundSwitch();
+#else
+    return {};
+#endif
+}
+
+void Desktop::openAppDetails() const
+{
+#ifdef Q_OS_ANDROID
+    AndroidPlatform::openAppDetails();
+#endif
+}
+
+void Desktop::finishWord() const
+{
+    QObject *field = QGuiApplication::focusObject();
+    const qsizetype held = field ? field->property("preeditText").toString().size() : 0;
+    if (!held)
+        return;
+    const int at = field->property("cursorPosition").toInt() + int(held);
+    // (on Android this alone would leave the cursor before the word)
+    QGuiApplication::inputMethod()->commit();
+    field->setProperty("cursorPosition", at);
 }
 
 void Desktop::setWindowLoaded(bool on)

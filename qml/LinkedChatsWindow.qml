@@ -67,7 +67,7 @@ QQC2.ApplicationWindow {
     function refill() {
         const words = s => (s || "").toLowerCase().split(/[\s,.()+-]+/).filter(w => w.length > 2);
         const like = new Set([].concat(...chosen.map(c => words(c.name))));
-        const q = search.text.trim().toLowerCase();
+        const q = search.typed.trim().toLowerCase();
         const list = [];
         for (const service of services) {
             const chats = win.app.chatsFor(service);
@@ -238,7 +238,7 @@ QQC2.ApplicationWindow {
                 id: search
                 Layout.fillWidth: true
                 placeholderText: qsTr("Search chats of all networks…")
-                onTextChanged: win.refill()
+                onTypedChanged: win.refill()
             }
             QQC2.ScrollView {
                 Layout.fillWidth: true
@@ -294,7 +294,7 @@ QQC2.ApplicationWindow {
                     Kirigami.PlaceholderMessage {
                         anchors.centerIn: parent
                         visible: rows.count === 0
-                        text: search.text ? qsTr("Nothing found") : qsTr("No chats")
+                        text: search.typed ? qsTr("Nothing found") : qsTr("No chats")
                     }
                 }
             }

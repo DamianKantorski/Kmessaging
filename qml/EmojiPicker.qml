@@ -105,7 +105,7 @@ QQC2.Popup {
                 display: QQC2.AbstractButton.IconOnly
                 text: modelData.name
                 checkable: true
-                checked: EmojiModel.group === modelData.id && search.text.length === 0
+                checked: EmojiModel.group === modelData.id && search.typed.length === 0
                 onClicked: {
                     search.text = "";
                     EmojiModel.group = modelData.id;
@@ -136,7 +136,7 @@ QQC2.Popup {
                     Layout.fillWidth: true
                     level: 2
                     elide: Text.ElideRight
-                    text: search.text.length > 0 ? qsTr("Search results") : picker.groupName(EmojiModel.group)
+                    text: search.typed.length > 0 ? qsTr("Search results") : picker.groupName(EmojiModel.group)
                 }
                 QuietSearchField {
                     id: search
@@ -147,8 +147,8 @@ QQC2.Popup {
                     QQC2.ToolTip.text: qsTr("Search emoji (e.g. heart, cat, smile)…")
                     QQC2.ToolTip.visible: hovered && text.length === 0
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    onTextChanged: {
-                        EmojiModel.query = text;
+                    onTypedChanged: {
+                        EmojiModel.query = typed;
                         grid.currentIndex = grid.count > 0 ? 0 : -1;
                     }
                     Keys.onReturnPressed: if (grid.count > 0) picker.pick(EmojiModel.data(EmojiModel.index(0, 0), Qt.UserRole + 1))
@@ -231,7 +231,7 @@ QQC2.Popup {
                         anchors.centerIn: parent
                         width: parent.width - Kirigami.Units.gridUnit * 2
                         visible: grid.count === 0
-                        text: search.text ? qsTr("Nothing found") : qsTr("Recently used emoji will appear here")
+                        text: search.typed ? qsTr("Nothing found") : qsTr("Recently used emoji will appear here")
                     }
                 }
             }

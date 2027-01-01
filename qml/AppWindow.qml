@@ -37,6 +37,15 @@ Kirigami.ApplicationWindow {
     function showList() {
         chatWanted = false;
     }
+    // the keyboard goes with the field it was for: it would go on writing into
+    // the list's search behind the chat
+    onChatShownChanged: {
+        if (!Desktop.phone)
+            return;
+        if (activeFocusItem)
+            activeFocusItem.focus = false;
+        Qt.inputMethod.hide();
+    }
 
     title: "Kmessaging"
     minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 20)
@@ -251,6 +260,31 @@ Kirigami.ApplicationWindow {
         }
     }
     // a link has gone without its password (Composer)
+    // once, when there is an account messages can come to
+    Timer {
+        running: Desktop.phone && !Settings.backgroundExplained && !root.needsLogin && !root.isLinked && root.inFront
+        interval: 3000
+        onTriggered: {
+            if (Desktop.ownBackgroundSwitch() !== "")
+                backgroundDialog.open();
+            Settings.backgroundExplained = true;
+        }
+    }
+    Kirigami.PromptDialog {
+        id: backgroundDialog
+        title: qsTr("Messages with the screen off")
+        subtitle: qsTr("%1 phones stop apps soon after the screen goes dark, and messages then come late. To get them at once, open the app's details, tap “Battery usage” and turn on “Allow background activity”. You find this again in Settings, Messages.").arg(Desktop.ownBackgroundSwitch())
+        standardButtons: Kirigami.Dialog.Close
+        customFooterActions: Kirigami.Action {
+            text: qsTr("Open")
+            icon.name: "configure"
+            onTriggered: {
+                backgroundDialog.close();
+                Desktop.openAppDetails();
+            }
+        }
+    }
+
     Kirigami.PromptDialog {
         id: passwordDialog
         property string name: ""

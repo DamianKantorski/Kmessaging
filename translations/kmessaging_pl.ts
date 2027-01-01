@@ -27,6 +27,18 @@
         <source>%1 was on Gofile already: its link has been sent</source>
         <translation>%1 było już na Gofile: wysłano ten sam link</translation>
     </message>
+    <message>
+        <source>Messages with the screen off</source>
+        <translation>Wiadomości przy wygaszonym ekranie</translation>
+    </message>
+    <message>
+        <source>%1 phones stop apps soon after the screen goes dark, and messages then come late. To get them at once, open the app&apos;s details, tap “Battery usage” and turn on “Allow background activity”. You find this again in Settings, Messages.</source>
+        <translation>Telefony %1 zatrzymują aplikacje wkrótce po wygaszeniu ekranu i wiadomości przychodzą wtedy z opóźnieniem. Żeby dostawać je od razu, otwórz informacje o aplikacji, stuknij „Użycie baterii” i włącz „Zezwól na aktywność w tle”. Znajdziesz to też w Ustawieniach, Wiadomości.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Otwórz</translation>
+    </message>
 </context>
 <context>
     <name>AudioDevices</name>
@@ -3919,6 +3931,14 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Kmessaging on GitHub</source>
         <translation>Kmessaging na GitHubie</translation>
+    </message>
+    <message>
+        <source>%1 phones also have a switch of their own, off at first. Without it the app is stopped soon after the screen goes dark, and messages come late. Open the app&apos;s details, tap “Battery usage” and turn on “Allow background activity”.</source>
+        <translation>Telefony %1 mają jeszcze własny przełącznik, na początku wyłączony. Bez niego aplikacja jest zatrzymywana wkrótce po wygaszeniu ekranu i wiadomości przychodzą z opóźnieniem. Otwórz informacje o aplikacji, stuknij „Użycie baterii” i włącz „Zezwól na aktywność w tle”.</translation>
+    </message>
+    <message>
+        <source>Open the app&apos;s details…</source>
+        <translation>Otwórz informacje o aplikacji…</translation>
     </message>
 </context>
 <context>

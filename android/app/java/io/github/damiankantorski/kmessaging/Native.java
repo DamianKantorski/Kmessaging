@@ -176,6 +176,11 @@ public final class Native {
         }
     }
 
+    static void openAppDetails(Context c) {
+        c.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
     // --- notifications
     static void notify(Context c, String chat, String title, String body, String avatar, boolean sound) {
         Notes.show(c, chat, title, body, avatar, sound);

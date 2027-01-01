@@ -223,6 +223,21 @@ void AndroidPlatform::askToBeLeftAlone()
     QJniEnvironment().checkAndClearExceptions();
 }
 
+QString AndroidPlatform::ownBackgroundSwitch()
+{
+    const QString maker = QJniObject::getStaticObjectField<jstring>("android/os/Build", "MANUFACTURER").toString();
+    for (const QLatin1StringView one : {"OPPO"_L1, "realme"_L1, "OnePlus"_L1})
+        if (maker.compare(one, Qt::CaseInsensitive) == 0)
+            return one;
+    return {};
+}
+
+void AndroidPlatform::openAppDetails()
+{
+    QJniObject::callStaticMethod<void>(kClass, "openAppDetails", "(Landroid/content/Context;)V", context().object());
+    QJniEnvironment().checkAndClearExceptions();
+}
+
 void AndroidPlatform::inService()
 {
     // Android's main thread waits, in QtService, for the program to say what

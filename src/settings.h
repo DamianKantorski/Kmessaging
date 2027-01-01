@@ -87,6 +87,8 @@ class Settings : public QObject
     Q_PROPERTY(bool notificationsToLinked READ notificationsToLinked WRITE setNotificationsToLinked NOTIFY notificationsToLinkedChanged)
     // files as a link (FileLinks): how it works has been read; locked with
     // FileLinks.Lock, and the password in the message, as the last time
+    // Android: the phone's own switch for work in the background was told of
+    Q_PROPERTY(bool backgroundExplained MEMBER m_backgroundExplained WRITE setBackgroundExplained NOTIFY backgroundExplainedChanged)
     Q_PROPERTY(bool linksExplained READ linksExplained WRITE setLinksExplained NOTIFY linksChanged)
     Q_PROPERTY(int linkLock READ linkLock WRITE setLinkLock NOTIFY linksChanged)
     // how small they are packed (sealed::Level); and what was sent before is
@@ -198,6 +200,7 @@ public:
     bool notificationsToLinked() const { return m_notificationsToLinked; }
     void setNotificationsToLinked(bool on);
     bool linksExplained() const { return m_linksExplained; }
+    void setBackgroundExplained(bool on);
     void setLinksExplained(bool on);
     int linkLock() const { return m_linkLock; }
     void setLinkLock(int lock);
@@ -276,6 +279,7 @@ Q_SIGNALS:
     void mediaQualityChanged();
     void dustSpeedChanged();
     void hideDeletedChanged();
+    void backgroundExplainedChanged();
     void linksChanged();
     void notificationsToLinkedChanged();
     void groupMediaChanged();
@@ -318,6 +322,7 @@ private:
     double m_dustSpeed = 1.0;
     bool m_hideDeleted = false;
     bool m_linksExplained = false;
+    bool m_backgroundExplained = false;
     int m_linkLock = 0;
     bool m_linkTellPassword = true;
     int m_linkLevel = 0;

@@ -50,6 +50,8 @@ public:
     // question whether it may
     static bool leftAlone();
     static void askToBeLeftAlone();
+    static QString ownBackgroundSwitch();
+    static void openAppDetails();
     // the core is up: what notifications asked for is told, and the service
     // keeps it while the app is not on the screen
     static void ready();

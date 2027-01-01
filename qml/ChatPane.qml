@@ -244,7 +244,7 @@ FocusScope {
         composer.focusInput();
     }
     function runSearch(more) {
-        const q = searchField.text.trim();
+        const q = searchField.typed.trim();
         if (!q) {
             hits = [];
             hitIndex = -1;
@@ -254,7 +254,7 @@ FocusScope {
         const before = more && hits.length ? hits[hits.length - 1].id : "";
         Messenger.call("search_messages", {chat_id: chatId, query: q, limit: 50, before: before}, (res, err) => {
             hitsLoading = false;
-            if (q !== searchField.text.trim())
+            if (q !== searchField.typed.trim())
                 return;
             if (err) {
                 root.showError(err.message);
@@ -942,7 +942,7 @@ FocusScope {
                     placeholderText: qsTr("Search in this chat…")
                     // no live search: on a pause in typing
                     autoAccept: false
-                    onTextChanged: searchDelay.restart()
+                    onTypedChanged: searchDelay.restart()
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Escape) {
                             event.accepted = true;
@@ -959,7 +959,7 @@ FocusScope {
                     }
                 }
                 QQC2.Label {
-                    visible: searchField.text.trim().length > 0 && !page.hitsLoading
+                    visible: searchField.typed.trim().length > 0 && !page.hitsLoading
                     text: page.hits.length === 0 ? qsTr("Nothing found")
                         : qsTr("%1 of %2").arg(page.hitIndex + 1).arg(page.hits.length + (page.hitsMore ? "+" : ""))
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.impl
 import QtQuick.Controls.Material.impl
 import QtQuick.Templates as T
+import Kmessaging
 
 // Material 3's tonal button: the accent's tint, or the accent itself
 T.Button {
@@ -13,6 +14,9 @@ T.Button {
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
     focusPolicy: Qt.TabFocus
+    // (the word the keyboard still holds goes into its field: that keeps the
+    // focus, and whoever is asked now would read it without)
+    onPressed: Desktop.finishWord()
     topInset: 4
     bottomInset: 4
     verticalPadding: 12

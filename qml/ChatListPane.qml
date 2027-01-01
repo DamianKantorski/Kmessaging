@@ -63,7 +63,7 @@ Item {
     property var searchResults: []
     // the text the shown results are for: while it differs, a search is under way
     property string searchedFor: ""
-    readonly property bool searching: !collapsed && searchField.text.length > 0
+    readonly property bool searching: !collapsed && searchField.typed.length > 0
 
     View {
         id: filteredView
@@ -254,16 +254,17 @@ Item {
                 // a bridged network searches its local list: no need to wait for the typing to stop
                 delaySearch: !page.bridge
                 onAccepted: {
-                    if (!text) {
+                    const q = typed;
+                    if (!q) {
                         page.searchResults = [];
                         page.searchedFor = "";
                         return;
                     }
-                    Messenger.callOn(page.service, "search_chats", {query: text, limit: 100}, (res, err) => {
-                        if (searchField.text !== text)
+                    Messenger.callOn(page.service, "search_chats", {query: q, limit: 100}, (res, err) => {
+                        if (searchField.typed !== q)
                             return;
                         page.searchResults = res ? res.chats : [];
-                        page.searchedFor = text;
+                        page.searchedFor = q;
                     });
                 }
             }
@@ -273,7 +274,7 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.largeSpacing
             Layout.rightMargin: Kirigami.Units.largeSpacing
-            visible: page.searching && page.searchedFor !== searchField.text
+            visible: page.searching && page.searchedFor !== searchField.typed
             text: qsTr("Searching…")
         }
 
@@ -340,7 +341,7 @@ Item {
             text: page.service === "telegram" ? qsTr("Search for people on Telegram…")
                                               : qsTr("Search for people on %1…").arg(page.title)
             onClicked: {
-                const q = searchField.text;
+                const q = searchField.typed;
                 searchField.clear();
                 page.newChatDialog().find(q);
             }
@@ -349,7 +350,7 @@ Item {
         Kirigami.PlaceholderMessage {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.gridUnit * 4
-            visible: list.count === 0 && !page.collapsed && !(page.searching && page.searchedFor !== searchField.text)
+            visible: list.count === 0 && !page.collapsed && !(page.searching && page.searchedFor !== searchField.typed)
             icon.name: page.searching ? "search" : "dialog-messages"
             text: page.searching ? qsTr("Nothing found")
                                  : (page.chats.ready ? qsTr("No chats") : qsTr("Loading…"))
