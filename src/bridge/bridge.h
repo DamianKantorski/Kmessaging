@@ -222,6 +222,8 @@ private:
     // the list's last messages with or without the deleted ones
     void hideDeletedChanged();
     void roomChanged(const QString &room);
+    void roomGone(const QString &room);
+    void sendChat(Sub &sub);
     void fetchHistory(quint64 subId, int limit);
     void eventChanged(const QJsonObject &ev, bool live);
     void sendTyping(const QString &room);

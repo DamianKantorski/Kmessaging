@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFont>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QJniEnvironment>
 #include <QJniObject>
@@ -194,6 +195,10 @@ void AndroidPlatform::followTextSize()
     // (at twice the size nothing would fit beside anything)
     const double scale = std::clamp(double(config.getField<jfloat>("fontScale")), 0.8, 1.6);
     QFont f = QGuiApplication::font();
+    // Samsung's own, which its system and apps are written in; what Android
+    // calls the default there is still Roboto
+    if (const QString own = u"One UI Sans APP VF"_s; QFontDatabase::hasFamily(own))
+        f.setFamily(own);
     // (in points: some sizes are worked out from them)
     f.setPointSizeF(kBody * scale * 72.0 / screen->logicalDotsPerInchY());
     if (f != QGuiApplication::font())
@@ -253,6 +258,13 @@ QString AndroidPlatform::copyOf(const QUrl &document)
                                                             context().object(), jstr(document.toString(QUrl::FullyEncoded)).object<jstring>(),
                                                             jstr(dir).object<jstring>());
     return QJniEnvironment().checkAndClearExceptions() || !r.isValid() ? QString() : r.toString();
+}
+
+bool AndroidPlatform::toGallery(const QString &path, const QString &mime)
+{
+    const bool ok = QJniObject::callStaticMethod<jboolean>(kClass, "toGallery", "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Z",
+                                                           context().object(), jstr(path).object<jstring>(), jstr(mime).object<jstring>());
+    return !QJniEnvironment().checkAndClearExceptions() && ok;
 }
 
 void AndroidPlatform::open(const QString &path, const QString &mime)

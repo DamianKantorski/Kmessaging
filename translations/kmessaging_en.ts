@@ -84,6 +84,20 @@ Enter your Messenger secure storage PIN to restore encrypted chat history. Leave
             <numerusform>%n messages were not sent</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>Saved in the gallery, album Kmessaging: %n file(s)</source>
+        <translation>
+            <numerusform>Saved in the gallery, album Kmessaging: %n file</numerusform>
+            <numerusform>Saved in the gallery, album Kmessaging: %n files</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Saved: %n file(s)</source>
+        <translation>
+            <numerusform>Saved: %n file</numerusform>
+            <numerusform>Saved: %n files</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>Composer</name>

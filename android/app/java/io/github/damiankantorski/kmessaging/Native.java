@@ -2,6 +2,7 @@ package io.github.damiankantorski.kmessaging;
 
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
@@ -9,8 +10,10 @@ import android.graphics.Bitmap;
 import android.graphics.ColorSpace;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -243,6 +246,51 @@ public final class Native {
         } catch (Exception e) {
             android.util.Log.w("kmessaging", "document not copied", e);
             return "";
+        }
+    }
+
+    /** A copy among the phone's pictures, films or music, in an album of the app's; anything else among the downloads. */
+    static boolean toGallery(Context c, String path, String mime) {
+        // (before Android 10 that takes the right to write everywhere)
+        if (android.os.Build.VERSION.SDK_INT < 29) return false;
+        final File file = new File(path);
+        final Uri where;
+        final String folder;
+        if (mime.startsWith("image/")) {
+            where = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            folder = Environment.DIRECTORY_PICTURES;
+        } else if (mime.startsWith("video/")) {
+            where = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            folder = Environment.DIRECTORY_MOVIES;
+        } else if (mime.startsWith("audio/")) {
+            where = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            folder = Environment.DIRECTORY_MUSIC;
+        } else {
+            where = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            folder = Environment.DIRECTORY_DOWNLOADS;
+        }
+        final ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, file.getName());
+        v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/Kmessaging");
+        v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        final ContentResolver r = c.getContentResolver();
+        Uri made = null;
+        try {
+            made = r.insert(where, v);
+            if (made == null) return false;
+            try (InputStream in = new java.io.FileInputStream(file); OutputStream out = r.openOutputStream(made)) {
+                final byte[] b = new byte[1 << 16];
+                for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+            }
+            v.clear();
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            r.update(made, v, null, null);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            android.util.Log.w("kmessaging", "not saved", e);
+            if (made != null) r.delete(made, null, null);
+            return false;
         }
     }
 

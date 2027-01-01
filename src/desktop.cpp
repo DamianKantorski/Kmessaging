@@ -5,6 +5,8 @@
 #endif
 
 #include <QTimeZone>
+#include <QPointer>
+#include <QThreadPool>
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -102,6 +104,35 @@ QUrl Desktop::saveFolder() const
             m_saveFolder = QDir::homePath();
     }
     return QUrl::fromLocalFile(m_saveFolder);
+}
+
+void Desktop::saveAll(const QStringList &paths, const QUrl &folder)
+{
+    const QString dir = folder.toLocalFile();
+    if (!dir.isEmpty())
+        m_saveFolder = dir;
+    QList<std::pair<QString, QString>> files;
+    for (const QString &p : paths)
+        files.append({p, mimeOf(p)});
+    QThreadPool::globalInstance()->start([self = QPointer<Desktop>(this), files, dir] {
+        int saved = 0;
+        for (const auto &[path, mime] : files) {
+#ifdef Q_OS_ANDROID
+            saved += AndroidPlatform::toGallery(path, mime);
+#else
+            const QFileInfo f(path);
+            QString to = QDir(dir).filePath(f.fileName());
+            for (int n = 2; QFileInfo::exists(to) && n < 1000; ++n)
+                to = QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(f.completeBaseName()).arg(n)
+                                            .arg(f.suffix().isEmpty() ? QString() : u'.' + f.suffix()));
+            saved += !dir.isEmpty() && QFile::copy(path, to);
+#endif
+        }
+        QMetaObject::invokeMethod(qApp, [self, saved, failed = int(files.size()) - saved] {
+            if (self)
+                Q_EMIT self->savedAll(saved, failed);
+        }, Qt::QueuedConnection);
+    });
 }
 
 QUrl Desktop::saveTarget(const QString &path) const

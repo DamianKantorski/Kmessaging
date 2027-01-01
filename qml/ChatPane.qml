@@ -457,6 +457,79 @@ FocusScope {
         }
     }
 
+    // all the photos and videos of an album to keep: a folder is asked for
+    // (on a phone they go to its gallery), what is not here yet is fetched
+    function albumOf(message) {
+        const entry = message && message.id ? messages.get(messages.indexOf(message.id)) : null;
+        return entry && entry.body_case === "album" && entry.album ? entry.album.items : [];
+    }
+    function saveAlbum(message) {
+        albumSave.ids = albumOf(message).map(i => i.id);
+        if (Qt.platform.os === "android")
+            albumSave.begin("");
+        else
+            albumFolder.open();
+    }
+    FolderDialog {
+        id: albumFolder
+        currentFolder: Desktop.saveFolder()
+        onAccepted: albumSave.begin(selectedFolder)
+    }
+    Timer {
+        id: albumSave
+        property var ids: []
+        property url folder
+        // rounds without a file having come
+        property int idle: 0
+        property int here: 0
+        property bool saving: false
+        interval: 300
+        repeat: true
+        function files() {
+            return ids.map(id => (H.mediaOf(messages.byId(id)) || {}));
+        }
+        function begin(where) {
+            if (ids.length === 0 || running || saving)
+                return;
+            folder = where;
+            idle = here = 0;
+            files().forEach((f, i) => { if (!f.path && !f.downloading) Messenger.call("media_download", {message_id: ids[i]}); });
+            if (files().some(f => !f.path))
+                root.showPassiveNotification(qsTr("Fetching the album…"));
+            start();
+        }
+        onTriggered: {
+            const all = files(), ready = all.filter(f => f.path);
+            idle = ready.length > here || all.some(f => f.downloading) ? 0 : idle + 1;
+            here = ready.length;
+            // (what does not come within half a minute is said to be missing)
+            if (ready.length < all.length && idle < 100 && !all.every(f => f.path || f.download_error))
+                return;
+            stop();
+            if (ready.length === 0) {
+                root.showError(qsTr("The album could not be saved"));
+                return;
+            }
+            saving = true;
+            Desktop.saveAll(ready.map(f => f.path), folder);
+        }
+    }
+    Connections {
+        target: Desktop
+        enabled: albumSave.saving
+        function onSavedAll(saved, failed) {
+            const missing = albumSave.ids.length - saved;
+            albumSave.saving = false;
+            if (saved === 0)
+                root.showError(qsTr("The album could not be saved"));
+            else if (missing > 0)
+                root.showError(qsTr("Saved %1 of %2 files").arg(saved).arg(albumSave.ids.length));
+            else
+                root.showPassiveNotification(Qt.platform.os === "android" ? qsTr("Saved in the gallery, album Kmessaging: %n file(s)", "", saved)
+                                                                          : qsTr("Saved: %n file(s)", "", saved));
+        }
+    }
+
     // --- the message menu
     // an entry with a larger icon, to go with the reactions above: the style
     // draws a menu's at 16 px whatever is asked
@@ -622,9 +695,17 @@ FocusScope {
                 }
             }
             MessageMenuItem {
+                readonly property int many: page.albumOf(messageMenu.m).length
+                text: qsTr("Save the whole album (%1)").arg(many)
+                icon.name: "document-save-all"
+                visible: many > 1
+                height: visible ? implicitHeight : 0
+                onTriggered: page.saveAlbum(messageMenu.m)
+            }
+            MessageMenuItem {
                 text: qsTr("Show in folder")
                 icon.name: "folder-open"
-                visible: !!messageMenu.media.path
+                visible: !!messageMenu.media.path && Qt.platform.os !== "android"
                 height: visible ? implicitHeight : 0
                 onTriggered: Desktop.showInFolder(messageMenu.media.path)
             }

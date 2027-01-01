@@ -28,6 +28,9 @@ public:
 
     // a chosen document copied into the cache under its name; its path, or ""
     static QString copyOf(const QUrl &document);
+    // a picture, video or sound among the phone's own, in an album
+    // "Kmessaging"; any other file among the downloads. On any thread
+    static bool toGallery(const QString &path, const QString &mime);
     // in another app
     static void open(const QString &path, const QString &mime);
 

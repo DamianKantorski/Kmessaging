@@ -1765,6 +1765,38 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Drop to attach</source>
         <translation>Upuść, aby załączyć</translation>
     </message>
+    <message>
+        <source>Fetching the album…</source>
+        <translation>Pobieranie albumu…</translation>
+    </message>
+    <message>
+        <source>The album could not be saved</source>
+        <translation>Nie udało się zapisać albumu</translation>
+    </message>
+    <message>
+        <source>Saved %1 of %2 files</source>
+        <translation>Zapisano %1 z %2 plików</translation>
+    </message>
+    <message>
+        <source>Save the whole album (%1)</source>
+        <translation>Zapisz cały album (%1)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Saved in the gallery, album Kmessaging: %n file(s)</source>
+        <translation>
+            <numerusform>Zapisano w galerii, album Kmessaging: %n plik</numerusform>
+            <numerusform>Zapisano w galerii, album Kmessaging: %n pliki</numerusform>
+            <numerusform>Zapisano w galerii, album Kmessaging: %n plików</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Saved: %n file(s)</source>
+        <translation>
+            <numerusform>Zapisano: %n plik</numerusform>
+            <numerusform>Zapisano: %n pliki</numerusform>
+            <numerusform>Zapisano: %n plików</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>ColorMixer</name>

@@ -408,9 +408,12 @@ void BridgeClient::loadChats()
                 m_rooms = rooms;
                 m_chatsLoaded = true;
                 recountUnread();
-                for (Sub &s : m_subs)
+                for (Sub &s : m_subs) {
                     if (s.kind == "chats"_L1)
                         fullChats(s);
+                    else if (s.kind == "chat"_L1)
+                        sendChat(s); // (asked for before there was a list: linked chats)
+                }
             } else {
                 // a reload: only the rows that changed, so the list keeps its place
                 QStringList gone;
@@ -425,15 +428,8 @@ void BridgeClient::loadChats()
                 recountUnread();
                 for (const QString &room : std::as_const(changed))
                     roomChanged(room);
-                for (const QString &room : std::as_const(gone)) {
-                    for (Sub &s : m_subs) {
-                        if (s.kind != "chats"_L1)
-                            continue;
-                        v2::ViewUpdate vu;
-                        vu.add_changes()->mutable_remove()->set_id(sd(chatKey(room)));
-                        emitUpdate(s, vu);
-                    }
-                }
+                for (const QString &room : std::as_const(gone))
+                    roomGone(room);
             }
         }
         if (m_reloadAgain) {
@@ -473,13 +469,7 @@ void BridgeClient::onUpdate(const QJsonObject &u)
         const QString room = str(u, "room"_L1);
         m_rooms.remove(room);
         recountUnread();
-        for (Sub &s : m_subs) {
-            if (s.kind != "chats"_L1)
-                continue;
-            v2::ViewUpdate vu;
-            vu.add_changes()->mutable_remove()->set_id(sd(chatKey(room)));
-            emitUpdate(s, vu);
-        }
+        roomGone(room);
     } else if (kind == "event"_L1) {
         eventChanged(obj(u, "event"_L1), true);
     } else if (kind == "event_removed"_L1) {
@@ -1288,11 +1278,9 @@ quint64 BridgeClient::subscribe(View *view, const QString &viewName, const QVari
             if (m_chatsLoaded)
                 fullChats(s);
         } else if (s.kind == "chat"_L1) {
-            if (m_rooms.contains(s.room)) {
-                roomChanged(s.room);
-            } else if (s.view) {
-                s.view->subscribeFailed(u"ERROR_CODE_NOT_FOUND"_s, tr("No such chat"));
-            }
+            // (which chats there are is not known at once: then with the list)
+            if (m_chatsLoaded)
+                sendChat(s);
         } else if (s.kind == "messages"_L1) {
             fetchHistory(id, int(s.limit));
         } else if (s.kind == "self"_L1) {
@@ -1480,6 +1468,35 @@ void BridgeClient::hideDeletedChanged()
         roomChanged(room);
 }
 
+// one chat's row, for who watches that chat alone
+void BridgeClient::sendChat(Sub &sub)
+{
+    const auto it = m_rooms.constFind(sub.room);
+    if (it == m_rooms.cend()) {
+        // (it may yet come: a login brings its chats one by one)
+        if (sub.view)
+            sub.view->subscribeFailed(u"ERROR_CODE_NOT_FOUND"_s, tr("No such chat"));
+        return;
+    }
+    v2::ViewUpdate u;
+    auto *up = u.add_changes()->mutable_upsert();
+    up->set_id(sd(chatKey(sub.room)));
+    fillChat(*it, up->mutable_chat());
+    u.mutable_ready();
+    emitUpdate(sub, u);
+}
+
+void BridgeClient::roomGone(const QString &room)
+{
+    for (Sub &sub : m_subs) {
+        if (sub.kind != "chats"_L1 && !(sub.kind == "chat"_L1 && sub.room == room))
+            continue;
+        v2::ViewUpdate u;
+        u.add_changes()->mutable_remove()->set_id(sd(chatKey(room)));
+        emitUpdate(sub, u);
+    }
+}
+
 void BridgeClient::roomChanged(const QString &room)
 {
     const auto it = m_rooms.constFind(room);
@@ -1487,12 +1504,7 @@ void BridgeClient::roomChanged(const QString &room)
         return;
     for (Sub &sub : m_subs) {
         if (sub.kind == "chat"_L1 && sub.room == room) {
-            v2::ViewUpdate u;
-            auto *up = u.add_changes()->mutable_upsert();
-            up->set_id(sd(chatKey(room)));
-            fillChat(*it, up->mutable_chat());
-            u.mutable_ready();
-            emitUpdate(sub, u);
+            sendChat(sub);
         } else if (sub.kind == "chats"_L1 && m_chatsLoaded) {
             const QString filter = sub.params.value(u"filter"_s).toString();
             v2::ViewUpdate u;

@@ -8,6 +8,7 @@ import Kmessaging
 // upper part of the Sound page. Loaded by url when that is shown: it starts Qt Multimedia, and what it tests ends with it.
 ColumnLayout {
     id: page
+    readonly property bool sectionHost: true
     spacing: Kirigami.Units.smallSpacing
 
     Component.onDestruction: AudioDevices.stopTests()
@@ -43,11 +44,10 @@ ColumnLayout {
         }
     }
 
-    Kirigami.Heading {
-        level: 4
+    SectionTitle {
         text: qsTr("Playing")
     }
-    Kirigami.Separator { Layout.fillWidth: true }
+    SectionLine {}
     GridLayout {
         columns: Desktop.phone ? 1 : 3
         Layout.fillWidth: true
@@ -69,12 +69,11 @@ ColumnLayout {
         onMoved: to => AudioDevices.volume = to
     }
 
-    Kirigami.Heading {
-        level: 4
+    SectionTitle {
         text: qsTr("Recording")
-        Layout.topMargin: Kirigami.Units.largeSpacing
+        follows: true
     }
-    Kirigami.Separator { Layout.fillWidth: true }
+    SectionLine {}
     GridLayout {
         columns: Desktop.phone ? 1 : 3
         Layout.fillWidth: true

@@ -83,6 +83,10 @@ public:
     Q_INVOKABLE void openFile(const QString &path) const;
     Q_INVOKABLE void showInFolder(const QString &path) const;
     Q_INVOKABLE bool saveCopy(const QString &path, const QUrl &target) const;
+    // files under their own names into a folder, or, on Android, into the
+    // phone's gallery (`folder` is not asked then); on a thread of its own,
+    // told by savedAll(). Nothing there is written over
+    Q_INVOKABLE void saveAll(const QStringList &paths, const QUrl &folder);
     // where a save dialog starts: the folder last saved to, at first Downloads
     Q_INVOKABLE QUrl saveFolder() const;
     // a file of ours offered there under its own name
@@ -114,6 +118,7 @@ public:
 
 Q_SIGNALS:
     void clipboardChanged();
+    void savedAll(int saved, int failed);
     void windowChanged();
     void windowLoadedChanged();
     // the window has just been let go: a moment to give memory back
