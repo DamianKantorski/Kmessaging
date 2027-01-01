@@ -266,6 +266,10 @@
         <source>The login window did not work (%1). The cookies can be copied by hand.</source>
         <translation>Okno logowania nie zadziałało (%1). Ciasteczka można skopiować ręcznie.</translation>
     </message>
+    <message>
+        <source>Type the whole number with the country code, for example +48 600 100 200.</source>
+        <translation>Wpisz cały numer z kodem kraju, na przykład +48 600 100 200.</translation>
+    </message>
 </context>
 <context>
     <name>BridgeLoginPage</name>

@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
 	waconnector "go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waCompanionReg"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types/events"
+	"google.golang.org/protobuf/proto"
 	"maunium.net/go/mautrix/bridgev2"
 )
 
@@ -25,11 +29,18 @@ type phoneLogin struct {
 	// no more tries after: WhatsApp takes a code for a few minutes
 	until        time.Time
 	reconnecting atomic.Bool
+	// another code for the same number, and the step it is shown in: the
+	// phone may ask for one, and the first is then refused
+	another func(ctx context.Context) (string, error)
+	shown   *bridgev2.LoginStep
+	codes   chan string
+	asking  atomic.Bool
 }
 
 const (
 	phoneCodeFor   = 3 * time.Minute
 	reconnectPause = 2 * time.Second
+	anotherCodeIn  = 30 * time.Second
 )
 
 var (
@@ -40,16 +51,44 @@ var (
 
 // lastingLogin: the login as the connector made it, or one that lasts
 func lastingLogin(proc bridgev2.LoginProcess) bridgev2.LoginProcess {
-	if wl, ok := proc.(*waconnector.WALogin); ok && wl.PhoneCode {
-		return &phoneLogin{WALogin: wl}
+	wl, ok := proc.(*waconnector.WALogin)
+	if !ok {
+		return proc
+	}
+	introduce(wl)
+	if wl.PhoneCode {
+		return &phoneLogin{WALogin: wl, codes: make(chan string, 1)}
 	}
 	return proc
+}
+
+// introduce says what the device that connects now is. A code is asked for as
+// "Chrome (Linux)", the names WhatsApp allows for it, and only works when the
+// device says the same of itself (the connector's notes on 0.10.0); with a QR
+// code it goes by the app's name.
+func introduce(wl *waconnector.WALogin) {
+	name, kind := "Linux", "CHROME"
+	if !wl.PhoneCode {
+		if wl.Main == nil || wl.Main.Config.OSName == "" {
+			return
+		}
+		name, kind = wl.Main.Config.OSName, strings.ToUpper(wl.Main.Config.BrowserName)
+	}
+	store.DeviceProps.Os = proto.String(name)
+	if id, ok := waCompanionReg.DeviceProps_PlatformType_value[kind]; ok {
+		store.DeviceProps.PlatformType = waCompanionReg.DeviceProps_PlatformType(id).Enum()
+	}
 }
 
 func (p *phoneLogin) SubmitUserInput(ctx context.Context, input map[string]string) (*bridgev2.LoginStep, error) {
 	step, err := p.WALogin.SubmitUserInput(ctx, input)
 	if err != nil || step == nil || step.Type != bridgev2.LoginStepTypeDisplayAndWait {
 		return step, err
+	}
+	p.Log.Info().Msg("Code shown, waiting for it to be typed on the phone")
+	p.shown = step
+	p.another = func(ctx context.Context) (string, error) {
+		return p.Client.PairPhone(ctx, input["phone_number"], false, whatsmeow.PairClientChrome, "Chrome (Linux)")
 	}
 	p.connect = p.Client.Connect
 	p.until = time.Now().Add(phoneCodeFor)
@@ -64,6 +103,48 @@ func (p *phoneLogin) SubmitUserInput(ctx context.Context, input map[string]strin
 		go p.reconnect()
 	}
 	return step, nil
+}
+
+// Wait is the connector's, but for a new code to show
+func (p *phoneLogin) Wait(ctx context.Context) (*bridgev2.LoginStep, error) {
+	if !p.PasskeyConfirmPending {
+		select {
+		case <-ctx.Done():
+		case <-p.PasskeyRequest.GetChan():
+		case <-p.LoginComplete.GetChan():
+		case code := <-p.codes:
+			step, params := *p.shown, *p.shown.DisplayAndWaitParams
+			params.Data = code
+			step.DisplayAndWaitParams = &params
+			return &step, nil
+		}
+	}
+	return p.WALogin.Wait(ctx)
+}
+
+// refresh gets another code in place of the one shown
+func (p *phoneLogin) refresh() {
+	if !p.asking.CompareAndSwap(false, true) {
+		return
+	}
+	defer p.asking.Store(false)
+	ctx, cancel := context.WithTimeout(context.Background(), anotherCodeIn)
+	defer cancel()
+	code, err := p.another(ctx)
+	if p.Closed.Load() {
+		return
+	}
+	if err != nil {
+		p.Log.Err(err).Msg("No new code")
+		p.fail(waconnector.ErrLoginTimeout)
+		return
+	}
+	// (one not shown yet is old)
+	select {
+	case <-p.codes:
+	default:
+	}
+	p.codes <- code
 }
 
 func (p *phoneLogin) fail(err error) {
@@ -97,6 +178,10 @@ func (p *phoneLogin) handle(raw any) {
 		}
 	case *events.ManualLoginReconnect:
 		p.Received515.Set()
+	case *events.PairCodeRefresh:
+		p.Log.Info().Bool("by_hand", evt.ForceManualRefresh).Msg("The phone wants another code")
+		// (not here: the answer comes by way of whoever calls this)
+		go p.refresh()
 	case *events.PairSuccess:
 		p.Log.Info().Msg("Paired")
 		p.LoginSuccess = evt

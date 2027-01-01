@@ -12,6 +12,7 @@ import (
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types/events"
+	"maunium.net/go/mautrix/bridgev2"
 )
 
 func waitingLogin(connect func() error) *phoneLogin {
@@ -21,7 +22,7 @@ func waitingLogin(connect func() error) *phoneLogin {
 			LoginComplete: exsync.NewEvent(), Received515: exsync.NewEvent(), WaitForQRs: exsync.NewEvent(),
 			PasskeyRequest: exsync.NewEvent(), PasskeyConfirmation: exsync.NewEvent(), ADVRotate: exsync.NewEvent(),
 		},
-		connect: connect, until: time.Now().Add(time.Minute),
+		connect: connect, until: time.Now().Add(time.Minute), codes: make(chan string, 1),
 	}
 }
 
@@ -80,6 +81,44 @@ func TestPhoneLoginEnds(t *testing.T) {
 	p.reconnect()
 	if tries.Load() != 0 {
 		t.Fatal("connects after the login was cancelled")
+	}
+}
+
+// the phone refuses the code shown and wants another: it is shown instead
+func TestPhoneLoginAnotherCode(t *testing.T) {
+	p := waitingLogin(nil)
+	p.shown = &bridgev2.LoginStep{
+		Type: bridgev2.LoginStepTypeDisplayAndWait, StepID: waconnector.LoginStepIDCode,
+		DisplayAndWaitParams: &bridgev2.LoginDisplayAndWaitParams{Type: bridgev2.LoginDisplayTypeCode, Data: "OLD1-OLD1"},
+	}
+	p.another = func(context.Context) (string, error) { return "NEW2-NEW2", nil }
+	p.handle(&events.PairCodeRefresh{})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	step, err := p.Wait(ctx)
+	if err != nil || step.DisplayAndWaitParams.Data != "NEW2-NEW2" || step.StepID != waconnector.LoginStepIDCode {
+		t.Fatal("the new code is not shown:", step, err)
+	}
+	if p.shown.DisplayAndWaitParams.Data != "OLD1-OLD1" {
+		t.Error("the first step was changed")
+	}
+	p.another = func(context.Context) (string, error) { return "", errors.New("refused") }
+	p.handle(&events.PairCodeRefresh{})
+	if !comes(p.LoginComplete) || p.LoginError == nil {
+		t.Fatal("waits on with a code that is no good")
+	}
+}
+
+// what the device says it is fits the way it logs in
+func TestIntroduce(t *testing.T) {
+	main := &waconnector.WhatsAppConnector{Config: waconnector.Config{OSName: "Kmessaging", BrowserName: "desktop"}}
+	lastingLogin(&waconnector.WALogin{Main: main, PhoneCode: true})
+	if store.DeviceProps.GetOs() != "Linux" || store.DeviceProps.GetPlatformType().String() != "CHROME" {
+		t.Error("for a code:", store.DeviceProps.GetOs(), store.DeviceProps.GetPlatformType())
+	}
+	lastingLogin(&waconnector.WALogin{Main: main})
+	if store.DeviceProps.GetOs() != "Kmessaging" || store.DeviceProps.GetPlatformType().String() != "DESKTOP" {
+		t.Error("for a QR code:", store.DeviceProps.GetOs(), store.DeviceProps.GetPlatformType())
 	}
 }
 

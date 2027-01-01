@@ -739,14 +739,51 @@ void BridgeClient::startLogin(const QString &flow)
                                            [this](const QJsonObject &r, const QJsonObject &e) { stepReply(r, e); });
 }
 
+// a phone number typed without the country code: in Poland nine digits are a
+// Polish number (+48), as the phone's contacts are
+static QString withCountryCode(const QString &query)
+{
+    QString digits = query;
+    digits.remove(QRegularExpression(u"[\\s().-]"_s));
+    static const QRegularExpression nine(u"^\\d{9}$"_s);
+    if (nine.match(digits).hasMatch() && QLocale::system().territory() == QLocale::Poland)
+        return u"+48"_s + digits;
+    return query;
+}
+
+// A number to log in with, its country code in front; empty: it has none.
+// WhatsApp gives a code for any number there may be, and one without the
+// country code is someone else's: the phone then refuses the code.
+static QString loginNumber(const QString &typed)
+{
+    QString n = withCountryCode(typed.trimmed());
+    n.remove(QRegularExpression(u"[^\\d+]"_s));
+    if (n.startsWith("00"_L1))
+        n = u'+' + n.mid(2);
+    // (long enough to have it, only the plus was left out)
+    static const QRegularExpression whole(u"^[1-9]\\d{10,14}$"_s), good(u"^\\+[1-9]\\d{6,14}$"_s);
+    if (whole.match(n).hasMatch())
+        n.prepend(u'+');
+    return good.match(n).hasMatch() ? n : QString();
+}
+
 void BridgeClient::submitLogin(const QVariantMap &input)
 {
     if (m_process.isEmpty())
         return;
+    QVariantMap answers = input;
+    if (m_network == "whatsapp"_L1 && answers.contains(u"phone_number"_s)) {
+        const QString number = loginNumber(answers.value(u"phone_number"_s).toString());
+        if (number.isEmpty()) {
+            setError(tr("Type the whole number with the country code, for example +48 600 100 200."));
+            return;
+        }
+        answers[u"phone_number"_s] = number;
+    }
     setBusy(true);
     // the daemon takes strings only: an option object gives its value
     QJsonObject in;
-    for (auto it = input.cbegin(); it != input.cend(); ++it) {
+    for (auto it = answers.cbegin(); it != answers.cend(); ++it) {
         const QVariant &v = it.value();
         in.insert(it.key(), v.typeId() == QMetaType::QVariantMap ? v.toMap().value(u"value"_s).toString() : v.toString());
     }
@@ -1873,18 +1910,6 @@ void BridgeClient::findPeople(const QString &query)
         m_peopleTimer.start();
     else
         m_peopleTimer.stop();
-}
-
-// a phone number typed without the country code: in Poland nine digits are a
-// Polish number (+48), as the phone's contacts are
-static QString withCountryCode(const QString &query)
-{
-    QString digits = query;
-    digits.remove(QRegularExpression(u"[\\s().-]"_s));
-    static const QRegularExpression nine(u"^\\d{9}$"_s);
-    if (nine.match(digits).hasMatch() && QLocale::system().territory() == QLocale::Poland)
-        return u"+48"_s + digits;
-    return query;
 }
 
 void BridgeClient::searchPeopleRemote()
