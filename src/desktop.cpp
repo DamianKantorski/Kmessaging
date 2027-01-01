@@ -32,6 +32,22 @@ bool Desktop::s_phone = true;
 bool Desktop::s_phone = false;
 #endif
 
+bool Desktop::backgroundAllowed() const
+{
+#ifdef Q_OS_ANDROID
+    return AndroidPlatform::leftAlone();
+#else
+    return true;
+#endif
+}
+
+void Desktop::askBackground() const
+{
+#ifdef Q_OS_ANDROID
+    AndroidPlatform::askToBeLeftAlone();
+#endif
+}
+
 void Desktop::setWindowLoaded(bool on)
 {
     if (m_windowLoaded == on)

@@ -37,6 +37,28 @@ public final class Native {
 
     private Native() {}
 
+    /** The window behind Qt's and the system's bars over it in the app's colour; `light`: their icons are dark. */
+    static void colorBars(Context c, int color, boolean light) {
+        if (!(c instanceof android.app.Activity)) return;
+        final android.view.Window w = ((android.app.Activity) c).getWindow();
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            w.getDecorView().setBackgroundColor(color);
+            // (before Android 15 the bars have colours of their own)
+            w.setStatusBarColor(color);
+            w.setNavigationBarColor(color);
+            if (android.os.Build.VERSION.SDK_INT >= 30 && w.getInsetsController() != null) {
+                final int darkIcons = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                w.getInsetsController().setSystemBarsAppearance(light ? darkIcons : 0, darkIcons);
+                return;
+            }
+            int f = w.getDecorView().getSystemUiVisibility();
+            final int dark = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            f = light ? f | dark : f & ~dark;
+            w.getDecorView().setSystemUiVisibility(f);
+        });
+    }
+
     // --- told to the app
     static native void loginDone(String answer);
 
@@ -44,6 +66,9 @@ public final class Native {
 
     /** Ends the app's core, the databases closed, and with it the process. */
     static native void quit();
+
+    /** the system's text size may have changed */
+    static native void textSize();
 
     // --- from notifications, kept until the core is there to hear them (all on the main thread)
     private static final ArrayList<String[]> untold = new ArrayList<>();
@@ -131,6 +156,21 @@ public final class Native {
             if (!CoreService.isHere()) KmService.keep(c);
             isUp();
         });
+    }
+
+    // --- work in the background: the phone may put to sleep what it was not told to leave alone
+    static boolean isLeftAlone(Context c) {
+        return c.getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName());
+    }
+
+    /** The system's own question to the user. */
+    static void askToBeLeftAlone(Context c) {
+        try {
+            c.startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException e) {
+            android.util.Log.w("kmessaging", "no such question here", e);
+        }
     }
 
     // --- notifications

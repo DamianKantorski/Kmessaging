@@ -54,6 +54,8 @@ const char *encoderName(const QString &enc)
         return "h264_qsv";
     if (enc == u"VA-API")
         return "h264_vaapi";
+    if (enc == u"MediaCodec")
+        return "h264_mediacodec";
     if (enc == u"OpenH264")
         return "libopenh264";
     return "libx264";
@@ -75,6 +77,8 @@ QString uploadFilter(const QString &enc)
         return u"format=nv12,hwupload"_s;
     if (enc == u"QSV")
         return u"format=nv12,hwupload=extra_hw_frames=64"_s;
+    if (enc == u"MediaCodec")
+        return u"format=nv12"_s;
     return u"format=yuv420p"_s;
 }
 
@@ -92,6 +96,11 @@ media::Options encoderOptions(const QString &enc, int quality)
         return {{"preset", "medium"}, {"global_quality", q}, {"profile", "high"}};
     if (enc == u"VA-API")
         return {{"qp", q}, {"profile", "high"}};
+    if (enc == u"MediaCodec") {
+        // (a phone's encoder keeps to a rate, few to a quality)
+        static const char *const rate[] = {"3500k", "7000k", "12000k"};
+        return {{"b", rate[quality]}, {"bitrate_mode", "vbr"}, {"g", "60"}};
+    }
     if (enc == u"OpenH264") {
         static const char *const rate[] = {"2500k", "5000k", "8000k"};
         return {{"b", rate[quality]}};
@@ -99,10 +108,11 @@ media::Options encoderOptions(const QString &enc, int quality)
     return {{"preset", "veryfast"}, {"crf", q}, {"profile", "high"}};
 }
 
-// NVENC (NVIDIA), AMF (AMD), QSV (Intel), VA-API (Intel, AMD on Linux), then
+// NVENC (NVIDIA), AMF (AMD), QSV (Intel), VA-API (Intel, AMD on Linux),
+// MediaCodec (a phone's own), then
 // software; each listed only if it encodes a few frames here (built in is
 // not working: no GPU, no driver). KMESSAGING_VIDEO_ENCODER=nvenc|amf|qsv|
-// vaapi|x264 keeps one hardware encoder (and software as the fallback).
+// vaapi|mediacodec|x264 keeps one hardware encoder (and software as the fallback).
 QStringList probeEncoders(QString *vaapiNode, QString *qsvNode)
 {
     QStringList found;
@@ -144,6 +154,8 @@ QStringList probeEncoders(QString *vaapiNode, QString *qsvNode)
         }
     }
 #endif
+    if (wanted("mediacodec") && works(u"MediaCodec"_s, {}))
+        found << u"MediaCodec"_s;
     if (media::hasEncoder("libx264"))
         found << u"x264"_s;
     else if (media::hasEncoder("libopenh264"))

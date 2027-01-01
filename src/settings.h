@@ -43,6 +43,8 @@ class Settings : public QObject
     // chat text, as a factor of the system font; and the pixel sizes it gives
     Q_PROPERTY(double fontScale READ fontScale WRITE setFontScale NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatPixelSize READ chatPixelSize NOTIFY fontScaleChanged)
+    // the app font's size, in points
+    Q_PROPERTY(double basePointSize READ basePointSize NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatSmallPixelSize READ chatSmallPixelSize NOTIFY fontScaleChanged)
     Q_PROPERTY(int chatJumboPixelSize READ chatJumboPixelSize NOTIFY fontScaleChanged)
     // the chat list's text, the same way
@@ -155,6 +157,7 @@ public:
     double fontScale() const { return m_fontScale; }
     void setFontScale(double s);
     int chatPixelSize() const;
+    static double basePointSize();
     int chatSmallPixelSize() const;
     int chatJumboPixelSize() const;
     // the app's own emoji (emojifont.h) or the system's

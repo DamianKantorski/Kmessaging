@@ -179,6 +179,9 @@ static int run(int argc, char *argv[])
     Application::setWindowIcon(QIcon::fromTheme(QStringLiteral(KMESSAGING_APPID)));
 #endif
     Application::setQuitOnLastWindowClosed(false);
+#ifdef Q_OS_ANDROID
+    AndroidPlatform::followTextSize();
+#endif
 #ifdef Q_OS_WIN
     // Windows' text size on top of the display scale; before anything takes
     // its sizes from the app font
@@ -203,8 +206,9 @@ static int run(int argc, char *argv[])
 
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
 #ifdef Q_OS_ANDROID
-        // (its colours come from the palette, the skins' too)
-        QQuickStyle::setStyle(QStringLiteral("Fusion"));
+        // (android/qml/Phone: Material's controls in the palette's colours)
+        QQuickStyle::setStyle(QStringLiteral("Kmessaging.Phone"));
+        QQuickStyle::setFallbackStyle(QStringLiteral("Material"));
 #else
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
 #endif

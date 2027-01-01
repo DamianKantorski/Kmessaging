@@ -15,8 +15,10 @@ Rectangle {
     property string current: ""
     signal picked(string name)
 
-    readonly property int fs: Kirigami.Theme.defaultFont.pixelSize > 0 ? Kirigami.Theme.defaultFont.pixelSize : 13
-    readonly property real u: Kirigami.Units.gridUnit
+    // (smaller on a phone, where it shares the screen with the mixer)
+    readonly property real part: Desktop.phone ? 0.66 : 1
+    readonly property int fs: Math.round((Kirigami.Theme.defaultFont.pixelSize > 0 ? Kirigami.Theme.defaultFont.pixelSize : 13) * part)
+    readonly property real u: Kirigami.Units.gridUnit * part
 
     color: c.window
     clip: true

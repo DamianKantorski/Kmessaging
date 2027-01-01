@@ -4,6 +4,7 @@
 
 #include "platform.h"
 
+#include <QColor>
 #include <QUrl>
 
 #include <memory>
@@ -38,6 +39,14 @@ public:
     QString listen();
     // before Qt's application object, when there is no window (CoreService.java)
     static void inService();
+    // the app's font as large as the system's text, and as it is changed
+    static void followTextSize();
+    // the system's bars at the window's edges, in its colour
+    static void colorBars(const QColor &color);
+    // the system lets it work in the background as it likes; the system's own
+    // question whether it may
+    static bool leftAlone();
+    static void askToBeLeftAlone();
     // the core is up: what notifications asked for is told, and the service
     // keeps it while the app is not on the screen
     static void ready();

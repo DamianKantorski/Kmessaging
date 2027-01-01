@@ -4,13 +4,17 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFont>
+#include <QGuiApplication>
 #include <QJniEnvironment>
 #include <QJniObject>
 #include <QPointer>
+#include <QScreen>
 #include <QStandardPaths>
 #include <QtPlugin>
 #include <QtCore/private/qjnihelpers_p.h>
 
+#include <algorithm>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -134,9 +138,15 @@ void onChat(JNIEnv *env, jclass, jstring chat, jstring text)
     QMetaObject::invokeMethod(qApp, [c, t] { tellChat(c, t); }, Qt::QueuedConnection);
 }
 
+void onTextSize(JNIEnv *, jclass)
+{
+    QMetaObject::invokeMethod(qApp, &AndroidPlatform::followTextSize, Qt::QueuedConnection);
+}
+
 void onQuit(JNIEnv *, jclass)
 {
-    QMetaObject::invokeMethod(qApp, [] { QCoreApplication::quit(); }, Qt::QueuedConnection);
+    // (not quit(): that asks the windows first, and one may refuse)
+    QMetaObject::invokeMethod(qApp, [] { QCoreApplication::exit(0); }, Qt::QueuedConnection);
 }
 }
 
@@ -149,6 +159,7 @@ AndroidPlatform::AndroidPlatform()
     QJniEnvironment env;
     env.registerNativeMethods(kClass, {{"loginDone", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onLogin)},
                                        {"chatFromNotification", "(Ljava/lang/String;Ljava/lang/String;)V", reinterpret_cast<void *>(onChat)},
+                                       {"textSize", "()V", reinterpret_cast<void *>(onTextSize)},
                                        {"quit", "()V", reinterpret_cast<void *>(onQuit)}});
 }
 
@@ -168,6 +179,43 @@ QString AndroidPlatform::listen()
 WebLogin *AndroidPlatform::openWebLogin(const QByteArray &request, QObject *parent)
 {
     return new WebLoginActivity(request, parent);
+}
+
+void AndroidPlatform::followTextSize()
+{
+    // 16 sp, the size of the system's own lists and messages; Kirigami's
+    // spaces and the chats' sizes follow from it
+    constexpr double kBody = 16;
+    const QScreen *screen = QGuiApplication::primaryScreen();
+    const QJniObject config = context().callObjectMethod("getResources", "()Landroid/content/res/Resources;")
+                                  .callObjectMethod("getConfiguration", "()Landroid/content/res/Configuration;");
+    if (QJniEnvironment().checkAndClearExceptions() || !config.isValid() || !screen)
+        return;
+    // (at twice the size nothing would fit beside anything)
+    const double scale = std::clamp(double(config.getField<jfloat>("fontScale")), 0.8, 1.6);
+    QFont f = QGuiApplication::font();
+    // (in points: some sizes are worked out from them)
+    f.setPointSizeF(kBody * scale * 72.0 / screen->logicalDotsPerInchY());
+    if (f != QGuiApplication::font())
+        QGuiApplication::setFont(f);
+}
+
+void AndroidPlatform::colorBars(const QColor &color)
+{
+    QJniObject::callStaticMethod<void>(kClass, "colorBars", "(Landroid/content/Context;IZ)V", context().object(), jint(color.rgb()),
+                                       jboolean(color.lightnessF() >= 0.5));
+}
+
+bool AndroidPlatform::leftAlone()
+{
+    const bool r = QJniObject::callStaticMethod<jboolean>(kClass, "isLeftAlone", "(Landroid/content/Context;)Z", context().object());
+    return !QJniEnvironment().checkAndClearExceptions() && r;
+}
+
+void AndroidPlatform::askToBeLeftAlone()
+{
+    QJniObject::callStaticMethod<void>(kClass, "askToBeLeftAlone", "(Landroid/content/Context;)V", context().object());
+    QJniEnvironment().checkAndClearExceptions();
 }
 
 void AndroidPlatform::inService()

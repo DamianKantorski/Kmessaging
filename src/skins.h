@@ -77,8 +77,13 @@ public:
     // itself may be written over
     Q_INVOKABLE QString saveDraft(const QString &name, const QVariantMap &draft, const QString &base, bool replace);
 
+    // while on, what changes of it is not told (Theme.qml, on Android)
+    Q_INVOKABLE void hush(QObject *what, bool on) const { what->blockSignals(on); }
+
 Q_SIGNALS:
     void changed();
+    // the palette is another one
+    void painted();
     void errorChanged();
 
 #ifdef Q_OS_ANDROID

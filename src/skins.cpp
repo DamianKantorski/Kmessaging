@@ -10,6 +10,8 @@
 #include "zip.h"
 
 #ifdef Q_OS_ANDROID
+#include "androidplatform.h"
+
 #include <QGuiApplication>
 #else
 #include <QApplication>
@@ -20,6 +22,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
+#include <QElapsedTimer>
 #include <QImageReader>
 #include <QBuffer>
 #include <QJsonDocument>
@@ -29,9 +32,15 @@
 #include <QStandardPaths>
 #include <QStyleHints>
 #ifdef Q_OS_ANDROID
-#include <QMetaEnum>
+#include <QFont>
+#include <QPointer>
 #include <QQmlProperty>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSet>
+#include <QTimer>
 #include <QWindow>
+#include <QtQuick/private/qquickwindow_p.h>
 #endif
 
 #if !defined(Q_OS_WIN) && !defined(Q_OS_ANDROID)
@@ -168,7 +177,12 @@ Skins::Skins(QObject *parent)
 #ifndef Q_OS_ANDROID
     m_systemStyle = QApplication::style()->name();
 #endif
+#ifdef Q_OS_ANDROID
+    // (what "the system's colours" are here, as applyColors has them)
+    m_systemPalette = paletteOf(load(QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark ? u"breeze-dark"_s : u"breeze-light"_s).scheme);
+#else
     m_systemPalette = QGuiApplication::palette();
+#endif
     QSettings s = store();
     s.beginGroup(u"skin"_s);
     m_active = s.value(u"active"_s).toString();
@@ -295,23 +309,75 @@ bool Skins::eventFilter(QObject *of, QEvent *e)
 {
     if (e->type() == QEvent::Show && of->isWindowType())
         dress(static_cast<QWindow *>(of));
+    if (e->type() == QEvent::ApplicationFontChange && of == qApp)
+        for (QWindow *w : QGuiApplication::topLevelWindows())
+            dress(w);
     return QObject::eventFilter(of, e);
 }
 
 void Skins::dress(QWindow *window)
 {
-    // QQuickWindow's grouped property, role by role
-    static const QMetaEnum roles = QMetaEnum::fromType<QPalette::ColorRole>();
-    const QPalette p = QGuiApplication::palette();
-    for (int i = 0; i < roles.keyCount(); ++i) {
-        const auto role = QPalette::ColorRole(roles.value(i));
-        if (role == QPalette::NoRole || role == QPalette::NColorRoles)
-            continue;
-        QString name = QString::fromLatin1(roles.key(i));
-        name[0] = name.at(0).toLower();
-        QQmlProperty::write(window, u"palette."_s + name, p.color(QPalette::Active, role));
-        QQmlProperty::write(window, u"palette.disabled."_s + name, p.color(QPalette::Disabled, role));
+    auto *quick = qobject_cast<QQuickWindow *>(window);
+    if (!quick)
+        return;
+    // one size of text for everything in it: Material's controls have sizes
+    // of their own, which don't follow the system's
+    QQmlProperty::write(window, u"font.pointSize"_s, QGuiApplication::font().pointSizeF());
+    // at once: written role by role, as QML would, each of them went through
+    // everything in the window. (Set anew, or the window would not count them
+    // as its own)
+    const QPalette app = QGuiApplication::palette();
+    QPalette p;
+    for (const auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled})
+        for (int role = 0; role < QPalette::NColorRoles; ++role)
+            if (role != QPalette::NoRole)
+                p.setColor(group, QPalette::ColorRole(role), app.color(group, QPalette::ColorRole(role)));
+    QQuickWindowPrivate::get(quick)->palette()->fromQPalette(p);
+}
+#endif
+
+#ifdef Q_OS_ANDROID
+namespace
+{
+// the pictures the controls draw their icons with keep the file they found
+// for the name: looked for again, in the theme that is now on
+void findIcons(QObject *of, QSet<QObject *> &seen, QList<QPointer<QQuickItem>> &found)
+{
+    if (!of || seen.contains(of))
+        return;
+    seen.insert(of);
+    // (the two trees differ: a list's rows are in one, a closed menu's
+    // entries in the other)
+    if (auto *item = qobject_cast<QQuickItem *>(of)) {
+        if (of->inherits("QQuickIconImage"))
+            found.append(item);
+        for (QQuickItem *child : item->childItems())
+            findIcons(child, seen, found);
     }
+    for (QObject *child : of->children())
+        findIcons(child, seen, found);
+}
+
+void renewIcon(QQuickItem *icon)
+{
+    const QVariant name = icon->property("name");
+    if (name.toString().isEmpty())
+        return;
+    icon->setProperty("name", QString());
+    icon->setProperty("name", name);
+}
+
+// those not in sight, a few at a time between the frames
+void renewRest(QList<QPointer<QQuickItem>> rest)
+{
+    QElapsedTimer t;
+    t.start();
+    while (!rest.isEmpty() && t.elapsed() < 6)
+        if (QQuickItem *icon = rest.takeLast())
+            renewIcon(icon);
+    if (!rest.isEmpty())
+        QTimer::singleShot(10, qApp, [rest] { renewRest(rest); });
+}
 }
 #endif
 
@@ -321,17 +387,46 @@ void Skins::pickIcons(bool skinned, bool dark)
     // (called after every change of the palette)
     for (QWindow *w : QGuiApplication::topLevelWindows())
         dress(w);
+    Q_EMIT painted();
+    AndroidPlatform::colorBars(QGuiApplication::palette().window().color());
 #endif
     // the app's own icons on every desktop (assets/icons, built in under
     // :/icons), with light or dark lines after the colours
     const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
     const bool systemDark = scheme == Qt::ColorScheme::Dark
         || (scheme == Qt::ColorScheme::Unknown && isDark(QGuiApplication::palette().window().color()));
-    QIcon::setThemeName((skinned ? dark : systemDark) ? u"kmessaging-dark"_s : u"kmessaging-light"_s);
+    const QString icons = (skinned ? dark : systemDark) ? u"kmessaging-dark"_s : u"kmessaging-light"_s;
+    [[maybe_unused]] const bool others = QIcon::themeName() != icons;
+    QIcon::setThemeName(icons);
 #if !defined(Q_OS_WIN) && !defined(Q_OS_ANDROID)
     // KDE's icon loader, which draws Kirigami's icons, asks for the theme's
     // name once, on Plasma before we are here
     KIconLoader::global()->newIconLoader();
+#endif
+#ifdef Q_OS_ANDROID
+    if (others) {
+        QSet<QObject *> seen;
+        QList<QPointer<QQuickItem>> icons, rest;
+        for (QWindow *w : QGuiApplication::topLevelWindows()) {
+            if (auto *q = qobject_cast<QQuickWindow *>(w))
+                findIcons(q->contentItem(), seen, icons);
+            findIcons(w, seen, icons);
+        }
+        for (const QPointer<QQuickItem> &icon : std::as_const(icons)) {
+            if (icon->isVisible() && icon->window() && icon->window()->isVisible())
+                renewIcon(icon);
+            else
+                rest.append(icon);
+        }
+        renewRest(rest);
+    }
+    // the bars' colour lays the window out again, and Android may show an
+    // older picture of it: drawn once more after that
+    QTimer::singleShot(250, this, [] {
+        for (QWindow *w : QGuiApplication::topLevelWindows())
+            if (auto *q = qobject_cast<QQuickWindow *>(w))
+                q->update();
+    });
 #endif
 }
 

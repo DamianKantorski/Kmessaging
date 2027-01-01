@@ -450,6 +450,43 @@ void MessageGroups::refresh()
             emit unheld(id);
 }
 
+namespace
+{
+bool sameDay(qint64 a, qint64 b)
+{
+    return std::abs(a - b) < 24 * 3600 * 1000 && QDateTime::fromMSecsSinceEpoch(a).date() == QDateTime::fromMSecsSinceEpoch(b).date();
+}
+
+// b follows a in one run
+bool joins(const QVariantMap &a, const QVariantMap &b)
+{
+    const qint64 ta = a.value(u"t_ms"_s).toLongLong(), tb = b.value(u"t_ms"_s).toLongLong();
+    if (!ta || !tb || tb - ta >= 5 * 60 * 1000 || a.value(u"body_case"_s) == u"system"_s || b.value(u"body_case"_s) == u"system"_s)
+        return false;
+    const QVariantMap sa = a.value(u"sender"_s).toMap(), sb = b.value(u"sender"_s).toMap();
+    return !sa.isEmpty() && !sb.isEmpty() && sa.value(u"id"_s) == sb.value(u"id"_s) && a.value(u"chat_id"_s) == b.value(u"chat_id"_s)
+        && sameDay(ta, tb);
+}
+}
+
+int MessageGroups::seams(int row) const
+{
+    if (row < 0 || row >= m_entries.size())
+        return 0;
+    const QVariantMap &m = m_entries.at(row).item;
+    // (newest first)
+    const QVariantMap older = get(row + 1), newer = get(row - 1);
+    const qint64 before = older.value(u"t_ms"_s).toLongLong();
+    int out = 0;
+    if (!before || !sameDay(before, m.value(u"t_ms"_s).toLongLong()))
+        out |= NewDay;
+    if (joins(older, m))
+        out |= Continued;
+    if (joins(m, newer))
+        out |= GoesOn;
+    return out;
+}
+
 QVariantMap MessageGroups::get(int row) const
 {
     if (row < 0 || row >= m_entries.size())

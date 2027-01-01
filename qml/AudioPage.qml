@@ -48,7 +48,8 @@ ColumnLayout {
         text: qsTr("Playing")
     }
     Kirigami.Separator { Layout.fillWidth: true }
-    RowLayout {
+    GridLayout {
+        columns: Desktop.phone ? 1 : 3
         Layout.fillWidth: true
         Layout.topMargin: Kirigami.Units.smallSpacing
         QQC2.Label { text: qsTr("Play on:") }
@@ -74,7 +75,8 @@ ColumnLayout {
         Layout.topMargin: Kirigami.Units.largeSpacing
     }
     Kirigami.Separator { Layout.fillWidth: true }
-    RowLayout {
+    GridLayout {
+        columns: Desktop.phone ? 1 : 3
         Layout.fillWidth: true
         Layout.topMargin: Kirigami.Units.smallSpacing
         QQC2.Label { text: qsTr("Microphone:") }

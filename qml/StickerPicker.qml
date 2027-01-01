@@ -237,7 +237,7 @@ QQC2.Popup {
                         height: emoteGrid.cellHeight
                         padding: Kirigami.Units.smallSpacing
                         contentItem: Item {
-                            AnimatedImage {
+                            MovingPicture {
                                 anchors.centerIn: parent
                                 // the files are four times the size they were
                                 // drawn at: that by half as much again, or what
@@ -248,9 +248,7 @@ QQC2.Popup {
                                 height: emoteCell.modelData.height * zoom
                                 source: emoteCell.modelData.source
                                 playing: Settings.animatedStickers && picker.opened
-                                cache: false
-                                asynchronous: true
-                                fillMode: Image.PreserveAspectFit
+                                sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
                             }
                         }
                         onClicked: {
@@ -283,6 +281,9 @@ QQC2.Popup {
                     text: qsTr("Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this computer.")
                 }
                 QQC2.Button {
+                    // (shortened where there is no room: a phone)
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     visible: !Emotes.hasGaduGadu
                     enabled: !Emotes.busy
                     icon.name: "download"

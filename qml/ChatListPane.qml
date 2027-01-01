@@ -178,10 +178,12 @@ Item {
                     onClicked: page.accountsDialog().open()
                 }
                 HeaderButton {
+                    id: filterButton
                     visible: !page.collapsed
                     icon.name: "view-filter"
                     text: qsTr("Show")
-                    onClicked: filterMenu.popup()
+                    // (a finger leaves no pointer to open it at)
+                    onClicked: Desktop.phone ? filterMenu.popup(filterButton, 0, filterButton.height) : filterMenu.popup()
                 }
                 HeaderButton {
                     icon.name: "configure"

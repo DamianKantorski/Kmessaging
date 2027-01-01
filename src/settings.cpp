@@ -383,6 +383,11 @@ void Settings::setFontScale(double s)
     scheduleSave();
 }
 
+double Settings::basePointSize()
+{
+    return QGuiApplication::font().pointSizeF();
+}
+
 int Settings::chatPixelSize() const
 {
     return std::max(8, int(std::lround(m_basePixelSize * m_fontScale)));

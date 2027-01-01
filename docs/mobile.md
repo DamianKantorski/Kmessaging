@@ -76,9 +76,12 @@ Android 16, sieć demo, `android/build.sh`:
 - Telegram łączy się i pokazuje kod QR, strona logowania Messengera otwiera się w WebView. Na żadne prawdziwe konto
   nikt się nie logował.
 - Powiadomienia z odpowiadaniem przychodzą, gdy aplikacja jest schowana; stuknięcie otwiera czat, także przy starcie od zera.
-- Po zamknięciu z listy ostatnich system wznawia samą usługę, a ona po 3 s uruchamia rdzeń aplikacji bez okna
+- Po zamknięciu z listy ostatnich zostaje ten sam proces z rdzeniem, tylko bez okna (`KmActivity.onDestroy`); wcześniej Qt
+  go kończyło, system brał to za awarię i wznawiał usługę coraz później, a otwarcie w tej chwili zawieszało się.
+  Gdy proces zabije system, a także po włączeniu telefonu i po aktualizacji, usługa po 3 s uruchamia rdzeń aplikacji bez okna
   (jak `--hidden` na komputerze): wszystkie sieci, także Telegram i Session, powiadamiają i przyjmują odpowiedzi.
-  Tak samo po włączeniu telefonu i po aktualizacji. Zajmuje wtedy ok. 120 MB (sieć demo).
+- Aplikacja raz prosi o zgodę na działanie w tle bez ograniczeń baterii; potem jest to w Ustawieniach, Wiadomości.
+- Bez okna aplikacja zajmuje ok. 120 MB (sieć demo).
 - Qt startuje w procesie tylko raz, więc otwarcie aplikacji kończy rdzeń bez okna (bazy zamknięte) i zaczyna proces
   od nowa; samo przejęcie to ok. 0,1 s. Dwa rdzenie nigdy nie mają tych samych baz.
 - Nagranie głosu: Qt na Androidzie nie ma Opusa i zapisuje FLAC; przekodowujemy je sami. Demo głosu nie przyjmuje,
@@ -86,6 +89,14 @@ Android 16, sieć demo, `android/build.sh`:
 
 - Session: libsession buduje na Androida wszystkie swoje biblioteki sama. W emulatorze konto zakłada się i zostaje
   po ponownym uruchomieniu (bez sieci), a osobna próba bez konta pobrała listę węzłów z prawdziwej sieci.
+- Wygląd: jedna wielkość tekstu, 16 sp, czyli taka jak w systemie (`AndroidPlatform::followTextSize`), i z niej odstępy; zmieniona w ustawieniach telefonu
+  działa od razu. Przyciski nie zabierają polu fokusu, więc klawiatura zostaje po „Wyślij”. Ustawienia i edytor skórek mają układ telefonu.
+- Próba na Galaxy A34 (Android 16, 120 Hz, 01.01.2027): 93–95% klatek na czas; otwarcie czatu ok. 0,2 s. Wolne było tworzenie
+  wszystkiego naraz (menu i okna czatu: `OnDemand.qml`, strony ustawień: `PageLoader`), dekodowanie naklejek w głównym wątku
+  (`src/movingpicture.cpp`) i kolory skórki rozsyłane po jednym (`Theme.qml`).
+- libvpx musi pytać procesor o możliwości (`--enable-runtime-cpu-detect`), inaczej na telefonach bez i8mm pada przy naklejkach WebM.
+- Paczka wydania zachowuje się inaczej niż debugowalna: system ukrywa przed nią `/proc` jej drugiego procesu.
+- Filmy przed wysłaniem koduje koder telefonu (MediaCodec przez FFmpeg), a gdy odmówi, x264.
 - Zdjęcia HEIC (z iPhone'a i wielu aparatów) czyta dekoder Androida, przez wtyczkę obrazów Qt (`src/androidheif.cpp`),
   więc działają w każdej sieci, a przy wysyłaniu zamieniają się na JPEG. Własnego dekodera HEVC nie niesiemy: patenty.
 

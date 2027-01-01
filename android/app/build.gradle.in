@@ -30,7 +30,7 @@ dependencies {
 // controls but Fusion (and Basic under it), StyleKit and the Widgets only it
 // needs, tests, the QML debugger, pictures nobody sends. (android/check-libs.py
 // sees that nothing left needs them)
-def unused = ['Qt6QuickControls2(Material|Universal|Imagine|FluentWinUI3)', 'qml_QtQuick_Controls_(Material|Universal|Imagine|FluentWinUI3)_',
+def unused = ['Qt6QuickControls2(Universal|Imagine|FluentWinUI3)', 'qml_QtQuick_Controls_(Universal|Imagine|FluentWinUI3)_',
               'Qt6LabsStyleKit', 'qml_Qt_labs_StyleKit_', 'Qt6Widgets', 'Qt6Test', 'Qt6QuickTest', 'qml_QtTest_', 'plugins_qmltooling_',
               'plugins_platforms_qoffscreen', 'plugins_imageformats_q(icns|tga|wbmp)', 'kmshim']
 def isUnused = { String lib -> unused.any { lib =~ '^(lib)?' + it } }

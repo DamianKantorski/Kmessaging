@@ -2031,6 +2031,22 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <source>Packing %1…</source>
         <translation>Pakowanie: %1…</translation>
     </message>
+    <message>
+        <source>As a link (Gofile)</source>
+        <translation>Jako link (Gofile)</translation>
+    </message>
+    <message>
+        <source>As a file</source>
+        <translation>Jako plik</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
+    <message>
+        <source>How they are sent</source>
+        <translation>Sposób wysyłania</translation>
+    </message>
 </context>
 <context>
     <name>CrashWindow</name>
@@ -2583,6 +2599,13 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Could not convert %1, sending the original</source>
         <translation>Nie udało się przekonwertować %1, wysyłam oryginał</translation>
+    </message>
+</context>
+<context>
+    <name>PhoneBar</name>
+    <message>
+        <source>Back</source>
+        <translation>Wstecz</translation>
     </message>
 </context>
 <context>
@@ -3840,6 +3863,26 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>The system&apos;s</source>
         <translation>Systemowe</translation>
+    </message>
+    <message>
+        <source>Work in the background</source>
+        <translation>Działanie w tle</translation>
+    </message>
+    <message>
+        <source>The phone lets Kmessaging work in the background: messages come also while it is closed.</source>
+        <translation>Telefon pozwala aplikacji Kmessaging działać w tle: wiadomości przychodzą także wtedy, gdy jest zamknięta.</translation>
+    </message>
+    <message>
+        <source>The phone may put Kmessaging to sleep after a while, and then no messages come until it is opened.</source>
+        <translation>Telefon może po pewnym czasie uśpić Kmessaging i wtedy wiadomości nie przychodzą, dopóki się go nie otworzy.</translation>
+    </message>
+    <message>
+        <source>Allow…</source>
+        <translation>Zezwól…</translation>
+    </message>
+    <message>
+        <source>Kmessaging on GitHub</source>
+        <translation>Kmessaging na GitHubie</translation>
     </message>
 </context>
 <context>

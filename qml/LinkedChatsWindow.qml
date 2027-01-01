@@ -19,6 +19,13 @@ QQC2.ApplicationWindow {
     minimumHeight: Kirigami.Units.gridUnit * 24
     // (Android gives a dialog the size it asks for, a window the whole screen)
     flags: Qt.platform.os === "android" ? Qt.Window : Qt.Dialog
+    footer: KeyboardSpace {}
+    header: PhoneBar {
+        title: win.title
+        onBack: win.close()
+    }
+    // (a phone's keyboard leaves room for the search and what it finds)
+    readonly property bool writing: Desktop.phone && Qt.inputMethod.visible
     color: Kirigami.Theme.backgroundColor
 
     // the group being changed; "" for a new one
@@ -45,7 +52,8 @@ QQC2.ApplicationWindow {
         show();
         raise();
         requestActivate();
-        (id ? nameField : search).forceActiveFocus();
+        if (!Desktop.phone) // (its keyboard would cover half of it)
+            (id ? nameField : search).forceActiveFocus();
     }
     function toggle(row) {
         chosen = chosen.some(c => c.chat === row.chat)
@@ -105,6 +113,7 @@ QQC2.ApplicationWindow {
         columns: Desktop.phone ? 1 : 3
 
         QQC2.ScrollView {
+            visible: !win.writing
             Layout.fillHeight: !Desktop.phone
             Layout.fillWidth: Desktop.phone
             Layout.preferredHeight: Desktop.phone ? Math.min(contentHeight + Kirigami.Units.smallSpacing * 2, Kirigami.Units.gridUnit * 9) : -1
@@ -172,6 +181,7 @@ QQC2.ApplicationWindow {
             spacing: Kirigami.Units.largeSpacing
 
             QQC2.Label {
+                visible: !win.writing
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: qsTr("Pick the chats of the same person on different networks. Their messages show together, in the order they were sent; each chat also stays where it was.")
@@ -276,7 +286,8 @@ QQC2.ApplicationWindow {
                             NetworkIcon {
                                 service: row.service
                                 label: win.displayOf(row.service)
-                                Layout.rightMargin: Kirigami.Units.largeSpacing
+                                // (Material's check mark lies over the row's end)
+                                Layout.rightMargin: Desktop.phone && row.indicator ? row.indicator.width + Kirigami.Units.largeSpacing * 2 : Kirigami.Units.largeSpacing
                             }
                         }
                     }
@@ -316,6 +327,7 @@ QQC2.ApplicationWindow {
                     }
                 }
                 QQC2.Button {
+                    visible: !Desktop.phone
                     text: qsTr("Close")
                     icon.name: "dialog-close"
                     onClicked: win.close()

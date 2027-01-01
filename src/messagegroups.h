@@ -65,6 +65,16 @@ public:
     QStringList pendingIds() const { return m_pending; }
 
     Q_INVOKABLE QVariantMap get(int row) const;
+    // how an entry stands to its neighbours, as Seam flags: a number, which
+    // stays the same for most when older ones load (rows compared in QML
+    // were fetched and compared anew for every bubble)
+    enum Seam {
+        NewDay = 1,    // the first of its day
+        Continued = 2, // goes on with the older one's run: the same sender, within five minutes
+        GoesOn = 4,    // the newer one goes on with it
+    };
+    Q_ENUM(Seam)
+    Q_INVOKABLE int seams(int row) const;
     // the entry a message is in, an album's member included; -1 if none
     Q_INVOKABLE int indexOf(const QString &id) const;
     // a message's row: an entry, a member folded into an album, or an

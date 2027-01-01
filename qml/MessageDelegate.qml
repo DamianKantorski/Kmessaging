@@ -12,10 +12,9 @@ Item {
     required property var item
     required property int index
     required property bool isGroup
-    // the message just older than this one, for the day header and grouping
-    property var older: ({})
-    // the message just newer, to know if this one closes a run (the tail)
-    property var newer: ({})
+    // how it stands to the messages before and after it (MessageGroups.Seam),
+    // for the day header and grouping, and the tail of the last of a run
+    property int seams: 0
     // a search hit just gone to: the row lights up for a moment
     property bool flashed: false
     Rectangle {
@@ -93,17 +92,11 @@ Item {
     readonly property bool jumbo: kind === "text_body" && !m.reply_to && Desktop.isJumbo(m.text)
     // strings here use qsTranslate with this file's context: qsTr has to work
     // the context out from the file name on every call, once per bubble
-    readonly property bool showDay: !older.t_ms || !Desktop.sameDay(older.t_ms, m.t_ms)
-    // b follows a in one run: same sender, same day, within five minutes
-    function joins(a, b) {
-        return !!a.t_ms && !!b.t_ms && !!a.sender && !!b.sender && a.sender.id === b.sender.id && a.chat_id === b.chat_id
-               && a.body_case !== "system" && b.body_case !== "system"
-               && Desktop.sameDay(a.t_ms, b.t_ms) && (b.t_ms - a.t_ms) < 5 * 60 * 1000;
-    }
+    readonly property bool showDay: !!(seams & MessageGroups.NewDay)
     // consecutive messages of one sender sit close together
-    readonly property bool continued: joins(older, m)
+    readonly property bool continued: !!(seams & MessageGroups.Continued)
     // the last bubble of a run wears the tail (as in iMessage / BlueBubbles)
-    readonly property bool tailed: !system && !joins(m, newer)
+    readonly property bool tailed: !system && !(seams & MessageGroups.GoesOn)
     readonly property bool showSender: isGroup && !mine && !system && !continued
     // the sender's picture beside the bubble, on the first of a run
     readonly property bool withAvatar: !system && (mine ? Settings.bubbleAvatars === 2 : Settings.bubbleAvatars >= 1)

@@ -161,8 +161,8 @@ part_tdlib() {
     run tdlib cmake --install "$W/build-td"
     clean td-host build-td src-td
 }
-part_ffmpeg() {
-    log "x264, libvpx, opus, libwebp, FFmpeg 9.1"
+codecs() {
+    log "x264, libvpx, opus, libwebp"
     commit x264 0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee https://github.com/mirror/x264.git >/dev/null
     (   autotools_env
         [[ $ARCH == x86_64 ]] && export AS=nasm || export AS="$CC"
@@ -172,12 +172,14 @@ part_ffmpeg() {
         run x264 make install )
     commit libvpx 6df3ec34557879fff673706f4a1d9fbd0f3a6f0e https://github.com/webmproject/libvpx.git >/dev/null
     (   autotools_env
+        # (what the processor can do is asked as it runs: without that the newest
+        # instructions the compiler knows are used, and older phones end at them)
         as=()
         [[ $ARCH == x86_64 ]] && as=(--as=nasm) || export AS="$CC"
         cd "$W/src-libvpx"
         run libvpx ./configure --target=$VPX --prefix="$PREFIX" --enable-static --disable-shared --enable-pic \
             --enable-vp9-highbitdepth --disable-vp8-encoder --disable-examples --disable-tools --disable-docs --disable-unit-tests \
-            --disable-install-bins --disable-runtime-cpu-detect "${as[@]}"
+            --disable-install-bins --enable-runtime-cpu-detect "${as[@]}"
         run libvpx make -j"$JOBS"
         run libvpx make install )
     unpack opus "$(fetch https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz sha256 65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1)" >/dev/null
@@ -186,21 +188,26 @@ part_ffmpeg() {
     ndk_cmake libwebp -DWEBP_BUILD_LIBWEBPMUX=ON -DWEBP_BUILD_ANIM_UTILS=OFF -DWEBP_BUILD_CWEBP=OFF -DWEBP_BUILD_DWEBP=OFF \
         -DWEBP_BUILD_GIF2WEBP=OFF -DWEBP_BUILD_IMG2WEBP=OFF -DWEBP_BUILD_VWEBP=OFF -DWEBP_BUILD_WEBPINFO=OFF -DWEBP_BUILD_WEBPMUX=OFF \
         -DWEBP_BUILD_EXTRAS=OFF
+    clean src-x264 src-libvpx
+}
+part_ffmpeg() {
+    done_ "$PREFIX" codecs || { codecs; touch "$PREFIX/.done-codecs"; }
+    log "FFmpeg 9.1"
     unpack ffmpeg "$(fetch https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz sha256 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433)" >/dev/null
     (   cd "$W/src-ffmpeg"
         export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
-        # (as on the computers, less what drives their graphics cards)
+        # (as on the computers; in place of what drives their graphics cards, Android's own encoder)
         run ffmpeg ./configure --prefix="$PREFIX" --target-os=android --arch=$ARCH --enable-cross-compile \
             --cc="$CLANG/$TRIPLE$API-clang" --cxx="$CLANG/$TRIPLE$API-clang++" --ar="$CLANG/llvm-ar" --ranlib="$CLANG/llvm-ranlib" \
             --nm="$CLANG/llvm-nm" --strip="$CLANG/llvm-strip" --pkg-config=pkg-config --pkg-config-flags=--static \
             --enable-static --disable-shared --enable-pic --enable-gpl --enable-version3 --disable-programs --disable-doc --disable-network \
-            --disable-avdevice --disable-debug --disable-autodetect --enable-pthreads --enable-zlib --enable-libx264 --enable-libvpx --enable-libopus --enable-libwebp \
-            --disable-encoders --enable-encoder=libx264,aac,libopus,opus,libwebp,libwebp_anim,libvpx_vp9,png,mjpeg,pcm_s16le,flac \
+            --disable-avdevice --disable-debug --disable-autodetect --enable-pthreads --enable-zlib --enable-libx264 --enable-libvpx --enable-libopus --enable-libwebp --enable-jni --enable-mediacodec \
+            --disable-encoders --enable-encoder=libx264,h264_mediacodec,aac,libopus,opus,libwebp,libwebp_anim,libvpx_vp9,png,mjpeg,pcm_s16le,flac \
             --disable-muxers --enable-muxer=mp4,mov,ipod,ogg,opus,webp,matroska,webm,wav,flac,mp3,adts,null \
             --extra-cflags="-I$PREFIX/include" --extra-ldflags="-L$PREFIX/lib" --extra-libs=-lm
         run ffmpeg make -j"$JOBS"
         run ffmpeg make install )
-    clean src-x264 src-libvpx src-ffmpeg
+    clean src-ffmpeg
 }
 kf() { unpack "$1" "$(fetch "https://download.kde.org/stable/frameworks/${KF_VERSION%.*}/$1-$KF_VERSION.tar.xz" sha256 "$2")" >/dev/null; }
 part_kde() {

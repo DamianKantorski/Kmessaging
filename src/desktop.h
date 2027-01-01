@@ -61,6 +61,10 @@ public:
     Q_INVOKABLE void notify(const QVariantMap &row, const QString &service);
     Q_INVOKABLE void closeNotification(const QString &id);
     Q_INVOKABLE void raise();
+    // Android may end what works in the background unless the user has allowed
+    // it (elsewhere always allowed); askBackground() is the system's question
+    Q_INVOKABLE bool backgroundAllowed() const;
+    Q_INVOKABLE void askBackground() const;
 
     Q_INVOKABLE QUrl fileUrl(const QString &path) const;
     // a local picture scaled once and cached (thumbnails.h); give the Image

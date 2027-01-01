@@ -42,5 +42,5 @@ android/emulator.sh stop
 | `app/java/…/RestartActivity.java` | uruchamia aplikację od nowa, gdy system zabrał jej okno |
 | `check-libs.py` | sprawdza, czy po usunięciu nieużywanych bibliotek pakiet jest kompletny (woła go `build.sh`) |
 | `own-names.sh` | osobne nazwy funkcji w GnuTLS (Session), które ma też OpenSSL |
-| `qml/Theme.qml` | kolory Kirigami z palety aplikacji |
+| `qml/Phone/` | wygląd telefonu: styl Qt Quick Controls `Kmessaging.Phone`, kontrolki Material w kolorach skórki, rozmiary pod palec; `Theme.qml` to kolory i czcionka Kirigami |
 | `trial/` | próba z etapu 1: sam mostek (`android/in.sh android/trial/build.sh`), z serwerem `push-server.py` |

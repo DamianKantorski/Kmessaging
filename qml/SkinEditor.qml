@@ -29,6 +29,15 @@ QQC2.ApplicationWindow {
     // earlier drafts, for undo; and what the last one was for
     property var before: []
     property string lastKey: ""
+    // a phone: the picture above, under it the parts, or the mixer for the
+    // one tapped
+    property bool mixing: false
+    function back() {
+        if (Desktop.phone && mixing)
+            mixing = false;
+        else
+            close();
+    }
     property double lastAt: 0
 
     // needed: a colour the rest is worked out from
@@ -56,6 +65,7 @@ QQC2.ApplicationWindow {
         nameField.text = skinName;
         draft = Skins.draftOf(id);
         before = [];
+        mixing = false;
         show();
         raise();
         requestActivate();
@@ -107,23 +117,48 @@ QQC2.ApplicationWindow {
     }
     Component.onDestruction: Skins.endPreview()
 
-    Shortcut { sequences: [StandardKey.Cancel, StandardKey.Close, "Back"]; onActivated: editor.close() }
+    Shortcut { sequences: [StandardKey.Cancel, StandardKey.Close, "Back"]; onActivated: editor.back() }
     Shortcut { sequences: [StandardKey.Undo]; onActivated: editor.undo() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: editor.save() }
+
+    footer: KeyboardSpace {}
+    header: PhoneBar {
+        title: editor.mixing ? editor.part.name : editor.title
+        backIcon: editor.mixing ? "go-previous" : "dialog-cancel"
+        onBack: editor.back()
+        QQC2.ToolButton {
+            icon.name: "edit-undo"
+            display: QQC2.AbstractButton.IconOnly
+            text: qsTr("Undo")
+            enabled: editor.before.length > 0
+            onClicked: editor.undo()
+        }
+        QQC2.Button {
+            highlighted: true
+            text: qsTr("Save")
+            enabled: nameField.text.trim() !== ""
+            onClicked: editor.save()
+        }
+    }
 
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.largeSpacing
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: Kirigami.Units.largeSpacing
+            columnSpacing: Kirigami.Units.largeSpacing
+            rowSpacing: Kirigami.Units.largeSpacing
 
             // ------------------------------------------------ the parts
             QQC2.ScrollView {
+                visible: !Desktop.phone || !editor.mixing
+                Layout.row: Desktop.phone ? 1 : 0
+                Layout.column: 0
                 Layout.fillHeight: true
+                Layout.fillWidth: Desktop.phone
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 13
                 QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
                 ListView {
@@ -136,8 +171,11 @@ QQC2.ApplicationWindow {
                         required property var modelData
                         readonly property bool auto: (editor.draft[modelData.key] ?? "") === ""
                         width: ListView.view.width
-                        highlighted: editor.current === modelData.key
-                        onClicked: editor.current = modelData.key
+                        highlighted: !Desktop.phone && editor.current === modelData.key
+                        onClicked: {
+                            editor.current = modelData.key;
+                            editor.mixing = true;
+                        }
                         text: modelData.name
                         contentItem: RowLayout {
                             Rectangle {
@@ -170,12 +208,25 @@ QQC2.ApplicationWindow {
             }
 
             // ------------------------------------------------ the mixer
-            ColumnLayout {
+            Flickable {
+                visible: !Desktop.phone || editor.mixing
+                Layout.row: Desktop.phone ? 1 : 0
+                Layout.column: Desktop.phone ? 0 : 1
                 Layout.fillHeight: true
+                Layout.fillWidth: Desktop.phone
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 17
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 17
+                Layout.maximumWidth: Desktop.phone ? -1 : Kirigami.Units.gridUnit * 17
+                contentWidth: width
+                contentHeight: mixer.implicitHeight
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+            ColumnLayout {
+                id: mixer
+                width: parent.width
                 spacing: Kirigami.Units.smallSpacing
                 Kirigami.Heading {
+                    visible: !Desktop.phone // (in the bar above)
                     level: 4
                     text: editor.part.name
                 }
@@ -210,13 +261,16 @@ QQC2.ApplicationWindow {
                         onMoved: editor.set("rounding", value)
                     }
                 }
-                Item { Layout.fillHeight: true }
+            }
             }
 
             // ------------------------------------------------ the picture
             ColumnLayout {
+                Layout.row: 0
+                Layout.column: Desktop.phone ? 0 : 2
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.fillHeight: !Desktop.phone
+                Layout.preferredHeight: Desktop.phone ? Kirigami.Units.gridUnit * 11 : -1
                 spacing: Kirigami.Units.smallSpacing
                 SkinPreview {
                     Layout.fillWidth: true
@@ -226,9 +280,13 @@ QQC2.ApplicationWindow {
                     style: editor.draft.style ?? 0
                     rounding: editor.draft.rounding ?? 1.25
                     current: editor.current
-                    onPicked: key => editor.current = key
+                    onPicked: key => {
+                        editor.current = key;
+                        editor.mixing = true;
+                    }
                 }
                 QQC2.Label {
+                    visible: !Desktop.phone
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: qsTr("Click a part of the picture to choose its colour.")
@@ -255,11 +313,14 @@ QQC2.ApplicationWindow {
             text: Skins.error
         }
 
-        RowLayout {
+        GridLayout {
+            visible: !Desktop.phone || !editor.mixing
             Layout.fillWidth: true
-            QQC2.Label { text: qsTr("Name:") }
+            columns: Desktop.phone ? 1 : 99
+            QQC2.Label { visible: !Desktop.phone; text: qsTr("Name:") }
             QQC2.TextField {
                 id: nameField
+                Layout.fillWidth: Desktop.phone
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 14
                 placeholderText: qsTr("Name of the skin")
                 maximumLength: 60
@@ -271,19 +332,22 @@ QQC2.ApplicationWindow {
                 text: qsTr("Show in the whole app")
                 onToggled: tryOn.restart()
             }
-            Item { Layout.fillWidth: true }
+            Item { visible: !Desktop.phone; Layout.fillWidth: true }
             QQC2.Button {
+                visible: !Desktop.phone
                 text: qsTr("Undo")
                 icon.name: "edit-undo"
                 enabled: editor.before.length > 0
                 onClicked: editor.undo()
             }
             QQC2.Button {
+                visible: !Desktop.phone
                 text: qsTr("Cancel")
                 icon.name: "dialog-cancel"
                 onClicked: editor.close()
             }
             QQC2.Button {
+                visible: !Desktop.phone
                 text: qsTr("Save")
                 icon.name: "document-save"
                 enabled: nameField.text.trim() !== ""

@@ -52,7 +52,7 @@ if(WIN32)
 elseif(ANDROID)
     # (android/build.sh) no Widgets, no D-Bus; the system's side is Java's
     # (android/app/java)
-    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Network Multimedia Svg LinguistTools CorePrivate)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Network Multimedia Svg LinguistTools CorePrivate QuickPrivate)
     find_package(KF6 6.3 REQUIRED COMPONENTS Kirigami Prison)
 else()
     find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network DBus Multimedia LinguistTools)
@@ -423,6 +423,7 @@ qt_add_qml_module(kmcore
         src/bridge/bridge.h src/bridge/bridge.cpp src/bridge/bridge_l10n.inc
         src/voicerecorder.h src/voicerecorder.cpp
         src/thumbnails.h src/thumbnails.cpp
+        src/movingpicture.h src/movingpicture.cpp
         src/pbconvert.h src/pbconvert.cpp
         src/service.h src/service.cpp
         src/storage.h src/storage.cpp
@@ -486,6 +487,9 @@ qt_add_qml_module(kmessaging
     QML_FILES
         qml/Main.qml
         qml/AppWindow.qml
+        qml/KeyboardSpace.qml
+        qml/PhoneBar.qml
+        qml/OnDemand.qml
         qml/ChatListPane.qml
         qml/ChatPane.qml
         qml/WorkspaceView.qml
@@ -719,10 +723,15 @@ elseif(ANDROID)
     # (FFmpeg's assembly calls within the library; what is built in stays its
     # own: Qt loads an OpenSSL of its own beside it)
     target_link_options(kmessaging PRIVATE LINKER:-Bsymbolic LINKER:--exclude-libs,ALL)
-    qt_add_resources(kmessaging "kirigami_colours" PREFIX "/qt/qml/org/kde/kirigami/styles/Fusion"
-        BASE android/qml FILES android/qml/Theme.qml)
+    # the phone's look: a style of ours, and Kirigami's colours for it
+    file(GLOB _km_phone CONFIGURE_DEPENDS android/qml/Phone/*)
+    list(FILTER _km_phone EXCLUDE REGEX "/Theme\\.qml$")
+    qt_add_resources(kmessaging "phone_style" PREFIX "/qt/qml/Kmessaging/Phone"
+        BASE android/qml/Phone FILES ${_km_phone})
+    qt_add_resources(kmessaging "kirigami_colours" PREFIX "/qt/qml/org/kde/kirigami/styles/Kmessaging.Phone"
+        BASE android/qml/Phone FILES android/qml/Phone/Theme.qml)
     # (looked for by androiddeployqt: the icons are SVG)
-    target_link_libraries(kmessaging PRIVATE Qt6::Svg KF6::Kirigami Qt6::CorePrivate)
+    target_link_libraries(kmessaging PRIVATE Qt6::Svg KF6::Kirigami Qt6::CorePrivate Qt6::QuickPrivate)
 else()
     target_sources(kmessaging PRIVATE src/secretservice.h src/secretservice_p.h src/secretservice.cpp)
     target_link_libraries(kmessaging PRIVATE Qt6::DBus KF6::DBusAddons

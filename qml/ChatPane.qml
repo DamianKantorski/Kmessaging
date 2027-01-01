@@ -489,211 +489,222 @@ FocusScope {
             }
         }
     }
-    ScaledMenu {
-        id: messageMenu
-        readonly property var m: page.menuMessage
-        readonly property var media: H.mediaOf(m || {}) || ({})
-        // how many messages one bubble stands for (an album's)
-        readonly property int stands: H.idsOf(m || {id: ""}).length
-        // ours and not gone out (yet or ever): sent again or taken back
-        readonly property bool unsent: !!m && !!m.from_me
-            && (m.status === "MESSAGE_STATUS_PENDING" || m.status === "MESSAGE_STATUS_FAILED")
+    OnDemand {
+        id: messageMenuHolder
+        what: ScaledMenu {
+            id: messageMenu
+            readonly property var m: page.menuMessage
+            readonly property var media: H.mediaOf(m || {}) || ({})
+            // how many messages one bubble stands for (an album's)
+            readonly property int stands: H.idsOf(m || {id: ""}).length
+            // ours and not gone out (yet or ever): sent again or taken back
+            readonly property bool unsent: !!m && !!m.from_me
+                && (m.status === "MESSAGE_STATUS_PENDING" || m.status === "MESSAGE_STATUS_FAILED")
 
-        // what failed of this message (of an album: its files that did)
-        readonly property var failedIds: H.idsOf(m || {id: ""}).filter(id => messages.failedIds.indexOf(id) >= 0)
+            // what failed of this message (of an album: its files that did)
+            readonly property var failedIds: H.idsOf(m || {id: ""}).filter(id => messages.failedIds.indexOf(id) >= 0)
 
-        MessageMenuItem {
-            text: qsTr("Send again")
-            icon.name: "view-refresh"
-            visible: messageMenu.failedIds.length > 0
-            height: visible ? implicitHeight : 0
-            onTriggered: page.sendAgain(messageMenu.failedIds)
-        }
-        QQC2.MenuItem {
-            // quick reactions in one row, as large as the menu's width lets them
-            leftPadding: Kirigami.Units.smallSpacing
-            rightPadding: Kirigami.Units.smallSpacing
-            contentItem: RowLayout {
-                id: reactionRow
-                readonly property int cell: Math.round(Kirigami.Units.gridUnit * 2)
-                spacing: 0
-                Repeater {
-                    model: H.quickReactions
-                    delegate: QQC2.ToolButton {
-                        required property string modelData
-                        Accessible.name: modelData
+            MessageMenuItem {
+                text: qsTr("Send again")
+                icon.name: "view-refresh"
+                visible: messageMenu.failedIds.length > 0
+                height: visible ? implicitHeight : 0
+                onTriggered: page.sendAgain(messageMenu.failedIds)
+            }
+            QQC2.MenuItem {
+                // quick reactions in one row, as large as the menu's width lets them
+                leftPadding: Kirigami.Units.smallSpacing
+                rightPadding: Kirigami.Units.smallSpacing
+                contentItem: RowLayout {
+                    id: reactionRow
+                    readonly property int cell: Math.round(Kirigami.Units.gridUnit * 2)
+                    spacing: 0
+                    Repeater {
+                        model: H.quickReactions
+                        delegate: QQC2.ToolButton {
+                            required property string modelData
+                            Accessible.name: modelData
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: reactionRow.cell
+                            Layout.preferredHeight: reactionRow.cell
+                            padding: 0
+                            // (the style draws a button's own text at the menu's size)
+                            contentItem: Text {
+                                text: modelData
+                                font.family: Settings.ownEmoji ? Settings.emojiFamily(text, true) : Application.font.family
+                                font.pixelSize: Math.round(reactionRow.cell * 0.72)
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            onClicked: {
+                                const mine = (messageMenu.m.reaction_counts || []).some(r => r.mine && r.emoji === modelData);
+                                Messenger.call("message_react", {message_id: messageMenu.m.id, emoji: mine ? "" : modelData, toggle: modelData});
+                                messageMenu.close();
+                            }
+                        }
+                    }
+                    QQC2.ToolButton {
                         Layout.fillWidth: true
                         Layout.preferredWidth: reactionRow.cell
                         Layout.preferredHeight: reactionRow.cell
-                        padding: 0
-                        // (the style draws a button's own text at the menu's size)
-                        contentItem: Text {
-                            text: modelData
-                            font.family: Settings.ownEmoji ? Settings.emojiFamily(text, true) : Application.font.family
-                            font.pixelSize: Math.round(reactionRow.cell * 0.72)
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
+                        icon.name: "list-add"
+                        icon.width: Math.round(reactionRow.cell * 0.84)
+                        icon.height: Math.round(reactionRow.cell * 0.84)
+                        display: QQC2.AbstractButton.IconOnly
+                        text: qsTr("Other reaction…")
+                        QQC2.ToolTip.text: text
+                        QQC2.ToolTip.visible: hovered
                         onClicked: {
-                            const mine = (messageMenu.m.reaction_counts || []).some(r => r.mine && r.emoji === modelData);
-                            Messenger.call("message_react", {message_id: messageMenu.m.id, emoji: mine ? "" : modelData, toggle: modelData});
                             messageMenu.close();
+                            reactionPicker.open();
                         }
                     }
                 }
-                QQC2.ToolButton {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: reactionRow.cell
-                    Layout.preferredHeight: reactionRow.cell
-                    icon.name: "list-add"
-                    icon.width: Math.round(reactionRow.cell * 0.84)
-                    icon.height: Math.round(reactionRow.cell * 0.84)
-                    display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Other reaction…")
-                    QQC2.ToolTip.text: text
-                    QQC2.ToolTip.visible: hovered
-                    onClicked: {
-                        messageMenu.close();
-                        reactionPicker.open();
-                    }
+                background: Item {}
+                enabled: !messageMenu.m.revoked
+                // (nobody else has an unsent message to see it on)
+                visible: page.canDo("react") && !messageMenu.unsent
+                height: visible ? implicitHeight : 0
+            }
+            QQC2.MenuSeparator { visible: page.canDo("react") && !messageMenu.unsent; height: visible ? implicitHeight : 0 }
+            MessageMenuItem {
+                text: qsTr("Reply")
+                icon.name: "mail-reply-sender"
+                enabled: !messageMenu.m.revoked && !page.readOnly && !messageMenu.unsent
+                onTriggered: { composer.replyTo = messageMenu.m; composer.editing = null; composer.focusInput(); }
+            }
+            MessageMenuItem {
+                text: qsTr("Edit")
+                icon.name: "document-edit"
+                visible: H.canEdit(messageMenu.m, Desktop.now()) && !messageMenu.unsent
+                height: visible ? implicitHeight : 0
+                onTriggered: composer.startEdit(messageMenu.m)
+            }
+            MessageMenuItem {
+                text: qsTr("Copy text")
+                icon.name: "edit-copy"
+                visible: !!messageMenu.m.text
+                height: visible ? implicitHeight : 0
+                onTriggered: Desktop.copyText(messageMenu.m.text)
+            }
+            MessageMenuItem {
+                text: qsTr("Copy image")
+                icon.name: "edit-copy"
+                visible: !!messageMenu.m && (messageMenu.m.body_case === "image" || messageMenu.m.body_case === "sticker") && !messageMenu.m.revoked
+                height: visible ? implicitHeight : 0
+                onTriggered: page.copyImage(messageMenu.m)
+            }
+            MessageMenuItem {
+                text: qsTr("Forward…")
+                icon.name: "mail-forward"
+                visible: !messageMenu.m.revoked && !messageMenu.unsent
+                height: visible ? implicitHeight : 0
+                onTriggered: forwardDialog.need().forward(messageMenu.m)
+            }
+            MessageMenuItem {
+                text: qsTr("Download")
+                icon.name: "download"
+                visible: (!!H.mediaOf(messageMenu.m || {}) && !messageMenu.media.path && !messageMenu.media.downloading)
+                         || (!!messageMenu.m && messageMenu.m.body_case === "album" && !!messageMenu.m.album
+                             && messageMenu.m.album.items.some(i => { const f = H.mediaOf(i) || {}; return !f.path && !f.downloading; }))
+                height: visible ? implicitHeight : 0
+                onTriggered: H.mediaIdsOf(messageMenu.m).forEach(id => Messenger.call("media_download", {message_id: id}))
+            }
+            MessageMenuItem {
+                text: qsTr("Save as…")
+                icon.name: "document-save-as"
+                visible: !!messageMenu.media.path
+                height: visible ? implicitHeight : 0
+                onTriggered: {
+                    saveDialog.path = messageMenu.media.path;
+                    saveDialog.currentFile = Desktop.saveTarget(messageMenu.media.path);
+                    saveDialog.open();
                 }
             }
-            background: Item {}
-            enabled: !messageMenu.m.revoked
-            // (nobody else has an unsent message to see it on)
-            visible: page.canDo("react") && !messageMenu.unsent
-            height: visible ? implicitHeight : 0
-        }
-        QQC2.MenuSeparator { visible: page.canDo("react") && !messageMenu.unsent; height: visible ? implicitHeight : 0 }
-        MessageMenuItem {
-            text: qsTr("Reply")
-            icon.name: "mail-reply-sender"
-            enabled: !messageMenu.m.revoked && !page.readOnly && !messageMenu.unsent
-            onTriggered: { composer.replyTo = messageMenu.m; composer.editing = null; composer.focusInput(); }
-        }
-        MessageMenuItem {
-            text: qsTr("Edit")
-            icon.name: "document-edit"
-            visible: H.canEdit(messageMenu.m, Desktop.now()) && !messageMenu.unsent
-            height: visible ? implicitHeight : 0
-            onTriggered: composer.startEdit(messageMenu.m)
-        }
-        MessageMenuItem {
-            text: qsTr("Copy text")
-            icon.name: "edit-copy"
-            visible: !!messageMenu.m.text
-            height: visible ? implicitHeight : 0
-            onTriggered: Desktop.copyText(messageMenu.m.text)
-        }
-        MessageMenuItem {
-            text: qsTr("Copy image")
-            icon.name: "edit-copy"
-            visible: !!messageMenu.m && (messageMenu.m.body_case === "image" || messageMenu.m.body_case === "sticker") && !messageMenu.m.revoked
-            height: visible ? implicitHeight : 0
-            onTriggered: page.copyImage(messageMenu.m)
-        }
-        MessageMenuItem {
-            text: qsTr("Forward…")
-            icon.name: "mail-forward"
-            visible: !messageMenu.m.revoked && !messageMenu.unsent
-            height: visible ? implicitHeight : 0
-            onTriggered: forwardDialog.forward(messageMenu.m)
-        }
-        MessageMenuItem {
-            text: qsTr("Download")
-            icon.name: "download"
-            visible: (!!H.mediaOf(messageMenu.m || {}) && !messageMenu.media.path && !messageMenu.media.downloading)
-                     || (!!messageMenu.m && messageMenu.m.body_case === "album" && !!messageMenu.m.album
-                         && messageMenu.m.album.items.some(i => { const f = H.mediaOf(i) || {}; return !f.path && !f.downloading; }))
-            height: visible ? implicitHeight : 0
-            onTriggered: H.mediaIdsOf(messageMenu.m).forEach(id => Messenger.call("media_download", {message_id: id}))
-        }
-        MessageMenuItem {
-            text: qsTr("Save as…")
-            icon.name: "document-save-as"
-            visible: !!messageMenu.media.path
-            height: visible ? implicitHeight : 0
-            onTriggered: {
-                saveDialog.path = messageMenu.media.path;
-                saveDialog.currentFile = Desktop.saveTarget(messageMenu.media.path);
-                saveDialog.open();
+            MessageMenuItem {
+                text: qsTr("Show in folder")
+                icon.name: "folder-open"
+                visible: !!messageMenu.media.path
+                height: visible ? implicitHeight : 0
+                onTriggered: Desktop.showInFolder(messageMenu.media.path)
             }
-        }
-        MessageMenuItem {
-            text: qsTr("Show in folder")
-            icon.name: "folder-open"
-            visible: !!messageMenu.media.path
-            height: visible ? implicitHeight : 0
-            onTriggered: Desktop.showInFolder(messageMenu.media.path)
-        }
-        MessageMenuItem {
-            text: messageMenu.m.starred ? qsTr("Unstar") : qsTr("Star")
-            icon.name: "starred-symbolic"
-            visible: page.canDo("star") && !messageMenu.unsent
-            height: visible ? implicitHeight : 0
-            onTriggered: Messenger.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
-        }
-        QQC2.MenuSeparator {}
-        MessageMenuItem {
-            text: messageMenu.m.status === "MESSAGE_STATUS_FAILED" ? qsTr("Remove unsent message") : qsTr("Cancel sending")
-            icon.name: "dialog-cancel"
-            visible: messageMenu.unsent
-            height: visible ? implicitHeight : 0
-            // (of an album: its files that are not there yet)
-            onTriggered: {
-                const unsent = H.idsOf(messageMenu.m).filter(id => messages.pendingIds.indexOf(id) >= 0 || messages.failedIds.indexOf(id) >= 0);
-                page.takeBack(unsent.length > 0 ? unsent : [messageMenu.m.id]);
+            MessageMenuItem {
+                text: messageMenu.m.starred ? qsTr("Unstar") : qsTr("Star")
+                icon.name: "starred-symbolic"
+                visible: page.canDo("star") && !messageMenu.unsent
+                height: visible ? implicitHeight : 0
+                onTriggered: Messenger.call("message_star", {message_id: messageMenu.m.id, starred: !messageMenu.m.starred})
             }
-        }
-        MessageMenuItem {
-            text: messageMenu.stands > 1 ? qsTr("Delete %n for me", "", messageMenu.stands) : qsTr("Delete for me")
-            icon.name: "edit-delete"
-            visible: !messageMenu.unsent && page.canDo("delete_for_me")
-            height: visible ? implicitHeight : 0
-            onTriggered: messageMenu.stands > 1 ? deleteMineDialog.open() : page.deleteMessages(H.idsOf(messageMenu.m), "message_delete")
-        }
-        MessageMenuItem {
-            text: messageMenu.stands > 1 ? qsTr("Delete %n for everyone", "", messageMenu.stands) : qsTr("Delete for everyone")
-            icon.name: "edit-delete-remove"
-            visible: !!messageMenu.m.from_me && !messageMenu.m.revoked && !messageMenu.unsent
-            height: visible ? implicitHeight : 0
-            onTriggered: deleteDialog.open()
+            QQC2.MenuSeparator {}
+            MessageMenuItem {
+                text: messageMenu.m.status === "MESSAGE_STATUS_FAILED" ? qsTr("Remove unsent message") : qsTr("Cancel sending")
+                icon.name: "dialog-cancel"
+                visible: messageMenu.unsent
+                height: visible ? implicitHeight : 0
+                // (of an album: its files that are not there yet)
+                onTriggered: {
+                    const unsent = H.idsOf(messageMenu.m).filter(id => messages.pendingIds.indexOf(id) >= 0 || messages.failedIds.indexOf(id) >= 0);
+                    page.takeBack(unsent.length > 0 ? unsent : [messageMenu.m.id]);
+                }
+            }
+            MessageMenuItem {
+                text: messageMenu.stands > 1 ? qsTr("Delete %n for me", "", messageMenu.stands) : qsTr("Delete for me")
+                icon.name: "edit-delete"
+                visible: !messageMenu.unsent && page.canDo("delete_for_me")
+                height: visible ? implicitHeight : 0
+                onTriggered: messageMenu.stands > 1 ? deleteMineDialog.open() : page.deleteMessages(H.idsOf(messageMenu.m), "message_delete")
+            }
+            MessageMenuItem {
+                text: messageMenu.stands > 1 ? qsTr("Delete %n for everyone", "", messageMenu.stands) : qsTr("Delete for everyone")
+                icon.name: "edit-delete-remove"
+                visible: !!messageMenu.m.from_me && !messageMenu.m.revoked && !messageMenu.unsent
+                height: visible ? implicitHeight : 0
+                onTriggered: deleteDialog.open()
+            }
         }
     }
 
-    ForwardDialog {
+    OnDemand {
         id: forwardDialog
-        chats: root.app.chatsFor(Messenger.serviceOf(page.linked ? (page.menuMessage.id || "") : page.chatId))
-        onForwarded: n => root.showPassiveNotification(n > 1 ? qsTr("Forwarded to %1 chats").arg(n) : qsTr("Forwarded"))
-        onFailed: text => root.showError(qsTr("Could not forward: %1").arg(text))
+        what: ForwardDialog {
+            chats: root.app.chatsFor(Messenger.serviceOf(page.linked ? (page.menuMessage.id || "") : page.chatId))
+            onForwarded: n => root.showPassiveNotification(n > 1 ? qsTr("Forwarded to %1 chats").arg(n) : qsTr("Forwarded"))
+            onFailed: text => root.showError(qsTr("Could not forward: %1").arg(text))
+        }
     }
 
     // any emoji as a reaction, from the menu's "+"
-    EmojiPicker {
+    OnDemand {
         id: reactionPicker
-        closeOnPick: true
-        x: (page.width - width) / 2
-        y: (page.height - height) / 2
-        onPicked: e => Messenger.call("message_react", {message_id: page.menuMessage.id, emoji: e})
+        what: EmojiPicker {
+            closeOnPick: true
+            x: (page.width - width) / 2
+            y: (page.height - height) / 2
+            onPicked: e => Messenger.call("message_react", {message_id: page.menuMessage.id, emoji: e})
+        }
     }
 
-    Kirigami.PromptDialog {
+    OnDemand {
         id: deleteDialog
-        title: qsTr("Delete for everyone?")
-        readonly property int howMany: H.idsOf(page.menuMessage || {id: ""}).length
-        subtitle: howMany > 1 ? qsTr("%n message(s), every photo and video of this bubble, will disappear for everyone in the chat.", "", howMany)
-                            : qsTr("The message will disappear for everyone in the chat.")
-        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-        onAccepted: page.deleteMessages(H.idsOf(page.menuMessage), "message_revoke")
+        what: Kirigami.PromptDialog {
+            title: qsTr("Delete for everyone?")
+            readonly property int howMany: H.idsOf(page.menuMessage || {id: ""}).length
+            subtitle: howMany > 1 ? qsTr("%n message(s), every photo and video of this bubble, will disappear for everyone in the chat.", "", howMany)
+                                : qsTr("The message will disappear for everyone in the chat.")
+            standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+            onAccepted: page.deleteMessages(H.idsOf(page.menuMessage), "message_revoke")
+        }
     }
 
-    Kirigami.PromptDialog {
+    OnDemand {
         id: deleteMineDialog
-        readonly property int howMany: H.idsOf(page.menuMessage || {id: ""}).length
-        title: qsTr("Delete for me?")
-        subtitle: qsTr("%n message(s), every photo and video of this bubble, will be deleted here. For one of them, right-click it.", "", howMany)
-        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-        onAccepted: page.deleteMessages(H.idsOf(page.menuMessage), "message_delete")
+        what: Kirigami.PromptDialog {
+            readonly property int howMany: H.idsOf(page.menuMessage || {id: ""}).length
+            title: qsTr("Delete for me?")
+            subtitle: qsTr("%n message(s), every photo and video of this bubble, will be deleted here. For one of them, right-click it.", "", howMany)
+            standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+            onAccepted: page.deleteMessages(H.idsOf(page.menuMessage), "message_delete")
+        }
     }
 
     FileDialog {
@@ -713,13 +724,14 @@ FocusScope {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 3
+            visible: !Desktop.phone
             color: Messenger.colorForId(page.chatId)
         }
         QQC2.ToolBar {
             Layout.fillWidth: true
             position: QQC2.ToolBar.Header
             contentItem: RowLayout {
-                spacing: Kirigami.Units.largeSpacing
+                spacing: Desktop.phone ? Kirigami.Units.smallSpacing : Kirigami.Units.largeSpacing
                 QQC2.ToolButton {
                     visible: Desktop.phone
                     icon.name: "go-previous"
@@ -777,47 +789,49 @@ FocusScope {
                     icon.name: "overflow-menu"
                     display: QQC2.AbstractButton.IconOnly
                     text: qsTr("Chat")
-                    onClicked: chatMenu.popup()
-                    ScaledMenu {
+                    onClicked: chatMenu.need().popup()
+                    OnDemand {
                         id: chatMenu
-                        QQC2.MenuItem {
-                            text: page.chat.muted ? qsTr("Unmute") : qsTr("Mute")
-                            icon.name: page.chat.muted ? "notifications" : "notifications-disabled"
-                            onTriggered: Messenger.call("chat_mute", {chat_id: page.chatId, muted: !page.chat.muted, duration_ms: 0})
-                        }
-                        QQC2.MenuItem {
-                            text: page.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
-                            icon.name: "pin"
-                            onTriggered: Messenger.call("chat_pin", {chat_id: page.chatId, pinned: !page.chat.pinned})
-                        }
-                        QQC2.MenuItem {
-                            visible: page.linked
-                            height: visible ? implicitHeight : 0
-                            text: qsTr("Change the linked chats…")
-                            icon.name: "document-edit"
-                            onTriggered: root.openLinked(page.chatId)
-                        }
-                        QQC2.MenuItem {
-                            visible: !page.linked
-                            height: visible ? implicitHeight : 0
-                            text: page.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
-                            icon.name: "archive-insert"
-                            onTriggered: Messenger.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
-                        }
-                        QQC2.MenuSeparator {}
-                        QQC2.MenuItem {
-                            visible: page.inGroup
-                            height: visible ? implicitHeight : 0
-                            text: qsTr("Open in its own tab")
-                            icon.name: "window-new"
-                            onTriggered: Workspace.detachChat(page.chatId)
-                        }
-                        QQC2.MenuItem {
-                            visible: !Desktop.phone
-                            height: visible ? implicitHeight : 0
-                            text: page.inGroup ? qsTr("Close this chat") : qsTr("Close tab")
-                            icon.name: "tab-close"
-                            onTriggered: Workspace.closeChat(page.chatId)
+                        what: ScaledMenu {
+                            QQC2.MenuItem {
+                                text: page.chat.muted ? qsTr("Unmute") : qsTr("Mute")
+                                icon.name: page.chat.muted ? "notifications" : "notifications-disabled"
+                                onTriggered: Messenger.call("chat_mute", {chat_id: page.chatId, muted: !page.chat.muted, duration_ms: 0})
+                            }
+                            QQC2.MenuItem {
+                                text: page.chat.pinned ? qsTr("Unpin") : qsTr("Pin")
+                                icon.name: "pin"
+                                onTriggered: Messenger.call("chat_pin", {chat_id: page.chatId, pinned: !page.chat.pinned})
+                            }
+                            QQC2.MenuItem {
+                                visible: page.linked
+                                height: visible ? implicitHeight : 0
+                                text: qsTr("Change the linked chats…")
+                                icon.name: "document-edit"
+                                onTriggered: root.openLinked(page.chatId)
+                            }
+                            QQC2.MenuItem {
+                                visible: !page.linked
+                                height: visible ? implicitHeight : 0
+                                text: page.chat.archived ? qsTr("Unarchive") : qsTr("Archive")
+                                icon.name: "archive-insert"
+                                onTriggered: Messenger.call("chat_archive", {chat_id: page.chatId, archived: !page.chat.archived})
+                            }
+                            QQC2.MenuSeparator {}
+                            QQC2.MenuItem {
+                                visible: page.inGroup
+                                height: visible ? implicitHeight : 0
+                                text: qsTr("Open in its own tab")
+                                icon.name: "window-new"
+                                onTriggered: Workspace.detachChat(page.chatId)
+                            }
+                            QQC2.MenuItem {
+                                visible: !Desktop.phone
+                                height: visible ? implicitHeight : 0
+                                text: page.inGroup ? qsTr("Close this chat") : qsTr("Close tab")
+                                icon.name: "tab-close"
+                                onTriggered: Workspace.closeChat(page.chatId)
+                            }
                         }
                     }
                 }
@@ -917,7 +931,10 @@ FocusScope {
                 // cropped to the pane
                 // the network's own background, or the common one
                 readonly property var wall: Settings.backgroundFor(Messenger.serviceOf(page.chatId), Settings.serviceBackgrounds)
-                readonly property real k: wall.tiled ? Screen.devicePixelRatio : 1
+                // (never more pixels than a built-in one's file has, twice its
+                // logical width: Qt makes no picture larger, and the part cut
+                // out below would be another one on a phone's dense screen)
+                readonly property real k: !wall.tiled ? 1 : wall.tileLogicalWidth > 0 ? Math.min(2, Screen.devicePixelRatio) : Screen.devicePixelRatio
                 width: parent.width * k
                 height: parent.height * k
                 scale: 1 / k
@@ -1009,13 +1026,12 @@ FocusScope {
                         peerAvatar: page.isGroup ? "" : (page.chat.avatar_path || "")
                         selfAvatar: page.selfRow.avatar_path || ""
                         selfName: page.selfRow.push_name || ""
-                        // older is the next row down the model (descending)
-                        older: index + 1 < messages.count ? messages.get(index + 1) : ({})
-                        newer: index > 0 ? messages.get(index - 1) : ({})
+                        // (asked again when rows come or go, or this one changes)
+                        seams: (messages.count, model.item, messages.seams(index))
                         flashed: page.flashId !== "" && page.flashId === model.id
                         onContextMenuRequested: (message, at) => {
                             page.menuMessage = message;
-                            messageMenu.popup();
+                            messageMenuHolder.need().popup();
                         }
                         onOpenMedia: message => page.showMedia(message)
                         onOpenAlbumMedia: (message, items) => page.showMedia(message, items)

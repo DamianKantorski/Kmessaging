@@ -8,6 +8,7 @@ public final class HandoverActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        RestartActivity.face(this);
         RestartActivity.anew(this);
     }
 }

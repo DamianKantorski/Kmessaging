@@ -15,9 +15,9 @@ import android.os.IBinder;
 import android.os.Looper;
 
 /**
- * Keeps the process, and with it the connections, while the app is not on the screen. Closed from the list of recent apps, the
- * app takes the process with it; the system then starts this service again, alone, and it starts the app's core without a
- * window (CoreService), which tells of messages until the app is opened (Parts).
+ * Keeps the process, and with it the connections, while the app is not on the screen or closed. Should the system end the
+ * process, it later starts this service again, alone, and that starts the app's core without a window (CoreService), which
+ * tells of messages until the app is opened (Parts).
  */
 public final class KmService extends Service {
     // (all on the main thread)
@@ -48,9 +48,26 @@ public final class KmService extends Service {
         c.startForegroundService(new Intent(c, KmService.class));
     }
 
-    /** Without the app: after the phone was turned on, or for an answer to a notification. Not before the app was ever opened. */
+    /** As the app opens, and without it: after the phone was turned on, or for an answer to a notification. Not before the app was ever used. */
     static void begin(Context c) {
-        if (kept(c).getBoolean("used", false)) c.startForegroundService(new Intent(c, KmService.class));
+        if (!kept(c).getBoolean("used", false)) return;
+        try {
+            c.startForegroundService(new Intent(c, KmService.class));
+        } catch (IllegalStateException e) {
+            android.util.Log.w("kmessaging", "the service may not start now", e);
+        }
+    }
+
+    /** Whether the phone may leave the service alone, once; later it is in the settings. */
+    static void askOnce(Context c) {
+        if (Native.isLeftAlone(c) || kept(c).getBoolean("asked", false)) return;
+        kept(c).edit().putBoolean("asked", true).apply();
+        Native.askToBeLeftAlone(c);
+    }
+
+    /** Before the process is ended on purpose: the system would count it as a crash, and bring the service back ever later. */
+    static void rest(Context c) {
+        c.stopService(new Intent(c, KmService.class));
     }
 
     static boolean demo(Context c) {
@@ -71,7 +88,8 @@ public final class KmService extends Service {
 
     private void alone() {
         if (app || bound || !kept(this).getBoolean("used", false)) return;
-        bound = bindService(new Intent(this, CoreService.class), core, BIND_AUTO_CREATE);
+        // (the process's own, not this service's: unbound, Qt would wait on this thread for its end)
+        bound = getApplicationContext().bindService(new Intent(this, CoreService.class), core, BIND_AUTO_CREATE);
         android.util.Log.i("kmessaging", "the core without a window: " + bound);
     }
 
@@ -83,7 +101,6 @@ public final class KmService extends Service {
     @Override
     public void onDestroy() {
         clock.removeCallbacksAndMessages(null);
-        if (bound) unbindService(core);
         super.onDestroy();
     }
 
