@@ -30,6 +30,8 @@ VER="$(sed -nE 's/^project\(kmessaging VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
 DEV="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
 if [[ "$DEV" == ON ]]; then name=Kmessaging-dev id=io.github.damiankantorski.kmessaging.dev; else name=Kmessaging id=io.github.damiankantorski.kmessaging; fi
 [[ "$info" == *"package: name='$id' "*"versionName='$VER'"* ]] || { echo "BŁĄD: pakiet nie jest $name $VER — zbuduj go od nowa" >&2; exit 1; }
+programs="$(unzip -Z1 "$APK" | grep -c '/libkmessaging[^/]*\.so$')"
+[[ "$programs" == 1 ]] || { echo "BŁĄD: w pakiecie są $programs programy zamiast jednego" >&2; exit 1; }
 mkdir -p dist; rm -f dist/"$name"-[0-9]*-android-"$ABI".apk*
 cp "$APK" "dist/$name-$VER-android-$ABI.apk"
 (cd dist && sha256sum "$name-$VER-android-$ABI.apk" > "$name-$VER-android-$ABI.apk.sha256")

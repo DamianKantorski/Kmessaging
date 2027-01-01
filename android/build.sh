@@ -35,6 +35,9 @@ libs="$B/lib/libkmbridge.so;$P/extra/libcrypto_3.so;$P/extra/libssl_3.so"
 LIBSESSION="$(bash packaging/libsession.sh "$A/libsession-src")"
 # (said each time: the folder built in remembers the other branch's)
 FLAVOUR="$(sed -nE 's/^option\(KMESSAGING_DEV .* (ON|OFF)\)$/\1/p' CMakeLists.txt)"
+# (and its program would go into the package too)
+if [[ "$FLAVOUR" == ON ]]; then other=libkmessaging_; else other=libkmessaging-dev_; fi
+find "$B/build/android-build" -name "$other*.so" -delete 2>/dev/null || true
 export PKG_CONFIG_LIBDIR="$P/lib/pkgconfig" QT_HOST_PATH="$QT_HOST"
 cmake -S . -B "$B/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$QT/lib/cmake/Qt6/qt.toolchain.cmake" \
     -DQT_HOST_PATH="$QT_HOST" -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" -DANDROID_ABI="$ABI" \
