@@ -3399,6 +3399,22 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>W oknie: Ctrl + kółko myszy, Ctrl + plus / minus, Ctrl + 0.</translation>
     </message>
     <message>
+        <source>Animations</source>
+        <translation>Animacje</translation>
+    </message>
+    <message>
+        <source>Animate the interface</source>
+        <translation>Animuj interfejs</translation>
+    </message>
+    <message>
+        <source>Animation speed:</source>
+        <translation>Szybkość animacji:</translation>
+    </message>
+    <message>
+        <source>Networks, chats, settings and skins, the same on every screen. The bubble that falls apart has a speed of its own in Messages.</source>
+        <translation>Sieci, czaty, ustawienia i skórki, tak samo na każdym ekranie. Rozpadający się dymek ma własną prędkość w sekcji Wiadomości.</translation>
+    </message>
+    <message>
         <source>Bubble colours</source>
         <translation>Kolory dymków</translation>
     </message>
@@ -3657,6 +3673,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Animations are off in the system</source>
         <translation>Animacje są wyłączone w systemie</translation>
+    </message>
+    <message>
+        <source>Animations are off</source>
+        <translation>Animacje są wyłączone</translation>
     </message>
     <message>
         <source>New message sound</source>

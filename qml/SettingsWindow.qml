@@ -47,7 +47,7 @@ QQC2.ApplicationWindow {
     function setWall(key, value) { Settings.setBackgroundFor(wallFor, key, value); }
 
     // ---- on a phone nothing comes or goes at once
-    readonly property bool moves: Desktop.phone && Kirigami.Units.longDuration > 1
+    readonly property bool moves: Desktop.phone && Motion.on
     // the window's content: 0 not there .. 1
     property real there: 1
     // a page just opened (or the list of them, gone back to) on its way in
@@ -82,88 +82,48 @@ QQC2.ApplicationWindow {
             arrive.restart();
         }
     }
-    NumberAnimation { id: turn; target: dialog; property: "turned"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
-    NumberAnimation { id: arrive; target: dialog; property: "there"; to: 1; duration: 210; easing.type: Easing.OutCubic }
-    NumberAnimation { id: depart; target: dialog; property: "there"; to: 0; duration: 90; onFinished: { dialog.close(); dialog.there = 1; } }
+    // the page in front comes in again
+    function showSpeed() {
+        if (!Motion.on)
+            return;
+        turnedFrom = 1;
+        turned = 0;
+        turning.frames = 0;
+        turning.start();
+    }
+    NumberAnimation { id: turn; target: dialog; property: "turned"; from: 0; to: 1; duration: Motion.ms(240); easing.type: Easing.OutCubic }
+    NumberAnimation { id: arrive; target: dialog; property: "there"; to: 1; duration: Motion.ms(210); easing.type: Easing.OutCubic }
+    NumberAnimation { id: depart; target: dialog; property: "there"; to: 0; duration: Motion.ms(90); onFinished: { dialog.close(); dialog.there = 1; } }
 
-    // another skin: the old look fades off the new one
+    // another skin: the old look fades off the new one, here and in the main
+    // window where both are seen
     function wear(id) {
-        if (!moves || Skins.active === id || !oldLook.take(() => { Skins.active = id; }))
+        if (Skins.active === id)
+            return;
+        let covers = [], waiting = 0;
+        const put = () => {
+            if (--waiting > 0)
+                return;
             Skins.active = id;
+            for (const c of covers)
+                c.uncover();
+        };
+        if (Motion.on) {
+            // (counted before the first picture can be there)
+            const both = Desktop.phone ? [oldLook] : [oldLook, root.oldLook];
+            waiting = both.length + 1;
+            for (const c of both) {
+                if (c.cover(put))
+                    covers.push(c);
+                else
+                    --waiting;
+            }
+        } else {
+            waiting = 1;
+        }
+        put();
     }
-    Rectangle {
-        id: oldLook
-        // (all of the window, under the system's bars too: the content stops
-        // short of them)
-        parent: {
-            let top = dialog.contentItem;
-            while (top.parent)
-                top = top.parent;
-            return top;
-        }
-        anchors.fill: parent
-        z: 9999
-        visible: false
-        property var then: null
-        function take(next): bool {
-            if (then)
-                return false;
-            color = dialog.color;
-            then = next;
-            return parent.grabToImage(got => {
-                picture.source = got.url;
-                picture.held = got;
-                opacity = 1;
-                visible = true;
-                // (drawn once before the colours change under it)
-                changing.restart();
-            });
-        }
-        Image {
-            id: picture
-            property var held: null
-            anchors.fill: parent
-            cache: false
-        }
-        Timer {
-            id: changing
-            interval: 34
-            onTriggered: {
-                const next = oldLook.then;
-                oldLook.then = null;
-                next();
-                fading.frames = 0;
-                fading.start();
-            }
-        }
-        // (the new colours are the work of the first frames after)
-        FrameAnimation {
-            id: fading
-            property int frames: 0
-            onTriggered: {
-                if (++frames < 3)
-                    return;
-                stop();
-                fade.restart();
-            }
-        }
-        NumberAnimation {
-            id: fade
-            target: oldLook
-            property: "opacity"
-            from: 1
-            to: 0
-            duration: 300
-            easing.type: Easing.InOutQuad
-            onFinished: {
-                oldLook.visible = false;
-                picture.source = "";
-                picture.held = null;
-            }
-        }
-        // nothing is touched through it
-        MouseArea { anchors.fill: parent }
-    }
+    LookFade { id: oldLook; over: dialog }
 
     function open() {
         if (moves && !visible) {
@@ -224,7 +184,7 @@ QQC2.ApplicationWindow {
         onAccepted: {
             const id = Skins.install(Desktop.localPath(selectedFile));
             if (id !== "")
-                Skins.active = id;
+                dialog.wear(id);
         }
     }
 
@@ -646,7 +606,7 @@ QQC2.ApplicationWindow {
             topRightRadius: topLeftRadius
             bottomLeftRadius: row.last ? dialog.cardRadius : 0
             bottomRightRadius: bottomLeftRadius
-            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on color { ColorAnimation { duration: Motion.ms(100) } }
         }
         contentItem: Item {
             Kirigami.Icon {
@@ -670,6 +630,24 @@ QQC2.ApplicationWindow {
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
             }
         }
+    }
+
+    // one page after another in a window (the list of them is at the side)
+    PageTurn {
+        id: pageTurn
+        parent: dialog.contentItem
+        // (over the pages, where they are now; in their layout it would be one
+        // more row of it)
+        function turnPage(to) {
+            const at = pages.mapToItem(parent, 0, 0);
+            x = at.x;
+            y = at.y;
+            width = pages.width;
+            height = pages.height;
+            play(pages, to, to - pages.currentIndex);
+        }
+        z: 1
+        down: Kirigami.Units.gridUnit * 2
     }
 
     // made when first looked at, all of them together take a second on a phone
@@ -811,9 +789,17 @@ QQC2.ApplicationWindow {
             spacing: 0
 
             StackLayout {
+                id: pages
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: dialog.page
+                readonly property int wanted: dialog.page
+                onWantedChanged: {
+                    if (!Desktop.phone && dialog.visible)
+                        pageTurn.turnPage(wanted);
+                    else
+                        currentIndex = wanted;
+                }
+                Component.onCompleted: currentIndex = wanted
 
                 PageLoader {
                 at: 0
@@ -1155,6 +1141,64 @@ QQC2.ApplicationWindow {
                     visible: !Desktop.phone
                     wrapMode: Text.Wrap
                     text: qsTr("In the window: Ctrl + mouse wheel, Ctrl + plus / minus, Ctrl + 0.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+
+                // ------------------------------------------------------ animations
+                SectionTitle {
+                    text: qsTr("Animations")
+                    follows: true
+                }
+                SectionLine {}
+                LongSwitch {
+                    Layout.fillWidth: true
+                    text: qsTr("Animate the interface")
+                    checked: Settings.animations
+                    onToggled: Settings.animations = checked
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Settings.animations && !Motion.on
+                    wrapMode: Text.Wrap
+                    text: qsTr("Animations are off in the system")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+                QQC2.Label { text: qsTr("Animation speed:"); enabled: Motion.on; Layout.topMargin: Kirigami.Units.smallSpacing }
+                RowLayout {
+                    Layout.fillWidth: true
+                    enabled: Motion.on
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        // 25% .. 400%, with 100% in the middle: each step
+                        // is as much faster than the one before
+                        from: -1
+                        to: 1
+                        stepSize: 0.1
+                        value: Math.log(Settings.animationSpeed) / Math.log(4)
+                        onMoved: Settings.animationSpeed = Math.pow(4, value)
+                        // (this page comes in again, to see it on)
+                        onPressedChanged: if (!pressed) dialog.showSpeed()
+                    }
+                    QQC2.Label {
+                        text: Math.round(Settings.animationSpeed * 100) + "%"
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+                    }
+                    QQC2.ToolButton {
+                        icon.name: "edit-undo"
+                        display: QQC2.AbstractButton.IconOnly
+                        text: qsTr("Reset to 100%")
+                        enabled: Settings.animationSpeed !== 1
+                        onClicked: { Settings.animationSpeed = 1; dialog.showSpeed(); }
+                        QQC2.ToolTip.text: text
+                        QQC2.ToolTip.visible: hovered
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Networks, chats, settings and skins, the same on every screen. The bubble that falls apart has a speed of its own in Messages.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
@@ -1665,7 +1709,7 @@ QQC2.ApplicationWindow {
                     id: dustSample
                     Layout.fillWidth: true
                     implicitHeight: Kirigami.Units.gridUnit * 5
-                    readonly property bool works: Kirigami.Units.longDuration > 1 && GraphicsInfo.api !== GraphicsInfo.Software
+                    readonly property bool works: Motion.on && GraphicsInfo.api !== GraphicsInfo.Software
                     function play() {
                         if (!works)
                             return;
@@ -1688,12 +1732,12 @@ QQC2.ApplicationWindow {
                         Text {
                             id: sampleText
                             anchors.centerIn: parent
-                            text: dustSample.works ? qsTr("Click to see it 👋") : qsTr("Animations are off in the system")
+                            text: dustSample.works ? qsTr("Click to see it 👋") : Settings.animations ? qsTr("Animations are off in the system") : qsTr("Animations are off")
                             color: Settings.ownBubble.valid ? Settings.textOn(Settings.ownBubble) : Kirigami.Theme.textColor
                             font.pixelSize: Settings.chatPixelSize
                         }
                         TapHandler { onTapped: if (!sampleDust.active) dustSample.play() }
-                        NumberAnimation on opacity { id: back; running: false; from: 0; to: 1; duration: Kirigami.Units.longDuration }
+                        NumberAnimation on opacity { id: back; running: false; from: 0; to: 1; duration: Motion.ms(200) }
                     }
                     Loader {
                         id: sampleDust
@@ -1704,7 +1748,7 @@ QQC2.ApplicationWindow {
                             source: sampleBubble
                             area: Qt.rect(-4, -4, sampleBubble.width + 8, sampleBubble.height + 8)
                             direction: -1
-                            duration: 1900 * Math.max(0.4, Math.min(2, Kirigami.Units.longDuration / 200)) / Settings.dustSpeed
+                            duration: 1900 * Motion.system / Settings.dustSpeed
                             onFinished: { sampleBubble.opacity = 0; sampleDust.active = false; back.start(); }
                         }
                     }

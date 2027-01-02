@@ -14,7 +14,7 @@ Item {
     readonly property bool searching: !!pane && pane.searching
     function endSearch() { pane.endSearch(); }
 
-    readonly property bool moves: Kirigami.Units.longDuration > 1
+    readonly property bool moves: Motion.on
     // 0 the lists .. 1 the chat
     property real at: 0
     // the one in front, or still on its way out
@@ -98,7 +98,7 @@ Item {
         easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
         function turn(to) {
             stop();
-            duration = phone.moves ? 340 : 0;
+            duration = Motion.ms(340);
             from = phone.at;
             slide.to = to;
             start();
@@ -136,7 +136,7 @@ Item {
                 orientation: ListView.Horizontal
                 snapMode: ListView.SnapOneItem
                 highlightRangeMode: ListView.StrictlyEnforceRange
-                highlightMoveDuration: phone.moves ? 260 : 0
+                highlightMoveDuration: Motion.ms(260)
                 highlightMoveVelocity: -1
                 boundsBehavior: Flickable.StopAtBounds
                 // All of them stay, each where it was scrolled to. (Not by the
@@ -193,7 +193,7 @@ Item {
                     currentIndex = to;
                     if (!animated) {
                         positionViewAtIndex(to, ListView.Beginning);
-                        highlightMoveDuration = Qt.binding(() => phone.moves ? 260 : 0);
+                        highlightMoveDuration = Qt.binding(() => Motion.ms(260));
                     }
                 }
                 Component.onCompleted: {

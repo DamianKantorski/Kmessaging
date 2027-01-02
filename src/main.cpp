@@ -153,12 +153,11 @@ static int run(int argc, char *argv[])
     if (!qEnvironmentVariableIsSet("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"))
         qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", "");
 
-#ifdef Q_OS_ANDROID
-    // animations by the clock, not by counted frames: a phone's are late now
-    // and then, and what moves was late with them
+    // Animations by the clock, not by counted frames: Qt moves them on by a
+    // frame's time at each one, as long as the screen it was told of, and where
+    // frames are late or the screen is another they went slower or faster
     if (!qEnvironmentVariableIsSet("QSG_USE_SIMPLE_ANIMATION_DRIVER"))
         qputenv("QSG_USE_SIMPLE_ANIMATION_DRIVER", "1");
-#endif
 
     applog::start();
 #ifdef Q_OS_ANDROID

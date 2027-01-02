@@ -38,8 +38,8 @@ T.ScrollBar {
             height: bar.horizontal ? thick : parent.height
             radius: thick / 2
             color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.6)
-            Behavior on width { enabled: bar.vertical; NumberAnimation { duration: Kirigami.Units.shortDuration } }
-            Behavior on height { enabled: bar.horizontal; NumberAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on width { enabled: bar.vertical; NumberAnimation { duration: Motion.ms(100) } }
+            Behavior on height { enabled: bar.horizontal; NumberAnimation { duration: Motion.ms(100) } }
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 1

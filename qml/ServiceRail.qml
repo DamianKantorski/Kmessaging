@@ -56,17 +56,7 @@ Rectangle {
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 
         background: Rectangle {
-            color: button.current && !rail.horizontal ? Qt.alpha(Kirigami.Theme.highlightColor, 0.18)
-                                  : button.hovered ? Qt.alpha(Kirigami.Theme.textColor, 0.07) : "transparent"
-            // the current one's mark, against the edge
-            Rectangle {
-                visible: button.current && !rail.horizontal
-                width: 3
-                height: parent.height * 0.6
-                y: (parent.height - height) / 2
-                radius: 1.5
-                color: Kirigami.Theme.highlightColor
-            }
+            color: button.hovered && !button.current ? Qt.alpha(Kirigami.Theme.textColor, 0.07) : "transparent"
         }
 
         contentItem: ColumnLayout {
@@ -194,6 +184,28 @@ Rectangle {
             }
         }
 
+        // down the edge of a window it goes to the one picked
+        Rectangle {
+            id: mark
+            readonly property Item at: buttons.count > 0 ? buttons.itemAt(rail.services.indexOf(Settings.currentService)) : null
+            visible: !rail.horizontal && !!at
+            width: strip.width
+            height: at ? at.height : 0
+            y: at ? at.y : 0
+            color: Qt.alpha(Kirigami.Theme.highlightColor, 0.18)
+            // (not while the window is being laid out)
+            property bool settled: false
+            Timer { interval: 500; running: true; onTriggered: mark.settled = true }
+            Behavior on y { enabled: mark.settled; NumberAnimation { duration: Motion.ms(220); easing.type: Easing.OutCubic } }
+            Rectangle {
+                width: 3
+                height: parent.height * 0.6
+                y: (parent.height - height) / 2
+                radius: 1.5
+                color: Kirigami.Theme.highlightColor
+            }
+        }
+
         GridLayout {
             id: grid
             width: strip.contentWidth
@@ -204,6 +216,7 @@ Rectangle {
             uniformCellWidths: rail.horizontal
 
             Repeater {
+                id: buttons
                 model: rail.services
                 delegate: ServiceButton {
                     required property string modelData

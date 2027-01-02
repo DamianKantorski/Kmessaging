@@ -69,6 +69,10 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // another skin fades in (SettingsWindow.wear)
+    readonly property alias oldLook: oldLook
+    LookFade { id: oldLook; over: root }
+
     title: "Kmessaging"
     minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 20)
     minimumHeight: Kirigami.Units.gridUnit * 20
@@ -106,7 +110,7 @@ Kirigami.ApplicationWindow {
             // goes first, and comes back after
             opacity: root.away ? 0 : 1
             layer.enabled: Desktop.phone && opacity > 0 && opacity < 1
-            Behavior on opacity { enabled: Desktop.phone; NumberAnimation { duration: root.away ? 90 : 200 } }
+            Behavior on opacity { enabled: Desktop.phone; NumberAnimation { duration: Motion.ms(root.away ? 90 : 200) } }
 
             Loader {
                 anchors.fill: parent
@@ -149,7 +153,7 @@ Kirigami.ApplicationWindow {
                                                ? Kirigami.Units.iconSizes.large + Kirigami.Units.largeSpacing * 3
                                                : Kirigami.Units.gridUnit * 21
                         Behavior on Layout.preferredWidth {
-                            NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.InOutQuad }
+                            NumberAnimation { duration: Motion.ms(100); easing.type: Easing.InOutQuad }
                         }
                     }
                     Kirigami.Separator {
@@ -162,11 +166,22 @@ Kirigami.ApplicationWindow {
                 }
 
                 // whatever stands between the user and this service's chats
+                Rectangle {
+                    anchors.fill: parent
+                    z: 999
+                    color: Kirigami.Theme.backgroundColor
+                    opacity: root.needsLogin ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.ms(160) } }
+                }
                 Loader {
+                    id: login
                     anchors.fill: parent
                     z: 1000
                     active: root.needsLogin
                     sourceComponent: root.isSession ? sessionLogin : root.bridge ? bridgeLogin : telegramLogin
+                    onLoaded: loginComes.restart()
+                    NumberAnimation { id: loginComes; target: login; property: "opacity"; from: 0; to: 1; duration: Motion.ms(200); easing.type: Easing.OutCubic }
                 }
             }
         }
@@ -199,7 +214,7 @@ Kirigami.ApplicationWindow {
     property bool away: false
     function openSettings() {
         settingsLoader.active = true;
-        if (Desktop.phone && Kirigami.Units.longDuration > 1) {
+        if (Desktop.phone && Motion.on) {
             away = true;
             leaving.start();
         } else {
@@ -212,7 +227,7 @@ Kirigami.ApplicationWindow {
     }
     Timer {
         id: leaving
-        interval: 90
+        interval: Motion.ms(90)
         onTriggered: settingsLoader.item.open()
     }
     Connections {

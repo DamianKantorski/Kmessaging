@@ -464,6 +464,7 @@ else()
     set(KM_APP_SYSTEM src/autostart.h src/autostart.cpp src/desktop_tray.cpp src/desktopplatform.h src/desktopplatform.cpp
         src/bridge/olddaemon.h src/bridge/olddaemon.cpp)
 endif()
+set_source_files_properties(qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(kmessaging
     URI Kmessaging
     VERSION 1.0
@@ -490,6 +491,9 @@ qt_add_qml_module(kmessaging
         qml/KeyboardSpace.qml
         qml/PhoneBar.qml
         qml/PhoneLayout.qml
+        qml/Motion.qml
+        qml/PageTurn.qml
+        qml/LookFade.qml
         qml/OnDemand.qml
         qml/DialogLook.qml
         qml/DialogBox.qml

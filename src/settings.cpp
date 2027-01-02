@@ -117,6 +117,8 @@ Settings::Settings(QObject *parent)
         m_ownEmoji = emojifont::use(true);
     m_emojiHints = s.value(QStringLiteral("emojiHints"), true).toBool();
     m_cacheLimitMb = std::max(0, s.value(QStringLiteral("cacheLimitMb"), 0).toInt());
+    m_animations = s.value(QStringLiteral("animations"), true).toBool();
+    m_animationSpeed = std::clamp(s.value(QStringLiteral("animationSpeed"), 1.0).toDouble(), 0.25, 4.0);
     m_dustSpeed = std::clamp(s.value(QStringLiteral("crumbleSpeed"), 1.0).toDouble(), 0.25, 4.0);
     m_notificationsToLinked = s.value(QStringLiteral("notificationsToLinked"), true).toBool();
     m_saveToGallery = s.value(QStringLiteral("saveToGallery"), true).toBool();
@@ -203,6 +205,8 @@ void Settings::save() const
     s.setValue(QStringLiteral("cacheLimitMb"), m_cacheLimitMb);
     s.setValue(QStringLiteral("mediaQuality"), m_mediaQuality);
     s.setValue(QStringLiteral("crumbleSpeed"), m_dustSpeed);
+    s.setValue(QStringLiteral("animations"), m_animations);
+    s.setValue(QStringLiteral("animationSpeed"), m_animationSpeed);
     s.setValue(QStringLiteral("hideDeleted"), m_hideDeleted);
     s.setValue(QStringLiteral("linksExplained"), m_linksExplained);
     s.setValue(QStringLiteral("backgroundExplained"), m_backgroundExplained);
@@ -614,6 +618,25 @@ void Settings::setEmojiHints(bool on)
         return;
     m_emojiHints = on;
     Q_EMIT typingChanged();
+    scheduleSave();
+}
+
+void Settings::setAnimations(bool on)
+{
+    if (m_animations == on)
+        return;
+    m_animations = on;
+    Q_EMIT animationsChanged();
+    scheduleSave();
+}
+
+void Settings::setAnimationSpeed(double s)
+{
+    s = std::clamp(std::round(s * 100.0) / 100.0, 0.25, 4.0);
+    if (qFuzzyCompare(m_animationSpeed, s))
+        return;
+    m_animationSpeed = s;
+    Q_EMIT animationsChanged();
     scheduleSave();
 }
 

@@ -1067,9 +1067,27 @@ FocusScope {
                 cache: true
             }
 
+            // (not in the view: it would take this for what it scrolls)
+            FrameAnimation {
+                property int frames: 0
+                property real since: Date.now()
+                running: !transcript.there
+                onTriggered: {
+                    if (!page.ready && Date.now() - since < 250)
+                        return;
+                    if (++frames > 1)
+                        transcript.there = true;
+                }
+            }
             QQC2.ScrollView {
                 id: transcript
                 anchors.fill: parent
+                // in a window a chat's messages fade in once they are there
+                // (on a phone the whole of it slides in)
+                property bool there: Desktop.phone || !Motion.on
+                opacity: there ? 1 : 0
+                layer.enabled: opacity > 0 && opacity < 1
+                Behavior on opacity { NumberAnimation { duration: Motion.ms(140); easing.type: Easing.OutCubic } }
 
                 QQC2.ScrollBar.vertical.policy: QQC2.ScrollBar.AlwaysOff
 
@@ -1276,12 +1294,12 @@ FocusScope {
                 // a phone shows it while the chat moves
                 interactive: opacity > 0
                 opacity: !Desktop.phone || pressed || list.moving || lingers.running ? 1 : 0
-                Behavior on opacity { enabled: Desktop.phone; NumberAnimation { duration: 200 } }
+                Behavior on opacity { enabled: Desktop.phone; NumberAnimation { duration: Motion.ms(200) } }
                 Timer { id: lingers; interval: 1000 }
                 property int counted: 0
                 property real shift: 0
                 onShiftChanged: follow()
-                NumberAnimation { id: glide; target: chatBar; property: "shift"; to: 0; duration: 400; easing.type: Easing.OutCubic }
+                NumberAnimation { id: glide; target: chatBar; property: "shift"; to: 0; duration: Motion.ms(400); easing.type: Easing.OutCubic }
                 // how many messages lie below this height of the list, the
                 // one there by its part
                 function below(y) {

@@ -104,8 +104,8 @@ Item {
         }
         ParallelAnimation {
             id: settle
-            NumberAnimation { target: dragged; property: "x"; to: 0; duration: 150; easing.type: Easing.OutCubic }
-            NumberAnimation { target: dragged; property: "y"; to: 0; duration: 150; easing.type: Easing.OutCubic }
+            NumberAnimation { target: dragged; property: "x"; to: 0; duration: Motion.ms(150); easing.type: Easing.OutCubic }
+            NumberAnimation { target: dragged; property: "y"; to: 0; duration: Motion.ms(150); easing.type: Easing.OutCubic }
         }
         TapHandler {
             onTapped: pane.toggle()

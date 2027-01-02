@@ -144,10 +144,10 @@ Item {
     // 0 the row as it was .. 1 as it will be; -1 nothing of the kind
     property real folding: -1
     z: crumblingId !== "" ? 5 : 0
-    readonly property bool canCrumble: !system && !!groups && Kirigami.Units.longDuration > 1
+    readonly property bool canCrumble: !system && !!groups && Motion.on
                                        && GraphicsInfo.api !== GraphicsInfo.Software
     // (as fast as the system's animations are set to be, and the app's settings)
-    readonly property real tempo: Math.max(0.4, Math.min(2, Kirigami.Units.longDuration / 200)) / Settings.dustSpeed
+    readonly property real tempo: Motion.system / Settings.dustSpeed
     function crumble() {
         foldedFrom = height;
         crumblingId = m.id;
