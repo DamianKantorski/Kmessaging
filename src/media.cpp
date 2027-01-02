@@ -215,6 +215,12 @@ Codec openDecoder(const AVStream *s, const QByteArray &name, QString *error)
         *error = errorText(r, "decoder");
         return {};
     }
+    // (a header may say any rate: the resampler would work on its filter for
+    // minutes, or make hours of a second)
+    if (codec->type == AVMEDIA_TYPE_AUDIO && (c->sample_rate < 1000 || c->sample_rate > 768000)) {
+        *error = u"a sample rate of %1"_s.arg(c->sample_rate);
+        return {};
+    }
     return c;
 }
 

@@ -1,7 +1,9 @@
 #include "media.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
+#include <QtEndian>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -305,6 +307,27 @@ private Q_SLOTS:
         all(put(u"head.mp4"_s, head));
         all(put(u"head.mp4"_s, head + QByteArray(5000, '\xa5')));
         QCOMPARE(media::stillOf(m_tmp.filePath(u"head.mp4"_s), 100), QImage());
+    }
+
+    // a sound whose header says half a billion samples a second, or one: an
+    // error at once (the resampler took minutes over the first)
+    void absurdRates()
+    {
+        QVERIFY(writeTone(m_tmp.filePath(u"rate.wav"_s)));
+        const QByteArray whole = read(m_tmp.filePath(u"rate.wav"_s));
+        for (const quint32 rate : {536878912u, 2147483647u, 1u}) {
+            QByteArray b = whole;
+            qToLittleEndian(rate, b.data() + 24);
+            const QString path = put(u"rate2.wav"_s, b);
+            QElapsedTimer t;
+            t.start();
+            QString error;
+            QVERIFY(media::decodeAudio(path, 8000, &error).isEmpty());
+            QVERIFY(!error.isEmpty());
+            QVERIFY(!media::toOpus(path, m_tmp.filePath(u"rate.ogg"_s), &error));
+            QVERIFY(!media::toAac(path, m_tmp.filePath(u"rate.aac"_s), &error));
+            QVERIFY(t.elapsed() < 3000);
+        }
     }
 
     // a download cut anywhere, a container with bytes changed: an answer each
