@@ -123,6 +123,13 @@
   </categories>
 
   <releases>
+    <release version="0.11.2" date="2027-01-02">
+      <description>
+        <p>Smoother on phones: networks change under the finger, chats slide in, nothing is redrawn before your eyes. Animations came to windows too, with a slider for their speed.</p>
+        <p>An answer shows a small picture of the photo, film or link it is about. Films too large for a network are made smaller, or offered as a link.</p>
+        <p>Messages no longer get lost while older ones load or after the connection comes back, and reports of problems hide more of what is private.</p>
+      </description>
+    </release>
     <release version="0.11.1" date="2027-01-01">
       <description>
         <p>The app no longer closes now and then while a chat with photos is scrolled.</p>

@@ -1,5 +1,6 @@
 #include "bridge.h"
 #include "openable.h"
+#include "linkpreviews.h"
 
 #include "chatfilter.h"
 
@@ -594,13 +595,8 @@ void BridgeClient::onUpdate(const QJsonObject &u)
             for (auto it = s.events.cbegin(); it != s.events.cend(); ++it)
                 if (it->value("from_me"_L1).toBool() && !it->value("read"_L1).toBool())
                     ids << it.key();
-            for (const QString &id : std::as_const(ids)) {
-                BridgedConnection::instance()->request(u"event"_s, {{"network"_L1, m_network}, {"event"_L1, id}},
-                                                       [this](const QJsonObject &r, const QJsonObject &err) {
-                    if (err.isEmpty())
-                        eventChanged(obj(r, "event"_L1), false);
-                });
-            }
+            for (const QString &id : std::as_const(ids))
+                askAgain(id);
         }
     } else if (kind == "state"_L1 || kind == "logins"_L1) {
         // (another account's chats, perhaps; what the bridge knows it says
@@ -1212,6 +1208,11 @@ void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
         qs->set_name(sd(reply.value("from_me"_L1).toBool() ? tr("You") : str(reply, "sender_name"_L1)));
         qs->set_self(reply.value("from_me"_L1).toBool());
         q->set_text(sd(previewText(str(reply, "preview"_L1)).left(300)));
+        q->set_thumbnail_path(sd(str(reply, "thumb_path"_L1)));
+        q->set_video_path(sd(str(reply, "video_path"_L1)));
+        q->set_video(reply.value("video"_L1).toBool());
+        q->set_link(sd(LinkPreviews::firstUrl(str(reply, "text"_L1))));
+        q->set_link_title(sd(str(reply, "link_title"_L1)));
     }
 
     // the parts of one network message (a Messenger or Instagram message
@@ -1718,6 +1719,16 @@ bool BridgeClient::beyondWindow(const Sub &sub, const QJsonObject &ev) const
         && sortKey(ev) < sortKey(sub.events.value(sub.oldest));
 }
 
+// a message as the bridge has it now
+void BridgeClient::askAgain(const QString &event)
+{
+    BridgedConnection::instance()->request(u"event"_s, {{"network"_L1, m_network}, {"event"_L1, event}},
+                                           [this](const QJsonObject &r, const QJsonObject &err) {
+        if (err.isEmpty())
+            eventChanged(obj(r, "event"_L1), false);
+    });
+}
+
 void BridgeClient::eventChanged(const QJsonObject &ev, bool live)
 {
     const QString room = str(ev, "room"_L1);
@@ -1730,6 +1741,16 @@ void BridgeClient::eventChanged(const QJsonObject &ev, bool live)
         if (s.asking > 0) {
             s.changed.insert(id, ev);
             s.gone.remove(id);
+        }
+        // what answers it shows it too: not for long what has been deleted,
+        // and the new words of an edit
+        const QJsonObject was = s.events.value(id);
+        if (!was.isEmpty() ? was.value("redacted"_L1) != ev.value("redacted"_L1) || was.value("edited"_L1) != ev.value("edited"_L1)
+                                 || was.value("media_path"_L1) != ev.value("media_path"_L1)
+                           : !isNew || ev.value("redacted"_L1).toBool()) {
+            for (auto it = s.events.cbegin(); it != s.events.cend(); ++it)
+                if (it.key() != id && str(obj(*it, "reply_to"_L1), "id"_L1) == id)
+                    askAgain(it.key());
         }
         if (beyondWindow(s, ev))
             continue;

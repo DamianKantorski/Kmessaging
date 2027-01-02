@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kmessaging
@@ -250,6 +251,21 @@ Item {
                         active: content.active && sheet.needsLogin
                         asynchronous: content.asynchronous
                         sourceComponent: sheet.modelData === "session" ? sessionLogin : sheet.client ? bridgeLogin : telegramLogin
+                    }
+                    // (the list's own is under the login page)
+                    QQC2.ToolButton {
+                        z: 1001
+                        visible: content.active && sheet.needsLogin
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: Kirigami.Units.smallSpacing
+                        icon.name: "configure"
+                        icon.width: Math.round(Kirigami.Units.iconSizes.smallMedium * Settings.headerIconScale)
+                        icon.height: icon.width
+                        text: qsTranslate("SettingsWindow", "Settings")
+                        display: QQC2.AbstractButton.IconOnly
+                        Accessible.name: text
+                        onClicked: root.openSettings()
                     }
                     Component {
                         id: bridgeLogin

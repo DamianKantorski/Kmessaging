@@ -49,6 +49,7 @@ public:
     int unread() const { return m_unread; }
     void setUnread(int n);
     bool phone() const { return s_phone; }
+    static bool isPhone() { return s_phone; }
     static void setPhone(bool on) { s_phone = on; }
 #ifdef Q_OS_ANDROID
     bool trayAvailable() const { return false; }

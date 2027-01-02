@@ -237,6 +237,7 @@ private:
     void roomGone(const QString &room);
     void sendChat(Sub &sub);
     void fetchHistory(quint64 subId, int limit);
+    void askAgain(const QString &event);
     void eventChanged(const QJsonObject &ev, bool live);
     void sendTyping(const QString &room);
     void notify(const QJsonObject &ev);

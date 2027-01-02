@@ -1,5 +1,6 @@
 // libsession's conversations and messages as the rows the views take
 // (ChatRow, MessageRow), one part of a row per function.
+#include "linkpreviews.h"
 #include "session_p.h"
 
 #include <QDateTime>
@@ -263,6 +264,21 @@ void SessionClient::fillReply(const sc::Message &m, v2::MessageRow *row) const
     if (const auto &orig = m.reply->message) {
         const QString text = orig->body.empty() ? attachmentLabel(*orig) : qs(orig->body);
         q->set_text(sd(text.left(300)));
+        q->set_link(sd(LinkPreviews::firstUrl(qs(orig->body))));
+        if (!orig->deleted && !orig->attachments.empty()) {
+            // its first file, once it is here (fetchPictures)
+            const sc::Attachment &a = orig->attachments.front();
+            const QString path = d->filePath(orig->id, a), mime = attachmentMime(a, path);
+            const QString shown = needsDisplayCopy(mime) ? displayCopyPath(path) : path;
+            const bool here = QFileInfo::exists(shown);
+            if (mime.startsWith("video/"_L1)) {
+                q->set_video(true);
+                if (here)
+                    q->set_video_path(sd(shown));
+            } else if (here && (shownAsPicture(mime) || needsDisplayCopy(mime))) {
+                q->set_thumbnail_path(sd(shown));
+            }
+        }
     } else {
         q->set_text(sd(tr("The original message is not here")));
     }

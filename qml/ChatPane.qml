@@ -569,6 +569,19 @@ FocusScope {
             }
         }
     }
+    // On a phone made before it is asked for, in a quiet moment after the chat
+    // is there: under a held finger its making was a part of the wait
+    Timer {
+        interval: 700
+        repeat: true
+        running: Desktop.phone && page.visible && page.focused && messages.count > 0 && !messageMenuHolder.item
+        onTriggered: {
+            if (list.moving || !messages.get(0).id)
+                return;
+            page.menuMessage = messages.get(0);
+            messageMenuHolder.need();
+        }
+    }
     OnDemand {
         id: messageMenuHolder
         what: ScaledMenu {

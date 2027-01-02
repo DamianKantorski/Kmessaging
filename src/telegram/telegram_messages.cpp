@@ -1,3 +1,4 @@
+#include "linkpreviews.h"
 #include "telegram_p.h"
 
 // A message's content as one line of text: the chat list, quotes,
@@ -251,6 +252,7 @@ void TelegramClient::fillMessage(const QJsonObject &m, v2::MessageRow *row)
             fillPerson(obj(quoted, "sender_id"_L1), q->mutable_sender());
             const QString quoteText = str(obj(reply, "quote"_L1).value("text"_L1).toObject(), "text"_L1);
             q->set_text(sd((quoteText.isEmpty() ? preview(obj(quoted, "content"_L1)) : quoteText).left(300)));
+            fillQuotePicture(obj(quoted, "content"_L1), q, chat, id);
         }
     }
 
@@ -431,6 +433,66 @@ void TelegramClient::fetchHistory(quint64 subId, qint64 fromId, int need)
         u.mutable_ready()->set_exhausted(s.exhausted);
         emitUpdate(s, u);
     });
+}
+
+// what of a quoted message can be seen: its photo, the film's still, the
+// picture of its link's card. Fetched for the answer that shows it
+void TelegramClient::fillQuotePicture(const QJsonObject &c, v2::Quote *q, qint64 chat, qint64 answer)
+{
+    const QString t = type(c);
+    const auto show = [&](const QJsonObject &f) {
+        if (f.isEmpty())
+            return false;
+        m_fileMessages[f.value("id"_L1).toInt()].insert({chat, answer});
+        const QJsonObject local = obj(file(f), "local"_L1);
+        if (local.value("is_downloading_completed"_L1).toBool())
+            q->set_thumbnail_path(sd(str(local, "path"_L1)));
+        else
+            want(f, 2);
+        return true;
+    };
+    // the smallest that is sharp in a quote
+    const auto photo = [&](const QJsonObject &p) {
+        QJsonObject best;
+        for (const QJsonValue &v : p.value("sizes"_L1).toArray())
+            if (best.isEmpty() || best.value("width"_L1).toInt() < 200)
+                best = v.toObject();
+        return show(obj(best, "photo"_L1));
+    };
+    // a file of a kind, with a picture of its own or (a film) without
+    const auto film = [&](const QJsonObject &v, QLatin1StringView key) {
+        q->set_video(true);
+        if (show(obj(obj(v, "thumbnail"_L1), "file"_L1)))
+            return;
+        const QJsonObject local = obj(file(obj(v, key)), "local"_L1);
+        if (local.value("is_downloading_completed"_L1).toBool())
+            q->set_video_path(sd(str(local, "path"_L1)));
+    };
+    if (t == "messagePhoto"_L1) {
+        photo(obj(c, "photo"_L1));
+    } else if (t == "messageVideo"_L1) {
+        film(obj(c, "video"_L1), "video"_L1);
+    } else if (t == "messageAnimation"_L1) {
+        film(obj(c, "animation"_L1), "animation"_L1);
+    } else if (t == "messageVideoNote"_L1) {
+        film(obj(c, "video_note"_L1), "video"_L1);
+    } else if (t == "messageDocument"_L1) {
+        show(obj(obj(obj(c, "document"_L1), "thumbnail"_L1), "file"_L1));
+    } else if (t == "messageSticker"_L1) {
+        show(obj(obj(obj(c, "sticker"_L1), "thumbnail"_L1), "file"_L1));
+    } else if (t == "messageText"_L1) {
+        q->set_link(sd(LinkPreviews::firstUrl(str(obj(c, "text"_L1), "text"_L1))));
+        const QJsonObject lp = obj(c, "link_preview"_L1);
+        q->set_link_title(sd(str(lp, "title"_L1)));
+        // (which kind of page it is says what its picture is called)
+        const QJsonObject page = obj(lp, "type"_L1);
+        for (const auto key : {"photo"_L1, "cover"_L1, "thumbnail"_L1})
+            if (const QJsonObject p = obj(page, key); photo(p) || show(obj(p, "file"_L1)))
+                return;
+        for (const auto key : {"video"_L1, "animation"_L1, "document"_L1})
+            if (show(obj(obj(obj(page, key), "thumbnail"_L1), "file"_L1)))
+                return;
+    }
 }
 
 void TelegramClient::upsertMessage(Sub &sub, const QJsonObject &m, v2::ViewUpdate &u)

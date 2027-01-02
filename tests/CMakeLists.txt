@@ -145,7 +145,7 @@ add_library(kmclient STATIC
     ${SRC}/bridge/bridge.h ${SRC}/bridge/bridge.cpp ${SRC}/view.h ${SRC}/view.cpp ${SRC}/service.h ${SRC}/service.cpp
     ${SRC}/messagegroups.h ${SRC}/messagegroups.cpp ${SRC}/settings.h ${SRC}/settings.cpp ${SRC}/emojifont.cpp
     ${SRC}/platform.h ${SRC}/platform.cpp ${SRC}/pbconvert.cpp ${SRC}/accountdirs.cpp ${SRC}/bridge/cookies.cpp
-    ${SRC}/media.cpp support/others.cpp)
+    ${SRC}/linkpreviews.h ${SRC}/linkpreviews.cpp ${SRC}/media.cpp support/others.cpp)
 target_include_directories(kmclient PUBLIC ${SRC} ${SRC}/bridge ${SRC}/../bridged/cmd/libkmbridge support)
 target_compile_definitions(kmclient PRIVATE KMESSAGING_BRIDGED="kmessaging-test-bridged" KMESSAGING_VERSION="0" KMESSAGING_EXE="kmessaging-test")
 target_link_libraries(kmclient PUBLIC Qt6::Gui Qt6::Qml Qt6::Test kmproto PkgConfig::FFMPEG)

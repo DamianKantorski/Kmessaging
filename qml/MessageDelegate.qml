@@ -465,6 +465,7 @@ Item {
                     TapHandler {
                         id: touchMenu
                         acceptedDevices: Desktop.phone ? PointerDevice.AllDevices : PointerDevice.TouchScreen
+                        longPressThreshold: 0.3
                         onLongPressed: bubble.menuAt(touchMenu.point.position)
                     }
 
@@ -498,7 +499,8 @@ Item {
                         Rectangle {
                             visible: !!del.m.reply_to
                             Layout.fillWidth: true
-                            Layout.minimumWidth: Math.min(quoteCol.implicitWidth + Kirigami.Units.largeSpacing * 2, del.maxBubble - bubble.padX * 2)
+                            Layout.minimumWidth: Math.min(quoteCol.implicitWidth + Kirigami.Units.largeSpacing * 2
+                                                           + (quotePicture.visible ? quotePicture.side + quoteRow.spacing : 0), del.maxBubble - bubble.padX * 2)
                             implicitHeight: quoteRow.implicitHeight + Kirigami.Units.smallSpacing * 2
                             radius: Kirigami.Units.cornerRadius
                             color: Qt.alpha(del.ink, 0.07)
@@ -535,7 +537,8 @@ Item {
                                     }
                                     Text {
                                         color: del.ink
-                                        text: del.m.reply_to ? del.m.reply_to.text : ""
+                                        // a link by itself: what its page is called
+                                        text: quotePicture.linkTitle || (del.m.reply_to ? del.m.reply_to.text : "")
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
                                         wrapMode: Text.Wrap
@@ -544,15 +547,9 @@ Item {
                                         textFormat: Text.PlainText
                                     }
                                 }
-                                Image {
-                                    visible: !!del.m.reply_to && !!del.m.reply_to.thumbnail_path
-                                    source: visible ? Desktop.thumbUrl(del.m.reply_to.thumbnail_path) : ""
-                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 2
-                                    Layout.preferredHeight: Kirigami.Units.gridUnit * 2
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    sourceSize: Qt.size(Math.ceil(Kirigami.Units.gridUnit * 2 * Screen.devicePixelRatio),
-                                                        Math.ceil(Kirigami.Units.gridUnit * 2 * Screen.devicePixelRatio))
+                                QuotePicture {
+                                    id: quotePicture
+                                    quote: del.m.reply_to || null
                                 }
                             }
                         }

@@ -403,6 +403,13 @@ type ReplyRow struct {
 	SenderName string `json:"sender_name"`
 	FromMe     bool   `json:"from_me"`
 	Preview    string `json:"preview"`
+	// a picture of it, or the film one can be taken from; of a text with a
+	// link all of it (the preview is one line) and its card's title
+	ThumbPath string `json:"thumb_path,omitempty"`
+	VideoPath string `json:"video_path,omitempty"`
+	Video     bool   `json:"video,omitempty"`
+	Text      string `json:"text,omitempty"`
+	LinkTitle string `json:"link_title,omitempty"`
 }
 
 type EventRow struct {
@@ -433,6 +440,72 @@ type LinkPreviewRow struct {
 	Height      int    `json:"height,omitempty"`
 }
 
+// linkCard: the card that came with a message's link (nil: none)
+func (c *Connector) linkCard(ctx context.Context, content json.RawMessage) *LinkPreviewRow {
+	var previews struct {
+		List []*event.BeeperLinkPreview `json:"com.beeper.linkpreviews"`
+	}
+	_ = json.Unmarshal(content, &previews)
+	for _, p := range previews.List {
+		if p == nil || p.Title == "" {
+			continue
+		}
+		url := p.CanonicalURL
+		if url == "" {
+			url = p.MatchedURL
+		}
+		return &LinkPreviewRow{URL: url, Title: p.Title, Description: p.Description, SiteName: p.SiteName,
+			ImagePath: c.localPath(ctx, string(p.ImageURL)), Width: int(p.ImageWidth), Height: int(p.ImageHeight)}
+	}
+	return nil
+}
+
+// picture: what of a quoted message can be seen in the quote
+func (r *ReplyRow) picture(ctx context.Context, c *Connector, t *store.Event) {
+	if t.Redacted || unsupportedKind(t.Content) != "" {
+		return
+	}
+	var m struct {
+		MsgType string `json:"msgtype"`
+		Body    string `json:"body"`
+		URL     string `json:"url"`
+		Info    struct {
+			MimeType     string `json:"mimetype"`
+			ThumbnailURL string `json:"thumbnail_url"`
+		} `json:"info"`
+	}
+	_ = json.Unmarshal(t.Content, &m)
+	r.ThumbPath = c.localPath(ctx, m.Info.ThumbnailURL)
+	switch {
+	case t.Type == "m.sticker", m.MsgType == "m.image":
+		if m.Info.MimeType == "" || strings.HasPrefix(m.Info.MimeType, "image/") {
+			if path := c.localPath(ctx, m.URL); path != "" {
+				r.ThumbPath = path
+			}
+		}
+	case m.MsgType == "m.video":
+		r.Video = true
+		if r.ThumbPath == "" {
+			r.VideoPath = c.localPath(ctx, m.URL)
+		}
+	case m.MsgType == "m.file", m.MsgType == "m.audio":
+	default:
+		r.ThumbPath = ""
+		content := t.Content
+		if len(t.Edited) > 0 {
+			content = t.Edited
+			_ = json.Unmarshal(content, &m)
+		}
+		if !strings.Contains(strings.ToLower(m.Body), "http") {
+			return
+		}
+		r.Text = m.Body
+		if card := c.linkCard(ctx, t.Content); card != nil && strings.Contains(m.Body, card.URL) {
+			r.ThumbPath, r.LinkTitle = card.ImagePath, card.Title
+		}
+	}
+}
+
 func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
 	me := string(c.MeMXID())
 	row := &EventRow{Event: e, FromMe: e.Sender == me}
@@ -454,22 +527,7 @@ func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
 	_ = json.Unmarshal(e.Content, &media)
 	row.MediaPath = c.localPath(ctx, media.URL)
 	row.ThumbPath = c.localPath(ctx, media.Info.ThumbnailURL)
-	var previews struct {
-		List []*event.BeeperLinkPreview `json:"com.beeper.linkpreviews"`
-	}
-	_ = json.Unmarshal(e.Content, &previews)
-	for _, p := range previews.List {
-		if p == nil || p.Title == "" {
-			continue
-		}
-		url := p.CanonicalURL
-		if url == "" {
-			url = p.MatchedURL
-		}
-		row.LinkPreview = &LinkPreviewRow{URL: url, Title: p.Title, Description: p.Description, SiteName: p.SiteName,
-			ImagePath: c.localPath(ctx, string(p.ImageURL)), Width: int(p.ImageWidth), Height: int(p.ImageHeight)}
-		break
-	}
+	row.LinkPreview = c.linkCard(ctx, e.Content)
 	row.Reactions, _ = c.Store.Reactions(ctx, e.ID, me)
 	var rel relation
 	_ = json.Unmarshal(e.Content, &rel)
@@ -477,6 +535,7 @@ func (c *Connector) EventRow(ctx context.Context, e *store.Event) *EventRow {
 		if t, _ := c.Store.Event(ctx, rel.RelatesTo.InReplyTo.EventID); t != nil {
 			row.ReplyTo = &ReplyRow{ID: t.ID, Sender: t.Sender, SenderName: c.displayName(ctx, t.RoomID, t.Sender),
 				FromMe: t.Sender == me, Preview: previewOf(t)}
+			row.ReplyTo.picture(ctx, c, t)
 		} else {
 			row.ReplyTo = &ReplyRow{ID: rel.RelatesTo.InReplyTo.EventID}
 		}

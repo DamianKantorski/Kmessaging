@@ -191,7 +191,14 @@ message Quote {
   Person sender = 2;
   // one line: the text, or the quoted body's fallback
   string text = 3;
+  // a picture of it: the photo, the film's or the link card's
   string thumbnail_path = 4;
+  // a film without one: its still is taken from the file
+  string video_path = 5;
+  bool video = 6;
+  // the first link of a text, and its card's title when the network sent one
+  string link = 7;
+  string link_title = 8;
 }
 
 message Reaction {

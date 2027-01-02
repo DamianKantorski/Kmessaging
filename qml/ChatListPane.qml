@@ -416,6 +416,7 @@ Item {
             TapHandler {
                 enabled: !Desktop.phone
                 acceptedDevices: PointerDevice.TouchScreen
+                longPressThreshold: 0.3
                 onLongPressed: {
                     chatMenu.active = true;
                     chatMenu.item.popup();

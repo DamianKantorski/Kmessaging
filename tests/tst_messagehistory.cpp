@@ -205,6 +205,44 @@ private Q_SLOTS:
         r.update(u"event"_s, {{"event"_L1, message(u"x"_s, 99, u"to another"_s, 0, u"r2"_s)}});
         QCOMPARE(Rig::ids(v), QStringList{u"1"_s});
     }
+    // a quote shows a picture of what it answers; deleted or edited meanwhile,
+    // what answers it is asked for again, and once
+    void quotes()
+    {
+        Rig r;
+        r.up();
+        View *v = r.messages(u"r1"_s, 10);
+        QJsonObject photo = message(u"photo"_s, 1000), answer = message(u"answer"_s, 2000), film = message(u"film"_s, 3000), link = message(u"link"_s, 4000);
+        answer["reply_to"_L1] = QJsonObject{{"id"_L1, u"photo"_s}, {"preview"_L1, u"m.image:x"_s}, {"thumb_path"_L1, u"/m/a.jpg"_s}};
+        film["reply_to"_L1] = QJsonObject{{"id"_L1, u"older"_s}, {"preview"_L1, u"m.video:x"_s}, {"video_path"_L1, u"/m/a.mp4"_s}, {"video"_L1, true}};
+        link["reply_to"_L1] = QJsonObject{{"id"_L1, u"older2"_s}, {"preview"_L1, u"look"_s}, {"text"_L1, u"look\nhttps://example.com/a."_s}, {"link_title"_L1, u"T"_s}};
+        r.reply(r.asked(u"history"_s), Rig::page({link, film, answer, photo}, false));
+        QTRY_COMPARE(v->count(), 4);
+        const auto quote = [&](const QString &id) {
+            for (int i = 0; i < v->count(); ++i)
+                if (v->data(v->index(i), View::IdRole).toString().endsWith(u'/' + id))
+                    return v->data(v->index(i), View::ItemRole).toMap().value(u"reply_to"_s).toMap();
+            return QVariantMap();
+        };
+        QCOMPARE(quote(u"answer"_s).value(u"thumbnail_path"_s).toString(), u"/m/a.jpg"_s);
+        QCOMPARE(quote(u"film"_s).value(u"video_path"_s).toString(), u"/m/a.mp4"_s);
+        QVERIFY(quote(u"film"_s).value(u"video"_s).toBool());
+        QCOMPARE(quote(u"link"_s).value(u"link"_s).toString(), u"https://example.com/a"_s);
+        QCOMPARE(quote(u"link"_s).value(u"link_title"_s).toString(), u"T"_s);
+
+        // a reaction changes nothing of it
+        photo["reactions"_L1] = QJsonArray{QJsonObject{{"key"_L1, u"x"_s}, {"count"_L1, 1}}};
+        r.update(u"event"_s, {{"event"_L1, photo}});
+        QVERIFY(r.nothingAsked(u"event"_s));
+        photo["redacted"_L1] = true;
+        r.update(u"event"_s, {{"event"_L1, photo}});
+        const Asked a = r.asked(u"event"_s);
+        QCOMPARE(a.params["event"_L1].toString(), u"answer"_s);
+        answer["reply_to"_L1] = QJsonObject{{"id"_L1, u"photo"_s}, {"preview"_L1, u"\U0001F6AB"_s}};
+        r.reply(a, {{"event"_L1, answer}});
+        QTRY_VERIFY(quote(u"answer"_s).value(u"thumbnail_path"_s).toString().isEmpty());
+        QVERIFY(r.nothingAsked(u"event"_s));
+    }
 };
 
 QTEST_MAIN(TestMessageHistory)

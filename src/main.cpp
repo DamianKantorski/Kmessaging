@@ -269,6 +269,9 @@ static int run(int argc, char *argv[])
     parser.process(app);
     if (parser.isSet(mobile))
         Desktop::setPhone(true);
+    // a menu under a held finger: Android's own half a second feels late
+    if (Desktop::isPhone())
+        QGuiApplication::styleHints()->setMousePressAndHoldInterval(300);
 #ifndef Q_OS_ANDROID
     if (const qint64 pid = parser.value(after).toLongLong(); pid > 0) {
 #ifdef Q_OS_WIN

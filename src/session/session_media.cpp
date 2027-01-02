@@ -44,6 +44,37 @@ void SessionClient::fetchPictures(const sc::Message &m)
         else
             ensureDisplayCopy(m, i);
     }
+    // and the one it answers, which the quote shows
+    if (m.reply && m.reply->message && !m.reply->message->attachments.empty()) {
+        const auto &orig = *m.reply->message;
+        const QString path = d->filePath(orig.id, orig.attachments.front());
+        const QString mime = attachmentMime(orig.attachments.front(), path);
+        const bool wanted = fetchedItself(orig, 0, path);
+        if (wanted || (needsDisplayCopy(mime) && !QFileInfo::exists(displayCopyPath(path))))
+            d->answers[orig.id].insert(m.id);
+        if (wanted)
+            fetchFile(orig.id, 0, nullptr);
+        else
+            ensureDisplayCopy(orig, 0);
+    }
+}
+
+// a message's file came: its bubble again, and those that quote it
+void SessionClient::showAgain(const sc::Message &m)
+{
+    const QString convo = qs(m.conversation.to_string());
+    const auto show = [this, convo](const sc::Message &one) {
+        for (Sub &s : m_subs)
+            if (s.kind == "messages"_L1 && s.chat == convo && msOf(one.timestamp) >= s.oldestMs) // (not above a gap)
+                sendMessage(s, one);
+    };
+    show(m);
+    const QSet<qint64> answers = d->answers.value(m.id);
+    for (const qint64 id : answers)
+        d->client->message(id, [show](session::Expected<std::optional<sc::Message>> one) {
+            if (one && *one)
+                show(**one);
+        });
 }
 
 void SessionClient::ensureDisplayCopy(const sc::Message &m, size_t index)
@@ -66,10 +97,7 @@ void SessionClient::ensureDisplayCopy(const sc::Message &m, size_t index)
             if (ok)
                 qCDebug(lcSession) << "attachment" << msg.id << "shown through" << displayCopyPath(path);
             // the bubble again: the picture, or (no copy) the file
-            const QString convo = qs(msg.conversation.to_string());
-            for (Sub &s : self->m_subs)
-                if (s.kind == "messages"_L1 && s.chat == convo)
-                    self->sendMessage(s, msg);
+            self->showAgain(msg);
         });
     });
 }
@@ -177,10 +205,7 @@ void SessionClient::fetchFile(qint64 messageId, int index, Reply reply)
                     ensureDisplayCopy(msg, size_t(index));
                 }
                 // its bubble again, now with the file (or why not)
-                const QString convo = qs(msg.conversation.to_string());
-                for (Sub &s : m_subs)
-                    if (s.kind == "messages"_L1 && s.chat == convo)
-                        sendMessage(s, msg);
+                showAgain(msg);
             });
         });
 }

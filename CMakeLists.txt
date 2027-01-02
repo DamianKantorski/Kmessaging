@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.11.1 LANGUAGES CXX)
+project(kmessaging VERSION 0.11.2 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -515,6 +515,7 @@ qt_add_qml_module(kmessaging
         qml/TabItem.qml
         qml/MessageDelegate.qml
         qml/MediaBox.qml
+        qml/QuotePicture.qml
         qml/AlbumGrid.qml
         qml/LottieSticker.qml
         qml/ScaledMenu.qml
