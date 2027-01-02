@@ -124,7 +124,7 @@ Item {
     // for each bubble scrolled into view
     readonly property color themeText: Kirigami.Theme.textColor
     readonly property color themeBackground: Kirigami.Theme.backgroundColor
-    readonly property color themeAltBackground: Kirigami.Theme.alternateBackgroundColor
+    readonly property color themeAltBackground: H.bubbleOn(Kirigami.Theme.backgroundColor, Kirigami.Theme.alternateBackgroundColor, Kirigami.Theme.textColor)
     readonly property color themeNeutral: Kirigami.Theme.neutralTextColor
     readonly property color themeNegative: Kirigami.Theme.negativeTextColor
     readonly property string themeFamily: Kirigami.Theme.defaultFont.family

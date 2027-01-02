@@ -47,6 +47,28 @@ Kirigami.ApplicationWindow {
         Qt.inputMethod.hide();
     }
 
+    // A phone's keyboard put away is done with: a field that kept the focus
+    // brought it back with the next menu or picture closed
+    Connections {
+        target: Qt.inputMethod
+        enabled: Desktop.phone
+        function onVisibleChanged() {
+            if (Qt.inputMethod.visible)
+                putAway.stop();
+            else
+                putAway.restart();
+        }
+    }
+    Timer {
+        id: putAway
+        interval: 250
+        onTriggered: {
+            const field = root.activeFocusItem;
+            if (!Qt.inputMethod.visible && root.inFront && field && field.cursorPosition !== undefined)
+                field.focus = false;
+        }
+    }
+
     title: "Kmessaging"
     minimumWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 15 : 20)
     minimumHeight: Kirigami.Units.gridUnit * 20
@@ -66,11 +88,18 @@ Kirigami.ApplicationWindow {
         Item {
             id: zoomed
             width: parent.width / Settings.uiScale
-            height: (parent.height - keyboard) / Settings.uiScale
-            // what a phone's keyboard covers of it (Android tells it in the
-            // screen's own pixels, from the window's top)
-            readonly property real keyboard: Qt.platform.os === "android" && Qt.inputMethod.visible && Qt.inputMethod.keyboardRectangle.height > 0
-                                             ? Math.max(0, root.height - Qt.inputMethod.keyboardRectangle.y / Screen.devicePixelRatio) : 0
+            // less what a phone's keyboard covers of it (Android tells it in
+            // the screen's own pixels, from the window's top). Of this page, not
+            // of the window: Android 17 first makes the page end above the
+            // keyboard and then takes that back. And all in one go, so that
+            // no height in between is ever shown
+            height: {
+                let covered = 0;
+                const keys = Qt.inputMethod.keyboardRectangle;
+                if (Qt.platform.os === "android" && Qt.inputMethod.visible && keys.height > 0 && root.height > 0)
+                    covered = Math.max(0, parent.mapToItem(null, 0, parent.height).y - keys.y / Screen.devicePixelRatio);
+                return (parent.height - covered) / Settings.uiScale;
+            }
             scale: Settings.uiScale
             transformOrigin: Item.TopLeft
             // a phone's settings are a window of their own: this one's page

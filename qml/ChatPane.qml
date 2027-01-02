@@ -1084,14 +1084,32 @@ FocusScope {
                     // keyboard would cover the newest
                     property real heldHeight: 0
                     property real heldBottom: 0
-                    onContentYChanged: if (height === heldHeight) heldBottom = contentY + height
+                    // at the newest until somebody moves away from it. (Not by
+                    // where it is alone: a keyboard that comes up in many steps
+                    // left it a little off after each, and it stayed there)
+                    property bool held: true
+                    onContentYChanged: {
+                        if (height !== heldHeight)
+                            return;
+                        heldBottom = contentY + height;
+                        if (atNewestEdge())
+                            held = true;
+                        else if (moving || !settling.running)
+                            held = false;
+                    }
+                    Timer {
+                        id: settling
+                        interval: 200
+                        onTriggered: if (list.held) list.positionViewAtBeginning()
+                    }
                     onHeightChanged: {
                         const first = heldHeight <= 0;
                         heldHeight = height;
                         if (first || height <= 0 || count === 0)
                             return;
                         const end = originY + contentHeight + bottomMargin;
-                        if (end - heldBottom < Kirigami.Units.smallSpacing * 2) {
+                        if (held) {
+                            settling.restart();
                             positionViewAtBeginning();
                             Qt.callLater(positionViewAtBeginning);
                         } else {
@@ -1107,7 +1125,8 @@ FocusScope {
                         if (count === 0)
                             return true;
                         const bottom = originY + contentHeight + bottomMargin;
-                        return bottom - (contentY + height) < Kirigami.Units.smallSpacing * 2;
+                        // (put at the newest it stops short of the margin under it)
+                        return bottom - (contentY + height) < bottomMargin + Kirigami.Units.smallSpacing * 2;
                     }
                     // at the oldest: what the network has before it, too (the
                     // bubbles there may have been built long ago, and ask no

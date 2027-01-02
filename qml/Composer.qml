@@ -172,6 +172,11 @@ QQC2.Control {
     }
 
     function focusInput() { input.forceActiveFocus() }
+    // after a picker: a phone's keyboard is not asked for by it
+    function backToInput() {
+        if (!Desktop.phone)
+            focusInput();
+    }
 
     // Telegram's own: stickers and GIFs from its library, voice messages
     readonly property bool telegram: chatId.startsWith("tg:")
@@ -182,7 +187,7 @@ QQC2.Control {
             p.reply_to = composer.replyTo.id;
         Messenger.call("send_media", p);
         composer.replyTo = null;
-        focusInput();
+        backToInput();
     }
     // the microphone: a voice message, sent when stopped
     readonly property bool voiceAvailable: chatId !== ""
@@ -211,7 +216,7 @@ QQC2.Control {
     // emoji: at the cursor, from the picker or a hint
     function insertEmoji(e) {
         input.insert(input.cursorPosition, e);
-        focusInput();
+        backToInput();
     }
     // the word an emoji hint is for (":query" for a lookup), "" for none
     property string dismissedHint: ""
@@ -677,15 +682,17 @@ QQC2.Control {
                     : preparingRow.state.stage === "lock" ? qsTr("Locking %1…").arg(preparingRow.state.name)
                     : preparingRow.state.stage === "upload" ? qsTr("Uploading %1 to Gofile…").arg(preparingRow.state.name)
                     : preparingRow.state.count > 1
-                        ? qsTr("Preparing %1 (%2 of %3)…").arg(preparingRow.state.name).arg(preparingRow.state.index + 1).arg(preparingRow.state.count)
-                        : qsTr("Preparing %1…").arg(preparingRow.state.name)
+                        // (a phone has no room for the names, its own inventions mostly)
+                        ? Desktop.phone ? qsTr("Preparing %1 of %2…").arg(preparingRow.state.index + 1).arg(preparingRow.state.count)
+                        : qsTr("Preparing %1 (%2 of %3)…").arg(preparingRow.state.name).arg(preparingRow.state.index + 1).arg(preparingRow.state.count)
+                        : Desktop.phone ? qsTr("Preparing…") : qsTr("Preparing %1…").arg(preparingRow.state.name)
             }
             // a plain bar like the app's download ones: the desktop style's
             // ProgressBar came out 0 px high here
             Rectangle {
                 id: track
                 readonly property real fraction: preparingRow.state ? preparingRow.state.fraction : -1
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                Layout.preferredWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 7 : 10)
                 Layout.preferredHeight: Math.round(Kirigami.Units.smallSpacing * 1.5)
                 radius: height / 2
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
@@ -814,7 +821,7 @@ QQC2.Control {
                         y: -height - Kirigami.Units.smallSpacing
                         onPicked: e => composer.insertEmoji(e)
                         onClosed: {
-                            composer.focusInput();
+                            composer.backToInput();
                             // no hint for what the picker just put in
                             Qt.callLater(composer.releaseHint);
                         }
@@ -844,9 +851,9 @@ QQC2.Control {
                         onEmotePicked: (set, emote) => {
                             Emotes.send(composer.chatId, set, emote, composer.replyTo ? composer.replyTo.id : "");
                             composer.replyTo = null;
-                            composer.focusInput();
+                            composer.backToInput();
                         }
-                        onClosed: composer.focusInput()
+                        onClosed: composer.backToInput()
                     }
                 }
             }

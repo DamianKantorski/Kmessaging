@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kmessaging
+import "Helpers.js" as H
 
 // Ustawienia in a window of their own, like a KDE app's settings: the
 // categories down the left side, a page each. Everything applies at once and
@@ -478,7 +479,7 @@ QQC2.ApplicationWindow {
                     readonly property bool custom: modelData.mine ? Settings.ownBubble.valid : Settings.otherBubble.valid
                     readonly property color bg: modelData.mine
                         ? (Settings.ownBubble.valid ? Settings.ownBubble : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.28)))
-                        : (Settings.otherBubble.valid ? Settings.otherBubble : Kirigami.Theme.alternateBackgroundColor)
+                        : (Settings.otherBubble.valid ? Settings.otherBubble : H.bubbleOn(Kirigami.Theme.backgroundColor, Kirigami.Theme.alternateBackgroundColor, Kirigami.Theme.textColor))
                     Layout.alignment: modelData.mine ? Qt.AlignRight : Qt.AlignLeft
                     radius: Math.min(height / 2, Math.round(Settings.chatPixelSize * Settings.bubbleRounding))
                     color: bg
@@ -1227,7 +1228,7 @@ QQC2.ApplicationWindow {
                 QQC2.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: qsTr("Shown beside your own messages on every network, in place of the account's picture. It stays on this computer; your contacts don't see it.")
+                    text: qsTr("Shown beside your own messages on every network, in place of the account's picture. It stays on this device; your contacts don't see it.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
@@ -1953,7 +1954,7 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     visible: SessionNet.available && !SessionNet.ready
-                    text: qsTr("No account on this computer.")
+                    text: qsTr("No account on this device.")
                 }
                 GridLayout {
                     Layout.fillWidth: true
@@ -2461,8 +2462,8 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     wrapMode: Text.Wrap
                     text: Updater.otherHasAccounts
-                          ? qsTr("%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.").arg(Updater.otherName)
-                          : qsTr("%1 has no accounts on this computer.").arg(Updater.otherName)
+                          ? qsTr("%1 has accounts on this device. They can be moved to this version, all networks at once; the settings are shared by both already.").arg(Updater.otherName)
+                          : qsTr("%1 has no accounts on this device.").arg(Updater.otherName)
                 }
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true
@@ -2532,7 +2533,7 @@ QQC2.ApplicationWindow {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE's Kirigami, for Linux and Windows.")
+                        text: qsTr("The accounts connect to the networks straight from this device, with no server in between. Built with Qt and KDE's Kirigami, for Linux and Windows.")
                     }
                     QQC2.Label {
                         Layout.fillWidth: true

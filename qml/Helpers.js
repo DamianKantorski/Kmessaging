@@ -1,5 +1,12 @@
 .pragma library
 
+// the other side's bubble: the theme's second background, or where that is as
+// good as the first (Android's light one) a shade off it that can be seen
+function bubbleOn(background, second, text) {
+    var far = Math.max(Math.abs(background.r - second.r), Math.abs(background.g - second.g), Math.abs(background.b - second.b));
+    return far >= 0.03 ? second : Qt.tint(background, Qt.rgba(text.r, text.g, text.b, 0.08));
+}
+
 // WhatsApp-style markup to Qt StyledText: escape, linkify, *bold* _italic_
 // ~strike~ ```mono``` / `mono`.
 function escapeHtml(s) {

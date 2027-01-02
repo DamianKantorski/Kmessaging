@@ -1464,8 +1464,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Łączenie z siecią Session…</translation>
     </message>
     <message>
-        <source>%1 has logged this computer out. New messages don&apos;t come and yours are not sent until you log in again; the chats stay.</source>
-        <translation>%1 wylogował ten komputer. Nowe wiadomości nie przychodzą, a Twoje nie są wysyłane, dopóki nie zalogujesz się ponownie; czaty zostają.</translation>
+        <source>%1 has logged this device out. New messages don&apos;t come and yours are not sent until you log in again; the chats stay.</source>
+        <translation>%1 wylogował to urządzenie. Nowe wiadomości nie przychodzą, a Twoje nie są wysyłane, dopóki nie zalogujesz się ponownie; czaty zostają.</translation>
     </message>
     <message>
         <source>Log in again</source>
@@ -2136,12 +2136,20 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wysyłanie na Gofile: %1…</translation>
     </message>
     <message>
+        <source>Preparing %1 of %2…</source>
+        <translation>Przygotowuję %1 z %2…</translation>
+    </message>
+    <message>
         <source>Preparing %1 (%2 of %3)…</source>
         <translation>Przygotowywanie %1 (%2 z %3)…</translation>
     </message>
     <message>
         <source>Preparing %1…</source>
         <translation>Przygotowywanie %1…</translation>
+    </message>
+    <message>
+        <source>Preparing…</source>
+        <translation>Przygotowuję…</translation>
     </message>
     <message>
         <source>Cancel sending</source>
@@ -3010,8 +3018,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ta wersja Kmessaging nie ma Session (zbudowana bez libsession-util).</translation>
     </message>
     <message>
-        <source>Messages without a phone number: your account is a key on this computer, and your Session ID is what others write to.</source>
-        <translation>Wiadomości bez numeru telefonu: Twoje konto to klucz na tym komputerze, a Session ID to adres, na który inni piszą.</translation>
+        <source>Messages without a phone number: your account is a key on this device, and your Session ID is what others write to.</source>
+        <translation>Wiadomości bez numeru telefonu: Twoje konto to klucz na tym urządzeniu, a Session ID to adres, na który inni piszą.</translation>
     </message>
     <message>
         <source>Create an account</source>
@@ -3443,8 +3451,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Nie da się odczytać tego pliku.</translation>
     </message>
     <message>
-        <source>Shown beside your own messages on every network, in place of the account&apos;s picture. It stays on this computer; your contacts don&apos;t see it.</source>
-        <translation>Pokazywane obok Twoich wiadomości we wszystkich sieciach zamiast zdjęcia z konta (przy ustawieniu „Rozmówców i moje”). Zostaje na tym komputerze, Twoi rozmówcy go nie widzą.</translation>
+        <source>Shown beside your own messages on every network, in place of the account&apos;s picture. It stays on this device; your contacts don&apos;t see it.</source>
+        <translation>Pokazywane obok Twoich wiadomości we wszystkich sieciach zamiast zdjęcia z konta (przy ustawieniu „Rozmówców i moje”). Zostaje na tym urządzeniu, Twoi rozmówcy go nie widzą.</translation>
     </message>
     <message>
         <source>Bubble look:</source>
@@ -3779,12 +3787,12 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Instaluję wersję %1…</translation>
     </message>
     <message>
-        <source>%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.</source>
-        <translation>%1 ma konta na tym komputerze. Można je przenieść do tej wersji, wszystkie sieci naraz; ustawienia i tak są wspólne.</translation>
+        <source>%1 has accounts on this device. They can be moved to this version, all networks at once; the settings are shared by both already.</source>
+        <translation>%1 ma konta na tym urządzeniu. Można je przenieść do tej wersji, wszystkie sieci naraz; ustawienia i tak są wspólne.</translation>
     </message>
     <message>
-        <source>%1 has no accounts on this computer.</source>
-        <translation>%1 nie ma kont na tym komputerze.</translation>
+        <source>%1 has no accounts on this device.</source>
+        <translation>%1 nie ma kont na tym urządzeniu.</translation>
     </message>
     <message>
         <source>Kmessaging closes, the accounts are moved and it starts again. %1 will then be logged out of every network.</source>
@@ -3795,8 +3803,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>WhatsApp, Telegram, Messenger, Instagram, Signal i Session w jednej natywnej aplikacji: czaty ze wszystkich sieci w jednym oknie, w razie potrzeby obok siebie.</translation>
     </message>
     <message>
-        <source>The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE&apos;s Kirigami, for Linux and Windows.</source>
-        <translation>Konta łączą się z sieciami prosto z tego komputera, bez serwera pośredniczącego. Zbudowana na Qt i Kirigami z KDE, dla Linuksa i Windows.</translation>
+        <source>The accounts connect to the networks straight from this device, with no server in between. Built with Qt and KDE&apos;s Kirigami, for Linux and Windows.</source>
+        <translation>Konta łączą się z sieciami prosto z tego urządzenia, bez serwera pośredniczącego. Zbudowana na Qt i Kirigami z KDE, dla Linuksa i Windows.</translation>
     </message>
     <message>
         <source>An unofficial app, not affiliated with WhatsApp, Telegram, Meta, Signal or Session.</source>
@@ -3851,8 +3859,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ten komputer przestanie odbierać Twoje wiadomości z Telegrama; czaty i pliki zostaną tu usunięte.</translation>
     </message>
     <message>
-        <source>No account on this computer.</source>
-        <translation>Brak konta na tym komputerze.</translation>
+        <source>No account on this device.</source>
+        <translation>Brak konta na tym urządzeniu.</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -4466,8 +4474,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Nie ma takiej emotki</translation>
     </message>
     <message>
-        <source>Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this computer.</source>
-        <translation>Animowane emotki do wysłania jednym kliknięciem. Zbiór jest pobierany z 7TV (7tv.app) na ten komputer.</translation>
+        <source>Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this device.</source>
+        <translation>Animowane emotki do wysłania jednym kliknięciem. Zbiór jest pobierany z 7TV (7tv.app) na to urządzenie.</translation>
     </message>
     <message>
         <source>Download the Gadu-Gadu emotes (19 MB)</source>

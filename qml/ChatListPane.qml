@@ -223,7 +223,7 @@ Item {
             Layout.fillWidth: true
             visible: !!page.bridge && page.bridge.loggedOut && !page.collapsed
             type: Kirigami.MessageType.Error
-            text: qsTr("%1 has logged this computer out. New messages don't come and yours are not sent until you log in again; the chats stay.").arg(page.title)
+            text: qsTr("%1 has logged this device out. New messages don't come and yours are not sent until you log in again; the chats stay.").arg(page.title)
             actions: [
                 Kirigami.Action {
                     text: qsTr("Log in again")
