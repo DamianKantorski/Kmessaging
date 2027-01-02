@@ -47,6 +47,8 @@ public:
     // why it does not run, for the user; empty while it starts
     QString error() const { return m_error; }
     void request(const QString &method, const QJsonObject &params, Callback cb = {});
+    // how long an answer is waited for, in ms
+    void setPatience(int ms) { m_patience = ms; }
 
 Q_SIGNALS:
     // isUp() or error()
@@ -69,6 +71,7 @@ private:
     QString m_error;
     QHash<qint64, Callback> m_pending;
     qint64 m_nextId = 1;
+    int m_patience = 30000;
     bool m_up = false;
     bool m_lookedForOld = false;
 };
@@ -198,7 +201,16 @@ private:
         QMap<QString, QJsonObject> events; // id -> row, the window
         QString oldest;                    // event id of the oldest in the window
         bool exhausted = false;
+        // pages on their way, and what changed or went since they were asked
+        // for: a page may have been read before that
+        int asking = 0;
+        QHash<QString, QJsonObject> changed;
+        QSet<QString> gone;
     };
+    // a page's messages into the window and the update, as they are by now
+    void takePage(Sub &sub, const QJsonObject &page, whatevr::v2::ViewUpdate *u);
+    void pageEnded(Sub &sub);
+    bool beyondWindow(const Sub &sub, const QJsonObject &ev) const;
 
     void onHello(const QJsonObject &info);
     void onUpdate(const QJsonObject &u);
@@ -225,6 +237,7 @@ private:
     void roomGone(const QString &room);
     void sendChat(Sub &sub);
     void fetchHistory(quint64 subId, int limit);
+    void askAgain(const QString &event);
     void eventChanged(const QJsonObject &ev, bool live);
     void sendTyping(const QString &room);
     void notify(const QJsonObject &ev);
@@ -267,6 +280,9 @@ private:
     // a profile changed: maybe the account's own; asked again with the reload
     bool m_helloAgain = false;
     bool m_loading = false, m_reloadAgain = false;
+    // goes up when the accounts are others: answers asked for before are not theirs
+    int m_accountsNo = 0;
+    void forgetAccounts();
     QVariantList m_people;
     bool m_peopleSearching = false;
     QString m_peopleError;

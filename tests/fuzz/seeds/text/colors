@@ -1,0 +1,6 @@
+[General]
+Name=X
+[Colors:Window]
+BackgroundNormal=1,2,3
+ForegroundNormal=#ffeedd
+DecorationFocus=rgb(1,2,3)

@@ -7,8 +7,9 @@ starsze wiadomości przy przewijaniu. Wersja mobilna: [mobile.md](mobile.md).
 Do sprawdzenia: cała noc w tle, blokowanie na prawdziwych kontach, kod na jednym telefonie z WhatsAppem.
 
 0.11.1: awaria przy miniaturach zdjęć (`src/thumbnails.cpp`), całe obrazy w dymkach.
-0.11.2: animacje na telefonie. Interfejs nie ma być widocznie przerysowywany ani „skakać” (otwieranie czatu, klawiatura,
-listy, przełączanie sieci). Próby też na czystym Galaxy A35.
+0.11.2: animacje na telefonie i w oknach (suwak szybkości), limity rozmiaru plików sieci, miniatury w cytatach,
+duży pakiet testów (`tests/`, pokrycie i fuzzing w CI) i poprawki błędów, które znalazł.
+Do sprawdzenia: nagranie HD na prawdziwym Instagramie, Gofile z nowego przycisku, głosówka na prawdziwych sieciach.
 
 ## 0.10: czaty łączone
 

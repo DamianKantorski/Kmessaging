@@ -144,6 +144,16 @@ Enter your Messenger secure storage PIN to restore encrypted chat history. Leave
     </message>
 </context>
 <context>
+    <name>FileLinks</name>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n file</numerusform>
+            <numerusform>%n files</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>MessageDelegate</name>
     <message numerus="yes">
         <source>%n page(s)</source>
@@ -180,16 +190,6 @@ Enter your Messenger secure storage PIN to restore encrypted chat history. Leave
         <translation>
             <numerusform>Group of %n chat</numerusform>
             <numerusform>Group of %n chats</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>FileLinks</name>
-    <message numerus="yes">
-        <source>%n file(s)</source>
-        <translation>
-            <numerusform>%n file</numerusform>
-            <numerusform>%n files</numerusform>
         </translation>
     </message>
 </context>

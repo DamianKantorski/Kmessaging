@@ -278,7 +278,7 @@ QQC2.Popup {
                 QQC2.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: qsTr("Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this computer.")
+                    text: qsTr("Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this device.")
                 }
                 QQC2.Button {
                     // (shortened where there is no room: a phone)

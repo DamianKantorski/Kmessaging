@@ -221,7 +221,7 @@ QQC2.Popup {
                             font.pixelSize: picker.emojiSize
                             renderType: Text.QtRendering
                             scale: cell.pressed ? 0.88 : cell.hovered ? 1.08 : 1
-                            Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                            Behavior on scale { NumberAnimation { duration: Motion.ms(100) } }
                         }
                         onHoveredChanged: if (hovered) grid.hoveredName = name + (shortcode ? "  :" + shortcode + ":" : "")
                         onClicked: picker.pick(emoji)

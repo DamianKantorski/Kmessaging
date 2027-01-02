@@ -20,6 +20,7 @@
 #include <QPointer>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QTimer>
 #include <QUuid>
 
 #include <cmath>
@@ -106,6 +107,26 @@ media::Options encoderOptions(const QString &enc, int quality)
         return {{"b", rate[quality]}};
     }
     return {{"preset", "veryfast"}, {"crf", q}, {"profile", "high"}};
+}
+
+// the same at a rate to keep to, for a file that must not get larger than that
+media::Options rateOptions(const QString &enc, int bitrate)
+{
+    const QByteArray b = QByteArray::number(bitrate), buffer = QByteArray::number(qint64(bitrate) * 2);
+    if (enc == u"NVENC")
+        return {{"preset", "p5"}, {"rc", "vbr"}, {"b", b}, {"maxrate", b}, {"bufsize", buffer}, {"profile", "high"}};
+    if (enc == u"AMF")
+        return {{"usage", "transcoding"}, {"quality", "quality"}, {"rc", "vbr_peak"}, {"b", b}, {"maxrate", b},
+                {"bufsize", buffer}, {"profile", "high"}};
+    if (enc == u"QSV")
+        return {{"preset", "medium"}, {"b", b}, {"maxrate", b}, {"bufsize", buffer}, {"profile", "high"}};
+    if (enc == u"VA-API")
+        return {{"rc_mode", "VBR"}, {"b", b}, {"maxrate", b}, {"bufsize", buffer}, {"profile", "high"}};
+    if (enc == u"MediaCodec")
+        return {{"b", b}, {"bitrate_mode", "cbr"}, {"g", "60"}};
+    if (enc == u"OpenH264")
+        return {{"b", b}};
+    return {{"preset", "veryfast"}, {"b", b}, {"maxrate", b}, {"bufsize", buffer}, {"profile", "high"}};
 }
 
 // NVENC (NVIDIA), AMF (AMD), QSV (Intel), VA-API (Intel, AMD on Linux),
@@ -234,6 +255,28 @@ void Outbox::probeVideoEncoder()
     });
 }
 
+void Outbox::askLength(const QString &path)
+{
+    if (m_lengths.contains(path))
+        return;
+    m_lengths.insert(path, 0.0);
+    QPointer<Outbox> self(this);
+    QThreadPool::globalInstance()->start([self, path] {
+        const double seconds = media::probe(path).duration;
+        QMetaObject::invokeMethod(qApp, [self, path, seconds] {
+            if (!self)
+                return;
+            self->m_lengths.insert(path, seconds);
+            Q_EMIT self->lengthsChanged();
+        });
+    });
+}
+
+bool Outbox::tooLong(double maxSize, double seconds) const
+{
+    return maxSize > 0 && seconds > 0 && media::fitInto(qint64(maxSize), seconds, 192000).bitrate == 0;
+}
+
 void Outbox::send(const QString &chatId, const QStringList &paths, const QString &caption,
                   const QString &replyTo, bool asDocument, int quality, bool together)
 {
@@ -354,6 +397,38 @@ void Outbox::next()
     state.insert(u"fraction"_s, -1.0);
     setProgress(item.chatId, state);
 
+    // how large a file the network takes, asked first: it would refuse a
+    // larger one after all the work
+    Service *service = Service::byName(Service::nameForId(item.chatId));
+    const QString mime = QMimeDatabase().mimeTypeForFile(item.path).name();
+    QString kind = item.asDocument ? QString() : mime.section(u'/', 0, 0);
+    if (kind != u"video" && kind != u"image" && kind != u"audio")
+        kind = u"file"_s;
+    if (!service) {
+        start(item);
+        return;
+    }
+    QPointer<Outbox> self(this);
+    const auto answered = std::make_shared<bool>(false);
+    const auto go = [self, item, answered](qint64 maxSize) {
+        if (!self || std::exchange(*answered, true))
+            return;
+        Item known = item;
+        known.maxSize = maxSize;
+        self->start(known);
+    };
+    service->call(u"chat_takes"_s, {{u"chat_id"_s, item.chatId}}, [go, kind](const QVariantMap &result, const QVariantMap &) {
+        go(result.value(u"sizes"_s).toMap().value(kind).toLongLong());
+    });
+    // (no answer must not hold the others up)
+    QTimer::singleShot(3000, this, [go] { go(0); });
+}
+
+void Outbox::start(const Item &item)
+{
+    const QVariantMap base{{u"name"_s, QFileInfo(item.path).fileName()},
+                           {u"index"_s, item.index},
+                           {u"count"_s, item.count}};
     QPointer<Outbox> self(this);
     const auto cancelled = m_cancel;
     const QString tempDir = m_tempDir;
@@ -401,6 +476,33 @@ void Outbox::finished(const Item &item, const Prepared &prepared)
             QFile::remove(prepared.path);
         if (item.album)
             dropAlbum(item.album);
+        next();
+        return;
+    }
+    // it would be refused: to be sent as a link instead, if its sender likes
+    if (item.maxSize > 0 && QFileInfo(prepared.path).size() > item.maxSize) {
+        qCInfo(lcOutbox) << "larger than the network takes:" << item.path << prepared.error;
+        if (prepared.temp)
+            QFile::remove(prepared.path);
+        QString caption = item.caption, replyTo = item.replyTo;
+        if (item.album) {
+            // the words stay with the rest of the album, if there is any
+            Album &album = m_albums[item.album];
+            if (album.caption.isEmpty())
+                album.caption = caption;
+            if (album.replyTo.isEmpty())
+                album.replyTo = replyTo;
+            caption.clear();
+            replyTo.clear();
+            if (item.lastOfAlbum && album.files.isEmpty()) {
+                caption = album.caption;
+                replyTo = album.replyTo;
+                m_albums.remove(item.album);
+            } else if (item.lastOfAlbum) {
+                sendAlbum(item);
+            }
+        }
+        Q_EMIT tooLarge(item.chatId, item.path, caption, replyTo, double(item.maxSize));
         next();
         return;
     }
@@ -479,7 +581,8 @@ Outbox::Prepared Outbox::prepareImage(const Item &item, const QString &mime, con
     const double pixels = double(size.width()) * size.height();
     const double limit = kPhotoPixels[item.quality];
     const bool shown = mime == u"image/jpeg" || mime == u"image/png" || mime == u"image/webp";
-    if (shown && pixels <= limit)
+    const bool tooBig = item.maxSize > 0 && QFileInfo(item.path).size() > item.maxSize;
+    if (shown && pixels <= limit && !tooBig)
         return asIs;
     // too big, or a format WhatsApp would show as a file (HEIC, AVIF, TIFF,
     // BMP...): a JPEG, scaled down while decoding where the format allows
@@ -527,7 +630,10 @@ Outbox::Prepared Outbox::prepareVideo(const Item &item, const QString &tempDir, 
     const bool fits = original || (longSide <= kVideoBox[item.quality][0] && shortSide <= kVideoBox[item.quality][1]);
     // Standard and HD send H.264, which every phone plays; Original keeps
     // whatever the video is
-    const bool keepVideo = fits && (original || p.video == u"h264");
+    const auto tooBig = [&item](const QString &path) {
+        return item.maxSize > 0 && QFileInfo(path).size() > item.maxSize;
+    };
+    const bool keepVideo = fits && !tooBig(item.path) && (original || p.video == u"h264");
     const bool aacOrNone = p.audio.isEmpty() || p.audio == u"aac";
     if (keepVideo && mp4 && aacOrNone)
         return asIs;
@@ -547,8 +653,11 @@ Outbox::Prepared Outbox::prepareVideo(const Item &item, const QString &tempDir, 
         remux.copyVideo = true;
         if (p.video == u"hevc")
             remux.videoTag = "hvc1"; // Apple's players want this tag
-        if (media::run(remux, cancelled, progress, &error))
-            return {remux.output, true, {}};
+        if (media::run(remux, cancelled, progress, &error)) {
+            if (!tooBig(remux.output))
+                return {remux.output, true, {}};
+            error = u"larger than the network takes"_s;
+        }
         if (error == u"cancelled")
             return {remux.output, true, error};
         QFile::remove(remux.output);
@@ -556,12 +665,34 @@ Outbox::Prepared Outbox::prepareVideo(const Item &item, const QString &tempDir, 
     }
 
     // a new picture: scaled into the box (portrait too), even sizes for H.264
-    QString scale;
-    if (original) {
-        scale = u"scale=trunc(iw/2)*2:trunc(ih/2)*2"_s;
-    } else {
-        const int w = kVideoBox[item.quality][0], h = kVideoBox[item.quality][1];
-        scale = media::scaleIntoBox(w, h);
+    const auto scaleFor = [&](const media::Fit &fit) {
+        if (original)
+            return u"scale=trunc(iw/2)*2:trunc(ih/2)*2"_s;
+        int w = kVideoBox[item.quality][0], h = kVideoBox[item.quality][1];
+        if (fit.bitrate > 0) {
+            w = qMin(w, fit.longSide);
+            h = qMin(h, fit.shortSide);
+        }
+        return media::scaleIntoBox(w, h);
+    };
+    // A rate to keep to, where the quality alone could make more than the
+    // network takes; the quality's own rate is enough for a short one
+    constexpr int kUsualRate[] = {3'500'000, 7'000'000, 12'000'000};
+    const int sound = job.audio == media::Job::NoAudio ? 0 : 192000;
+    const int usual = kUsualRate[item.quality];
+    media::Fit fit;
+    if (item.maxSize > 0) {
+        fit = media::fitInto(item.maxSize, p.duration, sound);
+        // too long even for SD. (One that fits as it is goes so, in
+        // whatever form)
+        if (fit.bitrate == 0 && p.duration > 0)
+            return tooBig(item.path) ? Prepared{item.path, false, u"too long to fit in SD"_s} : asIs;
+        if (fit.bitrate >= usual) {
+            if (tooBig(item.path))
+                fit.bitrate = usual;
+            else
+                fit = {};
+        }
     }
     if (encs.isEmpty())
         return {item.path, false, u"no H.264 encoder"_s};
@@ -569,16 +700,35 @@ Outbox::Prepared Outbox::prepareVideo(const Item &item, const QString &tempDir, 
     // size, 10-bit colour): then the next one, software last
     for (const QString &enc : encs) {
         media::Job t = job;
-        t.videoFilter = scale + u',' + uploadFilter(enc);
         t.videoEncoder = encoderName(enc);
-        t.videoOptions = encoderOptions(enc, item.quality);
         t.hwDevice = hwDevice(enc);
         {
             QMutexLocker l(&s_resultLock);
             t.hwNode = enc == u"QSV" ? s_qsvDevice : s_vaapiDevice;
         }
-        if (media::run(t, cancelled, progress, &error))
-            return {t.output, true, {}};
+        // again at a lower rate when it came out too large all the same
+        media::Fit now = fit;
+        qint64 last = 0;
+        for (int attempt = 0; attempt < 3; ++attempt) {
+            t.videoFilter = scaleFor(now) + u',' + uploadFilter(enc);
+            t.videoOptions = now.bitrate > 0 ? rateOptions(enc, now.bitrate) : encoderOptions(enc, item.quality);
+            if (!media::run(t, cancelled, progress, &error))
+                break;
+            const qint64 size = QFileInfo(t.output).size();
+            if (!tooBig(t.output))
+                return {t.output, true, {}};
+            error = u"larger than the network takes"_s;
+            const media::Fit limit = media::fitInto(item.maxSize, p.duration, sound);
+            if (limit.bitrate == 0)
+                break;
+            const int before = now.bitrate > 0 ? now.bitrate : limit.bitrate;
+            now = media::fitRate(int(qMin<double>(limit.bitrate, before * 0.92 * double(item.maxSize) / double(size))));
+            // (an encoder can have a least size for a picture: then SD, which
+            // is also the last thing tried)
+            if (attempt == 1 || (last > 0 && size > last * 0.95))
+                now = {qMax(now.bitrate, 450'000), 854, 480};
+            last = size;
+        }
         if (error == u"cancelled")
             return {t.output, true, error};
         QFile::remove(t.output);

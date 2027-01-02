@@ -30,6 +30,8 @@ FocusScope {
     }
     required property bool focused
     property bool inGroup: false
+    // it has its messages
+    readonly property bool ready: rows.ready
     readonly property var chat: chatView.object
     readonly property bool isGroup: chat.type === "CHAT_TYPE_GROUP" || chat.type === "CHAT_TYPE_COMMUNITY"
     readonly property string typingText: H.typingLine(root.typing[chatId], isGroup)
@@ -335,6 +337,10 @@ FocusScope {
             // (it would only fail; they stay, to be sent as a link or taken out)
             root.showError(qsTr("%1 does not take files of this kind").arg(composer.displayOf(Messenger.serviceOf(sendTo))));
             return;
+        } else if (composer.tooLarge.length > 0) {
+            // (the same: the line over the field says what can be done)
+            root.showError(composer.largeSaid());
+            return;
         } else if (composer.attachments.length > 0) {
             // prepared to the chosen quality, then sent in order (Outbox, C++)
             Outbox.send(sendTo, composer.attachments, text, replyTo, composer.asDocument, composer.quality, Settings.groupMedia);
@@ -561,6 +567,19 @@ FocusScope {
                 color: entry.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                 elide: Text.ElideRight
             }
+        }
+    }
+    // On a phone made before it is asked for, in a quiet moment after the chat
+    // is there: under a held finger its making was a part of the wait
+    Timer {
+        interval: 700
+        repeat: true
+        running: Desktop.phone && page.visible && page.focused && messages.count > 0 && !messageMenuHolder.item
+        onTriggered: {
+            if (list.moving || !messages.get(0).id)
+                return;
+            page.menuMessage = messages.get(0);
+            messageMenuHolder.need();
         }
     }
     OnDemand {
@@ -1061,9 +1080,27 @@ FocusScope {
                 cache: true
             }
 
+            // (not in the view: it would take this for what it scrolls)
+            FrameAnimation {
+                property int frames: 0
+                property real since: Date.now()
+                running: !transcript.there
+                onTriggered: {
+                    if (!page.ready && Date.now() - since < 250)
+                        return;
+                    if (++frames > 1)
+                        transcript.there = true;
+                }
+            }
             QQC2.ScrollView {
                 id: transcript
                 anchors.fill: parent
+                // in a window a chat's messages fade in once they are there
+                // (on a phone the whole of it slides in)
+                property bool there: Desktop.phone || !Motion.on
+                opacity: there ? 1 : 0
+                layer.enabled: opacity > 0 && opacity < 1
+                Behavior on opacity { NumberAnimation { duration: Motion.ms(140); easing.type: Easing.OutCubic } }
 
                 QQC2.ScrollBar.vertical.policy: QQC2.ScrollBar.AlwaysOff
 
@@ -1078,14 +1115,32 @@ FocusScope {
                     // keyboard would cover the newest
                     property real heldHeight: 0
                     property real heldBottom: 0
-                    onContentYChanged: if (height === heldHeight) heldBottom = contentY + height
+                    // at the newest until somebody moves away from it. (Not by
+                    // where it is alone: a keyboard that comes up in many steps
+                    // left it a little off after each, and it stayed there)
+                    property bool held: true
+                    onContentYChanged: {
+                        if (height !== heldHeight)
+                            return;
+                        heldBottom = contentY + height;
+                        if (atNewestEdge())
+                            held = true;
+                        else if (moving || !settling.running)
+                            held = false;
+                    }
+                    Timer {
+                        id: settling
+                        interval: 200
+                        onTriggered: if (list.held) list.positionViewAtBeginning()
+                    }
                     onHeightChanged: {
                         const first = heldHeight <= 0;
                         heldHeight = height;
                         if (first || height <= 0 || count === 0)
                             return;
                         const end = originY + contentHeight + bottomMargin;
-                        if (end - heldBottom < Kirigami.Units.smallSpacing * 2) {
+                        if (held) {
+                            settling.restart();
                             positionViewAtBeginning();
                             Qt.callLater(positionViewAtBeginning);
                         } else {
@@ -1101,7 +1156,8 @@ FocusScope {
                         if (count === 0)
                             return true;
                         const bottom = originY + contentHeight + bottomMargin;
-                        return bottom - (contentY + height) < Kirigami.Units.smallSpacing * 2;
+                        // (put at the newest it stops short of the margin under it)
+                        return bottom - (contentY + height) < bottomMargin + Kirigami.Units.smallSpacing * 2;
                     }
                     // at the oldest: what the network has before it, too (the
                     // bubbles there may have been built long ago, and ask no
@@ -1251,12 +1307,12 @@ FocusScope {
                 // a phone shows it while the chat moves
                 interactive: opacity > 0
                 opacity: !Desktop.phone || pressed || list.moving || lingers.running ? 1 : 0
-                Behavior on opacity { enabled: Desktop.phone; NumberAnimation { duration: 200 } }
+                Behavior on opacity { enabled: Desktop.phone; NumberAnimation { duration: Motion.ms(200) } }
                 Timer { id: lingers; interval: 1000 }
                 property int counted: 0
                 property real shift: 0
                 onShiftChanged: follow()
-                NumberAnimation { id: glide; target: chatBar; property: "shift"; to: 0; duration: 400; easing.type: Easing.OutCubic }
+                NumberAnimation { id: glide; target: chatBar; property: "shift"; to: 0; duration: Motion.ms(400); easing.type: Easing.OutCubic }
                 // how many messages lie below this height of the list, the
                 // one there by its part
                 function below(y) {

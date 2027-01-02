@@ -49,6 +49,7 @@ public:
     int unread() const { return m_unread; }
     void setUnread(int n);
     bool phone() const { return s_phone; }
+    static bool isPhone() { return s_phone; }
     static void setPhone(bool on) { s_phone = on; }
 #ifdef Q_OS_ANDROID
     bool trayAvailable() const { return false; }
@@ -93,6 +94,8 @@ public:
     Q_INVOKABLE QString localPath(const QUrl &url) const;
     Q_INVOKABLE bool fileExists(const QString &path) const;
     Q_INVOKABLE void openFile(const QString &path) const;
+    // a link somebody sent, where it is one that may be (openable.h)
+    Q_INVOKABLE void openLink(const QString &link) const;
     Q_INVOKABLE void showInFolder(const QString &path) const;
     Q_INVOKABLE bool saveCopy(const QString &path, const QUrl &target) const;
     // a phone with WhatsApp on it too: its app there, or opened; the code to

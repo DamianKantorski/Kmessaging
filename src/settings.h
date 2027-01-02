@@ -81,6 +81,10 @@ class Settings : public QObject
     // 0 Standard, 1 HD, 2 Original
     // several photos and videos at once go as an album
     // how fast a deleted bubble falls to dust: 1 as the system's animations
+    // what moves in the interface (Motion.qml): at all, and how many times
+    // faster than usual
+    Q_PROPERTY(bool animations READ animations WRITE setAnimations NOTIFY animationsChanged)
+    Q_PROPERTY(double animationSpeed READ animationSpeed WRITE setAnimationSpeed NOTIFY animationsChanged)
     Q_PROPERTY(double dustSpeed READ dustSpeed WRITE setDustSpeed NOTIFY dustSpeedChanged)
     // no "This message was deleted" in the chats
     // a click on a notification: the linked chat its chat is in, if any
@@ -199,6 +203,10 @@ public:
     void setAutostart(bool on);
     QString autostartError() const { return m_autostartError; }
     bool emojiHints() const { return m_emojiHints; }
+    bool animations() const { return m_animations; }
+    void setAnimations(bool on);
+    double animationSpeed() const { return m_animationSpeed; }
+    void setAnimationSpeed(double s);
     double dustSpeed() const { return m_dustSpeed; }
     void setDustSpeed(double s);
     bool notificationsToLinked() const { return m_notificationsToLinked; }
@@ -283,6 +291,7 @@ Q_SIGNALS:
     void bubblesChanged();
     void mediaQualityChanged();
     void dustSpeedChanged();
+    void animationsChanged();
     void hideDeletedChanged();
     void backgroundExplainedChanged();
     void saveToGalleryChanged();
@@ -326,6 +335,8 @@ private:
     bool m_emojiHints = true;
     int m_mediaQuality = 0;
     double m_dustSpeed = 1.0;
+    bool m_animations = true;
+    double m_animationSpeed = 1.0;
     bool m_hideDeleted = false;
     bool m_linksExplained = false;
     bool m_backgroundExplained = false;

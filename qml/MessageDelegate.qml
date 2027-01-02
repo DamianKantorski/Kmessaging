@@ -58,7 +58,7 @@ Item {
                     Workspace.openChat(res.chat_id);
             });
         } else {
-            Qt.openUrlExternally(link);
+            Desktop.openLink(link);
         }
     }
     signal replyRequested(var message)
@@ -124,7 +124,7 @@ Item {
     // for each bubble scrolled into view
     readonly property color themeText: Kirigami.Theme.textColor
     readonly property color themeBackground: Kirigami.Theme.backgroundColor
-    readonly property color themeAltBackground: Kirigami.Theme.alternateBackgroundColor
+    readonly property color themeAltBackground: H.bubbleOn(Kirigami.Theme.backgroundColor, Kirigami.Theme.alternateBackgroundColor, Kirigami.Theme.textColor)
     readonly property color themeNeutral: Kirigami.Theme.neutralTextColor
     readonly property color themeNegative: Kirigami.Theme.negativeTextColor
     readonly property string themeFamily: Kirigami.Theme.defaultFont.family
@@ -144,10 +144,10 @@ Item {
     // 0 the row as it was .. 1 as it will be; -1 nothing of the kind
     property real folding: -1
     z: crumblingId !== "" ? 5 : 0
-    readonly property bool canCrumble: !system && !!groups && Kirigami.Units.longDuration > 1
+    readonly property bool canCrumble: !system && !!groups && Motion.on
                                        && GraphicsInfo.api !== GraphicsInfo.Software
     // (as fast as the system's animations are set to be, and the app's settings)
-    readonly property real tempo: Math.max(0.4, Math.min(2, Kirigami.Units.longDuration / 200)) / Settings.dustSpeed
+    readonly property real tempo: Motion.system / Settings.dustSpeed
     function crumble() {
         foldedFrom = height;
         crumblingId = m.id;
@@ -164,7 +164,7 @@ Item {
     }
     Timer {
         id: settling
-        interval: 1550 * del.tempo
+        interval: 950 * del.tempo
         onTriggered: {
             del.vanishing = del.groups.fate(del.crumblingId) !== "revoked";
             del.folding = 0;
@@ -181,7 +181,7 @@ Item {
         property: "folding"
         from: 0
         to: 1
-        duration: 1050 * del.tempo
+        duration: 640 * del.tempo
         easing.type: Easing.InOutCubic
         onFinished: del.closed()
     }
@@ -222,7 +222,7 @@ Item {
             source: bubbleColumn
             area: Qt.rect(0, 0, 0, 0)
             direction: del.mine ? -1 : 1
-            duration: 3125 * del.tempo
+            duration: 1900 * del.tempo
             Component.onCompleted: {
                 area = Qt.rect(-edge, -edge, bubbleColumn.width + edge * 2, bubbleColumn.height + edge * 2);
                 dustLoader.at = bubbleColumn.mapToItem(del, -edge, -edge);
@@ -465,6 +465,7 @@ Item {
                     TapHandler {
                         id: touchMenu
                         acceptedDevices: Desktop.phone ? PointerDevice.AllDevices : PointerDevice.TouchScreen
+                        longPressThreshold: 0.3
                         onLongPressed: bubble.menuAt(touchMenu.point.position)
                     }
 
@@ -498,7 +499,8 @@ Item {
                         Rectangle {
                             visible: !!del.m.reply_to
                             Layout.fillWidth: true
-                            Layout.minimumWidth: Math.min(quoteCol.implicitWidth + Kirigami.Units.largeSpacing * 2, del.maxBubble - bubble.padX * 2)
+                            Layout.minimumWidth: Math.min(quoteCol.implicitWidth + Kirigami.Units.largeSpacing * 2
+                                                           + (quotePicture.visible ? quotePicture.side + quoteRow.spacing : 0), del.maxBubble - bubble.padX * 2)
                             implicitHeight: quoteRow.implicitHeight + Kirigami.Units.smallSpacing * 2
                             radius: Kirigami.Units.cornerRadius
                             color: Qt.alpha(del.ink, 0.07)
@@ -535,7 +537,8 @@ Item {
                                     }
                                     Text {
                                         color: del.ink
-                                        text: del.m.reply_to ? del.m.reply_to.text : ""
+                                        // a link by itself: what its page is called
+                                        text: quotePicture.linkTitle || (del.m.reply_to ? del.m.reply_to.text : "")
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
                                         wrapMode: Text.Wrap
@@ -544,15 +547,9 @@ Item {
                                         textFormat: Text.PlainText
                                     }
                                 }
-                                Image {
-                                    visible: !!del.m.reply_to && !!del.m.reply_to.thumbnail_path
-                                    source: visible ? Desktop.thumbUrl(del.m.reply_to.thumbnail_path) : ""
-                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 2
-                                    Layout.preferredHeight: Kirigami.Units.gridUnit * 2
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    sourceSize: Qt.size(Math.ceil(Kirigami.Units.gridUnit * 2 * Screen.devicePixelRatio),
-                                                        Math.ceil(Kirigami.Units.gridUnit * 2 * Screen.devicePixelRatio))
+                                QuotePicture {
+                                    id: quotePicture
+                                    quote: del.m.reply_to || null
                                 }
                             }
                         }
@@ -717,7 +714,7 @@ Item {
                                         }
                                     }
                                 }
-                                TapHandler { onTapped: Qt.openUrlExternally(card.lp.url) }
+                                TapHandler { onTapped: Desktop.openLink(card.lp.url) }
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                             }
                         }

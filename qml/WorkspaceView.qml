@@ -157,7 +157,7 @@ Item {
                             id: scrollAnim
                             target: tabList
                             property: "contentX"
-                            duration: Kirigami.Units.longDuration
+                            duration: Motion.ms(200)
                             easing.type: Easing.OutCubic
                             // the strip may have changed while it ran
                             onStopped: tabList.clampX()

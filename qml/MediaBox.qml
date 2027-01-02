@@ -120,7 +120,7 @@ Item {
             sourceSize.height: Math.ceil(canvas.height * Screen.devicePixelRatio)
             // the thumbnail is tiny; let it be a blur until the real one lands
             opacity: status === Image.Ready ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on opacity { NumberAnimation { duration: Motion.ms(100) } }
         }
 
         MovingPicture {

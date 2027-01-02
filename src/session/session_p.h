@@ -194,6 +194,7 @@ struct SessionClient::Impl {
     std::map<QString, sc::AnyConversation> convos;
     // downloads under way, by "<message>/<index>"
     QSet<QString> fetching;
+    QHash<qint64, QSet<qint64>> answers; // a message whose file is on its way -> those that quote it
     // files whose JPEG copy is being made
     QSet<QString> converting;
     // profile pictures asked for (or given up on), by their file

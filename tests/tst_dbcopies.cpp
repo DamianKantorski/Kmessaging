@@ -5,6 +5,11 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#ifdef Q_OS_UNIX
+#include <csignal>
+#include <sys/resource.h>
+#endif
+
 using namespace Qt::StringLiterals;
 using dbcopies::State;
 
@@ -148,6 +153,33 @@ private Q_SLOTS:
         QVERIFY(!dbcopies::save(app(200)).isEmpty());
         QCOMPARE(read(u"db/main"_s), "old");
         QCOMPARE(dbcopies::state(app(200)), State::Older);
+    }
+
+    // the disk is full half-way through the copy: the database stays as it is,
+    // half a copy is not taken for one, and with room again it is made
+    void noSpaceForTheCopy()
+    {
+#ifndef Q_OS_UNIX
+        QSKIP("needs a limit on files");
+#else
+        const QByteArray big(300000, 'x');
+        database(big);
+        const auto db = app(200);
+        signal(SIGXFSZ, SIG_IGN);
+        rlimit was{};
+        QCOMPARE(getrlimit(RLIMIT_FSIZE, &was), 0);
+        const rlimit small{100000, was.rlim_max};
+        QCOMPARE(setrlimit(RLIMIT_FSIZE, &small), 0);
+        const QString error = dbcopies::save(db);
+        QCOMPARE(setrlimit(RLIMIT_FSIZE, &was), 0);
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(dbcopies::usableCopy(db), 0);
+        QCOMPARE(dbcopies::state(db), State::Older);
+        QCOMPARE(read(u"db/main"_s), big);
+        QCOMPARE(dbcopies::save(db), QString());
+        QCOMPARE(dbcopies::usableCopy(db), 100);
+        QCOMPARE(read(u"before-update/100/db/main"_s), big);
+#endif
     }
 
     void pruning()

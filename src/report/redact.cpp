@@ -52,6 +52,20 @@ QString Redactor::line(const QString &text) const
                                     QRegularExpression::CaseInsensitiveOption);
         s.replace(re, u"<user>"_s);
     }
+    // what logs somebody in: a header with all it holds (a cookie header is
+    // many pairs), and any field whose name ends in one of these
+    static const QRegularExpression header(
+        u"(\\b(?:set-)?cookie\\s*:\\s*|\\b(?:proxy-)?authorization\"?\\s*[=:]\\s*\"?)(?![\\s\"{])[^\"'\\r\\n]+"_s,
+        QRegularExpression::CaseInsensitiveOption);
+    s = replaced(s, header, [](const auto &m) { return m.captured(1) + u"<hidden>"_s; });
+    static const QRegularExpression bearer(u"\\b(Bearer\\s+)[^\\s\"',;]+"_s, QRegularExpression::CaseInsensitiveOption);
+    s = replaced(s, bearer, [](const auto &m) { return m.captured(1) + u"<hidden>"_s; });
+    static const QRegularExpression login(
+        u"((?<![\\w-])[\\w-]*(?:cookies?|passwords?|passwd|passphrase|token|secret|[_-]key|apikey|api_hash|sessionid|session_id"
+        "|csrf|jwt|credentials?|mnemonic|seed|otp|pin|xs|c_user|datr)[\"']?\\s*[=:]\\s*)"
+        "(\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'|\\{[^}]*\\}|\\[[^\\]]*\\]|[^\\s,;}\\]]+)"_s,
+        QRegularExpression::CaseInsensitiveOption);
+    s = replaced(s, login, [](const auto &m) { return m.captured(1) + u"<hidden>"_s; });
     // values of fields that hold what people are called, write or look for
     // (the daemon's key=value and key="...", JSON's "key":"...")
     static const QRegularExpression field(
@@ -61,7 +75,8 @@ QString Redactor::line(const QString &text) const
         QRegularExpression::CaseInsensitiveOption);
     s = replaced(s, field, [](const auto &m) { return m.captured(1) + u"<hidden>"_s; });
     // of an address only the site
-    static const QRegularExpression url(u"\\b((?:https?|wss?)://)(?:[^\\s/@\"]*@)?([^\\s/\"'<>?#]+)[^\\s\"'<>]*"_s);
+    static const QRegularExpression url(u"\\b((?:https?|wss?)://)(?:[^\\s/@\"]*@)?([^\\s/\"'<>?#]+)[^\\s\"'<>]*"_s,
+                                        QRegularExpression::CaseInsensitiveOption);
     s = replaced(s, url, [](const auto &m) { return m.captured(1) + m.captured(2) + u"/…"_s; });
     static const QRegularExpression link(u"\\b(?:sgnl|tg|signalcaptcha|mxc|tsdevice)://?[^\\s\"'<>]+"_s);
     s = replaced(s, link, [this](const auto &m) { return named("link"_L1, m.captured()); });

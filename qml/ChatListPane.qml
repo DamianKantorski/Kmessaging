@@ -64,6 +64,7 @@ Item {
     // the text the shown results are for: while it differs, a search is under way
     property string searchedFor: ""
     function endSearch() { searchField.clear(); }
+    readonly property bool typing: searchField.activeFocus
     readonly property bool searching: !collapsed && searchField.typed.length > 0
 
     View {
@@ -222,7 +223,7 @@ Item {
             Layout.fillWidth: true
             visible: !!page.bridge && page.bridge.loggedOut && !page.collapsed
             type: Kirigami.MessageType.Error
-            text: qsTr("%1 has logged this computer out. New messages don't come and yours are not sent until you log in again; the chats stay.").arg(page.title)
+            text: qsTr("%1 has logged this device out. New messages don't come and yours are not sent until you log in again; the chats stay.").arg(page.title)
             actions: [
                 Kirigami.Action {
                     text: qsTr("Log in again")
@@ -415,6 +416,7 @@ Item {
             TapHandler {
                 enabled: !Desktop.phone
                 acceptedDevices: PointerDevice.TouchScreen
+                longPressThreshold: 0.3
                 onLongPressed: {
                     chatMenu.active = true;
                     chatMenu.item.popup();

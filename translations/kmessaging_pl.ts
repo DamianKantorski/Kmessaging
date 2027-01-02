@@ -48,6 +48,22 @@
         </translation>
     </message>
     <message>
+        <source>Too large for this network</source>
+        <translation>Za duże dla tej sieci</translation>
+    </message>
+    <message>
+        <source>Not sent: %1. It does not fit in what the network takes, a video not even in SD. It can go as a link instead.</source>
+        <translation>Nie wysłano: %1. Plik nie mieści się w limicie sieci, a film nawet w jakości SD. Można go wysłać jako link.</translation>
+    </message>
+    <message>
+        <source>The files go to Gofile (gofile.io), a service of its own, without an account; the chat gets a link to them. Whoever has the link can download them, and Gofile can read them, also when the chat itself is encrypted: lock them with a password to keep it out. It sees your IP address. It deletes the files after ten days without a download; you can delete them earlier in Settings, Storage.</source>
+        <translation>Pliki trafiają do Gofile (gofile.io), osobnego serwisu, bez zakładania konta, a na czat idzie link do nich. Pobrać może je każdy, kto ma link, a Gofile może je odczytać, nawet gdy sam czat jest szyfrowany. Żeby temu zapobiec, zabezpiecz je hasłem. Gofile widzi Twój adres IP. Usuwa pliki po dziesięciu dniach bez pobierania, a wcześniej usuniesz je w Ustawienia → Pamięć.</translation>
+    </message>
+    <message>
+        <source>Send as a link (Gofile)</source>
+        <translation>Wyślij jako link (Gofile)</translation>
+    </message>
+    <message>
         <source>The link has been sent</source>
         <translation>Link został wysłany</translation>
     </message>
@@ -1448,8 +1464,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Łączenie z siecią Session…</translation>
     </message>
     <message>
-        <source>%1 has logged this computer out. New messages don&apos;t come and yours are not sent until you log in again; the chats stay.</source>
-        <translation>%1 wylogował ten komputer. Nowe wiadomości nie przychodzą, a Twoje nie są wysyłane, dopóki nie zalogujesz się ponownie; czaty zostają.</translation>
+        <source>%1 has logged this device out. New messages don&apos;t come and yours are not sent until you log in again; the chats stay.</source>
+        <translation>%1 wylogował to urządzenie. Nowe wiadomości nie przychodzą, a Twoje nie są wysyłane, dopóki nie zalogujesz się ponownie; czaty zostają.</translation>
     </message>
     <message>
         <source>Log in again</source>
@@ -2056,6 +2072,34 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wyślij jako link (Gofile)</translation>
     </message>
     <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. The video (%3) will be made smaller, down to SD if need be.</source>
+        <translation>%1 przyjmuje pliki do %2. Film (%3) zostanie zmniejszony, w razie potrzeby aż do SD.</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. The photo (%3) will be made smaller.</source>
+        <translation>%1 przyjmuje pliki do %2. Zdjęcie (%3) zostanie zmniejszone.</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. %3 has %4 and will not go as it is.</source>
+        <translation>%1 przyjmuje pliki do %2. %3 ma %4 i bez zmniejszenia nie przejdzie.</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. %3 (%4) is too long to fit, even in SD.</source>
+        <translation>%1 przyjmuje pliki do %2. %3 (%4) jest za długi i nie zmieści się nawet w SD.</translation>
+    </message>
+    <message>
+        <source>%1 takes files up to %2. %3 (%4) is too large.</source>
+        <translation>%1 przyjmuje pliki do %2. %3 (%4) jest za duży.</translation>
+    </message>
+    <message>
+        <source>Make it smaller</source>
+        <translation>Zmniejsz</translation>
+    </message>
+    <message>
         <source>Lock:</source>
         <translation>Zabezpieczenie:</translation>
     </message>
@@ -2092,12 +2136,20 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Wysyłanie na Gofile: %1…</translation>
     </message>
     <message>
+        <source>Preparing %1 of %2…</source>
+        <translation>Przygotowuję %1 z %2…</translation>
+    </message>
+    <message>
         <source>Preparing %1 (%2 of %3)…</source>
         <translation>Przygotowywanie %1 (%2 z %3)…</translation>
     </message>
     <message>
         <source>Preparing %1…</source>
         <translation>Przygotowywanie %1…</translation>
+    </message>
+    <message>
+        <source>Preparing…</source>
+        <translation>Przygotowuję…</translation>
     </message>
     <message>
         <source>Cancel sending</source>
@@ -2295,13 +2347,6 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
-    <name>DialogLook</name>
-    <message>
-        <source>Close</source>
-        <translation>Zamknij</translation>
-    </message>
-</context>
-<context>
     <name>Desktop</name>
     <message>
         <source>Open Kmessaging</source>
@@ -2346,6 +2391,13 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     <message>
         <source>Yesterday</source>
         <translation>Wczoraj</translation>
+    </message>
+</context>
+<context>
+    <name>DialogLook</name>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
     </message>
 </context>
 <context>
@@ -2792,6 +2844,13 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
     </message>
 </context>
 <context>
+    <name>PhoneLayout</name>
+    <message>
+        <source>Linked chats</source>
+        <translation>Czaty łączone</translation>
+    </message>
+</context>
+<context>
     <name>ReactionBar</name>
     <message>
         <source>You</source>
@@ -2959,8 +3018,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ta wersja Kmessaging nie ma Session (zbudowana bez libsession-util).</translation>
     </message>
     <message>
-        <source>Messages without a phone number: your account is a key on this computer, and your Session ID is what others write to.</source>
-        <translation>Wiadomości bez numeru telefonu: Twoje konto to klucz na tym komputerze, a Session ID to adres, na który inni piszą.</translation>
+        <source>Messages without a phone number: your account is a key on this device, and your Session ID is what others write to.</source>
+        <translation>Wiadomości bez numeru telefonu: Twoje konto to klucz na tym urządzeniu, a Session ID to adres, na który inni piszą.</translation>
     </message>
     <message>
         <source>Create an account</source>
@@ -3340,6 +3399,22 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>W oknie: Ctrl + kółko myszy, Ctrl + plus / minus, Ctrl + 0.</translation>
     </message>
     <message>
+        <source>Animations</source>
+        <translation>Animacje</translation>
+    </message>
+    <message>
+        <source>Animate the interface</source>
+        <translation>Animuj interfejs</translation>
+    </message>
+    <message>
+        <source>Animation speed:</source>
+        <translation>Szybkość animacji:</translation>
+    </message>
+    <message>
+        <source>Networks, chats, settings and skins, the same on every screen. The bubble that falls apart has a speed of its own in Messages.</source>
+        <translation>Sieci, czaty, ustawienia i skórki, tak samo na każdym ekranie. Rozpadający się dymek ma własną prędkość w sekcji Wiadomości.</translation>
+    </message>
+    <message>
         <source>Bubble colours</source>
         <translation>Kolory dymków</translation>
     </message>
@@ -3392,8 +3467,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Nie da się odczytać tego pliku.</translation>
     </message>
     <message>
-        <source>Shown beside your own messages on every network, in place of the account&apos;s picture. It stays on this computer; your contacts don&apos;t see it.</source>
-        <translation>Pokazywane obok Twoich wiadomości we wszystkich sieciach zamiast zdjęcia z konta (przy ustawieniu „Rozmówców i moje”). Zostaje na tym komputerze, Twoi rozmówcy go nie widzą.</translation>
+        <source>Shown beside your own messages on every network, in place of the account&apos;s picture. It stays on this device; your contacts don&apos;t see it.</source>
+        <translation>Pokazywane obok Twoich wiadomości we wszystkich sieciach zamiast zdjęcia z konta (przy ustawieniu „Rozmówców i moje”). Zostaje na tym urządzeniu, Twoi rozmówcy go nie widzą.</translation>
     </message>
     <message>
         <source>Bubble look:</source>
@@ -3600,6 +3675,10 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Animacje są wyłączone w systemie</translation>
     </message>
     <message>
+        <source>Animations are off</source>
+        <translation>Animacje są wyłączone</translation>
+    </message>
+    <message>
         <source>New message sound</source>
         <translation>Dźwięk nowej wiadomości</translation>
     </message>
@@ -3728,12 +3807,12 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Instaluję wersję %1…</translation>
     </message>
     <message>
-        <source>%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.</source>
-        <translation>%1 ma konta na tym komputerze. Można je przenieść do tej wersji, wszystkie sieci naraz; ustawienia i tak są wspólne.</translation>
+        <source>%1 has accounts on this device. They can be moved to this version, all networks at once; the settings are shared by both already.</source>
+        <translation>%1 ma konta na tym urządzeniu. Można je przenieść do tej wersji, wszystkie sieci naraz; ustawienia i tak są wspólne.</translation>
     </message>
     <message>
-        <source>%1 has no accounts on this computer.</source>
-        <translation>%1 nie ma kont na tym komputerze.</translation>
+        <source>%1 has no accounts on this device.</source>
+        <translation>%1 nie ma kont na tym urządzeniu.</translation>
     </message>
     <message>
         <source>Kmessaging closes, the accounts are moved and it starts again. %1 will then be logged out of every network.</source>
@@ -3744,8 +3823,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>WhatsApp, Telegram, Messenger, Instagram, Signal i Session w jednej natywnej aplikacji: czaty ze wszystkich sieci w jednym oknie, w razie potrzeby obok siebie.</translation>
     </message>
     <message>
-        <source>The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE&apos;s Kirigami, for Linux and Windows.</source>
-        <translation>Konta łączą się z sieciami prosto z tego komputera, bez serwera pośredniczącego. Zbudowana na Qt i Kirigami z KDE, dla Linuksa i Windows.</translation>
+        <source>The accounts connect to the networks straight from this device, with no server in between. Built with Qt and KDE&apos;s Kirigami, for Linux and Windows.</source>
+        <translation>Konta łączą się z sieciami prosto z tego urządzenia, bez serwera pośredniczącego. Zbudowana na Qt i Kirigami z KDE, dla Linuksa i Windows.</translation>
     </message>
     <message>
         <source>An unofficial app, not affiliated with WhatsApp, Telegram, Meta, Signal or Session.</source>
@@ -3800,8 +3879,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Ten komputer przestanie odbierać Twoje wiadomości z Telegrama; czaty i pliki zostaną tu usunięte.</translation>
     </message>
     <message>
-        <source>No account on this computer.</source>
-        <translation>Brak konta na tym komputerze.</translation>
+        <source>No account on this device.</source>
+        <translation>Brak konta na tym urządzeniu.</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -4415,8 +4494,8 @@ Wpisz PIN bezpiecznego przechowywania Messengera, żeby przywrócić historię c
         <translation>Nie ma takiej emotki</translation>
     </message>
     <message>
-        <source>Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this computer.</source>
-        <translation>Animowane emotki do wysłania jednym kliknięciem. Zbiór jest pobierany z 7TV (7tv.app) na ten komputer.</translation>
+        <source>Animated emotes to send with one click. A set is downloaded from 7TV (7tv.app) to this device.</source>
+        <translation>Animowane emotki do wysłania jednym kliknięciem. Zbiór jest pobierany z 7TV (7tv.app) na to urządzenie.</translation>
     </message>
     <message>
         <source>Download the Gadu-Gadu emotes (19 MB)</source>

@@ -63,8 +63,8 @@ void View::onServiceConnectedChanged()
     if (s && reachable(s)) {
         resubscribe();
     } else {
-        m_sub = 0;
-        m_subService = nullptr;
+        // (let go of too: a service that lives on would go on feeding it)
+        dropSubscription();
         if (m_ready) {
             m_ready = false;
             Q_EMIT readyChanged();

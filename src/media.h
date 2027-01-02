@@ -69,6 +69,19 @@ QImage stillOf(const QString &path, int side, QString *error = nullptr);
 // ones into it turned), its shape kept, to even sizes; never up
 QString scaleIntoBox(int longSide, int shortSide);
 
+// what a video of that many seconds, with sound of audioBitrate (0: none), may
+// be for its file to stay within bytes: bits a second for the picture, and the
+// box it still looks well in at that rate. bitrate 0: no picture worth sending
+// fits
+struct Fit {
+    int bitrate = 0;
+    int longSide = 0;
+    int shortSide = 0;
+};
+Fit fitInto(qint64 bytes, double seconds, int audioBitrate);
+// the box for a rate, full HD down to SD (854x480)
+Fit fitRate(int bitrate);
+
 // whether this build of the libraries has the encoder / decoder
 bool hasEncoder(const char *name);
 bool hasDecoder(const char *name);

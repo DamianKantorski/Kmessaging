@@ -120,9 +120,16 @@ func (c *Connector) mediaURI(hash string) id.ContentURIString {
 	return id.ContentURIString("mxc://" + c.Server + "/" + hash)
 }
 
+// extFor: the ending a file is kept under. The name is the network's: of it
+// only letters and digits (a colon is something else on Windows, and a zero
+// byte no file can have)
 func extFor(fileName, mimeType string) string {
-	if ext := filepath.Ext(fileName); ext != "" && len(ext) <= 6 {
-		return strings.ToLower(ext)
+	ext := strings.ToLower(filepath.Ext(fileName))
+	plain := strings.TrimLeft(ext, ".") != "" && strings.IndexFunc(ext[min(1, len(ext)):], func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9')
+	}) < 0
+	if plain && len(ext) <= 6 {
+		return ext
 	}
 	if exts, _ := mime.ExtensionsByType(mimeType); len(exts) > 0 {
 		return exts[0]

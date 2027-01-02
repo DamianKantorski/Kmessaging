@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kmessaging
+import "Helpers.js" as H
 
 // Ustawienia in a window of their own, like a KDE app's settings: the
 // categories down the left side, a page each. Everything applies at once and
@@ -30,6 +31,8 @@ QQC2.ApplicationWindow {
     function back() {
         if (Desktop.phone && pageOpen)
             pageOpen = false;
+        else if (moves)
+            depart.restart();
         else
             close();
     }
@@ -43,7 +46,92 @@ QQC2.ApplicationWindow {
     readonly property var wall: Settings.backgroundFor(wallFor, Settings.serviceBackgrounds)
     function setWall(key, value) { Settings.setBackgroundFor(wallFor, key, value); }
 
+    // ---- on a phone nothing comes or goes at once
+    readonly property bool moves: Desktop.phone && Motion.on
+    // the window's content: 0 not there .. 1
+    property real there: 1
+    // a page just opened (or the list of them, gone back to) on its way in
+    property real turned: 1
+    property int turnedFrom: 1
+    onPageOpenChanged: {
+        if (!moves || !visible)
+            return;
+        turnedFrom = pageOpen ? 1 : -1;
+        turned = 0;
+        turning.frames = 0;
+        turning.start();
+    }
+    // (once it is made and has been drawn: the long frames are not of the move)
+    FrameAnimation {
+        id: turning
+        property int frames: 0
+        onTriggered: {
+            if (++frames < 3)
+                return;
+            stop();
+            turn.restart();
+        }
+    }
+    FrameAnimation {
+        id: arriving
+        property int frames: 0
+        onTriggered: {
+            if (++frames < 3)
+                return;
+            stop();
+            arrive.restart();
+        }
+    }
+    // the page in front comes in again
+    function showSpeed() {
+        if (!Motion.on)
+            return;
+        turnedFrom = 1;
+        turned = 0;
+        turning.frames = 0;
+        turning.start();
+    }
+    NumberAnimation { id: turn; target: dialog; property: "turned"; from: 0; to: 1; duration: Motion.ms(240); easing.type: Easing.OutCubic }
+    NumberAnimation { id: arrive; target: dialog; property: "there"; to: 1; duration: Motion.ms(210); easing.type: Easing.OutCubic }
+    NumberAnimation { id: depart; target: dialog; property: "there"; to: 0; duration: Motion.ms(90); onFinished: { dialog.close(); dialog.there = 1; } }
+
+    // another skin: the old look fades off the new one, here and in the main
+    // window where both are seen
+    function wear(id) {
+        if (Skins.active === id)
+            return;
+        let covers = [], waiting = 0;
+        const put = () => {
+            if (--waiting > 0)
+                return;
+            Skins.active = id;
+            for (const c of covers)
+                c.uncover();
+        };
+        if (Motion.on) {
+            // (counted before the first picture can be there)
+            const both = Desktop.phone ? [oldLook] : [oldLook, root.oldLook];
+            waiting = both.length + 1;
+            for (const c of both) {
+                if (c.cover(put))
+                    covers.push(c);
+                else
+                    --waiting;
+            }
+        } else {
+            waiting = 1;
+        }
+        put();
+    }
+    LookFade { id: oldLook; over: dialog }
+
     function open() {
+        if (moves && !visible) {
+            depart.stop();
+            there = 0;
+            arriving.frames = 0;
+            arriving.start();
+        }
         show();
         raise();
         requestActivate();
@@ -96,7 +184,7 @@ QQC2.ApplicationWindow {
         onAccepted: {
             const id = Skins.install(Desktop.localPath(selectedFile));
             if (id !== "")
-                Skins.active = id;
+                dialog.wear(id);
         }
     }
 
@@ -189,7 +277,7 @@ QQC2.ApplicationWindow {
         checked: Skins.active === skin.id
         // (a click must not break the binding: the C++ side decides)
         onClicked: {
-            Skins.active = skin.id;
+            dialog.wear(skin.id);
             checked = Qt.binding(() => Skins.active === card.skin.id);
         }
         Accessible.name: skin.name
@@ -351,7 +439,7 @@ QQC2.ApplicationWindow {
                     readonly property bool custom: modelData.mine ? Settings.ownBubble.valid : Settings.otherBubble.valid
                     readonly property color bg: modelData.mine
                         ? (Settings.ownBubble.valid ? Settings.ownBubble : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.28)))
-                        : (Settings.otherBubble.valid ? Settings.otherBubble : Kirigami.Theme.alternateBackgroundColor)
+                        : (Settings.otherBubble.valid ? Settings.otherBubble : H.bubbleOn(Kirigami.Theme.backgroundColor, Kirigami.Theme.alternateBackgroundColor, Kirigami.Theme.textColor))
                     Layout.alignment: modelData.mine ? Qt.AlignRight : Qt.AlignLeft
                     radius: Math.min(height / 2, Math.round(Settings.chatPixelSize * Settings.bubbleRounding))
                     color: bg
@@ -518,7 +606,7 @@ QQC2.ApplicationWindow {
             topRightRadius: topLeftRadius
             bottomLeftRadius: row.last ? dialog.cardRadius : 0
             bottomRightRadius: bottomLeftRadius
-            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on color { ColorAnimation { duration: Motion.ms(100) } }
         }
         contentItem: Item {
             Kirigami.Icon {
@@ -542,6 +630,24 @@ QQC2.ApplicationWindow {
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
             }
         }
+    }
+
+    // one page after another in a window (the list of them is at the side)
+    PageTurn {
+        id: pageTurn
+        parent: dialog.contentItem
+        // (over the pages, where they are now; in their layout it would be one
+        // more row of it)
+        function turnPage(to) {
+            const at = pages.mapToItem(parent, 0, 0);
+            x = at.x;
+            y = at.y;
+            width = pages.width;
+            height = pages.height;
+            play(pages, to, to - pages.currentIndex);
+        }
+        z: 1
+        down: Kirigami.Units.gridUnit * 2
     }
 
     // made when first looked at, all of them together take a second on a phone
@@ -583,11 +689,18 @@ QQC2.ApplicationWindow {
     header: PhoneBar {
         title: dialog.pageOpen ? dialog.categories[dialog.page].name : dialog.title
         onBack: dialog.back()
+        opacity: dialog.there
     }
 
     RowLayout {
         anchors.fill: parent
         spacing: 0
+        opacity: dialog.there * dialog.turned
+        layer.enabled: Desktop.phone && opacity > 0 && opacity < 1
+        transform: Translate {
+            x: (1 - dialog.turned) * dialog.turnedFrom * Kirigami.Units.gridUnit * 3
+            y: (1 - dialog.there) * Kirigami.Units.gridUnit * 1.5
+        }
 
         // on a phone as in its own settings: a row each, in groups on cards
         Flickable {
@@ -676,9 +789,17 @@ QQC2.ApplicationWindow {
             spacing: 0
 
             StackLayout {
+                id: pages
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: dialog.page
+                readonly property int wanted: dialog.page
+                onWantedChanged: {
+                    if (!Desktop.phone && dialog.visible)
+                        pageTurn.turnPage(wanted);
+                    else
+                        currentIndex = wanted;
+                }
+                Component.onCompleted: currentIndex = wanted
 
                 PageLoader {
                 at: 0
@@ -1024,6 +1145,64 @@ QQC2.ApplicationWindow {
                     font: Kirigami.Theme.smallFont
                 }
 
+                // ------------------------------------------------------ animations
+                SectionTitle {
+                    text: qsTr("Animations")
+                    follows: true
+                }
+                SectionLine {}
+                LongSwitch {
+                    Layout.fillWidth: true
+                    text: qsTr("Animate the interface")
+                    checked: Settings.animations
+                    onToggled: Settings.animations = checked
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: Settings.animations && !Motion.on
+                    wrapMode: Text.Wrap
+                    text: qsTr("Animations are off in the system")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+                QQC2.Label { text: qsTr("Animation speed:"); enabled: Motion.on; Layout.topMargin: Kirigami.Units.smallSpacing }
+                RowLayout {
+                    Layout.fillWidth: true
+                    enabled: Motion.on
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        // 25% .. 400%, with 100% in the middle: each step
+                        // is as much faster than the one before
+                        from: -1
+                        to: 1
+                        stepSize: 0.1
+                        value: Math.log(Settings.animationSpeed) / Math.log(4)
+                        onMoved: Settings.animationSpeed = Math.pow(4, value)
+                        // (this page comes in again, to see it on)
+                        onPressedChanged: if (!pressed) dialog.showSpeed()
+                    }
+                    QQC2.Label {
+                        text: Math.round(Settings.animationSpeed * 100) + "%"
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+                    }
+                    QQC2.ToolButton {
+                        icon.name: "edit-undo"
+                        display: QQC2.AbstractButton.IconOnly
+                        text: qsTr("Reset to 100%")
+                        enabled: Settings.animationSpeed !== 1
+                        onClicked: { Settings.animationSpeed = 1; dialog.showSpeed(); }
+                        QQC2.ToolTip.text: text
+                        QQC2.ToolTip.visible: hovered
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Networks, chats, settings and skins, the same on every screen. The bubble that falls apart has a speed of its own in Messages.")
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
+                    font: Kirigami.Theme.smallFont
+                }
+
                 // --------------------------------------------------- bubble colours
                 SectionTitle {
                     text: qsTr("Bubble colours")
@@ -1093,7 +1272,7 @@ QQC2.ApplicationWindow {
                 QQC2.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: qsTr("Shown beside your own messages on every network, in place of the account's picture. It stays on this computer; your contacts don't see it.")
+                    text: qsTr("Shown beside your own messages on every network, in place of the account's picture. It stays on this device; your contacts don't see it.")
                     color: Qt.alpha(Kirigami.Theme.textColor, 0.75)
                     font: Kirigami.Theme.smallFont
                 }
@@ -1530,7 +1709,7 @@ QQC2.ApplicationWindow {
                     id: dustSample
                     Layout.fillWidth: true
                     implicitHeight: Kirigami.Units.gridUnit * 5
-                    readonly property bool works: Kirigami.Units.longDuration > 1 && GraphicsInfo.api !== GraphicsInfo.Software
+                    readonly property bool works: Motion.on && GraphicsInfo.api !== GraphicsInfo.Software
                     function play() {
                         if (!works)
                             return;
@@ -1553,12 +1732,12 @@ QQC2.ApplicationWindow {
                         Text {
                             id: sampleText
                             anchors.centerIn: parent
-                            text: dustSample.works ? qsTr("Click to see it 👋") : qsTr("Animations are off in the system")
+                            text: dustSample.works ? qsTr("Click to see it 👋") : Settings.animations ? qsTr("Animations are off in the system") : qsTr("Animations are off")
                             color: Settings.ownBubble.valid ? Settings.textOn(Settings.ownBubble) : Kirigami.Theme.textColor
                             font.pixelSize: Settings.chatPixelSize
                         }
                         TapHandler { onTapped: if (!sampleDust.active) dustSample.play() }
-                        NumberAnimation on opacity { id: back; running: false; from: 0; to: 1; duration: Kirigami.Units.longDuration }
+                        NumberAnimation on opacity { id: back; running: false; from: 0; to: 1; duration: Motion.ms(200) }
                     }
                     Loader {
                         id: sampleDust
@@ -1569,7 +1748,7 @@ QQC2.ApplicationWindow {
                             source: sampleBubble
                             area: Qt.rect(-4, -4, sampleBubble.width + 8, sampleBubble.height + 8)
                             direction: -1
-                            duration: 3125 * Math.max(0.4, Math.min(2, Kirigami.Units.longDuration / 200)) / Settings.dustSpeed
+                            duration: 1900 * Motion.system / Settings.dustSpeed
                             onFinished: { sampleBubble.opacity = 0; sampleDust.active = false; back.start(); }
                         }
                     }
@@ -1819,7 +1998,7 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     visible: SessionNet.available && !SessionNet.ready
-                    text: qsTr("No account on this computer.")
+                    text: qsTr("No account on this device.")
                 }
                 GridLayout {
                     Layout.fillWidth: true
@@ -2327,8 +2506,8 @@ QQC2.ApplicationWindow {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     wrapMode: Text.Wrap
                     text: Updater.otherHasAccounts
-                          ? qsTr("%1 has accounts on this computer. They can be moved to this version, all networks at once; the settings are shared by both already.").arg(Updater.otherName)
-                          : qsTr("%1 has no accounts on this computer.").arg(Updater.otherName)
+                          ? qsTr("%1 has accounts on this device. They can be moved to this version, all networks at once; the settings are shared by both already.").arg(Updater.otherName)
+                          : qsTr("%1 has no accounts on this device.").arg(Updater.otherName)
                 }
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true
@@ -2398,7 +2577,7 @@ QQC2.ApplicationWindow {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("The accounts connect to the networks straight from this computer, with no server in between. Built with Qt and KDE's Kirigami, for Linux and Windows.")
+                        text: qsTr("The accounts connect to the networks straight from this device, with no server in between. Built with Qt and KDE's Kirigami, for Linux and Windows.")
                     }
                     QQC2.Label {
                         Layout.fillWidth: true

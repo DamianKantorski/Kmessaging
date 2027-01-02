@@ -28,9 +28,32 @@ Item {
         player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play();
     }
 
+    // the whole screen, and back to what the window was: also when the film is
+    // left, or the app stays there without the phone's bars
+    readonly property bool full: root.visibility === Window.FullScreen
+    property int before: Window.Windowed
+    function fullScreen(on) {
+        if (on === full)
+            return;
+        if (on) {
+            before = root.visibility;
+            root.showFullScreen();
+        } else {
+            root.visibility = before;
+        }
+    }
+
+    // a finger's: to the next one, or down and away
+    property bool swipes: false
+    property bool canBack: false
+    property bool canForward: false
+    signal stepped(int by)
+    signal dismissed()
+
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     onPlayingChanged: Desktop.keepLit(playing)
     Component.onDestruction: {
+        fullScreen(false);
         Desktop.keepLit(false);
         player.stop();
     }
@@ -50,9 +73,43 @@ Item {
         anchors.fill: parent
         anchors.topMargin: pane.topInset
         anchors.bottomMargin: controls.height + Kirigami.Units.largeSpacing
+        transform: Translate { id: dragged }
+        DragHandler {
+            target: null
+            enabled: pane.swipes
+            onActiveChanged: {
+                if (active) {
+                    settle.stop();
+                    return;
+                }
+                const dx = dragged.x, far = Math.min(pane.width, pane.height) * 0.2;
+                if (Math.abs(dx) > far && (dx > 0 ? pane.canBack : pane.canForward)) {
+                    dragged.x = 0;
+                    pane.stepped(dx > 0 ? -1 : 1);
+                } else if (dragged.y > far) {
+                    pane.dismissed();
+                } else {
+                    settle.start();
+                }
+            }
+            onActiveTranslationChanged: {
+                if (!active)
+                    return;
+                const t = activeTranslation;
+                const aside = Math.abs(t.x) > Math.abs(t.y);
+                // (held back where there is nothing that way)
+                dragged.x = aside ? t.x * ((t.x > 0 ? pane.canBack : pane.canForward) ? 1 : 0.25) : 0;
+                dragged.y = aside ? 0 : Math.max(0, t.y);
+            }
+        }
+        ParallelAnimation {
+            id: settle
+            NumberAnimation { target: dragged; property: "x"; to: 0; duration: Motion.ms(150); easing.type: Easing.OutCubic }
+            NumberAnimation { target: dragged; property: "y"; to: 0; duration: Motion.ms(150); easing.type: Easing.OutCubic }
+        }
         TapHandler {
             onTapped: pane.toggle()
-            onDoubleTapped: root.visibility === Window.FullScreen ? root.showNormal() : root.showFullScreen()
+            onDoubleTapped: pane.fullScreen(!pane.full)
         }
     }
 
@@ -125,12 +182,17 @@ Item {
         QQC2.ToolButton {
             Layout.row: Desktop.phone ? 1 : 0
             Layout.column: Desktop.phone ? 2 : 5
-            icon.name: root.visibility === Window.FullScreen ? "view-restore" : "view-fullscreen"
+            icon.name: pane.full ? "view-restore" : "view-fullscreen"
             icon.color: "white"
-            onClicked: root.visibility === Window.FullScreen ? root.showNormal() : root.showFullScreen()
+            onClicked: pane.fullScreen(!pane.full)
         }
     }
 
+    Shortcut {
+        sequences: [StandardKey.Back, "Escape"]
+        enabled: pane.full
+        onActivated: pane.fullScreen(false)
+    }
     Shortcut {
         sequence: "Space"
         onActivated: pane.toggle()
@@ -145,6 +207,6 @@ Item {
     }
     Shortcut {
         sequence: "F"
-        onActivated: root.visibility === Window.FullScreen ? root.showNormal() : root.showFullScreen()
+        onActivated: pane.fullScreen(!pane.full)
     }
 }

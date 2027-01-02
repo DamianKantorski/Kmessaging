@@ -92,8 +92,8 @@ Item {
     }
     ParallelAnimation {
         id: back
-        NumberAnimation { target: picture; property: "x"; to: 0; duration: 150; easing.type: Easing.OutCubic }
-        NumberAnimation { target: picture; property: "y"; to: 0; duration: 150; easing.type: Easing.OutCubic }
+        NumberAnimation { target: picture; property: "x"; to: 0; duration: Motion.ms(150); easing.type: Easing.OutCubic }
+        NumberAnimation { target: picture; property: "y"; to: 0; duration: Motion.ms(150); easing.type: Easing.OutCubic }
     }
 
     PinchHandler {

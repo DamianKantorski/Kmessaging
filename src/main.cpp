@@ -153,6 +153,12 @@ static int run(int argc, char *argv[])
     if (!qEnvironmentVariableIsSet("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"))
         qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", "");
 
+    // Animations by the clock, not by counted frames: Qt moves them on by a
+    // frame's time at each one, as long as the screen it was told of, and where
+    // frames are late or the screen is another they went slower or faster
+    if (!qEnvironmentVariableIsSet("QSG_USE_SIMPLE_ANIMATION_DRIVER"))
+        qputenv("QSG_USE_SIMPLE_ANIMATION_DRIVER", "1");
+
     applog::start();
 #ifdef Q_OS_ANDROID
     if (argc > 1 && std::strcmp(argv[argc - 1], "--hidden") == 0)
@@ -263,6 +269,9 @@ static int run(int argc, char *argv[])
     parser.process(app);
     if (parser.isSet(mobile))
         Desktop::setPhone(true);
+    // a menu under a held finger: Android's own half a second feels late
+    if (Desktop::isPhone())
+        QGuiApplication::styleHints()->setMousePressAndHoldInterval(300);
 #ifndef Q_OS_ANDROID
     if (const qint64 pid = parser.value(after).toLongLong(); pid > 0) {
 #ifdef Q_OS_WIN

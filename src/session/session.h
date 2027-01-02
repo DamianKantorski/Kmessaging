@@ -212,6 +212,7 @@ private:
     void fetchFile(qint64 messageId, int index, Reply reply);
     // a message's first file, when it is a picture Qt cannot read: its JPEG
     // copy made (off the GUI thread), then the bubble sent again
+    void showAgain(const session::client::Message &m);
     void ensureDisplayCopy(const session::client::Message &m, size_t index = 0);
     // a message's pictures fetched without a click (the bubble's one, or all
     // of an album's), and their JPEG copies made

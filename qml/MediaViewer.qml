@@ -91,7 +91,8 @@ QQC2.Popup {
     modal: true
     focus: true
     padding: 0
-    closePolicy: QQC2.Popup.CloseOnEscape
+    // (from a film over the whole screen the first one leads back to the window)
+    closePolicy: video.item && video.item.full ? QQC2.Popup.NoAutoClose : QQC2.Popup.CloseOnEscape
 
     onClosed: {
         source = "";
@@ -149,6 +150,11 @@ QQC2.Popup {
                 item.fallbackDuration = Qt.binding(() => viewer.media.duration_ms || 0);
                 item.topInset = Qt.binding(() => topBar.height);
                 item.source = Qt.binding(() => viewer.source);
+                item.swipes = Desktop.phone;
+                item.canBack = Qt.binding(() => viewer.canBack);
+                item.canForward = Qt.binding(() => viewer.canForward);
+                item.stepped.connect(by => viewer.step(by));
+                item.dismissed.connect(() => viewer.close());
                 item.arrowsSeek = Qt.binding(() => viewer.gallery.length <= 1);
             }
         }

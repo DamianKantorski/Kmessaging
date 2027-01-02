@@ -41,7 +41,7 @@ Item {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: qsTr("Messages without a phone number: your account is a key on this computer, and your Session ID is what others write to.")
+                text: qsTr("Messages without a phone number: your account is a key on this device, and your Session ID is what others write to.")
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.8)
             }
             QQC2.Button {

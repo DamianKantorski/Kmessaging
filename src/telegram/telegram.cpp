@@ -487,6 +487,11 @@ void TelegramClient::handleUpdate(const QJsonObject &u)
             if (vu.changes_size())
                 emitUpdate(s, vu);
         }
+        // what answers them showed them
+        for (const QJsonValue &v : ids) {
+            m_quoted.remove({chat, num(v)});
+            refreshMessage(chat, num(v));
+        }
     }
 }
 

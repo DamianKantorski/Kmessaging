@@ -99,17 +99,29 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	// (came in 0.11)
-	var has int
-	err = db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('room') WHERE name = 'blocked'`).Scan(&has)
-	if err == nil && has == 0 {
-		_, err = db.Exec(`ALTER TABLE room ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0`)
-	}
-	if err != nil {
+	if err = addBlocked(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
 	return &Store{db: db}, nil
+}
+
+// addBlocked: a column that came in 0.11. Looked for and added in one
+// transaction, so that of two at once one finds it there
+func addBlocked(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var has int
+	if err = tx.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('room') WHERE name = 'blocked'`).Scan(&has); err != nil || has > 0 {
+		return err
+	}
+	if _, err = tx.Exec(`ALTER TABLE room ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0`); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -420,11 +432,21 @@ func (s *Store) Event(ctx context.Context, id string) (*Event, error) {
 	return e, err
 }
 
-// SetEdited puts the newest content of an edit on the original event
+// what the edits of a deleted message said goes with it
+const forgetEdits = `UPDATE event SET content = '{}' WHERE relates = ? AND rel_type = 'm.replace'`
+
+// SetEdited puts the newest content of an edit on the original event; on a
+// deleted one nothing, and the edit's own words go too
 func (s *Store) SetEdited(ctx context.Context, id string, content json.RawMessage) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.db.ExecContext(ctx, `UPDATE event SET edited = ? WHERE id = ?`, string(content), id)
+	res, err := s.db.ExecContext(ctx, `UPDATE event SET edited = ? WHERE id = ? AND redacted = 0`, string(content), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		_, err = s.db.ExecContext(ctx, forgetEdits, id)
+	}
 	return err
 }
 
@@ -436,6 +458,10 @@ func (s *Store) SetRedacted(ctx context.Context, id, me string) (*Event, error) 
 		return nil, err
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE event SET redacted = 1, content = '{}', edited = '' WHERE id = ?`, id); err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, forgetEdits, id); err != nil {
 		_ = tx.Rollback()
 		return nil, err
 	}

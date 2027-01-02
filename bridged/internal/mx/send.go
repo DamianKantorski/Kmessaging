@@ -3,6 +3,7 @@ package mx
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go.mau.fi/util/ptr"
 	"time"
@@ -196,6 +197,14 @@ func (c *Connector) mediaContent(ctx context.Context, m MediaInfo) (*event.Messa
 }
 
 func (c *Connector) Edit(ctx context.Context, roomID, target, text string) (id.EventID, error) {
+	// (one deleted meanwhile, on the phone say: its new words would go out)
+	if e, err := c.Store.Event(ctx, target); err != nil {
+		return "", err
+	} else if e == nil || e.Redacted {
+		return "", errors.New("the message is no longer there")
+	} else if e.Sender != string(c.MeMXID()) {
+		return "", errors.New("somebody else's message can't be changed")
+	}
 	content := &event.MessageEventContent{MsgType: event.MsgText, Body: " * " + text,
 		NewContent: &event.MessageEventContent{MsgType: event.MsgText, Body: text}}
 	content.RelatesTo = (&event.RelatesTo{}).SetReplace(id.EventID(target))

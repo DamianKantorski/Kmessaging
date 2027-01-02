@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(kmessaging VERSION 0.11.1 LANGUAGES CXX)
+project(kmessaging VERSION 0.11.2 LANGUAGES CXX)
 
 # The flavour: the development line (branch dev, default ON there) builds
 # kmessaging-dev, with its own binary, desktop entry, icon, notifications and
@@ -409,7 +409,7 @@ qt_add_qml_module(kmcore
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
         src/emojifont.h src/emojifont.cpp
-        src/outbox.h src/outbox.cpp src/albums.h
+        src/outbox.h src/outbox.cpp src/albums.h src/openable.h
         src/links/sealed.h src/links/sealed.cpp
         src/links/filelinks.h src/links/filelinks.cpp
         src/media.h src/media.cpp
@@ -464,6 +464,7 @@ else()
     set(KM_APP_SYSTEM src/autostart.h src/autostart.cpp src/desktop_tray.cpp src/desktopplatform.h src/desktopplatform.cpp
         src/bridge/olddaemon.h src/bridge/olddaemon.cpp)
 endif()
+set_source_files_properties(qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(kmessaging
     URI Kmessaging
     VERSION 1.0
@@ -489,6 +490,10 @@ qt_add_qml_module(kmessaging
         qml/AppWindow.qml
         qml/KeyboardSpace.qml
         qml/PhoneBar.qml
+        qml/PhoneLayout.qml
+        qml/Motion.qml
+        qml/PageTurn.qml
+        qml/LookFade.qml
         qml/OnDemand.qml
         qml/DialogLook.qml
         qml/DialogBox.qml
@@ -510,6 +515,7 @@ qt_add_qml_module(kmessaging
         qml/TabItem.qml
         qml/MessageDelegate.qml
         qml/MediaBox.qml
+        qml/QuotePicture.qml
         qml/AlbumGrid.qml
         qml/LottieSticker.qml
         qml/ScaledMenu.qml

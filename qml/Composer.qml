@@ -71,6 +71,8 @@ QQC2.Control {
     // as its network says; null while that isn't known: then nothing is held back
     property var takes: null
     property string takesOf: ""
+    // how large they may be, in bytes, where the network says: {video: 25000000, ...}
+    property var sizes: ({})
     function askTakes() {
         if (attachments.length === 0 || takesOf === chatId || chatId === "")
             return;
@@ -80,6 +82,7 @@ QQC2.Control {
             // Telegram and Session: any
             const all = ["*/*"];
             takes = {image: all, video: all, audio: all, file: all};
+            sizes = {};
             return;
         }
         takes = null;
@@ -87,11 +90,12 @@ QQC2.Control {
             if (composer.takesOf !== chat)
                 return;
             composer.takes = err ? null : res.kinds;
+            composer.sizes = err ? {} : res.sizes || {};
             if (err)
                 composer.takesOf = ""; // asked again with the next file
         });
     }
-    onChatIdChanged: { takes = null; takesOf = ""; askTakes(); }
+    onChatIdChanged: { takes = null; sizes = {}; takesOf = ""; askTakes(); }
     // a file as it would go: a photo or a video is converted if it must be
     function kindOf(path, document) {
         const major = Desktop.mimeOf(path).split("/")[0];
@@ -111,6 +115,45 @@ QQC2.Control {
     // those the network would refuse
     readonly property var refused: takes === null ? [] : attachments.filter(p => !taken(p, asDocument))
 
+    // larger than the network takes: a photo or a video is made smaller
+    // (Outbox), unless it is to go as it is or is too long for that
+    readonly property var large: asLink ? [] : attachments.filter(p => {
+        const most = sizes[kindOf(p, asDocument)] || 0;
+        return most > 0 && Desktop.fileSize(p) > most;
+    })
+    onLargeChanged: {
+        for (const p of large)
+            if (kindOf(p, false) === "video")
+                Outbox.askLength(p);
+    }
+    function shrinks(path) {
+        const kind = kindOf(path, false);
+        return (kind === "image" && Desktop.mimeOf(path) !== "image/gif")
+            || (kind === "video" && !Outbox.tooLong(sizes.video || 0, Outbox.lengths[path] || 0));
+    }
+    readonly property var tooLarge: large.filter(p => asDocument || quality === Outbox.Original || !shrinks(p))
+    // in the limit's own megabytes (of 1000 or 1024), so that the two compare
+    function inMegabytes(bytes, most) {
+        const n = bytes / (most % 1048576 === 0 ? 1048576 : 1000000);
+        return qsTr("%1 MB").arg(Number(n).toLocaleString(Qt.locale(), "f", n < 100 && n % 1 !== 0 ? 1 : 0));
+    }
+    function largeSaid() {
+        const path = (tooLarge.length > 0 ? tooLarge : large)[0];
+        if (!path)
+            return "";
+        const most = sizes[kindOf(path, asDocument)], network = displayOf(Messenger.serviceOf(chatId));
+        const limit = inMegabytes(most, most), size = inMegabytes(Desktop.fileSize(path), most), name = path.split("/").pop();
+        if (tooLarge.length === 0)
+            return kindOf(path, false) === "video"
+                ? qsTr("%1 takes files up to %2. The video (%3) will be made smaller, down to SD if need be.").arg(network).arg(limit).arg(size)
+                : qsTr("%1 takes files up to %2. The photo (%3) will be made smaller.").arg(network).arg(limit).arg(size);
+        if (shrinks(path))
+            return qsTr("%1 takes files up to %2. %3 has %4 and will not go as it is.").arg(network).arg(limit).arg(name).arg(size);
+        return kindOf(path, false) === "video"
+            ? qsTr("%1 takes files up to %2. %3 (%4) is too long to fit, even in SD.").arg(network).arg(limit).arg(name).arg(size)
+            : qsTr("%1 takes files up to %2. %3 (%4) is too large.").arg(network).arg(limit).arg(name).arg(size);
+    }
+
     property bool readOnly: false
     property alias text: input.text
 
@@ -129,6 +172,11 @@ QQC2.Control {
     }
 
     function focusInput() { input.forceActiveFocus() }
+    // after a picker: a phone's keyboard is not asked for by it
+    function backToInput() {
+        if (!Desktop.phone)
+            focusInput();
+    }
 
     // Telegram's own: stickers and GIFs from its library, voice messages
     readonly property bool telegram: chatId.startsWith("tg:")
@@ -139,7 +187,7 @@ QQC2.Control {
             p.reply_to = composer.replyTo.id;
         Messenger.call("send_media", p);
         composer.replyTo = null;
-        focusInput();
+        backToInput();
     }
     // the microphone: a voice message, sent when stopped
     readonly property bool voiceAvailable: chatId !== ""
@@ -168,7 +216,7 @@ QQC2.Control {
     // emoji: at the cursor, from the picker or a hint
     function insertEmoji(e) {
         input.insert(input.cursorPosition, e);
-        focusInput();
+        backToInput();
     }
     // the word an emoji hint is for (":query" for a lookup), "" for none
     property string dismissedHint: ""
@@ -470,6 +518,34 @@ QQC2.Control {
                 }
             }
         }
+        // larger than the network takes: what becomes of it, and the way round
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: composer.large.length > 0 && composer.refused.length === 0
+            type: composer.tooLarge.length > 0 ? Kirigami.MessageType.Warning : Kirigami.MessageType.Information
+            text: composer.largeSaid()
+            actions: [
+                Kirigami.Action {
+                    visible: composer.tooLarge.some(p => composer.shrinks(p))
+                    text: qsTr("Make it smaller")
+                    icon.name: "zoom-out"
+                    onTriggered: {
+                        composer.asDocument = false;
+                        if (composer.quality === Outbox.Original)
+                            composer.quality = Outbox.High;
+                    }
+                },
+                Kirigami.Action {
+                    visible: composer.tooLarge.length > 0
+                    text: qsTr("Send as a link (Gofile)")
+                    icon.name: "link"
+                    onTriggered: {
+                        composer.optionsOpen = true;
+                        composer.linkFiles(true);
+                    }
+                }
+            ]
+        }
         Flow {
             visible: composer.optionsShown && !composer.asLink && (composer.documentsTaken || composer.hasMedia)
             Layout.fillWidth: true
@@ -606,15 +682,17 @@ QQC2.Control {
                     : preparingRow.state.stage === "lock" ? qsTr("Locking %1…").arg(preparingRow.state.name)
                     : preparingRow.state.stage === "upload" ? qsTr("Uploading %1 to Gofile…").arg(preparingRow.state.name)
                     : preparingRow.state.count > 1
-                        ? qsTr("Preparing %1 (%2 of %3)…").arg(preparingRow.state.name).arg(preparingRow.state.index + 1).arg(preparingRow.state.count)
-                        : qsTr("Preparing %1…").arg(preparingRow.state.name)
+                        // (a phone has no room for the names, its own inventions mostly)
+                        ? Desktop.phone ? qsTr("Preparing %1 of %2…").arg(preparingRow.state.index + 1).arg(preparingRow.state.count)
+                        : qsTr("Preparing %1 (%2 of %3)…").arg(preparingRow.state.name).arg(preparingRow.state.index + 1).arg(preparingRow.state.count)
+                        : Desktop.phone ? qsTr("Preparing…") : qsTr("Preparing %1…").arg(preparingRow.state.name)
             }
             // a plain bar like the app's download ones: the desktop style's
             // ProgressBar came out 0 px high here
             Rectangle {
                 id: track
                 readonly property real fraction: preparingRow.state ? preparingRow.state.fraction : -1
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                Layout.preferredWidth: Kirigami.Units.gridUnit * (Desktop.phone ? 7 : 10)
                 Layout.preferredHeight: Math.round(Kirigami.Units.smallSpacing * 1.5)
                 radius: height / 2
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
@@ -743,7 +821,7 @@ QQC2.Control {
                         y: -height - Kirigami.Units.smallSpacing
                         onPicked: e => composer.insertEmoji(e)
                         onClosed: {
-                            composer.focusInput();
+                            composer.backToInput();
                             // no hint for what the picker just put in
                             Qt.callLater(composer.releaseHint);
                         }
@@ -773,9 +851,9 @@ QQC2.Control {
                         onEmotePicked: (set, emote) => {
                             Emotes.send(composer.chatId, set, emote, composer.replyTo ? composer.replyTo.id : "");
                             composer.replyTo = null;
-                            composer.focusInput();
+                            composer.backToInput();
                         }
-                        onClosed: composer.focusInput()
+                        onClosed: composer.backToInput()
                     }
                 }
             }

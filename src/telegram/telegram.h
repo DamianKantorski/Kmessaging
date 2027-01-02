@@ -29,6 +29,7 @@
 namespace whatevr::v2 {
 class ChatRow;
 class MessageRow;
+class Quote;
 class Person;
 class Media;
 class ViewUpdate;
@@ -241,6 +242,7 @@ private:
     void fillChat(const QJsonObject &chat, whatevr::v2::ChatRow *row);
     void fillPerson(const QJsonObject &senderId, whatevr::v2::Person *p);
     void fillMessage(const QJsonObject &m, whatevr::v2::MessageRow *row);
+    void fillQuotePicture(const QJsonObject &content, whatevr::v2::Quote *q, qint64 chat, qint64 answer);
     void fillMedia(const QJsonObject &fileObj, whatevr::v2::Media *media, const QString &mime, int w, int h,
                    int durationSecs, const QJsonObject &thumbFile);
     QString personName(const QJsonObject &senderId) const;

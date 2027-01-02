@@ -190,7 +190,19 @@ cc -o /tmp/kmb/try bridged/test/library.c -Ibridged/cmd/libkmbridge
 /tmp/kmb/try /tmp/kmb/libkmbridge.so /tmp/kmb/data
 ```
 
-GitHub runs both on every push to `main` and `dev` (`.github/workflows/tests.yml`).
+The networks' client code (`src/bridge`, `src/view`) is tested against a bridge
+the test plays (`tests/support/`); that needs Protobuf 32 or newer, and is left
+out with a warning where it is older (Ubuntu 26.04).
+
+```fish
+# lines and branches the tests go through (clang): build/coverage/html
+tests/coverage.sh
+# random input to what reads a stranger's data (libFuzzer), 60 s each
+tests/fuzz/run.sh 60
+cd bridged && go test ./internal/mx -run '^$' -fuzz FuzzContent -fuzztime 60s
+```
+
+GitHub runs all of it on every push to `main` and `dev` (`.github/workflows/tests.yml`).
 
 ## Translations
 
