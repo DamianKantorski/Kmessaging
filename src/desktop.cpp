@@ -1,4 +1,5 @@
 #include "desktop.h"
+#include "openable.h"
 #include "thumbnails.h"
 #ifdef Q_OS_ANDROID
 #include "androidplatform.h"
@@ -142,6 +143,15 @@ void Desktop::openFile(const QString &path) const
     return;
 #endif
     QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+}
+
+void Desktop::openLink(const QString &link) const
+{
+    const QUrl url(link);
+    if (openable(url))
+        QDesktopServices::openUrl(url);
+    else
+        qWarning("a link that is not opened (%s:)", qPrintable(url.scheme().left(20)));
 }
 
 QUrl Desktop::saveFolder() const

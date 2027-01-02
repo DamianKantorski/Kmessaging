@@ -35,6 +35,39 @@ jobs:
       - name: Test
         run: ctest --test-dir build/tests --output-on-failure
 
+  # Protobuf w Ubuntu 26.04 nie czyta .proto wydania 2024, więc kod klienta
+  # sieci (src/bridge, src/view) testowany jest z bieżącymi bibliotekami Archa;
+  # tu też pokrycie kodu (linie i gałęzie) i krótki fuzzing
+  client:
+    name: C++ (Arch, client, coverage, fuzzing)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 30
+    steps:
+      - name: Packages
+        run: pacman -Syu --noconfirm --needed $(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/tests/packages-arch.txt")
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          cmake -S tests -B build/tests -G Ninja -DKMESSAGING_TESTS_SANITIZE=ON -DKMESSAGING_TESTS_CLIENT=ON
+          cmake --build build/tests
+      - name: Test (sanitizers)
+        run: ctest --test-dir build/tests --output-on-failure
+      - name: Coverage
+        run: |
+          tests/coverage.sh build/coverage >coverage.log 2>&1 || { tail -n 100 coverage.log; exit 1; }
+          { echo '### C++'; echo '```'; cat build/coverage/app.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+      - name: Fuzzing
+        run: tests/fuzz/run.sh 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-and-findings
+          path: |
+            build/coverage/html
+            build/fuzz/*.found
+          if-no-files-found: ignore
+
   report-server:
     name: Report server
     runs-on: ubuntu-latest
@@ -64,7 +97,15 @@ jobs:
       - run: go vet -tags signal ./...
       - run: go test -race ./...
       # what the race detector is kept from (outgoing_test.go)
-      - run: go test ./internal/api
+      - run: go test -coverpkg=./internal/... -coverprofile="$RUNNER_TEMP/bridge.out" ./...
+      - name: Coverage
+        run: |
+          go tool cover -func="$RUNNER_TEMP/bridge.out" >"$RUNNER_TEMP/bridge.txt"
+          { echo '### Bridge (Go)'; echo '```'; tail -n 1 "$RUNNER_TEMP/bridge.txt"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+      - name: Fuzzing
+        run: |
+          go test ./internal/mx -run '^$' -fuzz FuzzContent -fuzztime 30s
+          go test ./internal/api -run '^$' -fuzz FuzzRequest -fuzztime 30s
       # the library as the app sees it: only C, loaded at run time
       - name: The library
         run: |

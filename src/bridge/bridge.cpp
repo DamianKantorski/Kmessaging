@@ -1,4 +1,5 @@
 #include "bridge.h"
+#include "openable.h"
 
 #include "chatfilter.h"
 
@@ -64,7 +65,9 @@ QJsonObject obj(const QJsonObject &o, QLatin1StringView key)
 
 qint64 num(const QJsonObject &o, QLatin1StringView key)
 {
-    return qint64(o.value(key).toDouble());
+    // (out of what the type holds, the conversion may give anything)
+    const double d = o.value(key).toDouble();
+    return d > -9e18 && d < 9e18 ? qint64(d) : 0;
 }
 
 QVariantMap errorMap(const QString &message, const QString &code = u"ERROR_CODE_INTERNAL"_s)
@@ -203,12 +206,12 @@ void BridgedConnection::request(const QString &method, const QJsonObject &params
     QJsonObject req{{"id"_L1, id}, {"method"_L1, method}, {"params"_L1, params}};
     const QByteArray raw = QJsonDocument(req).toJson(QJsonDocument::Compact);
     m_send(m_handle, reinterpret_cast<const uint8_t *>(raw.constData()), int32_t(raw.size()));
-    // an answer that doesn't come is given up on after 30 s; login_wait waits
+    // an answer that doesn't come is given up on (after 30 s); login_wait waits
     // on purpose (a QR code or an approval on the phone can take minutes) and
     // ends when the bridge answers or the login is cancelled; older messages
     // come with their pictures, and the bridge ends that itself
     if (hasCallback && method != "login_wait"_L1 && method != "older"_L1) {
-        QTimer::singleShot(30000, this, [this, id] {
+        QTimer::singleShot(m_patience, this, [this, id] {
             const Callback timedOut = m_pending.take(id);
             if (timedOut)
                 timedOut({}, QJsonObject{{"code"_L1, u"timeout"_s}, {"message"_L1, tr("The bridge did not answer in time")}});
@@ -361,6 +364,7 @@ void BridgeClient::onUpConnectionChanged()
 void BridgeClient::onHello(const QJsonObject &info)
 {
     const bool was = isConnected();
+    const QVariantList before = m_logins;
     for (const QJsonValue &v : info.value("networks"_L1).toArray()) {
         const QJsonObject n = v.toObject();
         if (str(n, "name"_L1) != m_network)
@@ -372,15 +376,48 @@ void BridgeClient::onHello(const QJsonObject &info)
         else if (const QString why = str(n, "failed"_L1); !why.isEmpty())
             setError(tr("%1 did not start: %2").arg(m_display, why));
     }
+    // none of the accounts there were is left: their chats go with them
+    const auto stays = [this](const QVariant &old) {
+        return std::any_of(m_logins.cbegin(), m_logins.cend(), [&old](const QVariant &now) {
+            return now.toMap().value(u"id"_s) == old.toMap().value(u"id"_s);
+        });
+    };
+    const bool others = !before.isEmpty() && std::none_of(before.cbegin(), before.cend(), stays);
+    if (others)
+        forgetAccounts();
     Q_EMIT stateChanged();
     for (Sub &sub : m_subs)
         if (sub.kind == "self"_L1)
             sendSelf(sub);
     // only a real change: views resubscribe on it, which resets the list
-    if (isConnected() != was)
+    if (isConnected() != was || others)
         Q_EMIT serviceConnectedChanged();
     if (isConnected())
         m_chatsLoaded ? scheduleReload() : loadChats();
+}
+
+void BridgeClient::forgetAccounts()
+{
+    ++m_accountsNo;
+    m_loading = m_reloadAgain = false;
+    m_reloadTimer.stop();
+    m_chatsLoaded = false;
+    m_rooms.clear();
+    m_presence.clear();
+    m_typing.clear();
+    m_seen.clear();
+    m_notified.clear();
+    m_olderAsked.clear();
+    m_noOlder.clear();
+    recountUnread();
+    // (the views ask anew; until they are answered they show nothing)
+    for (Sub &sub : m_subs) {
+        sub.events.clear();
+        sub.oldest.clear();
+        v2::ViewUpdate u;
+        u.set_reset(true);
+        emitUpdate(sub, u);
+    }
 }
 
 void BridgeClient::scheduleReload()
@@ -397,8 +434,17 @@ void BridgeClient::loadChats()
     }
     m_loading = true;
     BridgedConnection::instance()->request(u"chats"_s, {{"network"_L1, m_network}},
-                                           [this](const QJsonObject &r, const QJsonObject &err) {
+                                           [this, accounts = m_accountsNo](const QJsonObject &r, const QJsonObject &err) {
+        if (accounts != m_accountsNo)
+            return;
         m_loading = false;
+        if (!err.isEmpty() && !m_chatsLoaded) {
+            // no list yet: an empty one would stay until the next start
+            QTimer::singleShot(3000, this, [this] {
+                if (!m_chatsLoaded && isConnected())
+                    loadChats();
+            });
+        }
         if (err.isEmpty()) {
             QHash<QString, QJsonObject> rooms;
             for (const QJsonValue &v : r.value("chats"_L1).toArray()) {
@@ -479,8 +525,24 @@ void BridgeClient::onUpdate(const QJsonObject &u)
         const QString room = str(u, "room"_L1);
         const QString id = str(u, "event"_L1);
         for (Sub &s : m_subs) {
-            if (s.kind != "messages"_L1 || s.room != room || !s.events.remove(id))
+            if (s.kind != "messages"_L1 || s.room != room)
                 continue;
+            if (s.asking > 0) {
+                s.changed.remove(id);
+                s.gone.insert(id);
+            }
+            if (!s.events.remove(id))
+                continue;
+            if (s.oldest == id) {
+                // (older ones are asked for by it)
+                s.oldest.clear();
+                std::string least;
+                for (auto it = s.events.cbegin(); it != s.events.cend(); ++it)
+                    if (const std::string key = sortKey(*it); least.empty() || key < least) {
+                        least = key;
+                        s.oldest = it.key();
+                    }
+            }
             v2::ViewUpdate vu;
             vu.add_changes()->mutable_remove()->set_id(sd(messageKey(room, id)));
             emitUpdate(s, vu);
@@ -1055,12 +1117,52 @@ static void fillMediaRow(const QJsonObject &ev, v2::Media *media)
     media->set_thumbnail_path(sd(str(ev, "thumb_path"_L1)));
 }
 
-// Matrix's HTML, as StyledText takes it: no reply fallback, no Matrix tags
+// Matrix's HTML, as StyledText takes it: no reply fallback, and of the tags
+// only those of formatting, without attributes. Qt would load an <img> by
+// itself, and so tell its server who reads the message and when
 static QString cleanHtml(QString html)
 {
     static const QRegularExpression reply(u"<mx-reply>[\\s\\S]*?</mx-reply>"_s);
     html.remove(reply);
-    return html;
+    static const QSet<QString> kept{u"b"_s, u"strong"_s, u"i"_s, u"em"_s, u"u"_s, u"s"_s, u"del"_s, u"strike"_s, u"code"_s, u"pre"_s,
+                                    u"tt"_s, u"br"_s, u"p"_s, u"blockquote"_s, u"ul"_s, u"ol"_s, u"li"_s, u"h1"_s, u"h2"_s,
+                                    u"h3"_s, u"h4"_s, u"h5"_s, u"h6"_s, u"sub"_s, u"sup"_s, u"hr"_s};
+    static const QRegularExpression tag(u"^<(/?)([A-Za-z][A-Za-z0-9]*)(?![A-Za-z0-9-])"_s);
+    static const QRegularExpression href(u"\\bhref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')"_s, QRegularExpression::CaseInsensitiveOption);
+    QString out;
+    out.reserve(html.size());
+    qsizetype at = 0;
+    while (at < html.size()) {
+        const qsizetype open = html.indexOf(u'<', at);
+        out += QStringView(html).mid(at, open < 0 ? -1 : open - at);
+        if (open < 0)
+            break;
+        const QChar next = open + 1 < html.size() ? html.at(open + 1) : QChar();
+        const qsizetype close = next.isLetter() || next == u'/' || next == u'!' ? html.indexOf(u'>', open) : -1;
+        if (close < 0) { // (no tag: a "<" somebody wrote)
+            out += "&lt;"_L1;
+            at = open + 1;
+            continue;
+        }
+        const QString whole = html.mid(open, close - open + 1);
+        at = close + 1;
+        const auto m = tag.match(whole);
+        const QString name = m.captured(2).toLower();
+        if (kept.contains(name)) {
+            out += u'<' + m.captured(1) + name + u'>';
+        } else if (name == "a"_L1) {
+            if (!m.captured(1).isEmpty()) {
+                out += "</a>"_L1;
+                continue;
+            }
+            const auto h = href.match(whole);
+            const QString to = h.captured(1).isEmpty() ? h.captured(2) : h.captured(1);
+            QString plain = to;
+            if (openable(QUrl(plain.replace("&amp;"_L1, "&"_L1))))
+                out += "<a href=\""_L1 + QString(to).replace(u'"', "&quot;"_L1) + "\">"_L1;
+        }
+    }
+    return out;
 }
 
 void BridgeClient::fillMessage(const QJsonObject &ev, v2::MessageRow *row) const
@@ -1334,6 +1436,7 @@ void BridgeClient::extend(quint64 sub, uint count, bool older)
     }
     const quint64 subId = sub;
     const QString before = it->oldest;
+    ++it->asking;
     BridgedConnection::instance()->request(u"history"_s,
                                            {{"network"_L1, m_network}, {"room"_L1, it->room},
                                             {"before"_L1, before}, {"limit"_L1, int(count)}},
@@ -1342,22 +1445,48 @@ void BridgeClient::extend(quint64 sub, uint count, bool older)
         if (it == m_subs.end())
             return;
         v2::ViewUpdate u;
-        const QJsonArray events = r.value("events"_L1).toArray();
-        for (const QJsonValue &v : events) {
-            const QJsonObject ev = v.toObject();
-            const QString id = str(ev, "id"_L1);
-            it->events.insert(id, ev);
-            it->oldest = id;
-            m_seen.insert(id);
-            auto *up = u.add_changes()->mutable_upsert();
-            up->set_id(sd(messageKey(it->room, id)));
-            up->set_sort(sortKey(ev));
-            fillMessage(ev, up->mutable_message());
+        // (a page that did not come is not the end: it can be asked for again)
+        if (err.isEmpty()) {
+            takePage(*it, r, &u);
+            it->exhausted = !r.value("more"_L1).toBool();
         }
-        it->exhausted = !err.isEmpty() || !r.value("more"_L1).toBool();
+        pageEnded(*it);
         u.mutable_ready()->set_exhausted(it->exhausted);
         emitUpdate(*it, u);
     });
+}
+
+void BridgeClient::takePage(Sub &sub, const QJsonObject &page, v2::ViewUpdate *u)
+{
+    const QJsonArray events = page.value("events"_L1).toArray();
+    std::string least = sub.events.contains(sub.oldest) ? sortKey(sub.events.value(sub.oldest)) : std::string();
+    for (const QJsonValue &v : events) {
+        QJsonObject ev = v.toObject();
+        const QString id = str(ev, "id"_L1);
+        if (sub.gone.contains(id))
+            continue;
+        if (const auto now = sub.changed.constFind(id); now != sub.changed.cend())
+            ev = *now;
+        sub.events.insert(id, ev);
+        const std::string key = sortKey(ev);
+        if (least.empty() || key < least) {
+            least = key;
+            sub.oldest = id;
+        }
+        m_seen.insert(id);
+        auto *up = u->add_changes()->mutable_upsert();
+        up->set_id(sd(messageKey(sub.room, id)));
+        up->set_sort(key);
+        fillMessage(ev, up->mutable_message());
+    }
+}
+
+void BridgeClient::pageEnded(Sub &sub)
+{
+    if (--sub.asking > 0)
+        return;
+    sub.changed.clear();
+    sub.gone.clear();
 }
 
 void BridgeClient::requestOlder(const QString &room, const Reply &reply)
@@ -1542,6 +1671,7 @@ void BridgeClient::fetchHistory(quint64 subId, int limit)
     auto it = m_subs.find(subId);
     if (it == m_subs.end())
         return;
+    ++it->asking;
     BridgedConnection::instance()->request(u"history"_s,
                                            {{"network"_L1, m_network}, {"room"_L1, it->room}, {"limit"_L1, limit}},
                                            [this, subId](const QJsonObject &r, const QJsonObject &err) {
@@ -1550,6 +1680,7 @@ void BridgeClient::fetchHistory(quint64 subId, int limit)
             return;
         Sub &s = *it;
         if (!err.isEmpty()) {
+            pageEnded(s);
             if (s.view)
                 s.view->subscribeFailed(u"ERROR_CODE_UNAVAILABLE"_s, str(err, "message"_L1));
             return;
@@ -1557,22 +1688,34 @@ void BridgeClient::fetchHistory(quint64 subId, int limit)
         v2::ViewUpdate u;
         u.set_reset(true);
         s.events.clear();
-        const QJsonArray events = r.value("events"_L1).toArray();
-        for (const QJsonValue &v : events) {
-            const QJsonObject ev = v.toObject();
-            const QString id = str(ev, "id"_L1);
-            s.events.insert(id, ev);
-            s.oldest = id;
-            m_seen.insert(id);
-            auto *up = u.add_changes()->mutable_upsert();
-            up->set_id(sd(messageKey(s.room, id)));
-            up->set_sort(sortKey(ev));
-            fillMessage(ev, up->mutable_message());
-        }
+        s.oldest.clear();
+        takePage(s, r, &u);
         s.exhausted = !r.value("more"_L1).toBool();
+        // what came after the page was read
+        const QHash<QString, QJsonObject> since = s.changed;
+        for (auto ev = since.cbegin(); ev != since.cend(); ++ev) {
+            if (s.events.contains(ev.key()) || beyondWindow(s, *ev))
+                continue;
+            s.events.insert(ev.key(), *ev);
+            if (s.oldest.isEmpty() || sortKey(*ev) < sortKey(s.events.value(s.oldest)))
+                s.oldest = ev.key();
+            auto *up = u.add_changes()->mutable_upsert();
+            up->set_id(sd(messageKey(s.room, ev.key())));
+            up->set_sort(sortKey(*ev));
+            fillMessage(*ev, up->mutable_message());
+        }
+        pageEnded(s);
         u.mutable_ready()->set_exhausted(s.exhausted);
         emitUpdate(s, u);
     });
+}
+
+// older than all the window holds, with more in between that it does not:
+// shown, it would stand above a gap. It comes with its page
+bool BridgeClient::beyondWindow(const Sub &sub, const QJsonObject &ev) const
+{
+    return !sub.exhausted && !sub.events.contains(str(ev, "id"_L1)) && sub.events.contains(sub.oldest)
+        && sortKey(ev) < sortKey(sub.events.value(sub.oldest));
 }
 
 void BridgeClient::eventChanged(const QJsonObject &ev, bool live)
@@ -1584,7 +1727,15 @@ void BridgeClient::eventChanged(const QJsonObject &ev, bool live)
     for (Sub &s : m_subs) {
         if (s.kind != "messages"_L1 || s.room != room)
             continue;
+        if (s.asking > 0) {
+            s.changed.insert(id, ev);
+            s.gone.remove(id);
+        }
+        if (beyondWindow(s, ev))
+            continue;
         s.events.insert(id, ev);
+        if (s.exhausted && s.events.contains(s.oldest) && sortKey(ev) < sortKey(s.events.value(s.oldest)))
+            s.oldest = id;
         v2::ViewUpdate u;
         auto *up = u.add_changes()->mutable_upsert();
         up->set_id(sd(messageKey(room, id)));

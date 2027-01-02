@@ -101,6 +101,10 @@ bool zip::each(const QByteArray &a, int maxFiles, qint64 maxBytes, const std::fu
         const qint64 data = local + 30 + u16(a, local + 26) + u16(a, local + 28);
         if (data + packed > a.size())
             return false;
+        // (deflate makes 1032 bytes of one at most: memory is not taken on the
+        // word of a header)
+        if (method == 8 && size > packed * 1032 + 1032)
+            return false;
         Entry e{QString::fromUtf8(name), {}};
         if (method == 0) {
             if (packed != size)

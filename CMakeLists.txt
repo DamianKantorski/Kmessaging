@@ -409,7 +409,7 @@ qt_add_qml_module(kmcore
         src/settings.h src/settings.cpp
         src/emojimodel.h src/emojimodel.cpp
         src/emojifont.h src/emojifont.cpp
-        src/outbox.h src/outbox.cpp src/albums.h
+        src/outbox.h src/outbox.cpp src/albums.h src/openable.h
         src/links/sealed.h src/links/sealed.cpp
         src/links/filelinks.h src/links/filelinks.cpp
         src/media.h src/media.cpp

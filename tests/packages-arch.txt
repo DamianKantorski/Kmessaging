@@ -1,0 +1,17 @@
+base-devel
+cmake
+ninja
+clang
+llvm
+compiler-rt
+git
+qt6-base
+qt6-declarative
+qt6-multimedia
+qt6-multimedia-ffmpeg
+protobuf
+openssl
+zlib
+ffmpeg
+dbus
+7zip

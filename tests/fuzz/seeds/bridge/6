@@ -1,0 +1,1 @@
+{"content": {"msgtype": "m.image", "url": "mxc://a/b", "info": {"w": 10, "h": -1, "mimetype": "image/png", "size": 5}}, "reactions": [{"key": "x", "senders": ["a"]}], "edited": ["y"], "status": "failed"}

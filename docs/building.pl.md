@@ -187,7 +187,19 @@ cc -o /tmp/kmb/try bridged/test/library.c -Ibridged/cmd/libkmbridge
 /tmp/kmb/try /tmp/kmb/libkmbridge.so /tmp/kmb/data
 ```
 
-GitHub uruchamia jedne i drugie przy każdym pushu na `main` i `dev` (`.github/workflows/tests.yml`).
+Kod klienta sieci (`src/bridge`, `src/view`) jest testowany z mostkiem, który
+odgrywa test (`tests/support/`). Potrzebny jest Protobuf 32 lub nowszy; ze
+starszym (Ubuntu 26.04) te testy są pomijane z ostrzeżeniem.
+
+```fish
+# linie i gałęzie, przez które przechodzą testy (clang): build/coverage/html
+tests/coverage.sh
+# losowe dane dla kodu, który czyta cudze treści (libFuzzer), po 60 s
+tests/fuzz/run.sh 60
+cd bridged && go test ./internal/mx -run '^$' -fuzz FuzzContent -fuzztime 60s
+```
+
+GitHub uruchamia to wszystko przy każdym pushu na `main` i `dev` (`.github/workflows/tests.yml`).
 
 ## Tłumaczenia
 

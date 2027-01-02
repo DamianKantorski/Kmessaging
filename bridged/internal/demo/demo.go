@@ -449,8 +449,9 @@ func (cl *client) GetUserInfo(ctx context.Context, ghost *bridgev2.Ghost) (*brid
 
 func (cl *client) GetCapabilities(ctx context.Context, portal *bridgev2.Portal) *event.RoomFeatures {
 	files := event.FileFeatureMap{
-		event.MsgImage: {MimeTypes: map[string]event.CapabilitySupportLevel{"image/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
-		event.MsgFile:  {MimeTypes: map[string]event.CapabilitySupportLevel{"*/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
+		event.MsgImage:    {MimeTypes: map[string]event.CapabilitySupportLevel{"image/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
+		event.MsgFile:     {MimeTypes: map[string]event.CapabilitySupportLevel{"*/*": event.CapLevelFullySupported}, Caption: event.CapLevelFullySupported},
+		event.CapMsgVoice: {MimeTypes: map[string]event.CapabilitySupportLevel{"audio/ogg": event.CapLevelFullySupported}},
 	}
 	// the group takes photos and videos but no files, and no more than 25 MB,
 	// as Instagram does

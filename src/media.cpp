@@ -119,11 +119,31 @@ QByteArray native(const QString &path)
     return path.toUtf8();
 }
 
+// What a file somebody sent may be. FFmpeg goes by what is in it, and some
+// formats are lists of other files (HLS, concat, DASH): one called "film.mp4"
+// would have had it open any file here, and show it
+constexpr const char *kFormats =
+    "mov,matroska,ogg,avi,asf,flv,mpeg,mpegts,mpegvideo,m4v,h264,hevc,h263,av1,obu,ivf,mjpeg,dv,mxf,nut,rm,swf,vc1,wtv,"
+    "yuv4mpegpipe,gif,apng,png_pipe,jpeg_pipe,webp_pipe,wav,w64,aiff,au,caf,flac,mp3,aac,ac3,eac3,dts,amr,amrnb,amrwb,ape,wv,tta";
+
+// and those that may be have only themselves to read
+int openItself(AVFormatContext *s, AVIOContext **pb, const char *url, int flags, AVDictionary **options)
+{
+    if (s->opaque)
+        return AVERROR(EPERM);
+    s->opaque = s;
+    return avio_open2(pb, url, flags, &s->interrupt_callback, options);
+}
+
 Input openInput(const QString &path, QString *error)
 {
     setUp();
     t_lastLog.clear();
-    AVFormatContext *c = nullptr;
+    AVFormatContext *c = avformat_alloc_context();
+    if (!c)
+        return {};
+    c->format_whitelist = av_strdup(kFormats);
+    c->io_open = openItself;
     int r = avformat_open_input(&c, native(path).constData(), nullptr, nullptr);
     if (r < 0) {
         if (error)
@@ -914,8 +934,10 @@ Fit fitRate(int bitrate)
 
 QString scaleIntoBox(int longSide, int shortSide)
 {
-    return u"scale='if(gte(iw,ih),min(%1,iw),min(%2,iw))':'if(gte(iw,ih),min(%2,ih),min(%1,ih))'"
-           ":force_original_aspect_ratio=decrease:force_divisible_by=2"_s.arg(longSide).arg(shortSide);
+    // (the half: 719.9999 is 720; at least 2, for a strip whose other side
+    // would be less than a pixel)
+    const QString by = u"min(1,min(%1/max(iw,ih),%2/min(iw,ih)))"_s.arg(longSide).arg(shortSide);
+    return u"scale='max(2,trunc((iw*%1+0.5)/2)*2)':'max(2,trunc((ih*%1+0.5)/2)*2)'"_s.arg(by);
 }
 
 bool hasEncoder(const char *name)

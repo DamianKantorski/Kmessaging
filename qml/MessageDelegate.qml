@@ -58,7 +58,7 @@ Item {
                     Workspace.openChat(res.chat_id);
             });
         } else {
-            Qt.openUrlExternally(link);
+            Desktop.openLink(link);
         }
     }
     signal replyRequested(var message)
@@ -717,7 +717,7 @@ Item {
                                         }
                                     }
                                 }
-                                TapHandler { onTapped: Qt.openUrlExternally(card.lp.url) }
+                                TapHandler { onTapped: Desktop.openLink(card.lp.url) }
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                             }
                         }

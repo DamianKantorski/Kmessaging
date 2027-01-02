@@ -445,7 +445,7 @@ void Updater::onReleases(QNetworkReply *reply)
     m_switching = bestStable == kDev;
     m_assetName = bestAsset.value("name"_L1).toString();
     m_assetUrl = QUrl(bestAsset.value("browser_download_url"_L1).toString());
-    m_assetSize = qint64(bestAsset.value("size"_L1).toDouble());
+    m_assetSize = bestAsset.value("size"_L1).toInteger();
     m_sigUrl = bestSig;
     m_releaseUrl = bestRelease.value("html_url"_L1).toString();
     qCInfo(lcUpdate) << "found" << m_assetName << m_assetSize << "bytes";
